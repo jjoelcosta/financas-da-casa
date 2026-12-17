@@ -28,11 +28,19 @@ const nomeMes=m=>MESES[Number(m.slice(5))-1]+' '+m.slice(0,4);
 const dataBR=d=>d&&/^\d{4}-\d\d-\d\d$/.test(d)?d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
 function parseMoney(s){
   s=String(s==null?'':s).replace(/[R$\s]/g,'');if(!s)return null;
-  /* só aceita número de verdade: 1234,56 · 1.234,56 · 1234.56 · 1,234.56 (recusa "12,5o", "1e3" e "1,234") */
-  if(!/^-?(\d+|\d{1,3}([.,]\d{3})+)([.,]\d{0,2})?$/.test(s)||/^-?\d{1,3}(,\d{3})+$/.test(s))return null;
-  if(s.includes(',')&&s.includes('.')&&s.lastIndexOf('.')>s.lastIndexOf(','))s=s.replace(/,/g,'');
-  else if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');else if(/^-?\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');
-  const n=parseFloat(s);return isFinite(n)?Math.round(n*100)/100:null;
+  const neg=s[0]==='-';if(neg)s=s.slice(1);
+  if(!/^\d[\d.,]*$/.test(s))return null;
+  /* o último separador seguido de 0 a 2 dígitos é o decimal ("1.234,56", "1.234.56", "10,");
+     seguido de 3 dígitos só vale como milhar com ponto ("1.234"); "1,234" é ambíguo e é recusado */
+  const i=Math.max(s.lastIndexOf(','),s.lastIndexOf('.'));let int=s,dec='';
+  if(i>=0){const fim=s.slice(i+1);
+    if(fim.length<=2&&/^\d*$/.test(fim)){int=s.slice(0,i);dec=fim}
+    else if(!(fim.length===3&&s[i]==='.'))return null}
+  /* parte inteira: só dígitos ou grupos de 3 com o mesmo separador */
+  if(!/^\d+$/.test(int)){if(!/^\d{1,3}([.,])\d{3}(\1\d{3})*$/.test(int))return null;int=int.replace(/[.,]/g,'')}
+  const n=Number(int+'.'+(dec||'0'));
+  if(!isFinite(n)||n>99999999.99)return null;
+  return(neg?-1:1)*Math.round(n*100)/100;
 }
 const fmtInput=v=>v==null||v===''?'':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false});
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -49,6 +57,9 @@ const ICONES=[['plano de saude','🏥'],['emprestimo','💳'],['financiamento','
 const icone=nome=>{const n=norm(nome);for(const[k,i]of ICONES)if(n.includes(k))return i;return '•'};
 const isDebito=f=>norm(f).includes('debito');
 let toastT;function toast(msg){const t=$('#toast');t.textContent=msg;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,4500)}
+/* aviso de erro: com um formulário aberto, aparece dentro dele (o aviso comum ficaria atrás do formulário) */
+function aviso(msg){const d=$('#dlg'),e=d&&d.open?d.querySelector('.err'):null;
+  if(e){e.textContent=msg;e.hidden=false;try{e.scrollIntoView({block:'nearest'})}catch(_){}}else toast(msg)}
 function lsGet(k){try{return localStorage.getItem(k)}catch(_){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(_){}}
 
@@ -66,7 +77,7 @@ const DEF={
 const CFG_LABELS={pessoas:['Pessoas','Quem lança e de quem é a entrada ou o gasto.'],tiposEntrada:['Tipos de entrada','Salário, benefícios, 13º, férias, bônus e outros.'],categorias:['Categorias de gasto',''],formas:['Formas de pagamento','Uma forma com "crédito" no nome habilita cartão e parcelas.'],cartoes:['Cartões de crédito','Opcional. Separa o total da fatura por cartão.'],tiposReserva:['Tipos de reserva e investimento','']};
 const YEARLY=['entradas','gastos','contas'];
 const S={mode:'connecting',store:{},subs:new Set(),loaded:new Set(),slow:false,config:null,cfgConfirmed:false,readonly:false,mes:hoje().slice(0,7),mesHoje:hoje().slice(0,7),view:'mes',per:'mes',semana:null,
-  falhas:new Set(),tent:{},timers:{},gen:{},wseq:0,ultimaCarga:0,mesPronto:false,email:null,mesAba:'resumo'};
+  falhas:new Set(),tent:{},timers:{},gen:{},wseq:0,ultimaCarga:0,mesPronto:false,email:null,mesAba:'resumo',rt:null,naoMembro:false};
 const marcado=e=>{if(e&&typeof e==='object')e.shown=true;return e};
 const cfg=()=>Object.assign({},DEF,S.config||{});
 /* quem está logado: e-mail da sessão e o nome que a pessoa escolheu em Ajustes */
@@ -113,8 +124,8 @@ function reloadAll(force){
 function ensureYear(y){for(const c of YEARLY)sub(c,y)}
 function writeErr(e){
   marcado(e);const c=e&&e.code;
-  if(c==='42501')toast('Sua conta não está autorizada a gravar. Confira se o seu e-mail está na tabela "membros" do Supabase.');
-  else toast('Não foi possível salvar agora. Verifique a internet e tente de novo.');
+  if(c==='42501')aviso('Sua conta não está autorizada a gravar. Confira se o seu e-mail está na tabela "membros" do Supabase.');
+  else aviso('Não foi possível salvar agora. Verifique a internet e tente de novo.');
 }
 function removeLocal(col,id){for(const k in S.store)if(k===col||k.startsWith(col+':'))S.store[k]=S.store[k].filter(x=>x.id!==id)}
 function removeAny(id){for(const k in S.store)S.store[k]=S.store[k].filter(x=>x.id!==id)}
@@ -123,63 +134,93 @@ function applyLocal(col,id,body){
   if(S.mode==='local'||S.loaded.has(k))(S.store[k]=S.store[k]||[]).push(Object.assign({},body,{id}));
   schedule();
 }
-function podeGravar(){if(S.mode!=='cloud'&&S.mode!=='local'){toast('Entre na sua conta para lançar.');throw marcado(new Error('offline'))}}
-/* grava vários lançamentos numa única chamada: no banco entra tudo ou nada */
-async function putMany(col,objs){
-  podeGravar();
-  const linhas=objs.map(obj=>{const id=obj.id||newId(),body=Object.assign({},obj);delete body.id;
-    for(const k in body)if(body[k]===undefined)delete body[k];
-    body.atualizado=Date.now();
+function podeGravar(){if(S.mode!=='cloud'&&S.mode!=='local'){aviso('Entre na sua conta para lançar.');throw marcado(new Error('offline'))}}
+/* monta a linha do banco; preservar (restauração) mantém quem lançou, quem alterou e a versão da cópia */
+function linhaDe(col,obj,opts){
+  const preservar=opts&&opts.preservar,novo=!obj.id||(opts&&opts.novo);
+  const id=obj.id||newId(),body=Object.assign({},obj);delete body.id;
+  for(const k in body)if(body[k]===undefined)delete body[k];
+  if(preservar){if(!body.atualizado)body.atualizado=Date.now()}
+  else{body.atualizado=Date.now();
     /* registra quem lançou (novo) ou quem alterou (edição) */
-    if(S.email){if(obj.id)body.alteradoPor=S.email;else body.lancadoPor=S.email}
-    return{id,col,ano:YEARLY.includes(col)?body.ano:null,dados:body}});
+    if(S.email){if(novo)body.lancadoPor=S.email;else body.alteradoPor=S.email}}
+  return{id,col,ano:YEARLY.includes(col)?body.ano:null,dados:body};
+}
+/* grava vários lançamentos numa única chamada: no banco entra tudo ou nada */
+async function putMany(col,objs,opts){
+  podeGravar();
+  const linhas=objs.map(obj=>linhaDe(col,obj,opts));
   if(!linhas.length)return[];
   if(S.mode==='cloud'){S.wseq++;
     const{error}=await sb.from('registros').upsert(linhas);
     if(error){writeErr(error);throw error}
+    S.wseq++;
   }
   for(const l of linhas)applyLocal(col,l.id,l.dados);
   return linhas.map(l=>l.id);
 }
 async function put(col,obj){
+  if(!(obj.id&&S.mode==='cloud'))return(await putMany(col,[obj]))[0];
+  podeGravar();
   /* edição: recusa se o lançamento foi apagado ou alterado em outro aparelho depois que a tela foi aberta */
-  if(obj.id&&S.mode==='cloud'){
-    const cur=rows(col).find(x=>x.id===obj.id);
-    if(!cur){toast('Este lançamento foi excluído em outro aparelho.');throw marcado(new Error('apagado'))}
-    if((cur.atualizado||0)!==(obj.atualizado||0)){toast('Este lançamento foi alterado em outro aparelho. Abra de novo para ver a versão atual.');throw marcado(new Error('conflito'))}
+  const cur=rows(col).find(x=>x.id===obj.id);
+  if(!cur){aviso('Este lançamento foi excluído em outro aparelho.');throw marcado(new Error('apagado'))}
+  if((cur.atualizado||0)!==(obj.atualizado||0)){aviso('Este lançamento foi alterado em outro aparelho. Feche e abra de novo para ver a versão atual.');throw marcado(new Error('conflito'))}
+  /* a mesma conferência no banco: só grava se a versão lá ainda for a que estava na tela */
+  const l=linhaDe(col,obj);S.wseq++;
+  let q=sb.from('registros').update({ano:l.ano,dados:l.dados}).eq('id',l.id);
+  q=obj.atualizado!=null?q.eq('dados->>atualizado',String(obj.atualizado)):q.is('dados->atualizado',null);
+  const{data,error}=await q.select('id');
+  if(error){writeErr(error);throw error}
+  S.wseq++;
+  if(!data||!data.length){
+    const{data:atual}=await sb.from('registros').select('id,ano,dados').eq('id',l.id).maybeSingle().then(r=>r,()=>({data:undefined}));
+    if(atual===null){removeLocal(col,l.id);schedule();aviso('Este lançamento foi excluído em outro aparelho.')}
+    else{if(atual)applyLocal(col,atual.id,Object.assign({},atual.dados,{ano:atual.ano!=null?atual.ano:atual.dados.ano}));
+      aviso('Este lançamento foi alterado em outro aparelho. Feche e abra de novo para ver a versão atual.')}
+    throw marcado(new Error('conflito'));
   }
-  return(await putMany(col,[obj]))[0];
+  applyLocal(col,l.id,l.dados);return l.id;
 }
 async function del(col,id){
   podeGravar();
-  if(S.mode==='cloud'){S.wseq++;const{error}=await sb.from('registros').delete().eq('id',id);if(error){writeErr(error);throw error}}
+  if(S.mode==='cloud'){S.wseq++;const{error}=await sb.from('registros').delete().eq('id',id);if(error){writeErr(error);throw error}S.wseq++}
   removeLocal(col,id);schedule();
 }
 /* fn recebe as listas mais recentes do banco e devolve as novas (ou null para cancelar),
    assim uma alteração feita no outro aparelho não é apagada */
 let salvandoCfg=false;
 async function saveConfig(fn){
-  if(S.mode==='cloud'&&!S.cfgConfirmed){toast('As listas ainda estão carregando. Tente de novo em instantes.');return}
-  if(salvandoCfg)return;salvandoCfg=true;
+  if(S.mode==='cloud'&&!S.cfgConfirmed){toast('Os ajustes ainda estão carregando. Tente de novo em instantes.');return false}
+  if(salvandoCfg){toast('Aguarde: salvando os ajustes…');return false}
+  salvandoCfg=true;
   try{
     let base=S.config;
-    if(S.mode==='cloud'){const{data,error}=await sb.from('registros').select('dados').eq('id','geral').maybeSingle();if(error){writeErr(error);return}base=data?data.dados:null}
-    const next=fn(Object.assign({},DEF,base||{}));if(!next)return;
-    if(S.mode==='cloud'){S.wseq++;const{error}=await sb.from('registros').upsert({id:'geral',col:'config',ano:null,dados:next});if(error){writeErr(error);return}}
-    S.config=next;render(true);
-  }finally{salvandoCfg=false}
+    if(S.mode==='cloud'){const{data,error}=await sb.from('registros').select('dados').eq('id','geral').maybeSingle();if(error){writeErr(error);return false}base=data?data.dados:null}
+    const next=fn(Object.assign({},DEF,base||{}));if(!next)return false;
+    if(S.mode==='cloud'){S.wseq++;const{error}=await sb.from('registros').upsert({id:'geral',col:'config',ano:null,dados:next});if(error){writeErr(error);return false}S.wseq++}
+    S.config=next;render(true);return true;
+  }catch(e){if(!(e&&e.shown))toast('Não foi possível salvar os ajustes. Tente de novo.');return false}
+  finally{salvandoCfg=false}
 }
 function entrar(){
   if(S.mode==='cloud')return;
-  S.mode='cloud';S.store={};S.subs=new Set();S.loaded=new Set();S.slow=false;S.config=null;S.cfgConfirmed=false;
+  S.mode='cloud';S.store={};S.subs=new Set();S.loaded=new Set();S.slow=false;S.config=null;S.cfgConfirmed=false;S.rt=null;S.naoMembro=false;
+  /* conta logada mas fora da lista de membros: o banco devolve listas vazias, então avisa em vez de mostrar R$ 0,00 */
+  sb.rpc('e_membro').then(({data,error})=>{if(!error&&data===false&&S.mode==='cloud'){S.naoMembro=true;render(true)}},()=>{});
   for(const k in S.timers)clearTimeout(S.timers[k]);S.falhas=new Set();S.tent={};S.timers={};S.ultimaCarga=Date.now();
   sub('config');sub('reservas');sub('metas');
-  if(!canal)canal=sb.channel('registros').on('postgres_changes',{event:'*',schema:'public',table:'registros'},p=>{
+  if(!canal){const ch=canal=sb.channel('registros').on('postgres_changes',{event:'*',schema:'public',table:'registros'},p=>{
     S.wseq++;
     if(p.eventType==='DELETE'){if(p.old&&p.old.id)removeAny(p.old.id)}
     else{const r=p.new;if(r.col==='config'){S.config=r.dados}
       else{removeAny(r.id);const k=keyOf(r.col,r.ano);if(S.loaded.has(k))S.store[k].push(Object.assign({},r.dados,{id:r.id}))}}
-    schedule()}).subscribe();
+    schedule()}).subscribe(st=>{
+      /* canal ao vivo caiu: mostra "Reconectando…" e, quando voltar, recarrega o que pode ter mudado nesse meio-tempo */
+      if(canal!==ch)return;
+      if(st==='SUBSCRIBED'){if(S.rt===false)reloadAll(true);S.rt=true}
+      else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'||st==='CLOSED')S.rt=false;
+      schedule()})}
   setTimeout(()=>{if(!S.loaded.size){S.slow=true;schedule()}},10000);
   render(true);
 }
@@ -187,7 +228,16 @@ function sair(){
   if(canal){sb.removeChannel(canal);canal=null}
   const d=$('#dlg');if(d.open)d.close();
   for(const k in S.timers)clearTimeout(S.timers[k]);
-  S.mode='login';S.store={};S.config=null;S.subs=new Set();S.loaded=new Set();S.falhas=new Set();S.timers={};render(true);
+  S.mode='login';S.store={};S.config=null;S.subs=new Set();S.loaded=new Set();S.falhas=new Set();S.timers={};S.rt=null;S.naoMembro=false;
+  S.filtro=null;S.mes=S.mesHoje=hoje().slice(0,7);S.semana=null;render(true);
+}
+/* sem internet o signOut normal falha e mantém a sessão: aí apaga a sessão só deste aparelho */
+async function sairDaConta(){
+  const b=$('#sair');b.disabled=true;
+  try{let r;try{r=await sb.auth.signOut()}catch(e){r={error:e}}
+    if(r&&r.error)await sb.auth.signOut({scope:'local'}).catch(()=>{});
+    if(S.mode==='cloud'){S.email=null;sair()}}
+  finally{b.disabled=false}
 }
 function connect(){
   const c=window.FINANCAS_CONFIG||{};
@@ -199,7 +249,7 @@ function connect(){
   sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>{if(session){S.email=String(session.user&&session.user.email||'').toLowerCase()||null;entrar();schedule()}else{S.email=null;sair()}},0)});
   addEventListener('online',()=>{schedule();reloadAll(true)});
   addEventListener('offline',schedule);
-  $('#sair').addEventListener('click',()=>sb.auth.signOut());
+  $('#sair').addEventListener('click',sairDaConta);
 }
 /* ao voltar para o app: troca para o mês novo se virou o mês, e recarrega se passou mais de 30 s */
 document.addEventListener('visibilitychange',()=>{
@@ -211,6 +261,11 @@ function viewFalha(){
   return h('div',{class:'login'},h('h1',{style:'font-size:24px'},'Não foi possível abrir'),
     h('p',{class:'note'},'O aplicativo não terminou de carregar, provavelmente por falha na internet. Nada foi perdido: os lançamentos ficam no servidor.'),
     h('button',{class:'btn primary',type:'button',onclick:()=>location.reload()},'Recarregar'));
+}
+function viewNaoMembro(){
+  return h('div',{class:'login'},h('h1',{style:'font-size:24px'},'Conta não autorizada'),
+    h('p',{class:'note'},'Você entrou como '+S.email+', mas este e-mail não está na lista de membros do aplicativo. Peça para incluírem o e-mail na tabela "membros" do Supabase e entre de novo.'),
+    h('button',{class:'btn primary',type:'button',onclick:sairDaConta},'Sair'));
 }
 function viewLogin(){
   const err=h('p',{class:'err',hidden:true});
@@ -240,10 +295,10 @@ function parcelas(totalC,n){const base=Math.floor(totalC/n);const out=Array(n).f
 /* ---------- formulário em diálogo ---------- */
 function openForm(o){
   const dlg=$('#dlg'),ctl={};
-  const err=h('p',{class:'err',hidden:true});
+  const err=h('p',{class:'err',hidden:true,role:'alert'});
   const show=()=>{for(const f of o.fields)if(f.showIf){const vis=!!f.showIf(vals());ctl[f.name].wrap.hidden=!vis}};
   const vals=()=>{const v={};for(const f of o.fields){const el=ctl[f.name].el;
-    v[f.name]=f.type==='check'?el.checked:f.type==='money'?parseMoney(el.value):f.type==='number'?(parseInt(el.value,10)||null):el.value.trim()}return v};
+    v[f.name]=f.type==='check'?el.checked:f.type==='money'?parseMoney(el.value):f.type==='number'?(t=>t===''?null:/^\d+$/.test(t)?parseInt(t,10):NaN)(el.value.trim()):el.value.trim()}return v};
   const fields=o.fields.map(f=>{
     const id='f-'+f.name;let el;const val=o.values&&o.values[f.name];
     if(f.type==='select'){el=h('select',{id},f.options.map(op=>{const[v,l]=Array.isArray(op)?op:[op,op];return h('option',{value:v},l)}));
@@ -273,7 +328,9 @@ function openForm(o){
         if(f.type==='money'&&ctl[f.name].el.value.trim()&&v[f.name]==null){ctl[f.name].el.focus();throw{field:1,message:'Valor inválido em "'+f.label+'". Use o formato 1234,56.'}}
         if(f.required&&(v[f.name]==null||v[f.name]==='')){ctl[f.name].el.focus();throw{field:1,message:'Preencha o campo "'+f.label+'".'}}
         if(f.type==='money'&&v[f.name]!=null&&v[f.name]<0){ctl[f.name].el.focus();throw{field:1,message:'"'+f.label+'" não pode ser negativo.'}}
-        if(f.type==='money'&&f.required&&v[f.name]===0){ctl[f.name].el.focus();throw{field:1,message:'Informe em "'+f.label+'" um valor maior que zero.'}}}
+        if(f.type==='money'&&f.required&&v[f.name]===0){ctl[f.name].el.focus();throw{field:1,message:'Informe em "'+f.label+'" um valor maior que zero.'}}
+        if(f.type==='number'&&v[f.name]!=null){const mn=f.min||1,mx=f.max||48;if(isNaN(v[f.name])||v[f.name]<mn||v[f.name]>mx){ctl[f.name].el.focus();throw{field:1,message:'"'+f.label+'" vai de '+mn+' a '+mx+'.'}}}
+        if(f.type==='date'&&v[f.name]){const d=v[f.name],y=Number(d.slice(0,4));if(!/^\d{4}-\d\d-\d\d$/.test(d)||y<2000||y>2100){ctl[f.name].el.focus();throw{field:1,message:'Data inválida em "'+f.label+'". Confira o dia, o mês e o ano.'}}}}
       await o.onSave(v)})}},
     h('h2',{id:'dlg-title'},o.title),packed,err,
     h('div',{class:'actions'},h('div',{class:'left'},delBtn,extra),
@@ -282,7 +339,8 @@ function openForm(o){
   dlg.replaceChildren(form);show();dlg.showModal();
 }
 const quemField=()=>({name:'quem',label:'Quem',type:'select',options:cfg().pessoas,half:true});
-const quemDefault=()=>{const p=cfg().pessoas,eu=euNome(),q=lsGet('fin.quem');return p.includes(eu)?eu:p.includes(q)?q:p[0]};
+const quemKey=()=>'fin.quem'+(S.email?':'+S.email:'');
+const quemDefault=()=>{const p=cfg().pessoas,eu=euNome(),q=lsGet(quemKey());return p.includes(eu)?eu:p.includes(q)?q:p[0]};
 /* etiqueta "Lançado por" nas listas e relatórios */
 const porChip=x=>{if(!x.lancadoPor)return null;const por=nomeDe(x.lancadoPor),alt=x.alteradoPor&&x.alteradoPor!==x.lancadoPor?nomeDe(x.alteradoPor):'';
   /* "Lançado por" só aparece se quem lançou não é a mesma pessoa do campo "Quem", ou se outra pessoa alterou */
@@ -290,14 +348,14 @@ const porChip=x=>{if(!x.lancadoPor)return null;const por=nomeDe(x.lancadoPor),al
 const dataDefault=()=>hoje().slice(0,7)===S.mes?hoje():S.mes+'-01';
 /* o mês do lançamento segue a data informada */
 const mesDaData=(d,padrao)=>/^\d{4}-\d\d-\d\d$/.test(d||'')?d.slice(0,7):padrao;
-function avisoMes(mes){if(mes!==S.mes){ensureYear(anoDe(mes));toast('Lançado em '+nomeMes(mes)+', o mês da data informada.')}}
+function avisoMes(mes,fatura){if(mes!==S.mes){ensureYear(anoDe(mes));toast(fatura?'Lançado na fatura de '+nomeMes(mes)+'.':'Lançado em '+nomeMes(mes)+', o mês da data informada.')}}
 
 function formEntrada(it){
   openForm({title:it?'Editar entrada':'Nova entrada de '+nomeMes(S.mes),
     values:it||{tipo:cfg().tiposEntrada[0],data:dataDefault(),quem:quemDefault()},
     fields:[{name:'tipo',label:'Tipo',type:'select',options:cfg().tiposEntrada,half:true},{name:'valor',label:'Valor',type:'money',required:true,half:true},
       {name:'descricao',label:'Descrição (opcional)'},{name:'data',label:'Data',type:'date',required:true,half:true},quemField()],
-    async onSave(v){lsSet('fin.quem',v.quem);const mes=mesDaData(v.data,it?it.mes:S.mes);
+    async onSave(v){lsSet(quemKey(),v.quem);const mes=mesDaData(v.data,it?it.mes:S.mes);
       await put('entradas',Object.assign({},it,v,{mes,ano:anoDe(mes),criado:it?it.criado:Date.now()}));avisoMes(mes)},
     onDelete:it&&(()=>del('entradas',it.id))});
 }
@@ -312,35 +370,42 @@ function formGasto(it){
       {name:'parcelas',label:'Número de parcelas',type:'number',hint:'Cada parcela entra em um mês, a partir do mês escolhido.',showIf:v=>cred(v)&&!it},
       {name:'proximo',label:'Primeira parcela na fatura do mês seguinte',type:'check',showIf:v=>cred(v)&&!it},
       {name:'essencial',label:'Gasto essencial',type:'check'},quemField()],
-    async onSave(v){lsSet('fin.quem',v.quem);
+    async onSave(v){lsSet(quemKey(),v.quem);
       const credito=isCredito(v.forma);if(!credito)v.cartao='';
       if(it){const o=Object.assign({},it,v);delete o.proximo;if(it.parcelas)o.parcelas=it.parcelas;else delete o.parcelas;
-        /* parcela fica no mês dela; gasto avulso muda de mês se a data mudar de mês */
-        const mes=it.grupo?it.mes:mesDaData(v.data,it.mes);o.mes=mes;o.ano=anoDe(mes);await put('gastos',o);if(!it.grupo)avisoMes(mes);return}
+        /* parcela fica no mês dela; gasto avulso só muda de mês se a data (ou crédito/não crédito) mudar,
+           e o crédito lançado na fatura do mês seguinte continua um mês depois da data */
+        let mes=it.mes;
+        if(!it.grupo&&(v.data!==it.data||credito!==isCredito(it.forma))){
+          const off=credito&&isCredito(it.forma)?(it.desloc!=null?it.desloc:(it.data&&it.mes===addMes(it.data.slice(0,7),1)?1:0)):0;
+          mes=addMes(mesDaData(v.data,it.mes),off);if(off)o.desloc=off;else delete o.desloc}
+        o.mes=mes;o.ano=anoDe(mes);await put('gastos',o);if(!it.grupo)avisoMes(mes,!!o.desloc);return}
       const n=credito?Math.min(Math.max(v.parcelas||1,1),48):1,total=cents(v.valor),grupo=n>1?newId():'',desloc=credito&&v.proximo?1:0,base=mesDaData(v.data,S.mes);
       if(total<n)throw{field:1,message:'O valor é pequeno demais para '+n+' parcelas.'};
       const ps=parcelas(total,n),agora=Date.now(),lista=[];
       for(let i=0;i<n;i++){const mes=addMes(base,i+desloc);
         const o={descricao:v.descricao,categoria:v.categoria,forma:v.forma,cartao:v.cartao||'',data:v.data,essencial:v.essencial,quem:v.quem,valor:ps[i]/100,mes,ano:anoDe(mes),criado:agora+i};
         if(n>1){o.parcela=i+1;o.parcelas=n;o.grupo=grupo}
+        if(desloc)o.desloc=desloc;
         lista.push(o)}
       await putMany('gastos',lista);
       for(const o of lista)ensureYear(o.ano);
-      if(n>1)toast(n+' parcelas lançadas, de '+nomeMes(lista[0].mes)+' até '+nomeMes(lista[n-1].mes)+'.');else avisoMes(lista[0].mes)},
+      if(n>1)toast(n+' parcelas lançadas, de '+nomeMes(lista[0].mes)+' até '+nomeMes(lista[n-1].mes)+'.');else avisoMes(lista[0].mes,!!desloc)},
     onDelete:it&&(()=>del('gastos',it.id)),
     extra:it&&it.grupo?[{label:'Excluir todas as parcelas',async run(){
-      if(S.mode==='cloud'){S.wseq++;const{error}=await sb.from('registros').delete().eq('col','gastos').eq('dados->>grupo',it.grupo);if(error){writeErr(error);throw error}}
+      podeGravar();if(S.mode==='cloud'){S.wseq++;const{error}=await sb.from('registros').delete().eq('col','gastos').eq('dados->>grupo',it.grupo);if(error){writeErr(error);throw error}S.wseq++}
       for(const g of rows('gastos').filter(g=>g.grupo===it.grupo))removeLocal('gastos',g.id);schedule()}}]:[]});
 }
 function formConta(it){
-  openForm({title:it?'Editar conta':'Nova conta fixa de '+nomeMes(S.mes),values:it||{pago:false},
+  const mesF=it?it.mes:S.mes;
+  openForm({title:it?'Editar conta':'Nova conta fixa de '+nomeMes(mesF),values:it||{pago:false},
     fields:[{name:'nome',label:'Nome',required:true},{name:'planejado',label:'Valor planejado',type:'money',required:true,half:true},
       {name:'valor',label:'Valor real',type:'money',hint:'Vazio usa o planejado.',half:true},
       {name:'dia',label:'Dia do vencimento',type:'number',min:1,max:31,hint:'Opcional. O app avisa quando estiver perto de vencer ou vencida.'},
       {name:'pago',label:'Conta paga',type:'check'},{name:'dataPago',label:'Data do pagamento',type:'date',showIf:v=>v.pago}],
     async onSave(v){if(v.pago&&!v.dataPago)v.dataPago=hoje();if(!v.pago)v.dataPago='';if(v.valor==null)v.valor=null;
       if(v.dia!=null&&(v.dia<1||v.dia>31))throw{field:1,message:'O dia do vencimento vai de 1 a 31.'};if(v.dia==null)delete v.dia;
-      await put('contas',Object.assign({},it,v,{mes:it?it.mes:S.mes,ano:anoDe(it?it.mes:S.mes),criado:it?it.criado:Date.now()}))},
+      await put('contas',Object.assign({},it,v,{mes:mesF,ano:anoDe(mesF),criado:it?it.criado:Date.now()}));if(mesF!==S.mes)toast('Conta lançada em '+nomeMes(mesF)+'.')},
     onDelete:it&&(()=>del('contas',it.id))});
 }
 function formReserva(it){
@@ -351,7 +416,7 @@ function formReserva(it){
       {name:'mov',label:'Movimento',type:'select',options:[['aporte','Aporte (guardei)'],['resgate','Resgate (retirei)']],half:true},
       {name:'valor',label:'Valor',type:'money',required:true,half:true},{name:'data',label:'Data',type:'date',required:true,half:true},
       {name:'metaId',label:'Conta para a meta',type:'select',options:[['','Nenhuma']].concat(metas.map(m=>[m.id,m.nome])),half:true},quemField()],
-    async onSave(v){lsSet('fin.quem',v.quem);const mes=mesDaData(v.data,it?it.mes:S.mes);
+    async onSave(v){lsSet(quemKey(),v.quem);const mes=mesDaData(v.data,it?it.mes:S.mes);
       const o=Object.assign({},it,v,{valor:v.mov==='resgate'?-Math.abs(v.valor):Math.abs(v.valor),mes,criado:it?it.criado:Date.now()});delete o.mov;delete o.ano;await put('reservas',o);avisoMes(mes)},
     onDelete:it&&(()=>del('reservas',it.id))});
 }
@@ -368,7 +433,7 @@ async function copiarContas(btn){
     const m=S.mes,ant=addMes(m,-1);
     if(rows('contas').some(c=>c.mes===m)){toast('Este mês já tem contas.');return}
     const prev=rows('contas').filter(c=>c.mes===ant).sort((a,b)=>a.criado-b.criado),agora=Date.now();
-    await putMany('contas',prev.map((c,i)=>Object.assign({nome:c.nome,planejado:c.planejado,valor:null,pago:false,dataPago:'',mes:m,ano:anoDe(m),criado:agora+i},c.dia?{dia:c.dia}:{})));
+    await putMany('contas',prev.map((c,i)=>Object.assign({id:('cp-'+m+'-'+c.id).slice(0,64),nome:c.nome,planejado:c.planejado,valor:null,pago:false,dataPago:'',mes:m,ano:anoDe(m),criado:agora+i},c.dia?{dia:c.dia}:{})),{novo:true});
     toast(prev.length+(prev.length===1?' conta copiada':' contas copiadas')+' de '+nomeMes(ant)+'.');
   }catch(_){/* o erro já apareceu no aviso */}
   finally{copiando=false;if(btn&&btn.isConnected)btn.disabled=false}
@@ -383,7 +448,7 @@ const addBtn=(label,fn)=>h('button',{class:'btn small primary',type:'button',onc
 function row(o){
   const txt=o.meta.filter(x=>typeof x==='string'&&x),els=o.meta.filter(x=>x&&typeof x!=='string');
   return h('div',{class:'row'+(o.check?'':' nocheck')+(o.rowCls?' '+o.rowCls:'')},o.check,
-    h('button',{class:'hit',type:'button',onclick:o.onclick,'aria-label':'Editar '+o.title},
+    h('button',{class:'hit',type:'button',onclick:o.onclick,title:'Editar'},
       h('span',{class:'t'},o.icon?h('span',{class:'ico','aria-hidden':'true'},o.icon):null,o.title),h('span',{class:'v num '+(o.cls||'')},o.value),
       h('span',{class:'m'},txt.length?h('span',{class:'mt'},txt.join(' · ')):null,els)));
 }
@@ -455,9 +520,10 @@ function viewMes(){
   /* variação contra o mês anterior; bomSubir diz se subir é bom (verde) ou ruim (vermelho) */
   const variacao=(val,prev,bomSubir)=>{
     if(prev<=0)return val>0?h('em',{class:'var'},'Novo neste mês'):null;
-    const r=Math.round((val-prev)/prev*100);
-    const cls=r===0?'':((r>0)===bomSubir?'pos':'neg');
-    return h('em',{class:'var num '+cls,title:r===0?'Igual ao mês anterior':Math.abs(r)+'% '+(r>0?'a mais':'a menos')+' que o mês anterior'},(r>0?'▲ ':r<0?'▼ ':'= ')+Math.abs(r).toLocaleString('pt-BR')+'%'+(r===0?'':' vs. mês anterior'));
+    const d=val-prev;if(d===0)return h('em',{class:'var num',title:'Igual ao mês anterior'},'= igual ao mês anterior');
+    /* abaixo de 10% mostra uma casa decimal, para uma diferença pequena não aparecer como 0% */
+    const r=Math.abs(d/prev*100),t=r<0.05?'menos de 0,1':r<10?r.toLocaleString('pt-BR',{maximumFractionDigits:1}):Math.round(r).toLocaleString('pt-BR');
+    return h('em',{class:'var num '+((d>0)===bomSubir?'pos':'neg'),title:t+'% '+(d>0?'a mais':'a menos')+' que o mês anterior'},(d>0?'▲ ':'▼ ')+t+'% vs. mês anterior');
   };
   const kpi=(cls,label,val,prev,bomSubir)=>h('div',{class:'kpi '+cls},h('small',null,label),h('strong',{class:'num'},brl(val)),h('span',{class:'num'},'Mês anterior: '+brl(prev)),variacao(val,prev,bomSubir));
   const out=[];
@@ -490,7 +556,7 @@ function viewMes(){
   const orc={};for(const[k,v]of Object.entries(conf.orcamentos||{}))if(cents(v)>0)orc[k]=cents(v);
   const alertas=Object.entries(orc).map(([k,lim])=>({k,lim,g:cats[k]||0})).filter(a=>a.g>=a.lim*0.8).sort((a,b)=>b.g/b.lim-a.g/a.lim);
   if(alertas.length){const estourou=alertas.some(a=>a.g>a.lim);
-    out.push(h('div',{class:'banner '+(estourou?'erro':'aviso'),role:'status'},h('div',{class:'alertas'},h('b',null,'Orçamento do mês'),
+    out.push(h('div',{class:'banner orc '+(estourou?'erro':'aviso'),role:'status'},h('div',{class:'alertas'},h('b',null,'Orçamento do mês'),
       alertas.map(a=>h('span',{class:'num'},a.g>a.lim?'⚠ '+a.k+': passou do limite em '+brl(a.g-a.lim)+' ('+brl(a.g)+' de '+brl(a.lim)+')'
         :a.k+': '+Math.round(a.g/a.lim*100)+'% do limite ('+brl(a.g)+' de '+brl(a.lim)+')')))))}
   const pCat=card('Gastos por categoria',null,null,catList.length?[h('div',{class:'hb'},catList.map(([n,v])=>{const lim=orc[n];
@@ -550,7 +616,7 @@ function viewMes(){
 function filtroGastos(pares){
   const f=S.filtro||(S.filtro={q:'',cat:'',quem:'',forma:''});
   const info=h('p',{class:'note num filtro-info','aria-live':'polite'});
-  const distintos=k=>[...new Set(pares.map(([x])=>x[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+  const distintos=k=>[...new Set(pares.map(([x])=>x[k]).filter(Boolean).map(String))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   const aplicar=()=>{let n=0,t=0;const q=norm(f.q.trim());
     for(const[x,el]of pares){const ok=(!f.cat||x.categoria===f.cat)&&(!f.quem||x.quem===f.quem)&&(!f.forma||x.forma===f.forma)&&
         (!q||norm([x.descricao,x.categoria,x.forma,x.cartao,x.quem,dataBR(x.data)].join(' ')).includes(q));
@@ -572,13 +638,14 @@ function periodoAtual(){
   if(S.per==='ano')return{label:String(y),meses:lista(1,12),passo:12};
   return{label:nomeMes(S.mes),meses:[S.mes],passo:1};
 }
+/* anos que a semana precisa: o anterior (conta de dezembro paga em janeiro) e o seguinte
+   (compra de dezembro com 1ª parcela na fatura de janeiro fica guardada no ano seguinte) */
+function anosSemana(P){const a=new Set([anoDe(P.ini)-1,anoDe(P.ini),anoDe(P.fim)]);if(P.fim.slice(5,7)==='12')a.add(anoDe(P.fim)+1);return[...a]}
 function dadosPeriodo(P){
   let E,G,C,R;
   if(P.semana){
     const dentro=d=>!!d&&d>=P.ini&&d<=P.fim;
-    ensureYear(anoDe(P.ini));ensureYear(anoDe(P.fim));
-    /* compra de dezembro com 1ª parcela na fatura seguinte fica guardada no ano seguinte */
-    if(P.fim.slice(5,7)==='12')ensureYear(anoDe(P.fim)+1);
+    for(const y of anosSemana(P))ensureYear(y);
     E=rows('entradas').filter(x=>dentro(x.data));
     G=rows('gastos').filter(x=>dentro(x.data)&&!(x.parcela>1));
     C=rows('contas').filter(x=>x.pago&&dentro(x.dataPago));
@@ -598,7 +665,7 @@ function viewPeriodos(){
   out.push(h('div',{class:'seg seg-per',role:'group','aria-label':'Tipo de período'},[['semana','Semana'],['mes','Mês'],['trimestre','Trimestre'],['semestre','Semestre'],['ano','Ano']].map(([k,l])=>
     h('button',{type:'button','aria-pressed':String(S.per===k),onclick(){const era=S.per;S.per=k;if(k==='semana'&&era!=='semana')S.semana=segundaDe(hoje().slice(0,7)===S.mes?hoje():S.mes+'-01');render(true)}},l))));
   out.push(stepper(P.label,()=>mover(-1),()=>mover(1),h('button',{class:'btn small',type:'button',onclick:exportarPDF,'aria-label':'Exportar PDF'},h('span',{class:'so-largo'},'Exportar '),'PDF')));
-  const anos=P.semana?[anoDe(P.ini),anoDe(P.fim)]:[anoDe(P.meses[0])];
+  const anos=P.semana?anosSemana(P):[anoDe(P.meses[0])];
   const falta=faltando([...new Set(anos)].flatMap(y=>YEARLY.map(col=>keyOf(col,y))).concat(['reservas']));
   if(falta.length){out.push(aguardando(falta,'os lançamentos de '+P.label.toLowerCase().replace(/^semana/,'a semana')));return out}
   out.push(h('p',{class:'print-only'},'Finanças da casa · Resumo '+(P.semana?'da '+P.label.toLowerCase():'de '+P.label)+' · gerado em '+dataBR(hoje())));
@@ -649,7 +716,7 @@ function cardUsuario(){
       saveConfig(f=>{const u=Object.assign({},f.usuarios||{},{[S.email]:n}),usados=Object.values(f.usuarios||{});let p=f.pessoas.slice();
         /* entra na lista de Pessoas no lugar de um "Pessoa 1/2" ainda não usado */
         if(!p.includes(n)){const i=p.findIndex(x=>/^Pessoa \d+$/.test(x)&&!usados.includes(x));if(i>=0)p[i]=n;else p.push(n)}
-        return Object.assign({},f,{usuarios:u,pessoas:p})});toast('Pronto, '+n+'.')}},inp,h('button',{class:'btn',type:'submit'},'Salvar')));
+        return Object.assign({},f,{usuarios:u,pessoas:p})}).then(ok=>{if(ok)toast('Pronto, '+n+'.')})}},inp,h('button',{class:'btn',type:'submit'},'Salvar')));
 }
 
 /* ---------- aparência: automático, claro ou escuro ---------- */
@@ -673,7 +740,7 @@ function cardOrcamento(c){
   const val=h('input',{type:'text',id:'orc-valor',inputMode:'decimal',placeholder:'0,00',autocomplete:'off','aria-label':'Limite mensal'});
   const salvar=ev=>{ev.preventDefault();const v=parseMoney(val.value),k=cat.value;
     if(v==null||v<=0){toast('Informe um limite maior que zero, no formato 800,00.');val.focus();return}
-    val.value='';saveConfig(f=>Object.assign({},f,{orcamentos:Object.assign({},f.orcamentos||{},{[k]:v})}));toast('Limite de '+k+': '+brl(cents(v))+' por mês.')};
+    saveConfig(f=>Object.assign({},f,{orcamentos:Object.assign({},f.orcamentos||{},{[k]:v})})).then(ok=>{if(ok){val.value='';toast('Limite de '+k+': '+brl(cents(v))+' por mês.')}})};
   return card('Orçamento mensal por categoria',null,null,
     h('p',{class:'note',style:'margin-bottom:8px'},'Limite de gastos por mês. A tela do mês avisa quando a categoria passa de 80% do limite. Para mudar um limite, adicione a categoria de novo com o valor novo.'),
     h('div',{class:'tags'},itens.length?itens.map(([k,v])=>h('span',{class:'tag'},k+' · '+brl(cents(v)),
@@ -701,26 +768,46 @@ async function exportar(modo,btn){
   }catch(e){if(!(e&&e.shown))toast('Não foi possível gerar a cópia.')}
   finally{btn.disabled=false}
 }
-/* aceita o formato novo (registros) e o antigo (listas por tipo); devolve registros válidos agrupados */
+/* aceita o formato novo (registros) e o antigo (listas por tipo); devolve só registros válidos, agrupados */
+const TEXTOS=['descricao','categoria','forma','cartao','quem','tipo','nome','data','dataPago','mes','grupo','metaId','lancadoPor','alteradoPor'];
+const DINHEIRO={entradas:['valor'],gastos:['valor'],reservas:['valor'],contas:['planejado'],metas:['alvo']};
+const numOk=v=>typeof v==='number'&&isFinite(v)&&Math.abs(v)<=99999999.99;
+function registroValido(col,d){
+  for(const k of TEXTOS)if(d[k]!=null&&typeof d[k]!=='string')return false;
+  for(const k of DINHEIRO[col])if(!numOk(d[k]))return false;
+  if(col==='contas'&&d.valor!=null&&d.valor!==''&&!numOk(d.valor))return false;
+  for(const k of['data','dataPago'])if(d[k]&&!/^\d{4}-\d\d-\d\d$/.test(d[k]))return false;
+  if(col!=='metas'&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(d.mes||''))return false;
+  return true;
+}
 function lerBackup(txt){
   let j;try{j=JSON.parse(txt)}catch(_){throw new Error('O arquivo não é uma cópia de segurança válida (JSON).')}
-  let regs=[];
+  let regs=[],ignorados=0;
   if(j&&Array.isArray(j.registros))regs=j.registros;
-  else if(j&&typeof j==='object'){for(const col of COLS)for(const x of(Array.isArray(j[col])?j[col]:[])){const d=Object.assign({},x);delete d.id;regs.push({id:x.id,col,dados:d})}
+  else if(j&&typeof j==='object'){for(const col of COLS)for(const x of(Array.isArray(j[col])?j[col]:[])){if(!x||typeof x!=='object'){ignorados++;continue}const d=Object.assign({},x);delete d.id;regs.push({id:x.id,col,dados:d})}
     if(j.config&&typeof j.config==='object')regs.push({id:'geral',col:'config',dados:j.config})}
-  const grupos={},ignorados=[];let config=null;
+  const grupos={};let config=null;
   for(const r of regs){
-    if(!r||typeof r.dados!=='object'||!r.dados||typeof r.id!=='string'||!r.id||r.id.length>64){ignorados.push(r);continue}
-    if(r.col==='config'){config=r.dados;continue}
-    if(!COLS.includes(r.col)){ignorados.push(r);continue}
-    const d=Object.assign({},r.dados);
-    if(r.col!=='metas'&&!/^\d{4}-\d\d$/.test(d.mes||'')){ignorados.push(r);continue}
+    if(!r||typeof r!=='object'||typeof r.dados!=='object'||!r.dados||Array.isArray(r.dados)||typeof r.id!=='string'||!r.id||r.id.length>64){ignorados++;continue}
+    if(r.col==='config'){if(r.id==='geral')config=r.dados;else ignorados++;continue}
+    /* "geral" é a linha dos Ajustes: nunca pode virar um lançamento */
+    if(!COLS.includes(r.col)||r.id==='geral'){ignorados++;continue}
+    const d=Object.assign({},r.dados);delete d.id;
+    if(!registroValido(r.col,d)){ignorados++;continue}
     if(YEARLY.includes(r.col))d.ano=anoDe(d.mes);
     (grupos[r.col]=grupos[r.col]||[]).push(Object.assign(d,{id:r.id}));
   }
   const total=sum(Object.values(grupos),g=>g.length);
-  if(!total&&!config)throw new Error('Nenhum lançamento encontrado neste arquivo.');
-  return{grupos,config,total,ignorados:ignorados.length};
+  if(!total&&!config)throw new Error('Nenhum lançamento válido encontrado neste arquivo.');
+  return{grupos,config,total,ignorados};
+}
+/* tipo (col) de cada id que já existe: a cópia não pode trocar um lançamento de tipo */
+async function colsExistentes(){
+  const m=new Map();
+  if(S.mode!=='cloud'){for(const col of COLS)for(const x of rows(col))m.set(x.id,col);return m}
+  for(let from=0;;from+=1000){const{data,error}=await sb.from('registros').select('id,col').order('id').range(from,from+999);
+    if(error){writeErr(error);throw error}for(const r of data)m.set(r.id,r.col);if(data.length<1000)break}
+  return m;
 }
 const NOMES_COL={entradas:['entrada','entradas'],gastos:['gasto','gastos'],contas:['conta fixa','contas fixas'],reservas:['reserva','reservas'],metas:['meta','metas']};
 function cardBackup(){
@@ -728,13 +815,19 @@ function cardBackup(){
   let lido=null;
   const confirmar=h('button',{class:'btn primary',type:'button',hidden:true,async onclick(){
     if(!lido)return;confirmar.disabled=true;
-    try{let n=0;
-      for(const col of COLS){const g=lido.grupos[col]||[];for(let i=0;i<g.length;i+=500){await putMany(col,g.slice(i,i+500));n+=Math.min(500,g.length-i)}}
-      if(lido.config){const b=lido.config;await saveConfig(f=>{const o=Object.assign({},f);
-        for(const k of Object.keys(CFG_LABELS))if(Array.isArray(b[k]))o[k]=[...new Set([].concat(f[k]||[],b[k]))];
-        if(b.orcamentos&&typeof b.orcamentos==='object')o.orcamentos=Object.assign({},b.orcamentos,f.orcamentos||{});
-        if(b.usuarios&&typeof b.usuarios==='object')o.usuarios=Object.assign({},b.usuarios,f.usuarios||{});return o})}
-      toast('Cópia restaurada: '+n+' lançamentos.');lido=null;confirmar.hidden=true;msg.textContent='';arq.value='';
+    try{let n=0,pulados=0;const existe=await colsExistentes();
+      for(const col of COLS){const g=(lido.grupos[col]||[]).filter(x=>{const c=existe.get(x.id);if(c&&c!==col){pulados++;return false}return true});
+        /* preservar: mantém quem lançou, quem alterou e a versão gravados na cópia */
+        for(let i=0;i<g.length;i+=500){await putMany(col,g.slice(i,i+500),{preservar:true});n+=Math.min(500,g.length-i)}}
+      let cfgOk=true;
+      if(lido.config){const b=lido.config,txt=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'&&x.trim()):[];
+        const obj=(o,ok)=>{const r={};if(o&&typeof o==='object'&&!Array.isArray(o))for(const[k,v]of Object.entries(o))if(ok(v))r[k]=v;return r};
+        cfgOk=await saveConfig(f=>{const o=Object.assign({},f);
+          for(const k of Object.keys(CFG_LABELS)){const l=txt(b[k]);if(l.length)o[k]=[...new Set([].concat(f[k]||[],l))]}
+          o.orcamentos=Object.assign({},obj(b.orcamentos,v=>numOk(v)&&v>0),f.orcamentos||{});
+          o.usuarios=Object.assign({},obj(b.usuarios,v=>typeof v==='string'&&v.trim()),f.usuarios||{});return o})}
+      toast('Cópia restaurada: '+n+(n===1?' lançamento.':' lançamentos.')+(pulados?' '+pulados+' ignorados porque o código já é de outro tipo de lançamento.':'')+(cfgOk?'':' As listas de Ajustes não foram salvas; restaure de novo para tentar.'));
+      lido=null;confirmar.hidden=true;msg.textContent='';arq.value='';
     }catch(e){if(!(e&&e.shown))toast('A restauração parou no meio. Pode repetir: nada fica duplicado.')}
     finally{confirmar.disabled=false}}},'Restaurar agora');
   const preparar=txt=>{lido=null;confirmar.hidden=true;
@@ -755,6 +848,9 @@ function cardBackup(){
 
 function viewAjustes(){
   const c=cfg(),out=[h('div',{class:'bar-top'},h('h1',{style:'font-size:26px'},'Ajustes'))];
+  /* sem os ajustes do banco, não mostrar as listas de fábrica como se fossem as reais */
+  const falta=faltando(['config']);
+  if(falta.length){out.push(aguardando(falta,'os ajustes'),cardTema());return out}
   if(S.email)out.push(cardUsuario());
   out.push(h('div',{class:'cfg'},Object.keys(CFG_LABELS).map(k=>{
     const inp=h('input',{type:'text',id:'cfg-'+k,placeholder:'Novo item',maxLength:40,'aria-label':'Novo item em '+CFG_LABELS[k][0]});
@@ -780,10 +876,10 @@ function render(force){
   pending=false;
   const y=window.scrollY;
   S.mesPronto=false;
-  app.replaceChildren(...[S.mode==='connecting'?h('p',{class:'empty'},'Conectando…'):S.mode==='falha'?viewFalha():S.mode==='login'?viewLogin():S.view==='periodos'?viewPeriodos():S.view==='ajustes'?viewAjustes():viewMes()].flat(9).filter(Boolean));
+  app.replaceChildren(...[S.mode==='connecting'?h('p',{class:'empty'},'Conectando…'):S.mode==='falha'?viewFalha():S.mode==='login'?viewLogin():S.naoMembro?viewNaoMembro():S.view==='periodos'?viewPeriodos():S.view==='ajustes'?viewAjustes():viewMes()].flat(9).filter(Boolean));
   $('#sair').hidden=S.mode!=='cloud';
   const us=$('#usuario');us.hidden=S.mode!=='cloud'||!S.email;if(!us.hidden){us.replaceChildren(h('span',{class:'ola'},'Olá, '),h('b',null,euNome()));us.title='Conectado como '+S.email}document.querySelector('.tabs').hidden=S.mode==='login'||S.mode==='connecting'||S.mode==='falha';
-  $('#fab').hidden=!(S.view==='mes'&&S.mesPronto&&(S.mode==='cloud'||S.mode==='local'));
+  $('#fab').hidden=!(S.view==='mes'&&S.mesPronto&&!S.naoMembro&&(S.mode==='cloud'||S.mode==='local'));
   window.scrollTo(0,y);
   document.querySelectorAll('.tabs a').forEach(a=>{if(a.dataset.view===S.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   const st=$('#status'),sp=st.querySelector('span');
@@ -795,6 +891,8 @@ function render(force){
   else if(S.mode==='connecting')set('','Conectando…');
   else if(!navigator.onLine||S.falhas.size||(S.slow&&!allLoaded))set('off','Sem conexão','Sem resposta do servidor; os dados na tela podem estar desatualizados');
   else if(!allLoaded)set('','Carregando…');
+  else if(S.naoMembro)set('off','Sem acesso','Esta conta não está na lista de membros');
+  else if(S.rt===false)set('off','Reconectando…','A atualização ao vivo caiu; o app reconecta sozinho e recarrega os dados ao voltar');
   else set('ok','Sincronizado','Tudo salvo e atualizado');
 }
 document.addEventListener('focusout',()=>{if(pending)setTimeout(()=>{if(pending)render()},50)});
@@ -812,3 +910,5 @@ $('#fab').addEventListener('click',()=>formGasto());
 aplicarTema();
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',aplicarTema)}catch(_){}
 route();connect();
+/* guarda os arquivos do app para abrir mesmo sem internet (sempre busca a versão nova quando há rede) */
+if('serviceWorker' in navigator&&window.isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));

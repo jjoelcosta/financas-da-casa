@@ -92,7 +92,8 @@ main>*{min-width:0}
 .year-chart .bars{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;gap:2px;border-bottom:1px solid var(--line)}
 .year-chart .bars i{width:42%;max-width:16px;border-radius:3px 3px 0 0;background:var(--good);min-height:1px}
 .year-chart .bars i+i{background:var(--bad)}
-.year-chart small{font-size:11.5px;color:var(--muted)}
+.year-chart small{font-size:11.5px;color:var(--muted);overflow-wrap:normal;white-space:nowrap}
+@media (max-width:420px){.year-chart{gap:3px}.year-chart small{font-size:10px;letter-spacing:-.02em}}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}
 th,td{padding:7px 8px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}
@@ -252,6 +253,7 @@ body{background:#fff;font-size:12px}main{padding:0;max-width:none;gap:10px}
 main{padding-bottom:0!important}
 .rows>.row[hidden]{display:grid!important}
 .abas-mes{display:none!important}.so-resumo,.so-lanc{display:flex!important}
+.banner.orc{display:block!important;background:none!important;border:1px solid #bbb!important;color:#111}
 .stepper h1 .titulo{display:inline!important}.titulo .seta{display:none}
 .hero{background:#fff!important;color:#111!important;border:1px solid #bbb;padding:10px 14px}.hero-bar{display:none}.hero-alerta{background:none;padding:0}
 .kpi{padding:10px 10px}.kpi strong{font-size:15.5px;white-space:nowrap}.kpi small,.kpi span{font-size:11px}

@@ -32,6 +32,7 @@ Aplicativo web de controle financeiro doméstico para duas pessoas. Registra ent
 | `app.js` | Lógica: telas, formulários, cálculos e comunicação com o Supabase |
 | `config.js` | Endereço do projeto Supabase e chave publishable |
 | `manifest.webmanifest` e `*.png` | Instalação na tela inicial do celular e ícones |
+| `sw.js` | Guarda os arquivos do app para ele abrir sem internet (os dados continuam só no Supabase) |
 | `supabase.js` | Biblioteca oficial supabase-js 2.119.2, incluída para não depender de CDN |
 | `schema.sql` | Tabelas, regras de acesso e atualização ao vivo |
 
@@ -42,15 +43,18 @@ Não há etapa de build nem dependências a instalar.
 - HTML, CSS e JavaScript puros, sem framework
 - Supabase: autenticação por e-mail e senha, banco Postgres, Row Level Security e Realtime
 - GitHub Pages para hospedagem
+- Fontes Inter e Bricolage Grotesque do Google Fonts (sem elas, o navegador usa a fonte do sistema)
 
 ## Como os dados são protegidos
 
 - Sem login, o banco não devolve nem aceita nada.
-- Mesmo com login, só lê e grava quem está na tabela `membros`.
+- Mesmo com login, só lê e grava quem está na tabela `membros`. Quem entra com uma conta fora da lista vê "Conta não autorizada".
 - As regras são aplicadas pelo banco (RLS), não pelo navegador.
 - A chave em `config.js` é a publishable, feita para ficar em código público. A chave secret nunca deve entrar neste repositório.
 - O cadastro de novos usuários fica desligado no Supabase: só entra quem foi criado pelo painel.
 - Os lançamentos ficam apenas no Supabase. Este repositório contém só o código.
+- "Sair" funciona mesmo sem internet: a sessão é apagada do aparelho.
+- A restauração de cópia só aceita lançamentos válidos: recusa valores que não são números, textos trocados por números, datas fora do formato e qualquer registro que tente sobrescrever os Ajustes ou mudar o tipo de um lançamento que já existe. Ela mantém quem lançou e quem alterou como estava na cópia.
 
 ## Como montar a sua própria instância
 
@@ -73,13 +77,20 @@ Para testar no computador: `npx serve .` dentro da pasta. Sem o `config.js` pree
 - A sobra de um mês não passa para o mês seguinte.
 - O mês de uma entrada, gasto ou reserva segue a data informada: um gasto com data 28/11 lançado com dezembro aberto entra em novembro. Na compra parcelada, a data define o mês da primeira parcela.
 - Compra parcelada é gravada de uma vez: ou todas as parcelas entram, ou nenhuma.
-- Se outra pessoa alterar ou excluir um lançamento enquanto você o edita, o app avisa e não grava por cima.
+- Se outra pessoa alterar ou excluir um lançamento enquanto você o edita, o app avisa dentro do formulário e não grava por cima. A conferência é feita no próprio banco: a gravação só acontece se a versão lá ainda for a que estava na sua tela.
+- Gasto no crédito com "1ª parcela na fatura do mês seguinte" continua na fatura seguinte quando é editado. Se a data mudar, ele vai para o mês seguinte ao da nova data.
+- Valores: "1.234,56", "1234,56", "1234.56" e "1.234.56" (teclado só com ponto) valem R$ 1.234,56. "1,234" é recusado por ser ambíguo. O limite é R$ 99.999.999,99.
+- Datas precisam ter ano entre 2000 e 2100. Parcelas vão de 1 a 48 e o dia do vencimento de 1 a 31; fora disso o formulário avisa em vez de ajustar sozinho.
+- "Copiar do mês anterior" usa um código fixo por conta e por mês: se os dois celulares copiarem ao mesmo tempo, as contas não entram duas vezes.
 - Variação do mês: (valor do mês − valor do mês anterior) ÷ valor do mês anterior. Sem valor no mês anterior, aparece "Novo neste mês".
 - Orçamento: compara os gastos da categoria no mês com o limite. Contas fixas não entram no orçamento por categoria.
 - Vencimento: dia informado no mês da conta. Em meses mais curtos, dia 31 vira o último dia do mês. Conta paga nunca aparece como vencida. O vencimento só avisa; não muda nenhum total.
-- Na visão por semana valem as datas: contas fixas entram pela data do pagamento e, de uma compra parcelada, só a primeira parcela.
+- Na visão por semana valem as datas: contas fixas entram pela data do pagamento e, de uma compra parcelada, só a primeira parcela. A semana também carrega o ano anterior, para incluir uma conta de dezembro paga em janeiro.
+- Variação abaixo de 10% aparece com uma casa decimal ("▲ 0,4%"), para uma diferença pequena não parecer igual.
 
 ## Problemas de conexão
 
 - Se a internet falhar, o app mostra "Sem conexão" no topo e um aviso com "Tentar de novo" no lugar dos valores, e tenta de novo sozinho. Ele nunca mostra R$ 0,00 como se fosse real.
 - Ao voltar para o app depois de mais de 30 segundos, os dados são recarregados.
+- Se a atualização ao vivo entre os celulares cair, o topo mostra "Reconectando…". Quando ela volta, o app recarrega tudo para pegar o que mudou nesse meio-tempo.
+- Instalado na tela inicial, o app abre mesmo sem internet, mostrando o aviso de conexão no lugar dos valores. Com internet, ele sempre busca a versão mais nova dos arquivos.
