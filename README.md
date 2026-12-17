@@ -21,12 +21,14 @@ Aplicativo web de controle financeiro doméstico para duas pessoas. Registra ent
 
 | Arquivo | Conteúdo |
 |---|---|
-| `index.html` | O aplicativo inteiro: marcação, estilos (CSS) e lógica (JavaScript) no mesmo arquivo |
+| `index.html` | Estrutura da página |
+| `styles.css` | Estilos, com tema claro e escuro e layout de impressão |
+| `app.js` | Lógica: telas, formulários, cálculos e comunicação com o Supabase |
 | `config.js` | Endereço do projeto Supabase e chave publishable |
 | `supabase.js` | Biblioteca oficial supabase-js 2.119.2, incluída para não depender de CDN |
 | `schema.sql` | Tabelas, regras de acesso e atualização ao vivo |
 
-O CSS e o JavaScript ficam dentro do `index.html`, em blocos `<style>` e `<script>`. Não há arquivos separados nem dependências a instalar.
+Não há etapa de build nem dependências a instalar.
 
 ## Tecnologias
 
