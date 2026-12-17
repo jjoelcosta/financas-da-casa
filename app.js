@@ -1207,6 +1207,13 @@ try{const a=sessionStorage.getItem('fin.aba');if(a==='lancamentos'||a==='resumo'
 $('#fab').addEventListener('click',()=>formGasto());
 aplicarTema();
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',aplicarTema)}catch(_){}
+/* iPhone: o teclado cobre a parte de baixo da tela sem o layout saber; mede esse espaço e sobe o formulário */
+if(window.visualViewport){const vv=window.visualViewport,raiz=document.documentElement;let tk=0;
+  const ajusta=()=>{const kb=Math.max(0,Math.round(window.innerHeight-vv.height-vv.offsetTop)),aberto=kb>80&&vv.scale<1.05;
+    raiz.style.setProperty('--kb',(aberto?kb:0)+'px');raiz.style.setProperty('--vvh',Math.round(vv.height)+'px');raiz.classList.toggle('kb',aberto);
+    clearTimeout(tk);if(aberto)tk=setTimeout(()=>{const e=document.activeElement,d=document.getElementById('dlg');
+      if(e&&d&&d.open&&d.contains(e))try{e.scrollIntoView({block:'center'})}catch(_){}},80)};
+  vv.addEventListener('resize',ajusta);vv.addEventListener('scroll',ajusta);ajusta()}
 route();connect();
 /* guarda os arquivos do app para abrir mesmo sem internet (sempre busca a versão nova quando há rede) */
 if('serviceWorker' in navigator&&window.isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));

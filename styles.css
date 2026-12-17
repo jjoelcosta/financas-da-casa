@@ -302,3 +302,17 @@ main{padding-bottom:0!important}
 .hero{background:#fff!important;color:#111!important;border:1px solid #bbb;padding:10px 14px}.hero-bar{display:none}.hero-alerta{background:none;padding:0}
 .kpi{padding:10px 10px}.kpi strong{font-size:15.5px;white-space:nowrap}.kpi small,.kpi span{font-size:11px}
 }
+
+/* ---------- formulário no celular: campos alinhados e teclado do iPhone ---------- */
+/* campos lado a lado: mesma altura e nunca maiores que a coluna (o campo de data do iPhone tem largura própria) */
+.grid2{align-items:start}
+.grid2>*,.fld{min-width:0}
+dialog input[type=text],dialog input[type=date],dialog input[type=month],dialog input[type=number],dialog select{height:46px;min-width:0;max-width:100%}
+input[type=month]{border:1px solid var(--field);background:var(--surface);border-radius:9px;padding:9px 10px;width:100%;font-size:16px}
+input[type=date],input[type=month]{-webkit-appearance:none;appearance:none;display:block;text-align:left}
+input[type=date]::-webkit-date-and-time-value,input[type=month]::-webkit-date-and-time-value{text-align:left;margin:0}
+/* com o teclado aberto, o formulário sobe e fica inteiro acima dele (--kb e --vvh vêm do app.js) */
+@media (max-width:600px){
+dialog{margin-bottom:var(--kb,0px);max-height:min(92dvh,calc(var(--vvh,100dvh) - 8px))}
+html.kb dialog .actions{padding-bottom:10px}
+}
