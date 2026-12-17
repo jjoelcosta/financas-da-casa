@@ -35,6 +35,8 @@ grant  execute on function public.e_membro() to authenticated;
 revoke all on public.registros from anon;
 revoke all on public.membros   from anon, authenticated;
 grant select, insert, update, delete on public.registros to authenticated;
+-- Backup mensal automático (GitHub Actions com a chave secret): só leitura.
+grant select on public.registros to service_role;
 
 create policy "membros leem e gravam"
   on public.registros for all to authenticated
