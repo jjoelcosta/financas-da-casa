@@ -17,15 +17,16 @@
 <link rel="preconnect" href="https://njprrgxrlwfypuzrbzbg.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<script>/* tema escolhido em Ajustes, aplicado antes de desenhar para não piscar */try{var t=localStorage.getItem("fin.tema");if(t==="claro")document.documentElement.dataset.theme="light";else if(t==="escuro")document.documentElement.dataset.theme="dark"}catch(e){}</script>
 </head>
 <body>
 
 <header class="top"><div class="top-in">
   <div class="brand">Finanças <b>da casa</b></div>
   <nav class="tabs" aria-label="Telas">
-    <a href="#mes" data-view="mes">Mês</a>
-    <a href="#periodos" data-view="periodos">Períodos</a>
-    <a href="#ajustes" data-view="ajustes">Ajustes</a>
+    <a href="#mes" data-view="mes"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><span>Mês</span></a>
+    <a href="#periodos" data-view="periodos"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h16M7 16V10M12 16V5M17 16v-4"/></svg><span>Períodos</span></a>
+    <a href="#ajustes" data-view="ajustes"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4"/></svg><span>Ajustes</span></a>
   </nav>
   <div class="status" id="status" role="status"><i></i><span>Conectando…</span></div>
   <span class="usuario" id="usuario" hidden></span>

@@ -167,6 +167,75 @@ input[type=file]{font-size:14px;max-width:100%;margin:4px 0 8px}
 .usuario{font-size:13.5px;color:var(--ink);white-space:nowrap;max-width:14em;overflow:hidden;text-overflow:ellipsis}
 .chip.por{background:none;border:1px dashed var(--line);font-style:italic}
 @media (max-width:420px){.usuario .ola{display:none}}
+/* ---------- layout 2: abas embaixo, destaque do mês, abas internas, linhas limpas ---------- */
+.tabs a{display:inline-flex;align-items:center;gap:6px}
+.so-curto{display:none}
+.tabs .ti{display:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* faixa "Resta para gastar" */
+.hero{background:#3346c9;color:#fff;border-radius:16px;padding:16px 18px;display:grid;gap:8px}
+.hero.neg{background:#a8321f}
+.hero-top{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 14px}
+.hero-top span{font-weight:600;opacity:.92}
+.hero-top strong{font:700 clamp(28px,8.5vw,40px)/1.05 var(--display);letter-spacing:-.01em}
+.hero-bar{height:8px;border-radius:5px;background:rgba(255,255,255,.25);overflow:hidden}
+.hero-bar i{display:block;height:100%;border-radius:5px;background:#fff}
+.hero-info{margin:0;font-size:13.5px;opacity:.95}
+.hero-alerta{margin:0;font-size:13.5px;font-weight:700;background:rgba(255,255,255,.16);padding:6px 10px;border-radius:8px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .hero{background:#232848;color:var(--ink)}:root:not([data-theme="light"]) .hero.neg{background:#3d1f1c}:root:not([data-theme="light"]) .hero-bar i{background:var(--accent)}}
+:root[data-theme="dark"] .hero{background:#232848;color:var(--ink)}:root[data-theme="dark"] .hero.neg{background:#3d1f1c}:root[data-theme="dark"] .hero-bar i{background:var(--accent)}
+/* abas "Resumo / Lançamentos": só no celular e tablet */
+.abas-mes{display:none}
+.mes-corpo,.mes-corpo>div{display:flex;flex-direction:column;gap:16px;min-width:0}
+/* linhas de lançamento */
+.row .t{display:flex;align-items:center;gap:7px;min-width:0}
+.ico{flex:none;font-size:16px;line-height:1;width:1.25em;text-align:center}
+.row .mt{color:var(--muted)}
+.row.vencida{box-shadow:inset 3px 0 0 var(--bad);padding-left:8px}
+.chip.vencida{color:var(--bad);font-weight:700}
+/* título do mês clicável e seletor de mês */
+.stepper h1 .titulo{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:2px 6px}
+.stepper h1 .titulo:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.stepper h1 .titulo:hover{background:var(--accent-soft)}
+.titulo .seta{font-size:.5em;color:var(--muted)}
+.stepper h1 .titulo{white-space:nowrap;overflow-wrap:normal}
+.picker{padding:18px;display:grid;gap:14px}
+.picker-top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.picker-top h2{font-size:22px}
+.meses{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.meses .btn{min-height:48px;font-size:15px}
+.meses .btn.atual:not(.primary){border-color:var(--accent);color:var(--accent)}
+/* cartões sem lançamentos ficam compactos */
+.card.vazio{padding:12px 14px}.card.vazio>header{margin-bottom:2px}.card.vazio .empty{padding:0;font-size:13px}
+@keyframes sobe{from{transform:translateY(40px);opacity:.5}to{transform:none;opacity:1}}
+/* celular e tablet: abas internas do mês e aviso acima do botão "+ Gasto" */
+@media (max-width:899px){
+.abas-mes{display:flex;width:100%}.abas-mes button{flex:1;min-height:42px}
+.aba-resumo .so-lanc,.aba-lancamentos .so-resumo{display:none}
+#toast{bottom:calc(88px + env(safe-area-inset-bottom))}
+}
+/* celular: abas fixas embaixo, cabeçalho de uma linha */
+@media (max-width:699px){
+:root{--nav-h:62px}
+.top-in{flex-wrap:nowrap;gap:8px;padding:8px 12px}
+.brand{font-size:17px;white-space:nowrap}
+.status{margin-left:auto}.status.ok span{display:none}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:8;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;border-radius:0;background:var(--surface);border-top:1px solid var(--line);padding:4px 8px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -2px 12px rgba(0,0,0,.07)}
+.tabs a{flex-direction:column;justify-content:center;gap:2px;font-size:12px;padding:4px 0;min-height:52px;border-radius:12px}
+.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent);box-shadow:none}
+.tabs .ti{display:block}
+main{padding-bottom:calc(var(--nav-h) + 100px + env(safe-area-inset-bottom))}
+.fab{bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom))}
+#toast{bottom:calc(var(--nav-h) + 86px + env(safe-area-inset-bottom))}
+.stepper h1{font-size:19px}.stepper{gap:6px}.bar-top{gap:8px}.so-largo{display:none}.so-curto{display:inline}
+.seg-per{display:grid;grid-template-columns:repeat(5,auto);width:100%;flex-wrap:nowrap}.seg-per button{padding:8px 4px;font-size:13.5px}
+}
+/* celular: formulário abre de baixo para cima, com Salvar sempre visível */
+@media (max-width:600px){
+dialog{margin:auto 0 0;width:100%;max-width:100%;max-height:92dvh;border-radius:18px 18px 0 0;border-bottom:0}
+dialog[open]{animation:sobe .2s ease-out}
+dialog form,.picker{padding-bottom:0}
+dialog .actions{position:sticky;bottom:0;z-index:1;background:var(--surface);margin:4px -18px 0;padding:10px 18px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+}
 /* impressão / PDF: fica no fim do arquivo para valer sobre as regras de tela */
 @page{size:A4;margin:14mm 12mm 16mm;@bottom-left{content:"Finanças da casa";font:9pt sans-serif;color:#666}@bottom-right{content:"Página " counter(page) " de " counter(pages);font:9pt sans-serif;color:#666}}
 @media print{
@@ -182,5 +251,8 @@ body{background:#fff;font-size:12px}main{padding:0;max-width:none;gap:10px}
 .panels>.card{break-inside:avoid-page}.lists>.card{break-inside:auto}.card>header{break-after:avoid}h1,h2{break-after:avoid}
 main{padding-bottom:0!important}
 .rows>.row[hidden]{display:grid!important}
+.abas-mes{display:none!important}.so-resumo,.so-lanc{display:flex!important}
+.stepper h1 .titulo{display:inline!important}.titulo .seta{display:none}
+.hero{background:#fff!important;color:#111!important;border:1px solid #bbb;padding:10px 14px}.hero-bar{display:none}.hero-alerta{background:none;padding:0}
 .kpi{padding:10px 10px}.kpi strong{font-size:15.5px;white-space:nowrap}.kpi small,.kpi span{font-size:11px}
 }

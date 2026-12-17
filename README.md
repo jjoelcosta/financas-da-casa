@@ -6,9 +6,9 @@ Aplicativo web de controle financeiro doméstico para duas pessoas. Registra ent
 
 ## Funções
 
-- **Mês:** totais de entradas, saídas, reservas, uso do débito e do crédito, com o valor do mês anterior e a variação em % (▲ verde quando melhora, ▼ ou ▲ vermelho quando piora), e gráfico do restante para gastar.
+- **Mês:** no topo, a faixa **Resta para gastar** com o quanto já foi usado das entradas, quanto falta em contas e o aviso de conta vencida ou perto de vencer. Abaixo, os totais de entradas, saídas, reservas, uso do débito e do crédito, com o valor do mês anterior e a variação em % (▲ verde quando melhora, ▼ ou ▲ vermelho quando piora), e o gráfico de para onde foi o dinheiro. Tocar no nome do mês abre a grade dos 12 meses com troca de ano. No celular, arrastar a tela para os lados troca de mês, e a tela se divide em **Resumo** e **Lançamentos**. No computador e no PDF aparece tudo junto.
 - **Entradas:** salário, benefícios, auxílio-alimentação, 13º, férias, bônus e extras, com o percentual de cada uma.
-- **Contas fixas:** aluguel, internet, luz, empréstimos e outras, com valor planejado e valor real, marcação de paga e cópia das contas do mês anterior.
+- **Contas fixas:** aluguel, internet, luz, empréstimos e outras, com valor planejado e valor real, dia do vencimento, marcação de paga e cópia das contas do mês anterior (o dia de vencimento vai junto). As contas ficam em ordem de vencimento e mostram "Vence dia 10", "Vence em 2 dias" ou "Vencida há 3 dias", com a vencida marcada em vermelho.
 - **Gastos:** categoria, forma de pagamento, essencial ou não, e de quem é o gasto. Com 4 ou mais gastos no mês aparecem a busca e os filtros por categoria, pessoa e forma de pagamento, com o total do que foi filtrado.
 - **Cartão de crédito:** compra parcelada distribuída automaticamente pelos meses, com total da fatura por cartão.
 - **Reservas e investimentos:** aportes e resgates por tipo, com total acumulado.
@@ -18,8 +18,10 @@ Aplicativo web de controle financeiro doméstico para duas pessoas. Registra ent
 - **Períodos:** visão por semana, mês, trimestre, semestre e ano, com as 5 maiores saídas (gastos e contas pagas), a categoria que mais pesou, entradas por tipo e saídas por quem lançou.
 - **Exportar PDF:** resumo do mês ou do período pela impressão do navegador, em A4 com número de página.
 - **Cópia de segurança:** em Ajustes, baixa um arquivo com todos os lançamentos de todos os anos e restaura a partir dele, sem duplicar nem apagar nada.
-- **Instalar no celular:** no navegador, "Adicionar à tela inicial" abre o app em tela cheia, com ícone próprio. No celular, o botão "+ Gasto" fica fixo no canto da tela.
-- **Ajustes:** seu nome no aplicativo, listas editáveis de pessoas, categorias, formas de pagamento, cartões e tipos, orçamento por categoria e cópia de segurança.
+- **Instalar no celular:** no navegador, "Adicionar à tela inicial" abre o app em tela cheia, com ícone próprio. No celular, as abas Mês, Períodos e Ajustes ficam embaixo, ao alcance do polegar, o botão "+ Gasto" fica fixo logo acima delas e os formulários abrem de baixo para cima com o botão Salvar sempre visível.
+- **Lançamentos fáceis de ler:** cada lançamento tem um ícone pela categoria e uma linha só com os detalhes ("Mercado · Débito · 15/12 · Joel"). Etiquetas ficam só para o que é exceção: parcela, essencial, resgate e situação da conta. "Lançado por" aparece só quando quem lançou não é a pessoa do gasto.
+- **Tema:** em Ajustes, Automático (segue o celular), Claro ou Escuro. Vale só para o aparelho.
+- **Ajustes:** seu nome no aplicativo, tema, listas editáveis de pessoas, categorias, formas de pagamento, cartões e tipos, orçamento por categoria e cópia de segurança.
 
 ## Estrutura
 
@@ -74,6 +76,7 @@ Para testar no computador: `npx serve .` dentro da pasta. Sem o `config.js` pree
 - Se outra pessoa alterar ou excluir um lançamento enquanto você o edita, o app avisa e não grava por cima.
 - Variação do mês: (valor do mês − valor do mês anterior) ÷ valor do mês anterior. Sem valor no mês anterior, aparece "Novo neste mês".
 - Orçamento: compara os gastos da categoria no mês com o limite. Contas fixas não entram no orçamento por categoria.
+- Vencimento: dia informado no mês da conta. Em meses mais curtos, dia 31 vira o último dia do mês. Conta paga nunca aparece como vencida. O vencimento só avisa; não muda nenhum total.
 - Na visão por semana valem as datas: contas fixas entram pela data do pagamento e, de uma compra parcelada, só a primeira parcela.
 
 ## Problemas de conexão
