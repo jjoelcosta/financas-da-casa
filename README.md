@@ -1,14 +1,14 @@
 # Finanças da casa
 
-Aplicativo web de controle financeiro doméstico para duas pessoas. Registra entradas, contas fixas, gastos, reservas, investimentos e metas, mês a mês, e mostra quanto resta para gastar.
+Aplicativo web de controle financeiro doméstico para duas pessoas. Registra entradas, contas fixas, gastos, reservas, investimentos e metas, mês a mês, e mostra quanto resta para gastar. Foi pensado primeiro para o celular, instalado na tela inicial.
 
 É uma página estática, sem etapa de build, que guarda os dados em um projeto [Supabase](https://supabase.com) com login e segurança por linha (RLS).
 
 ## Funções
 
-- **Mês:** no topo, a faixa **Resta para gastar** com o quanto já foi usado das entradas, quanto falta em contas o aviso de conta vencida ou perto de vencer e, no mês atual, **quanto dá para gastar por dia** até o fim do mês e como o mês fecha no ritmo atual. Abaixo, os totais de entradas, saídas, reservas, uso do débito e do crédito, com o valor do mês anterior e a variação em % (▲ verde quando melhora, ▼ ou ▲ vermelho quando piora), e o gráfico de para onde foi o dinheiro. Tocar no nome do mês abre a grade dos 12 meses com troca de ano. No celular, arrastar a tela para os lados troca de mês, e a tela se divide em **Resumo** e **Lançamentos**. No computador e no PDF aparece tudo junto.
+- **Mês:** no topo, a faixa **Resta para gastar** com o quanto já foi usado das entradas, quanto falta em contas, o aviso de conta vencida ou perto de vencer e, no mês atual com entradas lançadas, **quanto dá para gastar por dia** até o fim do mês e como o mês fecha no ritmo atual. Abaixo, os totais de entradas, saídas, reservas, uso do débito e do crédito, com a variação em % sobre o mês anterior (no computador e no PDF, também o valor do mês anterior) (▲ verde quando melhora, ▼ ou ▲ vermelho quando piora), e o gráfico de para onde foi o dinheiro. Tocar no nome do mês abre a grade dos 12 meses com troca de ano. No celular, arrastar a tela para os lados troca de mês, e a tela se divide em **Resumo** e **Lançamentos**. No computador e no PDF aparece tudo junto.
 - **Entradas:** salário, benefícios, auxílio-alimentação, 13º, férias, bônus e extras, com o percentual de cada uma.
-- **Contas fixas:** aluguel, internet, luz, empréstimos e outras, com valor planejado e valor real, dia do vencimento, marcação de paga e cópia das contas do mês anterior (o dia de vencimento vai junto). As contas ficam em ordem de vencimento e mostram "Vence dia 10", "Vence em 2 dias" ou "Vencida há 3 dias", com a vencida marcada em vermelho.
+- **Contas fixas:** aluguel, internet, luz, empréstimos e outras, com valor planejado e valor real, dia do vencimento, marcação de paga com "Quem pagou" e cópia das contas do mês anterior (o dia de vencimento vai junto). As contas ficam em ordem de vencimento e mostram "Vence dia 10", "Vence em 2 dias" ou "Vencida há 3 dias", com a vencida marcada em vermelho.
 - **Gastos:** categoria, forma de pagamento, essencial ou não, e de quem é o gasto. Com 4 ou mais gastos no mês aparecem a busca e os filtros por categoria, pessoa e forma de pagamento, com o total do que foi filtrado.
 - **Cartão de crédito:** compra parcelada distribuída automaticamente pelos meses, com total da fatura por cartão. Com os dias de **fechamento e vencimento** de cada cartão informados em Ajustes, o app põe cada compra sozinho na fatura certa e mostra isso no formulário antes de salvar.
 - **Lançamento rápido:** os gastos que se repetem (mesma descrição, categoria e forma, duas vezes ou mais nos últimos 4 meses) viram atalhos no formulário do "+ Gasto" e na lista de gastos. Um toque preenche tudo com a data de hoje e deixa o valor selecionado para digitar.
@@ -17,15 +17,25 @@ Aplicativo web de controle financeiro doméstico para duas pessoas. Registra ent
 - **Reservas e investimentos:** aportes e resgates por tipo, com total acumulado.
 - **Metas:** valor guardado no mês, total acumulado e quanto falta. Com um prazo ("Viagem: R$ 6.000 até julho"), mostra quanto guardar por mês e se o mês atual está em dia.
 - **Orçamento por categoria:** limite mensal por categoria, definido em Ajustes. A tela do mês avisa quando uma categoria passa de 80% do limite e quando estoura.
-- **Quem lançou:** o topo mostra o nome de quem está logado, e cada lançamento guarda quem o fez e quem o alterou por último ("Lançado por Joel · alterado por Francimara"). Isso aparece nas listas, nos relatórios e no PDF.
+- **Quem lançou:** o topo mostra o nome de quem está logado, e cada lançamento guarda quem o fez e quem o alterou por último ("Lançado por Joel · alterado por Francimar"). Isso aparece nas listas, nos relatórios e no PDF.
 - **Períodos:** visão por semana, mês, trimestre, semestre e ano, com as 5 maiores saídas (gastos e contas pagas), a categoria que mais pesou, entradas por tipo, saídas por quem lançou e a **evolução de cada categoria** mês a mês, com total, média e o maior mês.
 - **Exportar PDF:** resumo do mês ou do período pela impressão do navegador, em A4 com número de página.
 - **Backup automático:** todo dia 1º, um GitHub Actions num repositório privado à parte baixa todos os lançamentos e guarda o arquivo do mês, no mesmo formato da cópia de segurança. Ele usa a chave secret do Supabase, guardada só nos Secrets desse repositório, com permissão apenas de leitura na tabela.
 - **Cópia de segurança:** em Ajustes, baixa um arquivo com todos os lançamentos de todos os anos e restaura a partir dele, sem duplicar nem apagar nada.
-- **Instalar no celular:** no navegador, "Adicionar à tela inicial" abre o app em tela cheia, com ícone próprio. No celular, as abas Mês, Períodos e Ajustes ficam embaixo, ao alcance do polegar, o botão "+ Gasto" fica fixo logo acima delas e os formulários abrem de baixo para cima com o botão Salvar sempre visível.
+- **Instalar no celular:** no navegador, "Adicionar à tela inicial" abre o app em tela cheia, com ícone próprio. No celular, as abas Mês, Períodos e Ajustes ficam embaixo, ao alcance do polegar, o botão "+ Gasto" fica fixo logo acima delas (com os atalhos dos gastos repetidos no topo do formulário) e os formulários abrem de baixo para cima com o botão Salvar sempre visível. Os totais e o gráfico ficam compactos, e os valores não quebram no meio.
 - **Lançamentos fáceis de ler:** cada lançamento tem um ícone pela categoria e uma linha só com os detalhes ("Mercado · Débito · 15/12 · Joel"). Etiquetas ficam só para o que é exceção: parcela, essencial, resgate e situação da conta. "Lançado por" aparece só quando quem lançou não é a pessoa do gasto.
 - **Tema:** em Ajustes, Automático (segue o celular), Claro ou Escuro. Vale só para o aparelho.
 - **Ajustes:** seu nome no aplicativo, dias de fechamento e vencimento de cada cartão, divisão do acerto do casal, tema, listas editáveis de pessoas, categorias, formas de pagamento, cartões e tipos, orçamento por categoria e cópia de segurança.
+
+## Uso no dia a dia (celular)
+
+1. **Instale:** abra o site no navegador do celular e use "Adicionar à tela inicial".
+2. **Uma vez só, em Ajustes:** escreva seu nome, cadastre os cartões e, em **Fatura do cartão**, o dia em que cada fatura fecha e vence. Escolha a divisão do **Acerto do casal**.
+3. **No começo do mês:** lance as entradas e use "Copiar do mês anterior" nas contas fixas.
+4. **A cada compra:** toque em **+ Gasto**. Se for um gasto repetido, toque no atalho (Padaria, Mercado…), digite o valor e salve. No crédito, o app já mostra em que fatura a compra entra.
+5. **Conta paga:** marque a caixa ao lado da conta; fica registrado quem pagou.
+6. **Extrato:** em vez de lançar um por um, baixe o CSV ou OFX no app do banco e use "Importar extrato" no fim da lista de gastos (aba Lançamentos). Confira as categorias e lance tudo de uma vez.
+7. **No fim do mês:** veja o Resumo (quanto sobrou, acerto do casal, metas) e, se quiser, exporte o PDF.
 
 ## Estrutura
 
@@ -58,6 +68,7 @@ Não há etapa de build nem dependências a instalar.
 - O cadastro de novos usuários fica desligado no Supabase: só entra quem foi criado pelo painel.
 - Os lançamentos ficam apenas no Supabase. Este repositório contém só o código.
 - "Sair" funciona mesmo sem internet: a sessão é apagada do aparelho.
+- O extrato importado é lido no próprio aparelho: o arquivo não vai para nenhum servidor, só os lançamentos que você confirmar são gravados no Supabase.
 - A restauração de cópia só aceita lançamentos válidos: recusa valores que não são números, textos trocados por números, datas fora do formato e qualquer registro que tente sobrescrever os Ajustes ou mudar o tipo de um lançamento que já existe. Ela mantém quem lançou e quem alterou como estava na cópia.
 
 ## Como montar a sua própria instância
@@ -82,14 +93,13 @@ Para testar no computador: `npx serve .` dentro da pasta. Sem o `config.js` pree
 - O mês de uma entrada, gasto ou reserva segue a data informada: um gasto com data 28/11 lançado com dezembro aberto entra em novembro. Na compra parcelada, a data define o mês da primeira parcela.
 - Compra parcelada é gravada de uma vez: ou todas as parcelas entram, ou nenhuma.
 - Se outra pessoa alterar ou excluir um lançamento enquanto você o edita, o app avisa dentro do formulário e não grava por cima. A conferência é feita no próprio banco: a gravação só acontece se a versão lá ainda for a que estava na sua tela.
-- Gasto no crédito com "1ª parcela na fatura do mês seguinte" continua na fatura seguinte quando é editado. Se a data mudar, ele vai para o mês seguinte ao da nova data.
-- Fatura do cartão: a fatura leva o nome do mês em que vence. Compra feita no dia do fechamento ou depois vai para a fatura seguinte, e, quando o vencimento cai no mês seguinte ao fechamento (fecha dia 25, vence dia 2), a fatura que fecha em dezembro é a de janeiro. Fechamento no dia 31 vale como o último dia em meses mais curtos. Sem dia de fechamento cadastrado, vale a caixa "fatura do mês seguinte". Na compra parcelada, a regra vale para a 1ª parcela e as outras seguem mês a mês. Ao editar, a fatura é recalculada se a data, o cartão ou a forma de pagamento mudar.
+- Fatura do cartão: a fatura leva o nome do mês em que vence. Compra feita no dia do fechamento ou depois vai para a fatura seguinte, e, quando o vencimento cai no mês seguinte ao fechamento (fecha dia 25, vence dia 2), a fatura que fecha em dezembro é a de janeiro. Fechamento no dia 31 vale como o último dia em meses mais curtos. Sem dia de fechamento cadastrado, vale a caixa "fatura do mês seguinte"; o gasto marcado assim continua na fatura seguinte quando é editado, e, se a data mudar, vai para o mês seguinte ao da nova data. Na compra parcelada, a regra vale para a 1ª parcela e as outras seguem mês a mês. Ao editar, a fatura é recalculada se a data, o cartão ou a forma de pagamento mudar.
 - Quanto dá por dia = (resta para gastar − contas ainda a pagar) ÷ dias que faltam no mês, contando hoje. Projeção (a partir do dia 5): sobra atual − média diária dos gastos com data deste mês até hoje × dias restantes depois de hoje. Parcelas de compras antigas não entram no ritmo.
 - Acerto do casal: soma por pessoa os gastos (campo "Quem") e as contas pagas ("Quem pagou"). A parte de cada um é metade do total, ou proporcional às entradas de cada um no mês. Quem pagou menos que a parte passa a diferença para quem pagou mais. Reservas não entram.
 - Meta com prazo: (valor da meta − total reservado até o mês anterior) ÷ meses do mês aberto até o prazo, contando os dois.
-- Importação: cada linha do extrato ganha um código fixo pela data, valor, descrição, código do banco, forma de pagamento e cartão, por isso o mesmo arquivo nunca entra duas vezes. Gasto igual (mesma data e valor) já lançado à mão aparece como "Parece já lançado" e vem marcado para não lançar.
+- Importação: cada linha do extrato ganha um código fixo pela data, valor, descrição, código do banco, forma de pagamento e cartão, por isso o mesmo arquivo, importado de novo com a mesma forma de pagamento e o mesmo cartão, não entra duas vezes. Gasto igual (mesma data e valor) já lançado à mão aparece como "Parece já lançado" e vem marcado para não lançar.
 - Valores: "1.234,56", "1234,56", "1234.56" e "1.234.56" (teclado só com ponto) valem R$ 1.234,56. "1,234" é recusado por ser ambíguo. O limite é R$ 99.999.999,99.
-- Datas precisam ter ano entre 2000 e 2100. Parcelas vão de 1 a 48 e o dia do vencimento de 1 a 31; fora disso o formulário avisa em vez de ajustar sozinho.
+- Datas precisam ter ano entre 2000 e 2100. Parcelas vão de 1 a 48; o dia do vencimento da conta e os dias de fechamento e vencimento do cartão, de 1 a 31; fora disso o formulário avisa em vez de ajustar sozinho.
 - "Copiar do mês anterior" usa um código fixo por conta e por mês: se os dois celulares copiarem ao mesmo tempo, as contas não entram duas vezes.
 - Variação do mês: (valor do mês − valor do mês anterior) ÷ valor do mês anterior. Sem valor no mês anterior, aparece "Novo neste mês".
 - Orçamento: compara os gastos da categoria no mês com o limite. Contas fixas não entram no orçamento por categoria.
