@@ -490,7 +490,7 @@ function card(title,tot,actions,...body){
   const corpo=body.flat(9).filter(Boolean),vazio=corpo.length===1&&corpo[0].classList&&corpo[0].classList.contains('empty');
   return h('section',{class:'card'+(vazio?' vazio':'')},h('header',null,h('h2',null,title),tot!=null&&h('span',{class:'tot num'},tot),actions),corpo)}
 const addBtn=(label,fn)=>h('button',{class:'btn small primary',type:'button',onclick:fn},'+ '+label);
-/* linha de lançamento: textos simples viram uma linha "Mercado · Débito · 15/12 · Joel"; etiquetas ficam só para o que é exceção */
+/* linha de lançamento: textos simples viram uma linha "Mercado · Débito · 15/12 · Ana"; etiquetas ficam só para o que é exceção */
 function row(o){
   const txt=o.meta.filter(x=>typeof x==='string'&&x),els=o.meta.filter(x=>x&&typeof x!=='string');
   return h('div',{class:'row'+(o.check?'':' nocheck')+(o.rowCls?' '+o.rowCls:'')},o.check,

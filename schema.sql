@@ -33,10 +33,12 @@ grant  execute on function public.e_membro() to authenticated;
 
 -- Só membros logados leem e gravam. Visitante sem login não acessa nada.
 revoke all on public.registros from anon;
-revoke all on public.membros   from anon, authenticated;
+revoke all on public.membros   from anon, authenticated, service_role;
 grant select, insert, update, delete on public.registros to authenticated;
 -- Backup mensal automático (GitHub Actions com a chave secret): só leitura.
 grant select on public.registros to service_role;
+-- Ninguém pela API esvazia a tabela nem cria gatilhos ou referências nela.
+revoke truncate, references, trigger on public.registros from authenticated, service_role;
 
 create policy "membros leem e gravam"
   on public.registros for all to authenticated
