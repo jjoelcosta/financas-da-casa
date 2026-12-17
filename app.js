@@ -43,6 +43,17 @@ function parseMoney(s){
   return(neg?-1:1)*Math.round(n*100)/100;
 }
 const fmtInput=v=>v==null||v===''?'':Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false});
+/* máscara de dinheiro: os dígitos entram pelos centavos e o campo mostra "R$ 1.234,56" enquanto a pessoa digita */
+const fmtCampo=c=>'R$ '+(c/100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+function mascaraMoeda(el){
+  const aplicar=()=>{const d=el.value.replace(/\D/g,'').replace(/^0+/,'').slice(0,10);el.value=d?fmtCampo(Number(d)):'';
+    try{el.setSelectionRange(el.value.length,el.value.length)}catch(_){}};
+  el.addEventListener('input',aplicar);
+  el.addEventListener('paste',ev=>{const cd=ev.clipboardData||window.clipboardData,n=cd?parseMoney(cd.getData('text')):null;
+    if(n!=null&&n>=0){ev.preventDefault();el.value=fmtCampo(Math.round(n*100));el.dispatchEvent(new Event('input',{bubbles:true}))}});
+  el.addEventListener('focus',()=>{try{el.setSelectionRange(el.value.length,el.value.length)}catch(_){}});
+  aplicar();return el;
+}
 const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const isCredito=f=>norm(f).includes('credito');
@@ -318,7 +329,7 @@ function openForm(o){
     if(f.type==='select'){el=h('select',{id},f.options.map(op=>{const[v,l]=Array.isArray(op)?op:[op,op];return h('option',{value:v},l)}));
       if(val!=null&&val!==''){if(![...el.options].some(x=>x.value===String(val)))el.append(h('option',{value:val},val));el.value=val}}
     else if(f.type==='check')el=h('input',{id,type:'checkbox',checked:!!val});
-    else if(f.type==='money')el=h('input',{id,type:'text',inputMode:'decimal',placeholder:'0,00',autocomplete:'off',value:fmtInput(val)});
+    else if(f.type==='money')el=mascaraMoeda(h('input',{id,type:'text',inputMode:'numeric',placeholder:'R$ 0,00',autocomplete:'off',value:fmtInput(val)}));
     else if(f.type==='number')el=h('input',{id,type:'number',min:f.min||1,max:f.max||48,step:1,value:val==null?'':val});
     else el=h('input',{id,type:f.type||'text',value:val==null?'':val,autocomplete:'off',maxLength:f.type==='date'||f.type==='month'?null:80,placeholder:f.type==='month'?'AAAA-MM':null});
     el.addEventListener('change',show);
@@ -340,7 +351,7 @@ function openForm(o){
   const form=h('form',{method:'dialog',novalidate:true,onsubmit(ev){ev.preventDefault();run(async()=>{const v=vals();
       for(const f of o.fields){if(f.type==='info'||ctl[f.name].wrap.hidden)continue;
         if(f.type==='month'&&v[f.name]&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(v[f.name])){ctl[f.name].el.focus();throw{field:1,message:'Mês inválido em "'+f.label+'". Use o formato AAAA-MM.'}}
-        if(f.type==='money'&&ctl[f.name].el.value.trim()&&v[f.name]==null){ctl[f.name].el.focus();throw{field:1,message:'Valor inválido em "'+f.label+'". Use o formato 1234,56.'}}
+        if(f.type==='money'&&ctl[f.name].el.value.trim()&&v[f.name]==null){ctl[f.name].el.focus();throw{field:1,message:'Valor inválido em "'+f.label+'". Digite só os números, com os centavos.'}}
         if(f.required&&(v[f.name]==null||v[f.name]==='')){ctl[f.name].el.focus();throw{field:1,message:'Preencha o campo "'+f.label+'".'}}
         if(f.type==='money'&&v[f.name]!=null&&v[f.name]<0){ctl[f.name].el.focus();throw{field:1,message:'"'+f.label+'" não pode ser negativo.'}}
         if(f.type==='money'&&f.required&&v[f.name]===0){ctl[f.name].el.focus();throw{field:1,message:'Informe em "'+f.label+'" um valor maior que zero.'}}
@@ -882,7 +893,7 @@ function cardDivisao(c){
 function cardOrcamento(c){
   const orc=c.orcamentos||{},itens=Object.entries(orc).filter(([,v])=>cents(v)>0).sort((a,b)=>a[0].localeCompare(b[0],'pt-BR'));
   const cat=h('select',{id:'orc-cat','aria-label':'Categoria do orçamento'},c.categorias.map(x=>h('option',{value:x},x)));
-  const val=h('input',{type:'text',id:'orc-valor',inputMode:'decimal',placeholder:'0,00',autocomplete:'off','aria-label':'Limite mensal'});
+  const val=mascaraMoeda(h('input',{type:'text',id:'orc-valor',inputMode:'numeric',placeholder:'R$ 0,00',autocomplete:'off','aria-label':'Limite mensal'}));
   const salvar=ev=>{ev.preventDefault();const v=parseMoney(val.value),k=cat.value;
     if(v==null||v<=0){toast('Informe um limite maior que zero, no formato 800,00.');val.focus();return}
     saveConfig(f=>Object.assign({},f,{orcamentos:Object.assign({},f.orcamentos||{},{[k]:v})})).then(ok=>{if(ok){val.value='';toast('Limite de '+k+': '+brl(cents(v))+' por mês.')}})};
