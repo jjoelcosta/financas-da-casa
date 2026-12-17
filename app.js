@@ -152,20 +152,24 @@ async function putMany(col,objs,opts){
   const linhas=objs.map(obj=>linhaDe(col,obj,opts));
   if(!linhas.length)return[];
   if(S.mode==='cloud'){S.wseq++;
-    const{error}=await sb.from('registros').upsert(linhas);
+    /* ignorar: só cria o que ainda não existe (a cópia de contas não apaga o que o outro celular já marcou) */
+    const{error}=await sb.from('registros').upsert(linhas,opts&&opts.ignorar?{onConflict:'id',ignoreDuplicates:true}:undefined);
     if(error){writeErr(error);throw error}
     S.wseq++;
+    if(opts&&opts.ignorar){recarregar([...new Set(linhas.map(l=>keyOf(col,l.ano)))]);return linhas.map(l=>l.id)}
   }
   for(const l of linhas)applyLocal(col,l.id,l.dados);
   return linhas.map(l=>l.id);
 }
+const msgAlterado=()=>$('#dlg').open?'Este lançamento foi alterado em outro aparelho. Feche e abra de novo para ver a versão atual.'
+  :'Este lançamento foi alterado em outro aparelho. A tela foi atualizada; confira e tente de novo.';
 async function put(col,obj){
   if(!(obj.id&&S.mode==='cloud'))return(await putMany(col,[obj]))[0];
   podeGravar();
   /* edição: recusa se o lançamento foi apagado ou alterado em outro aparelho depois que a tela foi aberta */
   const cur=rows(col).find(x=>x.id===obj.id);
   if(!cur){aviso('Este lançamento foi excluído em outro aparelho.');throw marcado(new Error('apagado'))}
-  if((cur.atualizado||0)!==(obj.atualizado||0)){aviso('Este lançamento foi alterado em outro aparelho. Feche e abra de novo para ver a versão atual.');throw marcado(new Error('conflito'))}
+  if((cur.atualizado||0)!==(obj.atualizado||0)){aviso(msgAlterado());throw marcado(new Error('conflito'))}
   /* a mesma conferência no banco: só grava se a versão lá ainda for a que estava na tela */
   const l=linhaDe(col,obj);S.wseq++;
   let q=sb.from('registros').update({ano:l.ano,dados:l.dados}).eq('id',l.id);
@@ -177,7 +181,7 @@ async function put(col,obj){
     const{data:atual}=await sb.from('registros').select('id,ano,dados').eq('id',l.id).maybeSingle().then(r=>r,()=>({data:undefined}));
     if(atual===null){removeLocal(col,l.id);schedule();aviso('Este lançamento foi excluído em outro aparelho.')}
     else{if(atual)applyLocal(col,atual.id,Object.assign({},atual.dados,{ano:atual.ano!=null?atual.ano:atual.dados.ano}));
-      aviso('Este lançamento foi alterado em outro aparelho. Feche e abra de novo para ver a versão atual.')}
+      aviso(msgAlterado())}
     throw marcado(new Error('conflito'));
   }
   applyLocal(col,l.id,l.dados);return l.id;
@@ -239,6 +243,7 @@ async function sairDaConta(){
     if(S.mode==='cloud'){S.email=null;sair()}}
   finally{b.disabled=false}
 }
+const sessaoGuardada=()=>{try{return Object.keys(localStorage).some(k=>/^sb-.+-auth-token$/.test(k)&&localStorage.getItem(k))}catch(_){return false}};
 function connect(){
   const c=window.FINANCAS_CONFIG||{};
   const configurado=c.url&&c.key&&!/SEU-PROJETO|COLE_AQUI/.test(c.url+c.key);
@@ -246,7 +251,10 @@ function connect(){
   /* config preenchido mas a biblioteca não carregou (rede ruim): não cair no modo demonstração */
   if(!window.supabase){S.mode='falha';render(true);return}
   sb=window.supabase.createClient(c.url,c.key);
-  sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>{if(session){S.email=String(session.user&&session.user.email||'').toLowerCase()||null;entrar();schedule()}else{S.email=null;sair()}},0)});
+  sb.auth.onAuthStateChange((ev,session)=>{setTimeout(()=>{
+    /* sem internet a sessão guardada não consegue ser renovada: mostra o aviso de conexão em vez do "Entrar" e tenta de novo ao voltar a rede */
+    if(!session&&!navigator.onLine&&sessaoGuardada()){S.mode='falha';render(true);addEventListener('online',()=>location.reload(),{once:true});return}
+    if(session){S.email=String(session.user&&session.user.email||'').toLowerCase()||null;entrar();schedule()}else{S.email=null;sair()}},0)});
   addEventListener('online',()=>{schedule();reloadAll(true)});
   addEventListener('offline',schedule);
   $('#sair').addEventListener('click',sairDaConta);
@@ -298,7 +306,7 @@ function openForm(o){
   const err=h('p',{class:'err',hidden:true,role:'alert'});
   const show=()=>{for(const f of o.fields)if(f.showIf){const vis=!!f.showIf(vals());ctl[f.name].wrap.hidden=!vis}};
   const vals=()=>{const v={};for(const f of o.fields){const el=ctl[f.name].el;
-    v[f.name]=f.type==='check'?el.checked:f.type==='money'?parseMoney(el.value):f.type==='number'?(t=>t===''?null:/^\d+$/.test(t)?parseInt(t,10):NaN)(el.value.trim()):el.value.trim()}return v};
+    v[f.name]=f.type==='check'?el.checked:f.type==='money'?parseMoney(el.value):f.type==='number'?(el.validity&&el.validity.badInput)?NaN:(t=>t===''?null:/^\d+$/.test(t)?parseInt(t,10):NaN)(el.value.trim()):el.value.trim()}return v};
   const fields=o.fields.map(f=>{
     const id='f-'+f.name;let el;const val=o.values&&o.values[f.name];
     if(f.type==='select'){el=h('select',{id},f.options.map(op=>{const[v,l]=Array.isArray(op)?op:[op,op];return h('option',{value:v},l)}));
@@ -404,7 +412,7 @@ function formConta(it){
       {name:'dia',label:'Dia do vencimento',type:'number',min:1,max:31,hint:'Opcional. O app avisa quando estiver perto de vencer ou vencida.'},
       {name:'pago',label:'Conta paga',type:'check'},{name:'dataPago',label:'Data do pagamento',type:'date',showIf:v=>v.pago}],
     async onSave(v){if(v.pago&&!v.dataPago)v.dataPago=hoje();if(!v.pago)v.dataPago='';if(v.valor==null)v.valor=null;
-      if(v.dia!=null&&(v.dia<1||v.dia>31))throw{field:1,message:'O dia do vencimento vai de 1 a 31.'};if(v.dia==null)delete v.dia;
+      if(v.dia!=null&&(v.dia<1||v.dia>31))throw{field:1,message:'O dia do vencimento vai de 1 a 31.'};
       await put('contas',Object.assign({},it,v,{mes:mesF,ano:anoDe(mesF),criado:it?it.criado:Date.now()}));if(mesF!==S.mes)toast('Conta lançada em '+nomeMes(mesF)+'.')},
     onDelete:it&&(()=>del('contas',it.id))});
 }
@@ -433,7 +441,9 @@ async function copiarContas(btn){
     const m=S.mes,ant=addMes(m,-1);
     if(rows('contas').some(c=>c.mes===m)){toast('Este mês já tem contas.');return}
     const prev=rows('contas').filter(c=>c.mes===ant).sort((a,b)=>a.criado-b.criado),agora=Date.now();
-    await putMany('contas',prev.map((c,i)=>Object.assign({id:('cp-'+m+'-'+c.id).slice(0,64),nome:c.nome,planejado:c.planejado,valor:null,pago:false,dataPago:'',mes:m,ano:anoDe(m),criado:agora+i},c.dia?{dia:c.dia}:{})),{novo:true});
+    /* código fixo por conta e mês (sem acumular os "cp-" das cópias anteriores): dois celulares copiando juntos não duplicam */
+    const base=id=>String(id).replace(/^(cp-\d{4}-\d\d-)+/,'');
+    await putMany('contas',prev.map((c,i)=>Object.assign({id:'cp-'+m+'-'+base(c.id),nome:c.nome,planejado:c.planejado,valor:null,pago:false,dataPago:'',mes:m,ano:anoDe(m),criado:agora+i},c.dia?{dia:c.dia}:{})),{novo:true,ignorar:true});
     toast(prev.length+(prev.length===1?' conta copiada':' contas copiadas')+' de '+nomeMes(ant)+'.');
   }catch(_){/* o erro já apareceu no aviso */}
   finally{copiando=false;if(btn&&btn.isConnected)btn.disabled=false}
@@ -584,7 +594,7 @@ function viewMes(){
   const prevTem=rows('contas').some(x=>x.mes===addMes(m,-1));
   const lContas=card('Contas fixas',brl(c.contasPagas+c.contasPend),[prevTem&&!c.C.length&&h('button',{class:'btn small',type:'button',disabled:copiando,onclick:ev=>copiarContas(ev.currentTarget)},'Copiar do mês anterior'),addBtn('Conta',()=>formConta())],
     c.C.length?h('div',{class:'rows'},c.C.slice().sort(ordemContas).map(x=>{
-      const cb=h('input',{type:'checkbox',checked:!!x.pago,'aria-label':'Marcar '+x.nome+' como paga',onchange(){put('contas',Object.assign({},x,{pago:cb.checked,dataPago:cb.checked?(x.dataPago||hoje()):''})).catch(()=>{cb.checked=!cb.checked})}});
+      const cb=h('input',{type:'checkbox',checked:!!x.pago,'aria-label':'Marcar '+x.nome+' como paga',onchange(){cb.disabled=true;put('contas',Object.assign({},x,{pago:cb.checked,dataPago:cb.checked?(x.dataPago||hoje()):''})).catch(()=>{cb.checked=!cb.checked}).finally(()=>{cb.disabled=false;render(true)})}});
       const st=situacaoConta(x);
       return row({check:cb,title:x.nome,icon:icone(x.nome),value:brl(contaValor(x)),onclick:()=>formConta(x),rowCls:st.vencida?'vencida':'',
         meta:['Planejado '+brl(cents(x.planejado)),x.dia&&x.pago?'vence dia '+pad(x.dia):'',chip(st.txt,st.cls),porChip(x)]})})):

@@ -43,7 +43,7 @@ Não há etapa de build nem dependências a instalar.
 - HTML, CSS e JavaScript puros, sem framework
 - Supabase: autenticação por e-mail e senha, banco Postgres, Row Level Security e Realtime
 - GitHub Pages para hospedagem
-- Fontes Inter e Bricolage Grotesque do Google Fonts (sem elas, o navegador usa a fonte do sistema)
+- Fontes Figtree e Bricolage Grotesque do Google Fonts (sem elas, o navegador usa a fonte do sistema)
 
 ## Como os dados são protegidos
 

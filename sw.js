@@ -10,7 +10,7 @@ self.addEventListener('fetch',e=>{
   const u=new URL(r.url),local=u.origin===self.location.origin,fonte=/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
   if(!local&&!fonte)return;
   e.respondWith(fetch(r).then(res=>{
-    if(res.ok||res.type==='opaque'){const copia=res.clone();caches.open(CACHE).then(c=>c.put(r,copia)).catch(()=>{})}
+    if(res.ok){const copia=res.clone();caches.open(CACHE).then(c=>c.put(r,copia)).catch(()=>{})}
     return res;
   }).catch(()=>caches.match(r,{ignoreSearch:true}).then(m=>m||(r.mode==='navigate'?caches.match('index.html'):Response.error()))));
 });
