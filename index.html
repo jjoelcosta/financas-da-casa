@@ -5,7 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Finanças da casa</title>
 <meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#3346c9">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Finanças">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://njprrgxrlwfypuzrbzbg.supabase.co" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -23,6 +32,8 @@
 </div></header>
 
 <main id="app"><p class="empty">Carregando…</p></main>
+
+<button class="fab" type="button" id="fab" hidden aria-label="Lançar novo gasto">+ Gasto</button>
 
 <dialog id="dlg" aria-labelledby="dlg-title"></dialog>
 <div id="toast" role="alert" hidden></div>

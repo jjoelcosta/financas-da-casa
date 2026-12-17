@@ -14,7 +14,8 @@ Aplicativo web de controle financeiro doméstico para duas pessoas. Registra ent
 - **Reservas e investimentos:** aportes e resgates por tipo, com total acumulado.
 - **Metas:** valor guardado no mês, total acumulado e quanto falta.
 - **Períodos:** visão por semana, mês, trimestre, semestre e ano, com as maiores saídas e a categoria que mais pesou.
-- **Exportar PDF:** resumo do mês ou do período pela impressão do navegador.
+- **Exportar PDF:** resumo do mês ou do período pela impressão do navegador, em A4 com número de página.
+- **Instalar no celular:** no navegador, "Adicionar à tela inicial" abre o app em tela cheia, com ícone próprio.
 - **Ajustes:** listas editáveis de pessoas, categorias, formas de pagamento, cartões e tipos.
 
 ## Estrutura
@@ -60,3 +61,6 @@ Para testar no computador: `npx serve .` dentro da pasta. Sem o `config.js` pree
 - Conta fixa só entra nas saídas depois de marcada como paga. As demais aparecem em "Contas ainda a pagar".
 - Compra no crédito entra como gasto no mês de cada parcela. Não lance a fatura do cartão como conta fixa, para não contar duas vezes.
 - A sobra de um mês não passa para o mês seguinte.
+- O mês de uma entrada, gasto ou reserva segue a data informada: um gasto com data 28/11 lançado com dezembro aberto entra em novembro. Na compra parcelada, a data define o mês da primeira parcela.
+- Compra parcelada é gravada de uma vez: ou todas as parcelas entram, ou nenhuma.
+- Se outra pessoa alterar ou excluir um lançamento enquanto você o edita, o app avisa e não grava por cima.
