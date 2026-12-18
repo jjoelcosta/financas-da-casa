@@ -699,7 +699,8 @@ const diasAte=d=>Math.round((new Date(d+'T12:00:00')-new Date(hoje()+'T12:00:00'
 function faturasVencendo(m){const hj=hoje();if(m!==hj.slice(0,7)||!locais().length)return[];const prox=addMes(m,1),out=[],por={};ensureYear(anoDe(prox));
   for(const g of rows('gastos'))if(isCredito(g.forma)&&g.mes===prox){const k=cartaoKey(g);por[k]=(por[k]||0)+cents(g.valor)}
   for(const k in por){const c=cartaoCfg(k);if(diaFechamento(c)==null)continue;const dv=vencFatura(prox,k);if(!dv)continue;
-    if(rows('movs').some(x=>x.tipo==='fatura'&&x.mes===prox&&x.cartao===k))continue;const dias=diasAte(dv);if(dias>=0&&dias<=5)out.push({mes:prox,cartao:k,total:por[k],dias})}
+    const pgs=pagamentosFatura(prox,k),vals=valoresPagamentos(pgs,por[k]),resta=por[k]-sum(pgs,x=>vals.get(x));if(resta<=0)continue;
+    const dias=diasAte(dv);if(dias>=0&&dias<=5)out.push({mes:prox,cartao:k,total:por[k],falta:pgs.length?resta:0,dias})}
   return out}
 /* o que precisa de atenção no mês: contas vencendo, faturas a pagar, lançamentos fora dos saldos. Cada item abre o formulário para resolver */
 function cardAtencao(c,m,s){
@@ -715,9 +716,9 @@ function cardAtencao(c,m,s){
         if(dv){const dias=diasAte(dv);if(dias<0){d='vencida há '+(-dias)+(dias===-1?' dia':' dias');urg=true}else if(dias===0){d='vence hoje';urg=true}else if(dias<=5)d='vence em '+dias+(dias===1?' dia':' dias')}
         /* sem dia de vencimento: a fatura vence no mês seguinte ao dela */
         else{const mv=addMes(f.mes,1);if(mv<mh){d='atrasada';urg=true}else if(mv===mh)d='vence neste mês'}
-        if(d)add({ico:'💳',t:nome,d,v:f.total,cls:urg?'vencida':'late',abrir:()=>formFatura(f.mes,f.cartao,f.total,f.pg)})}
-      else if(f.falta&&!f.pend)add({ico:'💳',t:nome,d:'faltam '+brl(f.falta)+' do total das compras',v:f.falta,cls:'late',abrir:()=>formFatura(f.mes,f.cartao,f.total,f.pg,{quitar:true})})}
-    for(const f of faturasVencendo(m))add({ico:'💳',t:nomeF(f),d:f.dias===0?'vence hoje':'vence em '+f.dias+(f.dias===1?' dia':' dias'),v:f.total,cls:f.dias===0?'vencida':'late',abrir:()=>formFatura(f.mes,f.cartao,f.total,null)})
+        if(d)add({ico:'💳',t:nome,d,v:f.total,cls:urg?'vencida':'late',abrir:()=>formFatura(f.mes,f.cartao,f.total,null)})}
+      else if(f.falta&&!f.pend)add({ico:'💳',t:nome,d:'faltam '+brl(f.falta)+' do total das compras',v:f.falta,cls:'late',abrir:()=>formFatura(f.mes,f.cartao,f.total,null,{novo:true})})}
+    for(const f of faturasVencendo(m))add({ico:'💳',t:nomeF(f),d:f.dias===0?'vence hoje':'vence em '+f.dias+(f.dias===1?' dia':' dias'),v:f.falta||f.total,cls:f.dias===0?'vencida':'late',abrir:()=>formFatura(f.mes,f.cartao,f.total,null,{novo:true})})
     for(const[col,x]of s.sem.itens)add({ico:'❓',t:(col==='movs'?(x.tipo==='transf'?'Transferência':'Pagamento de fatura'):x.descricao||x.nome||x.tipo||x.categoria||'Lançamento'),
       d:'sem local'+(x.local&&localDe(x.local)?' ativo neste mês':'')+': fora dos saldos',v:Math.abs(col==='contas'?contaValor(x):col==='movs'&&x.tipo==='fatura'&&!numOk(x.valor)?sum(comprasFatura(x.mes,x.cartao),g=>cents(g.valor)):cents(x.valor)),cls:'late',abrir:()=>abrirRegistro(col,x)})}
   /* sem locais: conta dos dois meses anteriores ainda não paga */
@@ -846,7 +847,17 @@ const antesDosLocais=(mesPag,mesItem)=>{const i=inicioLocais();return!!i&&!!mesP
 const cartaoCfg=k=>k==='Crédito'?'':k;
 const cartaoKey=g=>g.cartao||'Crédito';
 const idFatura=(mes,cartao)=>'fat-'+mes+'-'+hashTxt(cartao);
-const pagFatura=(mes,cartao)=>rows('movs').find(x=>x.tipo==='fatura'&&x.mes===mes&&x.cartao===cartao)||null;
+/* pagamentos de uma fatura (pode ser pago em mais de uma vez), na ordem da data; registro repetido idêntico
+   (mesma data, valor e local, como cópias antigas deixavam) conta uma vez só */
+function listaPagamentos(lista){const vistos=new Set(),out=[];
+  for(const x of lista.slice().sort((a,b)=>(a.dataPago||'').localeCompare(b.dataPago||'')||(a.criado||0)-(b.criado||0))){
+    const k=(x.dataPago||'')+'|'+(numOk(x.valor)?cents(x.valor):'-')+'|'+(x.local||'');if(vistos.has(k))continue;vistos.add(k);out.push(x)}
+  return out}
+const pagamentosFatura=(mes,cartao)=>listaPagamentos(rows('movs').filter(x=>x.tipo==='fatura'&&x.mes===mes&&x.cartao===cartao));
+/* valor de cada pagamento: o gravado; pagamento antigo sem valor vale o que faltava das compras (só o primeiro) */
+function valoresPagamentos(lista,totalCompras){const comValor=sum(lista.filter(x=>numOk(x.valor)&&x.valor>=0),x=>cents(x.valor));let semValor=false;
+  return new Map(lista.map(x=>{if(numOk(x.valor)&&x.valor>=0)return[x,cents(x.valor)];if(semValor)return[x,0];semValor=true;return[x,Math.max(0,totalCompras-comValor)]}))}
+const pagFatura=(mes,cartao)=>pagamentosFatura(mes,cartao)[0]||null;
 /* saldo de cada local no mês m: o que veio do mês anterior, o que entrou, o que saiu e o que fica.
    Crédito só sai do local quando a fatura é paga; conta fixa e fatura saem no mês da data do pagamento;
    reserva sai da conta e resgate volta. Também devolve o que ainda falta pagar (inclusive de meses anteriores). */
@@ -881,28 +892,32 @@ function saldosLocais(m){
     if(c.pago)mov(c.local,mp,-contaValor(c),['contas',c]);
     if(c.mes<=m&&c.mes>=primeiro&&(!c.pago||mp>m)){if(c.mes===m)aPagar.contas+=contaValor(c);else{aPagar.contasAnt+=contaValor(c);contasAnt.push(c)}}}
   for(const r of rows('reservas'))mov(r.local,r.mes,-cents(r.valor),['reservas',r]);
-  /* um pagamento por fatura (mês + cartão), mesmo que existam registros repetidos */
-  const pagos=new Map();let interno=0;
+  /* uma fatura (mês + cartão) pode ser paga em mais de uma vez: cada pagamento sai do local na data dele */
+  const pagosL=new Map();let interno=0;
   for(const x of rows('movs')){
     if(x.tipo==='transf'){const v=Math.abs(cents(x.valor));mov(x.de,x.mes,-v,['movs',x]);mov(x.para,x.mes,v,['movs',x]);if(x.mes===m&&conta(x.de,x.mes)&&conta(x.para,x.mes))interno+=v}
-    else if(x.tipo==='fatura'&&x.cartao&&x.mes){const k=x.mes+'|'+x.cartao;if(!pagos.has(k))pagos.set(k,x)}}
-  /* o valor que saiu é o gravado no pagamento; pagamentos antigos, sem valor, usam o total das compras */
-  const valorPago=(k,x)=>numOk(x.valor)&&x.valor>=0?cents(x.valor):(fat[k]||0);
-  for(const[k,x]of pagos)mov(x.local,mesDaData(x.dataPago,x.mes),-valorPago(k,x),['movs',x]);
+    else if(x.tipo==='fatura'&&x.cartao&&x.mes){const k=x.mes+'|'+x.cartao;if(!pagosL.has(k))pagosL.set(k,[]);pagosL.get(k).push(x)}}
+  const pagos=new Map(),valPg=new Map();
+  for(const[k,l]of pagosL){const lista=listaPagamentos(l);pagos.set(k,lista);for(const[x,v]of valoresPagamentos(lista,fat[k]||0))valPg.set(x,v)}
+  for(const[,lista]of pagos)for(const x of lista)mov(x.local,mesDaData(x.dataPago,x.mes),-valPg.get(x),['movs',x]);
+  /* quanto da fatura já foi pago até o mês m (os pagamentos com data depois de m ainda não contam) */
+  const pagoAte=k=>{let v=0,tem=false;for(const x of pagos.get(k)||[])if(mesDaData(x.dataPago,x.mes)<=m){v+=valPg.get(x);tem=true}return{v,tem}};
   const faturas=[];
   for(const k of Object.keys(fat)){const mes=k.slice(0,7),cartao=k.slice(8);if(mes>m||mes<janela)continue;
     /* fatura do mês anterior ao início: com fechamento e vencimento nos Ajustes, o nome dela já é o mês do vencimento e ela foi paga antes dos saldos iniciais;
        só entra se o pagamento registrado for do início em diante. Sem essa configuração ela vence no mês seguinte e entra no "a pagar" */
-    if(mes<primeiro){const c=cartaoCfg(cartao),pg0=pagos.get(k);if(diaFechamento(c)!=null&&diaVencCartao(c)!=null&&(!pg0||mesDaData(pg0.dataPago,pg0.mes)<primeiro))continue}
-    const pg=pagos.get(k)||null,mp=pg?mesDaData(pg.dataPago,pg.mes):null,pend=!pg||mp>m,antiga=mes<m;
-    /* paga: compras lançadas depois do pagamento que passam do valor pago continuam a pagar */
-    const pago=pg?valorPago(k,pg):0,falta=pend?fat[k]:Math.max(0,fat[k]-pago),sobra=pend?0:Math.max(0,pago-fat[k]);
+    const pgs=pagos.get(k)||[];
+    if(mes<primeiro){const c=cartaoCfg(cartao);if(diaFechamento(c)!=null&&diaVencCartao(c)!=null&&!pgs.some(x=>mesDaData(x.dataPago,x.mes)>=primeiro))continue}
+    const pg=pgs[0]||null,ult=pgs[pgs.length-1]||null,mp=ult?mesDaData(ult.dataPago,ult.mes):null,P=pagoAte(k),pend=!P.tem,antiga=mes<m;
+    /* paga em parte ou com compras lançadas depois do pagamento: o que passa do valor pago continua a pagar */
+    const pago=P.v,falta=pend?fat[k]:Math.max(0,fat[k]-pago),sobra=pend?0:Math.max(0,pago-fat[k]);
     if(falta){if(antiga)aPagar.fatAnt+=falta;else aPagar.fat+=falta}
-    if(!antiga||falta||sobra&&mes===m)faturas.push({mes,cartao,total:fat[k],pg,mp,pend,antiga,pago,falta,sobra})}
+    if(!antiga||falta||sobra&&mes===m)faturas.push({mes,cartao,total:fat[k],pg,pgs,ult,mp,pend,antiga,pago,falta,sobra})}
   /* fatura paga que ficou sem compras: continua na lista para o pagamento poder ser desfeito */
-  for(const[k,x]of pagos)if(x.mes===m&&!(k in fat)){const mp=mesDaData(x.dataPago,x.mes),pend=mp>m,pago=valorPago(k,x);faturas.push({mes:m,cartao:x.cartao,total:0,pg:x,mp,pend,antiga:false,pago,falta:0,sobra:pend?0:pago})}
+  for(const[k,pgs]of pagos)if(pgs.length&&pgs[0].mes===m&&!(k in fat)){const ult=pgs[pgs.length-1],P=pagoAte(k),pend=!P.tem;
+    faturas.push({mes:m,cartao:pgs[0].cartao,total:0,pg:pgs[0],pgs,ult,mp:mesDaData(ult.dataPago,ult.mes),pend,antiga:false,pago:P.v,falta:0,sobra:pend?0:P.v})}
   /* fatura seguinte paga antes (adiantada) já saiu do local: não conta de novo */
-  for(const k in futuro){const pg=pagos.get(k);aPagar.cartao+=!pg||mesDaData(pg.dataPago,pg.mes)>m?futuro[k]:Math.min(futuro[k],Math.max(0,(ateM[k]||0)-valorPago(k,pg)))}
+  for(const k in futuro){const P=pagoAte(k);aPagar.cartao+=!P.tem?futuro[k]:Math.min(futuro[k],Math.max(0,(ateM[k]||0)-P.v))}
   faturas.sort((a,b)=>a.mes.localeCompare(b.mes)||a.cartao.localeCompare(b.cartao));
   const linhas=[...mapa.values()].map(x=>Object.assign(x,{fim:x.vindo+x.entrou-x.saiu})),at=linhas.filter(x=>x.ativo);
   /* no total, transferência entre dois locais não conta como entrada nem como saída */
@@ -915,24 +930,59 @@ function saldosLocais(m){
 }
 function formFatura(m,cartao,total,it,opc){
   if(!locais().length){toast('Cadastre os locais do dinheiro em Ajustes para marcar a fatura como paga.');return}
-  /* o valor pago fica gravado: compra lançada ou excluída depois não muda o que já saiu do local */
-  const pagoAntes=it&&numOk(it.valor)?it.valor:null;
+  /* a fatura pode ser paga em mais de uma vez: cada pagamento é um registro, com valor, local e data próprios */
+  const pgs=pagamentosFatura(m,cartao),vals=valoresPagamentos(pgs,total),pagoTudo=sum(pgs,x=>vals.get(x));
+  /* sem pagamento escolhido: fatura já quitada abre o último pagamento (para corrigir ou desfazer); senão, um pagamento novo */
+  if(!it&&!(opc&&opc.novo)&&pgs.length&&pagoTudo>=total)it=pgs[pgs.length-1];
+  if(it)it=pgs.find(x=>x.id===it.id)||it;
+  const outros=pgs.filter(x=>!it||x.id!==it.id),pagoOutros=sum(outros,x=>vals.get(x)),falta=Math.max(0,total-pagoOutros);
   const anterior=!!inicioLocais()&&m<inicioLocais();
-  /* "pagar o que falta": um pagamento só por fatura. Se o já pago é deste mês, basta somar; se é de mês anterior
-     (ou de antes dos locais), mudar valor e data levaria o que já foi pago para hoje, então o formulário só avisa */
-  const mpAnt=it?mesDaData(it.dataPago,m):'',quitar=!!(opc&&opc.quitar&&it&&mpAnt===hoje().slice(0,7)&&!antesDosLocais(mpAnt,m));
-  const notaAnt=it&&pagoAntes!=null&&cents(pagoAntes)<total&&(opc&&opc.quitar&&!quitar||mpAnt<hoje().slice(0,7))?' Já foram pagos '+brl(cents(pagoAntes))+(it.dataPago?' em '+dataBR(it.dataPago):'')+'. O app guarda um pagamento por fatura: se você aumentar o valor, o total passa a contar na data informada.':'';
-  openForm({title:'Fatura '+cartao+' de '+nomeMes(m),top:detalheFatura(m,cartao),values:it?{local:localValido(it.local),dataPago:quitar?hoje():it.dataPago,valor:quitar?total/100:pagoAntes!=null?pagoAntes:total/100}:{local:localDefault(hoje().slice(0,7)),dataPago:anterior?'':hoje(),valor:total/100},
-    fields:[{name:'aviso',type:'info',text:v=>'Compras lançadas nesta fatura: '+brl(total)+'.'+notaAnt+(v.valor!=null&&cents(v.valor)!==total?' O valor pago é diferente: '+(cents(v.valor)<total?'faltam '+brl(total-cents(v.valor))+' e ficam como "a pagar".':'sobram '+brl(cents(v.valor)-total)+'.'):'')+(anterior?' Esta fatura é de antes de '+nomeMes(inicioLocais())+', quando os locais começam: informe a data real do pagamento. Se foi paga antes desse mês, o valor não sai de nenhum local (o saldo inicial já conta com isso).':'')+(it?' "Excluir" desfaz o pagamento.':'')+' Pagou em mais de uma vez? Informe o total pago e a data do último pagamento.'},
+  const nomeF='fatura '+(cartao==='Crédito'?'do crédito':cartao)+' de '+nomeMes(m),antecipar=!!(opc&&opc.antecipar)&&!it;
+  const lista=pgs.length?h('div',{class:'fat-pags'},h('p',{class:'lbl'},pgs.length===1?'Pagamento registrado':'Pagamentos registrados ('+brl(pagoTudo)+')'),
+    h('div',{class:'fat-lista'},pgs.map(x=>h('button',{type:'button',class:'fat-item'+(it&&x.id===it.id?' atual':''),'aria-current':it&&x.id===it.id?'true':null,
+      onclick:()=>{if(!(it&&x.id===it.id))formFatura(m,cartao,total,x)},title:'Abrir este pagamento'},
+      h('span',{class:'fd num'},x.dataPago?diaMes(x.dataPago):'—'),h('span',{class:'ft'},localNome(x.local)||'local removido',it&&x.id===it.id?h('small',null,'aberto agora'):null),h('b',{class:'num'},brl(vals.get(x)))))),
+    it?h('button',{type:'button',class:'btn small',onclick:()=>formFatura(m,cartao,total,null,{novo:true})},'+ Registrar outro pagamento'):null):null;
+  openForm({title:it?'Pagamento da '+nomeF:antecipar?'Antecipar a '+nomeF:pgs.length?'Pagar o restante da '+nomeF:'Pagar a '+nomeF,top:h('div',null,detalheFatura(m,cartao),lista),
+    values:it?{local:localValido(it.local),dataPago:it.dataPago,valor:vals.get(it)/100}:{local:localDefault(hoje().slice(0,7)),dataPago:anterior&&!pgs.length?'':hoje(),valor:falta/100},
+    fields:[{name:'aviso',type:'info',text:v=>{const este=v.valor!=null?cents(v.valor):0,tot=pagoOutros+este;
+        return (antecipar?'Antecipação: pague agora o total ou só uma parte. O valor sai do local na data informada, e as compras lançadas depois entram nesta fatura e ficam como "a pagar". ':'')+'Compras lançadas nesta fatura'+(antecipar?' até agora':'')+': '+brl(total)+'.'+(pagoOutros?' Outros pagamentos desta fatura: '+brl(pagoOutros)+'.':'')+
+          (v.valor==null?'':tot<total?' Depois deste pagamento faltam '+brl(total-tot)+', que ficam como "a pagar".':tot>total?' Os pagamentos somam '+brl(tot-total)+' a mais que as compras.':' Com este pagamento a fatura fica quitada.')+
+          (anterior?' Esta fatura é de antes de '+nomeMes(inicioLocais())+', quando os locais começam: informe a data real do pagamento. Se foi paga antes desse mês, o valor não sai de nenhum local (o saldo inicial já conta com isso).':'')+
+          (it?' "Excluir" desfaz só este pagamento.':pgs.length?'':' Pagou em mais de uma vez? Registre cada pagamento com a data e o local dele.')}},
       {name:'valor',label:'Valor pago',type:'money',required:true},
       {name:'local',label:'Paga com',type:'select',options:[['','Escolha o local']].concat(locais().map(l=>[l.id,localRot(l)])),required:true,half:true},
       {name:'dataPago',label:'Data do pagamento',type:'date',required:true,half:true}],
     async onSave(v){const mp=mesDaData(v.dataPago,m);
+      if(!it&&(pgs.length||antecipar)&&!(cents(v.valor)>0))throw{field:1,message:'Informe o valor deste pagamento.'};
+      /* outro pagamento idêntico (mesma data, valor e local) seria tomado por cópia repetida */
+      if(outros.some(x=>(x.dataPago||'')===v.dataPago&&vals.get(x)===cents(v.valor)&&(x.local||'')===v.local))throw{field:1,message:'Já existe um pagamento desta fatura com a mesma data, valor e local.'};
       exigirLocalAtivo(v.local,mp,(!!it&&it.local===v.local&&it.dataPago===v.dataPago)||antesDosLocais(mp,m));localLembrar(v.local);
       if(it)await put('movs',Object.assign({},it,{local:v.local,dataPago:v.dataPago,valor:v.valor}));
-      else await putMany('movs',[{id:idFatura(m,cartao),tipo:'fatura',mes:m,cartao,local:v.local,dataPago:v.dataPago,valor:v.valor,criado:Date.now()}],{novo:true})},
-    /* desfazer apaga todo registro de pagamento daquele mês e cartão (cópias antigas podem ter deixado mais de um) */
-    onDelete:it&&(()=>apagarComDesfazer('movs',rows('movs').filter(x=>x.tipo==='fatura'&&x.mes===m&&x.cartao===cartao),'Pagamento da fatura removido.','Pagamento da fatura restaurado.'))});
+      else{const id=rows('movs').some(x=>x.id===idFatura(m,cartao))?newId():idFatura(m,cartao);
+        await putMany('movs',[{id,tipo:'fatura',mes:m,cartao,local:v.local,dataPago:v.dataPago,valor:v.valor,criado:Date.now()}],{novo:true})}},
+    /* desfaz só este pagamento (e as cópias idênticas dele, que contavam como um só) */
+    onDelete:it&&(()=>{const k=x=>(x.dataPago||'')+'|'+(numOk(x.valor)?cents(x.valor):'-')+'|'+(x.local||'');
+      return apagarComDesfazer('movs',rows('movs').filter(x=>x.tipo==='fatura'&&x.mes===m&&x.cartao===cartao&&(x.id===it.id||k(x)===k(it))),'Pagamento da fatura removido.','Pagamento da fatura restaurado.')})});
+}
+/* faturas que ainda não fecharam (ou fecharam e ainda não vencem): podem ser antecipadas, no total ou em parte */
+function faturasParaAntecipar(){const hj=hoje(),mh=hj.slice(0,7),out=[];ensureYear(anoDe(mh)+1);
+  const cartoes=[...new Set(cfg().cartoes.concat(rows('gastos').filter(g=>isCredito(g.forma)&&g.mes>=mh).map(cartaoKey)))];
+  for(const c of cartoes){const d=deslocFatura('Crédito',c,hj),aberta=addMes(mh,d||0);
+    const meses=new Set([aberta]);for(const g of rows('gastos'))if(isCredito(g.forma)&&cartaoKey(g)===c&&g.mes>=aberta&&g.mes<=addMes(aberta,12))meses.add(g.mes);
+    for(const mes of[...meses].sort()){const total=sum(comprasFatura(mes,c),g=>cents(g.valor)),pgs=pagamentosFatura(mes,c),vals=valoresPagamentos(pgs,total),pago=sum(pgs,x=>vals.get(x));
+      if(pgs.length&&pago>=total&&total>0)continue;out.push({mes,cartao:c,total,pago,aberta:mes===aberta})}}
+  return out}
+function abrirAntecipar(){
+  if(!locais().length){toast('Cadastre os locais do dinheiro em Ajustes para registrar pagamentos de fatura.');return}
+  const dlg=$('#dlg'),L=faturasParaAntecipar();
+  dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},'Antecipar fatura do cartão'),
+    h('p',{class:'note'},'Escolha a fatura. Você informa quanto quer antecipar (o total ou uma parte), de onde sai o dinheiro e a data.'),
+    L.length?h('div',{class:'fat-lista'},L.map(f=>h('button',{type:'button',class:'fat-item',onclick:()=>formFatura(f.mes,f.cartao,f.total,null,{novo:true,antecipar:true})},
+      h('span',{class:'fd'},'💳'),h('span',{class:'ft'},(f.cartao==='Crédito'?'Crédito':f.cartao)+' · '+nomeMes(f.mes),h('small',null,(f.aberta?'aberta · ':'')+'compras até agora '+brl(f.total)+(f.pago?' · já pago '+brl(f.pago):''))),
+      h('b',{class:'num'},brl(Math.max(0,f.total-f.pago)))))):h('p',{class:'empty'},'Nenhum cartão cadastrado. Cadastre os cartões em Ajustes.'),
+    h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));
+  if(!dlg.open)dlg.showModal();
 }
 /* abre o formulário certo para um lançamento qualquer */
 function abrirRegistro(col,x){
@@ -946,7 +996,7 @@ function detalheFatura(m,cartao,aberto){const L=comprasFatura(m,cartao);if(!L.le
       h('span',{class:'ft'},(g.descricao||g.categoria)+(g.parcelas?' ('+g.parcela+'/'+g.parcelas+')':''),g.quem?h('small',null,g.quem):null),h('b',{class:'num'},brl(cents(g.valor)))))))}
 /* fatura tocada na lista de gastos: com locais, abre o pagamento (com as compras); sem locais, só as compras */
 function verFatura(m,cartao){
-  if(locais().length){const pg=rows('movs').find(x=>x.tipo==='fatura'&&x.mes===m&&x.cartao===cartao)||null;formFatura(m,cartao,sum(comprasFatura(m,cartao),g=>cents(g.valor)),pg);return}
+  if(locais().length){formFatura(m,cartao,sum(comprasFatura(m,cartao),g=>cents(g.valor)),null);return}
   const dlg=$('#dlg');dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},'Fatura '+(cartao==='Crédito'?'do crédito':cartao)+' de '+nomeMes(m)),detalheFatura(m,cartao,true)||h('p',{class:'empty'},'Nenhuma compra nesta fatura.'),
     h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));if(!dlg.open)dlg.showModal()}
 /* conta paga com um toque: data de hoje e o local de costume; o aviso deixa desfazer ou trocar */
@@ -1005,9 +1055,9 @@ function cardLocais(c,m){
     P.fatAnt?leg('Faturas de meses anteriores não pagas',brl(P.fatAnt)):null,
     P.cartao?leg('Compras no cartão para as próximas faturas',brl(P.cartao)):null,
     leg('Livre depois de pagar tudo',brl(s.livre),'hl')));
-  if(s.faturas.length)corpo.push(h('h3',{class:'sub'},'Faturas do cartão'),h('div',{class:'rows'},s.faturas.map(f=>row({title:'Fatura '+f.cartao+(f.antiga?' de '+nomeMes(f.mes):''),icon:'💳',value:brl(f.total),onclick:()=>formFatura(f.mes,f.cartao,f.total,f.pg),
-    meta:f.pg?(f.pend?['paga em '+dataBR(f.pg.dataPago)+': sai do saldo em '+nomeMes(f.mp),chip('Paga','ok')]
-        :['paga com '+(localNome(f.pg.local)||'local removido'),diaMes(f.pg.dataPago),f.pago!==f.total?'pago '+brl(f.pago):null,
+  if(s.faturas.length||cfg().cartoes.length)corpo.push(h('h3',{class:'sub'},'Faturas do cartão'),h('button',{type:'button',class:'btn small',onclick:()=>abrirAntecipar()},'⏩ Antecipar fatura'),h('div',{class:'rows'},s.faturas.map(f=>row({title:'Fatura '+f.cartao+(f.antiga?' de '+nomeMes(f.mes):''),icon:'💳',value:brl(f.total),onclick:()=>formFatura(f.mes,f.cartao,f.total,null),
+    meta:f.pg?(f.pend?['paga em '+dataBR(f.pg.dataPago)+': sai do saldo em '+nomeMes(mesDaData(f.pg.dataPago,f.pg.mes)),chip('Paga','ok')]
+        :['paga com '+(localNome(f.ult.local)||'local removido'),diaMes(f.ult.dataPago),f.pgs.length>1?f.pgs.length+' pagamentos':null,f.pago!==f.total?'pago '+brl(f.pago):null,
           f.falta?chip('Faltam '+brl(f.falta)+' do total das compras','late'):f.sobra?(f.total?'as compras somam '+brl(f.sobra)+' a menos que o pago':'sem compras; toque para desfazer'):null,chip('Paga','ok')])
       :['toque para marcar como paga',chip(f.antiga?'Atrasada':'A pagar','late')]}))));
   if(s.contasAnt.length)corpo.push(h('h3',{class:'sub'},'Contas de meses anteriores não pagas'),h('div',{class:'rows'},s.contasAnt.map(x=>row({title:x.nome+' de '+nomeMes(x.mes),icon:icone(x.nome),value:brl(contaValor(x)),onclick:()=>formConta(x),
@@ -1448,8 +1498,8 @@ function lerBackup(txt){
     const d=Object.assign({},r.dados);delete d.id;
     if(!registroValido(r.col,d)){ignorados++;continue}
     if(YEARLY.includes(r.col))d.ano=anoDe(d.mes);
-    /* fatura paga tem código fixo por mês e cartão: duas cópias viram uma só */
-    {const idF=r.col==='movs'&&d.tipo==='fatura'?idFatura(d.mes,d.cartao):r.id,g=grupos[r.col]=grupos[r.col]||[],ja=g.findIndex(x=>x.id===idF);
+    /* cada registro mantém o próprio código (a fatura pode ter mais de um pagamento) */
+    {const idF=r.id,g=grupos[r.col]=grupos[r.col]||[],ja=g.findIndex(x=>x.id===idF);
       /* o mesmo código duas vezes no arquivo: vale o último (o banco recusaria o lote inteiro) */
       if(ja>=0){g[ja]=Object.assign(d,{id:idF});ignorados++}else g.push(Object.assign(d,{id:idF}))}
   }
@@ -1718,7 +1768,8 @@ function menuLancar(){
   const s=locais().length?saldosLocais(S.mes):null,fats=s&&!s.falta&&s.temAtivo?s.faturas.filter(f=>f.pend&&!f.pg||f.falta&&!f.pend):[];
   const op=[['💸','Gasto',()=>formGasto()],['💰','Entrada',()=>formEntrada()],['🧾','Conta fixa',()=>formConta()],['🛟','Reserva ou investimento',()=>formReserva()]];
   if(locais().length>1)op.push(['⇄','Transferir ou sacar',()=>formTransf()]);
-  for(const f of fats.concat(s&&!s.falta&&s.temAtivo?faturasVencendo(S.mes):[]))op.push(['💳','Pagar fatura '+(f.cartao==='Crédito'?'do crédito':f.cartao)+(f.mes!==S.mes?' de '+nomeMes(f.mes):'')+' · '+brl(f.falta||f.total),()=>formFatura(f.mes,f.cartao,f.total,f.pg||null,{quitar:!!f.falta})]);
+  for(const f of fats.concat(s&&!s.falta&&s.temAtivo?faturasVencendo(S.mes):[]))op.push(['💳','Pagar fatura '+(f.cartao==='Crédito'?'do crédito':f.cartao)+(f.mes!==S.mes?' de '+nomeMes(f.mes):'')+' · '+brl(f.falta||f.total),()=>formFatura(f.mes,f.cartao,f.total,null,{novo:true})]);
+  if(locais().length)op.push(['⏩','Antecipar fatura do cartão',()=>abrirAntecipar()]);
   op.push(['⇪','Importar extrato',()=>abrirImportar()],['🔍','Buscar em todos os meses',()=>abrirBusca()]);
   dlg.replaceChildren(h('div',{class:'folha menu-lancar'},h('h2',{id:'dlg-title'},'Lançar em '+nomeMes(S.mes)),
     h('div',{class:'menu-ops'},op.map(([i,l,fn])=>h('button',{type:'button',class:'menu-op',onclick:fechar(fn)},h('span',{class:'mi','aria-hidden':'true'},i),h('span',null,l)))),
