@@ -264,7 +264,13 @@ function oferecerDesfazer(col,recs,msg,msgFeito){
   if(!visivel&&!pilhaDesfazer.falhou)pilhaDesfazer.grupos=[];
   pilhaDesfazer.grupos.push([col,recs,msg,msgFeito]);
   const g=pilhaDesfazer.grupos,n=sum(g,x=>x[1].length);
-  pilhaDesfazer.toast=toastAcao(g.length>1?n+' lançamentos excluídos.':msg,[['Desfazer',restaurarPilha]],pilhaDesfazer.falhou?15000:7000);
+  pilhaDesfazer.msg=g.length>1?n+' lançamentos excluídos.':msg;pilhaDesfazer.quando=Date.now();
+  pilhaDesfazer.toast=toastAcao(pilhaDesfazer.msg,[['Desfazer',restaurarPilha]],pilhaDesfazer.falhou?15000:7000);
+}
+/* o aviso de Desfazer fica atrás de um formulário aberto (não dá para tocar): quando o formulário fecha,
+   uma exclusão do último minuto que ainda não foi desfeita ganha o aviso de volta */
+function desfazerDeVolta(){const P=pilhaDesfazer,t=$('#toast');
+  if(P.grupos.length&&P.msg&&Date.now()-(P.quando||0)<60000&&t&&t.hidden)P.toast=toastAcao(P.msg,[['Desfazer',restaurarPilha]],P.falhou?15000:7000);
 }
 /* exclui na hora e oferece "Desfazer" por alguns segundos: grava de novo exatamente o que foi apagado */
 async function apagarComDesfazer(col,recs,msg,msgFeito){
@@ -1510,9 +1516,10 @@ function lerBackup(txt){
 /* tipo (col) de cada id que já existe: a cópia não pode trocar um lançamento de tipo */
 async function colsExistentes(){
   const m=new Map();
-  if(S.mode!=='cloud'){for(const col of COLS)for(const x of rows(col))m.set(x.id,col);return m}
-  for(let from=0;;from+=1000){const{data,error}=await sb.from('registros').select('id,col').order('id').range(from,from+999);
-    if(error){writeErr(error);throw error}for(const r of data)m.set(r.id,r.col);if(data.length<1000)break}
+  m.versao=new Map();
+  if(S.mode!=='cloud'){for(const col of COLS)for(const x of rows(col)){m.set(x.id,col);m.versao.set(x.id,Number(x.atualizado)||0)}return m}
+  for(let from=0;;from+=1000){const{data,error}=await sb.from('registros').select('id,col,atualizado:dados->>atualizado').order('id').range(from,from+999);
+    if(error){writeErr(error);throw error}for(const r of data){m.set(r.id,r.col);m.versao.set(r.id,Number(r.atualizado!=null?r.atualizado:r.dados&&r.dados.atualizado)||0)}if(data.length<1000)break}
   return m;
 }
 const NOMES_COL={entradas:['entrada','entradas'],gastos:['gasto','gastos'],contas:['conta fixa','contas fixas'],reservas:['reserva','reservas'],metas:['meta','metas'],movs:['movimentação entre locais','movimentações entre locais']};
@@ -1521,7 +1528,7 @@ function cardBackup(){
   let lido=null;
   const confirmar=h('button',{class:'btn primary',type:'button',hidden:true,async onclick(){
     if(!lido)return;confirmar.disabled=true;
-    try{let n=0,pulados=0,mesmoLocal=0;const existe=await colsExistentes();
+    try{let n=0,pulados=0,mesmoLocal=0,maisNovos=0;const existe=await colsExistentes();
       /* local da cópia com o mesmo nome e dono de um local que já existe aqui (com outro código): os lançamentos passam a usar o daqui */
       let atuais=locais(),divSalva=S.config&&S.config.divisao;if(S.mode==='cloud'){const{data,error}=await sb.from('registros').select('dados').eq('id','geral').maybeSingle();if(error){writeErr(error);throw error}atuais=((data&&data.dados&&data.dados.locais)||[]).filter(l=>l&&l.id&&l.nome);divSalva=data&&data.dados&&data.dados.divisao}
       const troca={};{const bl=lido.config&&Array.isArray(lido.config.locais)?lido.config.locais:[];
@@ -1531,11 +1538,16 @@ function cardBackup(){
       const trocar=x=>{if(!Object.keys(troca).length)return x;const o=Object.assign({},x);for(const k of['local','de','para'])if(o[k]&&troca[o[k]])o[k]=troca[o[k]];return o};
       const velhos=[];
       for(const col of COLS){const g=(lido.grupos[col]||[]).filter(x=>{const c=existe.get(x.id);if(c&&c!==col){pulados++;return false}return true}).map(trocar)
-          .filter(x=>{if(x.tipo==='transf'&&x.de===x.para){mesmoLocal++;return false}return true});
+          .filter(x=>{if(x.tipo==='transf'&&x.de===x.para){mesmoLocal++;return false}return true})
+          /* lançamento alterado aqui depois da cópia: fica a versão daqui, mais nova */
+          .filter(x=>{const v=existe.versao.get(x.id);if(v&&Number(x.atualizado||0)<v){maisNovos++;return false}return true});
         /* preservar: mantém quem lançou, quem alterou e a versão gravados na cópia */
         for(let i=0;i<g.length;i+=500){await putMany(col,g.slice(i,i+500),{preservar:true});n+=Math.min(500,g.length-i)}
-        /* pagamento de fatura gravado aqui com um código antigo: sai depois de gravar o da cópia, para nunca ficar em dobro nem sumir */
-        if(col==='movs'){const daCopia=new Set(g.map(x=>x.id));for(const f of g.filter(x=>x.tipo==='fatura'))for(const x of rows('movs').filter(x=>x.tipo==='fatura'&&x.mes===f.mes&&x.cartao===f.cartao&&!daCopia.has(x.id)))velhos.push(x.id)}}
+        /* pagamento de fatura igual a um da cópia (mesma data, valor e local) gravado aqui com outro código: sai, para não contar em dobro.
+           Pagamento diferente (outra parte da fatura, feita depois da cópia) fica */
+        if(col==='movs'){const daCopia=new Set(g.map(x=>x.id)),chave=x=>x.mes+'|'+x.cartao+'|'+(x.dataPago||'')+'|'+(numOk(x.valor)?cents(x.valor):'-')+'|'+(x.local||'');
+          const iguais=new Set(g.filter(x=>x.tipo==='fatura').map(chave));
+          for(const x of rows('movs'))if(x.tipo==='fatura'&&!daCopia.has(x.id)&&iguais.has(chave(x)))velhos.push(x.id)}}
       for(const id of new Set(velhos))await del('movs',id);
       let cfgOk=true;
       if(lido.config){const b=lido.config,txt=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'&&x.trim()):[];
@@ -1557,7 +1569,7 @@ function cardBackup(){
               .map(x=>({id:x.id,nome:cortar(x.nome.trim(),40),tipo:TIPOS_LOCAL.some(t=>t[0]===x.tipo)?x.tipo:'outro',dono:typeof x.dono==='string'?cortar(x.dono,40):'',inicial:x.inicial||0,desde:x.desde}));
             if(novos.length)o.locais=(f.locais||[]).concat(novos)}
           if(!divSalva&&['metade','proporcional','nao'].includes(b.divisao))o.divisao=b.divisao;return o})}
-      toast('Cópia restaurada: '+n+(n===1?' lançamento.':' lançamentos.')+(pulados?' '+pulados+(pulados===1?' ignorado porque o código já é':' ignorados porque o código já é')+' de outro tipo de lançamento.':'')+(mesmoLocal?' '+mesmoLocal+(mesmoLocal===1?' transferência ignorada: os dois locais dela':' transferências ignoradas: os dois locais delas')+' são o mesmo local daqui.':'')+(cfgOk?'':' As listas de Ajustes não foram salvas; restaure de novo para tentar.'));
+      toast('Cópia restaurada: '+n+(n===1?' lançamento.':' lançamentos.')+(maisNovos?' '+maisNovos+(maisNovos===1?' ficou como estava aqui porque foi alterado depois da cópia.':' ficaram como estavam aqui porque foram alterados depois da cópia.'):'')+(pulados?' '+pulados+(pulados===1?' ignorado porque o código já é':' ignorados porque o código já é')+' de outro tipo de lançamento.':'')+(mesmoLocal?' '+mesmoLocal+(mesmoLocal===1?' transferência ignorada: os dois locais dela':' transferências ignoradas: os dois locais delas')+' são o mesmo local daqui.':'')+(cfgOk?'':' As listas de Ajustes não foram salvas; restaure de novo para tentar.'));
       lido=null;confirmar.hidden=true;msg.textContent='';arq.value='';
     }catch(e){if(!(e&&e.shown))toast('A restauração parou no meio. Pode repetir: nada fica duplicado.')}
     finally{confirmar.disabled=false}}},'Restaurar agora');
@@ -1565,7 +1577,7 @@ function cardBackup(){
     try{lido=lerBackup(txt);
       const partes=COLS.filter(c=>lido.grupos[c]).map(c=>lido.grupos[c].length+' '+NOMES_COL[c][lido.grupos[c].length===1?0:1]);
       msg.textContent='Encontrado: '+(partes.length?partes.join(', ')+(lido.config?' e as listas de Ajustes':''):lido.config?'só as listas de Ajustes':'nada para restaurar')+'.'+(lido.ignorados?' '+lido.ignorados+(lido.ignorados===1?' registro inválido ou repetido será ignorado.':' registros inválidos ou repetidos serão ignorados.'):'')+
-        ' Lançamentos que já existem são atualizados com a versão da cópia; nada é duplicado nem apagado.';
+        ' Lançamentos que já existem são atualizados com a versão da cópia, a não ser que tenham sido alterados aqui depois dela; nada é duplicado nem apagado.';
       confirmar.hidden=false}catch(e){msg.textContent=e.message}};
   const arq=h('input',{type:'file',accept:'.json,.txt,application/json,text/plain','aria-label':'Arquivo da cópia de segurança',onchange(){const f=arq.files[0];if(!f)return;
     if(f.size>20e6){msg.textContent='Arquivo grande demais.';return}f.text().then(preparar,()=>msg.textContent='Não foi possível ler o arquivo.')}});
@@ -1786,7 +1798,9 @@ function abrirBusca(){
     if(S.mode==='cloud'&&!S.anosOk){res.replaceChildren(h('p',{class:'note'},S.anosErro?'Sem conexão para buscar em todos os anos. Tente de novo em instantes.':'Carregando os anos…'));clearTimeout(t);t=setTimeout(desenhar,500);return}
     const ys=anos();for(const y of ys)ensureYear(y);
     const falta=faltando(ys.flatMap(y=>YEARLY.map(c=>keyOf(c,y))));
-    if(falta.length){res.replaceChildren(h('p',{class:'note'},'Carregando os lançamentos de todos os anos…'));clearTimeout(t);t=setTimeout(desenhar,400);return}
+    /* ano que falhou ao carregar: avisa (o app tenta de novo sozinho) em vez de ficar em "Carregando" */
+    if(falta.length){const erro=falta.some(k=>S.falhas.has(k))||!navigator.onLine;
+      res.replaceChildren(h('p',{class:'note'},erro?'Sem conexão para buscar em '+(falta.length>YEARLY.length?'alguns anos':'um dos anos')+'. Tentando de novo…':'Carregando os lançamentos de todos os anos…'));clearTimeout(t);t=setTimeout(desenhar,erro?1500:400);return}
     const termo=norm(q.value.trim());if(termo.length<2){res.replaceChildren(h('p',{class:'note'},'Digite pelo menos 2 letras. A busca olha descrição, categoria, forma, cartão, pessoa e local, em todos os meses.'));return}
     const cols=tipo.value==='tudo'?['gastos','entradas','contas']:[tipo.value],achou=[];
     for(const col of cols)for(const x of rows(col)){
@@ -1843,6 +1857,7 @@ function render(force){
   else set('ok','Sincronizado','Tudo salvo e atualizado');
 }
 document.addEventListener('focusout',()=>{if(pending)setTimeout(()=>{if(pending)render()},50)});
+{const d=document.getElementById('dlg');if(d)d.addEventListener('close',()=>setTimeout(desfazerDeVolta,150))}
 /* a navegação fica entre 10 anos antes e 10 depois de hoje (cada ano aberto é carregado do banco) */
 function go(m){S.atencaoTodos=false;const a=anoDe(S.mesHoje),min=(a-10)+'-01',max=(a+10)+'-12';S.mes=m<min?min:m>max?max:m;render(true)}
 function route(){let v=location.hash.slice(1);if(v==='ano'){v='periodos';S.per='ano'}S.view=['mes','periodos','ajustes'].includes(v)?v:'mes';render(true)}
