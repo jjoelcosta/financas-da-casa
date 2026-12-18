@@ -86,7 +86,8 @@ const DEF={
   usuarios:{},
   fechamento:{},
   vencCartao:{},
-  divisao:'metade'
+  divisao:'metade',
+  locais:[]
 };
 const CFG_LABELS={pessoas:['Pessoas','Quem lança e de quem é a entrada ou o gasto.'],tiposEntrada:['Tipos de entrada','Salário, benefícios, 13º, férias, bônus e outros.'],categorias:['Categorias de gasto',''],formas:['Formas de pagamento','Uma forma com "crédito" no nome habilita cartão e parcelas.'],cartoes:['Cartões de crédito','Opcional. Separa o total da fatura por cartão.'],tiposReserva:['Tipos de reserva e investimento','']};
 const YEARLY=['entradas','gastos','contas'];
@@ -227,7 +228,7 @@ function entrar(){
   /* conta logada mas fora da lista de membros: o banco devolve listas vazias, então avisa em vez de mostrar R$ 0,00 */
   sb.rpc('e_membro').then(({data,error})=>{if(!error&&data===false&&S.mode==='cloud'){S.naoMembro=true;render(true)}},()=>{});
   for(const k in S.timers)clearTimeout(S.timers[k]);S.falhas=new Set();S.tent={};S.timers={};S.ultimaCarga=Date.now();
-  sub('config');sub('reservas');sub('metas');
+  sub('config');sub('reservas');sub('metas');sub('movs');
   if(!canal){const ch=canal=sb.channel('registros').on('postgres_changes',{event:'*',schema:'public',table:'registros'},p=>{
     S.wseq++;
     if(p.eventType==='DELETE'){if(p.old&&p.old.id)removeAny(p.old.id)}
@@ -390,19 +391,19 @@ function avisoMes(mes,fatura){if(mes!==S.mes){ensureYear(anoDe(mes));toast(fatur
 
 function formEntrada(it){
   openForm({title:it?'Editar entrada':'Nova entrada de '+nomeMes(S.mes),
-    values:it||{tipo:cfg().tiposEntrada[0],data:dataDefault(),quem:quemDefault()},
+    values:it?Object.assign({},it,{local:localValido(it.local)}):{tipo:cfg().tiposEntrada[0],data:dataDefault(),quem:quemDefault(),local:localDefault()},
     fields:[{name:'tipo',label:'Tipo',type:'select',options:cfg().tiposEntrada,half:true},{name:'valor',label:'Valor',type:'money',required:true,half:true},
-      {name:'descricao',label:'Descrição (opcional)'},{name:'data',label:'Data',type:'date',required:true,half:true},quemField()],
-    async onSave(v){lsSet(quemKey(),v.quem);const mes=mesDaData(v.data,it?it.mes:S.mes);
+      {name:'descricao',label:'Descrição (opcional)'},{name:'data',label:'Data',type:'date',required:true,half:true},quemField()].concat(localCampo('Onde o valor entrou')),
+    async onSave(v){lsSet(quemKey(),v.quem);localLembrar(v.local);const mes=mesDaData(v.data,it?it.mes:S.mes);
       await put('entradas',Object.assign({},it,v,{mes,ano:anoDe(mes),criado:it?it.criado:Date.now()}));avisoMes(mes)},
     onDelete:it&&(()=>del('entradas',it.id))});
 }
 function formGasto(it,modelo){
   const c=cfg(),cred=v=>isCredito(v.forma),regra=v=>deslocFatura(v.forma,v.cartao,v.data);
-  const base0={categoria:c.categorias[0],forma:c.formas[0],data:dataDefault(),quem:quemDefault(),parcelas:1,essencial:false};
+  const base0={categoria:c.categorias[0],forma:c.formas[0],data:dataDefault(),quem:quemDefault(),parcelas:1,essencial:false,local:localDefault()};
   /* modelo: um gasto frequente; repete tudo menos a data (hoje) e as parcelas */
   if(modelo)Object.assign(base0,{descricao:modelo.descricao,categoria:modelo.categoria,forma:modelo.forma,cartao:modelo.cartao||'',essencial:!!modelo.essencial,
-    quem:c.pessoas.includes(modelo.quem)?modelo.quem:quemDefault()},modelo.parcelas?{}:{valor:modelo.valor});
+    quem:c.pessoas.includes(modelo.quem)?modelo.quem:quemDefault()},localDe(modelo.local)?{local:modelo.local}:{},modelo.parcelas?{}:{valor:modelo.valor});
   const textoFatura=v=>{
     if(!cred(v)||(it&&it.grupo))return'';const r=regra(v);
     if(r==null)return it?'':'Dica: cadastre em Ajustes o dia em que a fatura'+(v.cartao?' do '+v.cartao:'')+' fecha e vence, e o app escolhe a fatura sozinho.';
@@ -413,7 +414,7 @@ function formGasto(it,modelo){
   const rap=!it&&!modelo?frequentes():[];
   openForm({title:it?'Editar gasto':'Novo gasto de '+nomeMes(S.mes),focus:modelo?'valor':null,
     top:rap.length?h('div',{class:'rapidos no-form'},h('span',{class:'note'},'Repetir:'),rap.map(x=>h('button',{class:'chip-btn',type:'button',onclick:()=>formGasto(null,x)},icone(x.categoria)+' '+x.descricao))):null,
-    values:it||base0,
+    values:it?Object.assign({},it,{local:localValido(it.local)}):base0,
     fields:[{name:'descricao',label:'Descrição',required:true},
       {name:'categoria',label:'Categoria',type:'select',options:c.categorias,half:true},{name:'valor',label:it?'Valor':'Valor total',type:'money',required:true,half:true},
       {name:'forma',label:'Forma de pagamento',type:'select',options:c.formas,half:true},{name:'data',label:'Data da compra',type:'date',required:true,half:true},
@@ -421,9 +422,11 @@ function formGasto(it,modelo){
       {name:'parcelas',label:'Número de parcelas',type:'number',hint:'Cada parcela entra em um mês, a partir do mês escolhido.',showIf:v=>cred(v)&&!it},
       {name:'proximo',label:'Primeira parcela na fatura do mês seguinte',type:'check',showIf:v=>cred(v)&&!it&&regra(v)==null},
       {name:'fatura',type:'info',text:textoFatura},
-      {name:'essencial',label:'Gasto essencial',type:'check'},quemField()],
+      {name:'essencial',label:'Gasto essencial',type:'check'},quemField()].concat(localCampo('De onde saiu o dinheiro',{showIf:v=>!cred(v)})),
     async onSave(v){lsSet(quemKey(),v.quem);
       const credito=isCredito(v.forma);if(!credito)v.cartao='';
+      /* no crédito o dinheiro só sai do local quando a fatura é paga */
+      if(credito)v.local='';else localLembrar(v.local);
       if(it){const o=Object.assign({},it,v);delete o.proximo;if(it.parcelas)o.parcelas=it.parcelas;else delete o.parcelas;
         /* parcela fica no mês dela; gasto avulso só muda de mês se a data (ou crédito/não crédito) mudar,
            e o crédito lançado na fatura do mês seguinte continua um mês depois da data */
@@ -438,6 +441,7 @@ function formGasto(it,modelo){
       const ps=parcelas(total,n),agora=Date.now(),lista=[];
       for(let i=0;i<n;i++){const mes=addMes(base,i+desloc);
         const o={descricao:v.descricao,categoria:v.categoria,forma:v.forma,cartao:v.cartao||'',data:v.data,essencial:v.essencial,quem:v.quem,valor:ps[i]/100,mes,ano:anoDe(mes),criado:agora+i};
+        if(v.local)o.local=v.local;
         if(n>1){o.parcela=i+1;o.parcelas=n;o.grupo=grupo}
         if(desloc)o.desloc=desloc;
         lista.push(o)}
@@ -451,26 +455,26 @@ function formGasto(it,modelo){
 }
 function formConta(it){
   const mesF=it?it.mes:S.mes;
-  openForm({title:it?'Editar conta':'Nova conta fixa de '+nomeMes(mesF),values:it?Object.assign({},it,{quem:it.pago&&it.quem?it.quem:quemDefault()}):{pago:false,quem:quemDefault()},
+  openForm({title:it?'Editar conta':'Nova conta fixa de '+nomeMes(mesF),values:it?Object.assign({},it,{quem:it.pago&&it.quem?it.quem:quemDefault(),local:it.pago?localValido(it.local):localDefault()}):{pago:false,quem:quemDefault(),local:localDefault()},
     fields:[{name:'nome',label:'Nome',required:true},{name:'planejado',label:'Valor planejado',type:'money',required:true,half:true},
       {name:'valor',label:'Valor real',type:'money',hint:'Vazio usa o planejado.',half:true},
       {name:'dia',label:'Dia do vencimento',type:'number',min:1,max:31,hint:'Opcional. O app avisa quando estiver perto de vencer ou vencida.'},
       {name:'pago',label:'Conta paga',type:'check'},{name:'dataPago',label:'Data do pagamento',type:'date',showIf:v=>v.pago,half:true},
-      {name:'quem',label:'Quem pagou',type:'select',options:cfg().pessoas,showIf:v=>v.pago,half:true}],
-    async onSave(v){if(v.pago&&!v.dataPago)v.dataPago=hoje();if(!v.pago){v.dataPago='';v.quem=''}if(v.valor==null)v.valor=null;
+      {name:'quem',label:'Quem pagou',type:'select',options:cfg().pessoas,showIf:v=>v.pago,half:true}].concat(localCampo('De onde saiu o dinheiro',{showIf:v=>v.pago})),
+    async onSave(v){if(v.pago&&!v.dataPago)v.dataPago=hoje();if(!v.pago){v.dataPago='';v.quem='';if('local' in v)v.local=''}else localLembrar(v.local);if(v.valor==null)v.valor=null;
       if(v.dia!=null&&(v.dia<1||v.dia>31))throw{field:1,message:'O dia do vencimento vai de 1 a 31.'};
       await put('contas',Object.assign({},it,v,{mes:mesF,ano:anoDe(mesF),criado:it?it.criado:Date.now()}));if(mesF!==S.mes)toast('Conta lançada em '+nomeMes(mesF)+'.')},
     onDelete:it&&(()=>del('contas',it.id))});
 }
 function formReserva(it){
   const metas=rows('metas');
-  const vals=it?Object.assign({},it,{valor:Math.abs(it.valor),mov:it.valor<0?'resgate':'aporte',metaId:metas.some(m=>m.id===it.metaId)?it.metaId:''}):{tipo:cfg().tiposReserva[0],mov:'aporte',data:dataDefault(),quem:quemDefault(),metaId:''};
+  const vals=it?Object.assign({},it,{valor:Math.abs(it.valor),mov:it.valor<0?'resgate':'aporte',metaId:metas.some(m=>m.id===it.metaId)?it.metaId:'',local:localValido(it.local)}):{tipo:cfg().tiposReserva[0],mov:'aporte',data:dataDefault(),quem:quemDefault(),metaId:'',local:localDefault()};
   openForm({title:it?'Editar reserva ou investimento':'Nova reserva ou investimento de '+nomeMes(S.mes),values:vals,
     fields:[{name:'nome',label:'Nome',required:true},{name:'tipo',label:'Tipo',type:'select',options:cfg().tiposReserva,half:true},
       {name:'mov',label:'Movimento',type:'select',options:[['aporte','Aporte (guardei)'],['resgate','Resgate (retirei)']],half:true},
       {name:'valor',label:'Valor',type:'money',required:true,half:true},{name:'data',label:'Data',type:'date',required:true,half:true},
-      {name:'metaId',label:'Conta para a meta',type:'select',options:[['','Nenhuma']].concat(metas.map(m=>[m.id,m.nome])),half:true},quemField()],
-    async onSave(v){lsSet(quemKey(),v.quem);const mes=mesDaData(v.data,it?it.mes:S.mes);
+      {name:'metaId',label:'Conta para a meta',type:'select',options:[['','Nenhuma']].concat(metas.map(m=>[m.id,m.nome])),half:true},quemField()].concat(localCampo('Local de onde saiu (ou para onde voltou, no resgate)')),
+    async onSave(v){lsSet(quemKey(),v.quem);localLembrar(v.local);const mes=mesDaData(v.data,it?it.mes:S.mes);
       const o=Object.assign({},it,v,{valor:v.mov==='resgate'?-Math.abs(v.valor):Math.abs(v.valor),mes,criado:it?it.criado:Date.now()});delete o.mov;delete o.ano;await put('reservas',o);avisoMes(mes)},
     onDelete:it&&(()=>del('reservas',it.id))});
 }
@@ -626,6 +630,130 @@ function cardAcerto(c){
     h('p',{class:'note'},(prop?'Divisão proporcional às entradas de cada um. ':conf.divisao==='proporcional'?'Sem entradas por pessoa neste mês: divisão meio a meio. ':'Divisão meio a meio. ')+
       'Conta gastos e contas pagas, não reservas.'+(semPessoa?' '+brl(semPessoa)+' sem pessoa definida ficou de fora.':'')+' Para mudar a divisão, vá em Ajustes.'));
 }
+/* ---------- locais do dinheiro: saldo por conta, cartão de benefício e dinheiro ---------- */
+const TIPOS_LOCAL=[['conta','Conta corrente'],['poupanca','Poupança'],['beneficio','Cartão de benefício (vale)'],['dinheiro','Dinheiro em espécie'],['outro','Outro']];
+const ICO_LOCAL={conta:'🏦',poupanca:'🐷',beneficio:'🎫',dinheiro:'💵',outro:'📁'};
+const locais=()=>(cfg().locais||[]).filter(l=>l&&l.id&&l.nome);
+const localDe=id=>(id&&locais().find(l=>l.id===id))||null;
+const localRot=l=>l.nome+(l.dono?' ('+l.dono+')':'');
+const localNome=id=>{const l=localDe(id);return l?l.nome:''};
+const localKey=()=>'fin.local'+(S.email?':'+S.email:'');
+/* local sugerido: o último usado neste aparelho; sem isso, a conta de quem está lançando */
+const localDefault=()=>{const q=lsGet(localKey());if(localDe(q))return q;const eu=quemDefault(),l=locais().find(x=>x.dono===eu&&x.tipo==='conta')||locais()[0];return l?l.id:''};
+const localLembrar=id=>{if(localDe(id))lsSet(localKey(),id)};
+const localValido=id=>localDe(id)?id:'';
+/* campo "local" dos formulários: só existe quando há locais cadastrados em Ajustes */
+const localCampo=(label,extra)=>locais().length?[Object.assign({name:'local',label,type:'select',options:[['','Não informar']].concat(locais().map(l=>[l.id,localRot(l)]))},extra||{})]:[];
+const cartaoKey=g=>g.cartao||'Crédito';
+const idFatura=(mes,cartao)=>'fat-'+mes+'-'+hashTxt(norm(cartao));
+const pagFatura=(mes,cartao)=>rows('movs').find(x=>x.tipo==='fatura'&&x.mes===mes&&x.cartao===cartao)||null;
+/* saldo de cada local no mês m: o que veio do mês anterior, o que entrou, o que saiu e o que fica.
+   Crédito só sai do local quando a fatura é marcada como paga; reserva sai da conta e resgate volta. */
+function saldosLocais(m){
+  const L=locais();if(!L.length)return null;
+  const ini=L.reduce((a,l)=>l.desde&&l.desde<a?l.desde:a,m),chaves=['movs','reservas'];
+  for(let y=anoDe(ini);y<=anoDe(m);y++){ensureYear(y);for(const c of YEARLY)chaves.push(keyOf(c,y))}
+  const falta=faltando(chaves);if(falta.length)return{falta};
+  const mapa=new Map(L.map(l=>[l.id,{l,ativo:(l.desde||m)<=m,novo:(l.desde||m)===m,vindo:cents(l.inicial),entrou:0,saiu:0}]));
+  const sem={entrou:0,saiu:0,n:0};
+  /* v > 0 entra no local, v < 0 sai */
+  const mov=(id,mes,v)=>{
+    if(!v||!mes||mes>m)return;const x=id?mapa.get(id):null;
+    if(!x){if(mes===m){sem.n++;if(v>0)sem.entrou+=v;else sem.saiu-=v}return}
+    if(mes<(x.l.desde||mes))return;/* antes do saldo inicial: já está dentro dele */
+    if(mes<m)x.vindo+=v;else if(v>0)x.entrou+=v;else x.saiu-=v};
+  const fat={};
+  for(const e of rows('entradas'))mov(e.local,e.mes,cents(e.valor));
+  for(const g of rows('gastos')){if(isCredito(g.forma)){const k=g.mes+'|'+cartaoKey(g);fat[k]=(fat[k]||0)+cents(g.valor)}else mov(g.local,g.mes,-cents(g.valor))}
+  for(const c of rows('contas'))if(c.pago)mov(c.local,c.mes,-contaValor(c));
+  for(const r of rows('reservas'))mov(r.local,r.mes,-cents(r.valor));
+  for(const x of rows('movs')){
+    if(x.tipo==='transf'){const v=Math.abs(cents(x.valor));mov(x.de,x.mes,-v);mov(x.para,x.mes,v)}
+    else if(x.tipo==='fatura')mov(x.local,x.mes,-(fat[x.mes+'|'+x.cartao]||0))}
+  const linhas=[...mapa.values()].map(x=>Object.assign(x,{fim:x.vindo+x.entrou-x.saiu})),at=linhas.filter(x=>x.ativo);
+  const total={vindo:sum(at,x=>x.vindo),entrou:sum(at,x=>x.entrou),saiu:sum(at,x=>x.saiu),fim:sum(at,x=>x.fim)};
+  const faturas=[...new Set(rows('gastos').filter(g=>g.mes===m&&isCredito(g.forma)).map(cartaoKey))].sort()
+    .map(cartao=>({cartao,total:fat[m+'|'+cartao]||0,pg:pagFatura(m,cartao)}));
+  const transf=rows('movs').filter(x=>x.tipo==='transf'&&x.mes===m).sort((a,b)=>(b.data||'').localeCompare(a.data||'')||b.criado-a.criado);
+  return{linhas,sem,total,faturas,transf,temAnterior:at.some(x=>!x.novo)};
+}
+function formFatura(m,cartao,total,it){
+  if(!locais().length){toast('Cadastre os locais do dinheiro em Ajustes para marcar a fatura como paga.');return}
+  openForm({title:'Fatura '+cartao+' de '+nomeMes(m),values:it?{local:localValido(it.local),dataPago:it.dataPago}:{local:localDefault(),dataPago:hoje()},
+    fields:[{name:'aviso',type:'info',text:()=>'Total da fatura: '+brl(total)+'. Ao salvar, esse valor sai do local escolhido'+(it?'. "Excluir" desfaz o pagamento.':'.')},
+      {name:'local',label:'Paga com',type:'select',options:locais().map(l=>[l.id,localRot(l)]),required:true,half:true},
+      {name:'dataPago',label:'Data do pagamento',type:'date',required:true,half:true}],
+    async onSave(v){localLembrar(v.local);
+      if(it)await put('movs',Object.assign({},it,{local:v.local,dataPago:v.dataPago}));
+      else await putMany('movs',[{id:idFatura(m,cartao),tipo:'fatura',mes:m,cartao,local:v.local,dataPago:v.dataPago,criado:Date.now()}],{novo:true})},
+    onDelete:it&&(()=>del('movs',it.id))});
+}
+function formTransf(it){
+  const op=locais().map(l=>[l.id,localRot(l)]);
+  if(op.length<2){toast('Cadastre pelo menos dois locais em Ajustes para transferir ou sacar.');return}
+  openForm({title:it?'Editar transferência':'Transferir ou sacar',
+    values:it?Object.assign({},it,{de:localValido(it.de),para:localValido(it.para)}):{de:localDefault()||op[0][0],para:(op.find(o=>o[0]!==(localDefault()||op[0][0]))||op[1])[0],data:dataDefault()},
+    fields:[{name:'de',label:'Saiu de',type:'select',options:op,required:true,half:true},{name:'para',label:'Foi para',type:'select',options:op,required:true,half:true},
+      {name:'valor',label:'Valor',type:'money',required:true,half:true},{name:'data',label:'Data',type:'date',required:true,half:true},
+      {name:'descricao',label:'Descrição (opcional)',hint:'Saque é uma transferência da conta para "Dinheiro em espécie". Transferência não conta como gasto nem como entrada.'}],
+    async onSave(v){if(v.de===v.para)throw{field:1,message:'Escolha dois locais diferentes.'};
+      const mes=mesDaData(v.data,it?it.mes:S.mes);
+      await put('movs',Object.assign({},it,v,{tipo:'transf',mes,criado:it?it.criado:Date.now()}));avisoMes(mes)},
+    onDelete:it&&(()=>del('movs',it.id))});
+}
+/* quadro do mês: saldo de cada local, faturas do cartão e transferências */
+function cardLocais(c,m){
+  const titulo='Saldo em cada local';
+  if(!locais().length)return card(titulo,null,h('a',{class:'btn small',href:'#ajustes'},'Cadastrar locais'),
+    h('p',{class:'empty'},'Cadastre em Ajustes onde o dinheiro fica (conta corrente, cartão de vale-alimentação, dinheiro em espécie). O app passa a mostrar o saldo de cada local e leva a sobra de um mês para o seguinte.'));
+  const s=saldosLocais(m);
+  if(s.falta)return card(titulo,null,null,aguardando(s.falta,'os meses anteriores, usados no cálculo dos saldos'));
+  const ant=nomeMes(addMes(m,-1)),aPagarFat=sum(s.faturas.filter(f=>!f.pg),f=>f.total);
+  const linha=x=>{
+    if(!x.ativo)return h('div',{class:'loc inativo'},h('div',{class:'loc-top'},h('span',{class:'t'},(ICO_LOCAL[x.l.tipo]||'📁')+' '+localRot(x.l)),h('span',{class:'note'},'começa em '+nomeMes(x.l.desde))));
+    return h('div',{class:'loc'},
+      h('div',{class:'loc-top'},h('span',{class:'t'},(ICO_LOCAL[x.l.tipo]||'📁')+' '+localRot(x.l)),h('strong',{class:'num'+(x.fim<0?' neg':'')},brl(x.fim))),
+      h('div',{class:'loc-det num'},h('span',null,(x.novo?'Saldo inicial: ':'Veio de '+ant+': ')+brl(x.vindo)),h('span',{class:'pos'},'Entrou: '+brl(x.entrou)),h('span',{class:'neg'},'Saiu: '+brl(x.saiu))))};
+  const leg=(a,b,cls)=>h('div',{class:cls},h('span',null,a),h('span',{class:'num'},b));
+  const corpo=[h('div',{class:'locs'},s.linhas.map(linha))];
+  if(s.sem.n)corpo.push(h('div',{class:'banner aviso',role:'status'},'⚠ '+s.sem.n+(s.sem.n===1?' lançamento':' lançamentos')+' de '+nomeMes(m)+' sem local informado'
+    +' (entrou '+brl(s.sem.entrou)+', saiu '+brl(s.sem.saiu)+'). Esses valores não estão nos saldos acima: abra cada um e escolha o local.'));
+  corpo.push(h('div',{class:'legend loc-total'},
+    s.temAnterior?leg('Saldo vindo de '+ant,brl(sum(s.linhas.filter(x=>x.ativo&&!x.novo),x=>x.vindo))):null,
+    leg('Total nos locais no fim de '+nomeMes(m),brl(s.total.fim),'hl'),
+    leg('Contas fixas ainda a pagar',brl(c.contasPend)),
+    s.faturas.length?leg('Faturas do cartão ainda a pagar',brl(aPagarFat)):null,
+    leg('Livre depois de pagar tudo',brl(s.total.fim-c.contasPend-aPagarFat),'hl')));
+  if(s.faturas.length)corpo.push(h('h3',{class:'sub'},'Faturas do cartão em '+nomeMes(m)),h('div',{class:'rows'},s.faturas.map(f=>row({title:'Fatura '+f.cartao,icon:'💳',value:brl(f.total),onclick:()=>formFatura(m,f.cartao,f.total,f.pg),
+    meta:f.pg?['paga com '+(localNome(f.pg.local)||'local removido'),diaMes(f.pg.dataPago),chip('Paga','ok')]:['toque para marcar como paga',chip('A pagar','late')]}))));
+  if(s.transf.length)corpo.push(h('h3',{class:'sub'},'Transferências e saques'),h('div',{class:'rows'},s.transf.map(x=>row({title:(localNome(x.de)||'?')+' → '+(localNome(x.para)||'?'),icon:'⇄',value:brl(Math.abs(cents(x.valor))),onclick:()=>formTransf(x),
+    meta:[x.descricao,diaMes(x.data),porChip(x)]}))));
+  return card(titulo,brl(s.total.fim),locais().length>1?h('button',{class:'btn small',type:'button',onclick:()=>formTransf()},'⇄ Transferir ou sacar'):null,corpo);
+}
+/* Ajustes: cadastro dos locais */
+function formLocal(it){
+  const donos=[...new Set(cfg().pessoas.concat(['Casal']))];
+  openForm({title:it?'Editar local':'Novo local',values:it||{tipo:'conta',dono:quemDefault(),desde:S.mesHoje},
+    fields:[{name:'nome',label:'Nome',required:true,hint:'Exemplos: Conta Itaú, Vale-alimentação, Carteira.'},
+      {name:'tipo',label:'Tipo',type:'select',options:TIPOS_LOCAL,half:true},{name:'dono',label:'De quem é',type:'select',options:donos,half:true},
+      {name:'inicial',label:'Saldo inicial',type:'money',half:true},{name:'desde',label:'Contar a partir de',type:'month',required:true,half:true},
+      {name:'dica',type:'info',text:()=>'O saldo inicial é quanto havia nesse local no começo do mês escolhido. Lançamentos de meses anteriores não mexem nele.'}],
+    async onSave(v){
+      const novo={id:it?it.id:newId(),nome:v.nome.slice(0,40),tipo:v.tipo,dono:v.dono,inicial:v.inicial||0,desde:v.desde};
+      const ok=await saveConfig(f=>{const outros=(f.locais||[]).filter(x=>x.id!==novo.id);
+        if(outros.some(x=>norm(x.nome)===norm(novo.nome)&&x.dono===novo.dono)){toast('Já existe um local com esse nome para essa pessoa.');return null}
+        return Object.assign({},f,{locais:it?(f.locais||[]).map(x=>x.id===novo.id?novo:x):outros.concat(novo)})});
+      if(!ok)throw marcado(new Error('ajustes'))},
+    onDelete:it&&(async()=>{const ok=await saveConfig(f=>Object.assign({},f,{locais:(f.locais||[]).filter(x=>x.id!==it.id)}));if(!ok)throw marcado(new Error('ajustes'))})});
+}
+function cardLocaisCfg(){
+  const L=locais(),tipoNome=t=>(TIPOS_LOCAL.find(x=>x[0]===t)||['','Outro'])[1];
+  return card('Locais do dinheiro',null,addBtn('Local',()=>formLocal()),
+    h('p',{class:'note',style:'margin-bottom:8px'},'Onde o dinheiro fica: conta corrente, cartão de vale-alimentação, dinheiro em espécie. Cada entrada e cada saída informa o local, e a tela do mês mostra o saldo de cada um, com a sobra passando para o mês seguinte.'),
+    L.length?h('div',{class:'rows'},L.map(l=>row({title:localRot(l),icon:ICO_LOCAL[l.tipo]||'📁',value:brl(cents(l.inicial)),onclick:()=>formLocal(l),
+      meta:[tipoNome(l.tipo),'saldo inicial em '+nomeMes(l.desde||S.mesHoje)]}))):h('p',{class:'empty'},'Nenhum local cadastrado. Toque em "+ Local" para começar.'));
+}
+
 function viewMes(){
   ensureYear(anoDe(S.mes));ensureYear(anoDe(addMes(S.mes,-1)));
   const m=S.mes,c=calc(m),p=calc(addMes(m,-1)),conf=cfg();
@@ -642,7 +770,7 @@ function viewMes(){
   out.push(stepper(nomeMes(m),()=>go(addMes(m,-1)),()=>go(addMes(m,1)),
     h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},hoje().slice(0,7)!==m&&h('button',{class:'btn small',type:'button',onclick:()=>go(hoje().slice(0,7)),'aria-label':'Ir para o mês atual'},h('span',{class:'so-largo'},'Ir para o mês atual'),h('span',{class:'so-curto'},'Hoje')),
       h('button',{class:'btn small',type:'button',onclick:exportarPDF,'aria-label':'Exportar PDF'},h('span',{class:'so-largo'},'Exportar '),'PDF')),escolherMes));
-  const falta=faltando([...new Set([anoDe(m),anoDe(addMes(m,-1))])].flatMap(y=>YEARLY.map(col=>keyOf(col,y))).concat(['reservas','metas','config']));
+  const falta=faltando([...new Set([anoDe(m),anoDe(addMes(m,-1))])].flatMap(y=>YEARLY.map(col=>keyOf(col,y))).concat(['reservas','metas','movs','config']));
   S.mesPronto=!falta.length;
   if(falta.length){out.push(aguardando(falta,'os lançamentos de '+nomeMes(m)));return out}
   out.push(h('p',{class:'print-only'},'Finanças da casa · Resumo de '+nomeMes(m)+' · gerado em '+dataBR(hoje())));
@@ -650,6 +778,7 @@ function viewMes(){
   if(S.mode==='local')out.push(h('div',{class:'banner'},'Modo de demonstração: o Supabase ainda não foi configurado. O que você lançar aqui vale só até fechar a página. Preencha o arquivo config.js seguindo o README.'));
   out.push(hero(c,m));
   const resumo=[];
+  resumo.push(cardLocais(c,m));
   resumo.push(h('div',{class:'kpis'},kpi('in','Entradas',c.entradas,p.entradas,true),kpi('out','Saídas',c.saidas,p.saidas,false),kpi('res','Reservas e investimentos',c.reservas,p.reservas,true),kpi('pay','Uso do débito',c.debito,p.debito,false),kpi('pay','Uso do crédito',c.credito,p.credito,false)));
 
   /* painéis */
@@ -694,18 +823,18 @@ function viewMes(){
   /* listas */
   const byData=(a,b)=>(b.data||'').localeCompare(a.data||'')||b.criado-a.criado;
   const lEnt=card('Entradas',brl(c.entradas),addBtn('Entrada',()=>formEntrada()),c.E.length?h('div',{class:'rows'},c.E.slice().sort(byData).map(x=>row({title:x.descricao?x.tipo+' · '+x.descricao:x.tipo,icon:icone(x.tipo),value:brl(cents(x.valor)),cls:'pos',onclick:()=>formEntrada(x),
-    meta:[pct(cents(x.valor),c.entradas)+' do total',diaMes(x.data),x.quem,porChip(x)]}))):h('p',{class:'empty'},'Nenhuma entrada neste mês. Lance salário, benefícios, auxílio-alimentação, 13º, férias ou bônus.'));
+    meta:[pct(cents(x.valor),c.entradas)+' do total',diaMes(x.data),x.quem,localNome(x.local),porChip(x)]}))):h('p',{class:'empty'},'Nenhuma entrada neste mês. Lance salário, benefícios, auxílio-alimentação, 13º, férias ou bônus.'));
   const prevTem=rows('contas').some(x=>x.mes===addMes(m,-1));
   const lContas=card('Contas fixas',brl(c.contasPagas+c.contasPend),[prevTem&&!c.C.length&&h('button',{class:'btn small',type:'button',disabled:copiando,onclick:ev=>copiarContas(ev.currentTarget)},'Copiar do mês anterior'),addBtn('Conta',()=>formConta())],
     c.C.length?h('div',{class:'rows'},c.C.slice().sort(ordemContas).map(x=>{
-      const cb=h('input',{type:'checkbox',checked:!!x.pago,'aria-label':'Marcar '+x.nome+' como paga',onchange(){cb.disabled=true;put('contas',Object.assign({},x,{pago:cb.checked,dataPago:cb.checked?(x.dataPago||hoje()):''},{quem:cb.checked?quemDefault():''})).catch(()=>{cb.checked=!cb.checked}).finally(()=>{cb.disabled=false;render(true)})}});
+      const cb=h('input',{type:'checkbox',checked:!!x.pago,'aria-label':'Marcar '+x.nome+' como paga',onchange(){cb.disabled=true;put('contas',Object.assign({},x,{pago:cb.checked,dataPago:cb.checked?(x.dataPago||hoje()):''},{quem:cb.checked?quemDefault():''},locais().length?{local:cb.checked?(localValido(x.local)||localDefault()):''}:{})).catch(()=>{cb.checked=!cb.checked}).finally(()=>{cb.disabled=false;render(true)})}});
       const st=situacaoConta(x);
       return row({check:cb,title:x.nome,icon:icone(x.nome),value:brl(contaValor(x)),onclick:()=>formConta(x),rowCls:st.vencida?'vencida':'',
-        meta:['Planejado '+brl(cents(x.planejado)),x.dia&&x.pago?'vence dia '+pad(x.dia):'',chip(st.txt,st.cls),porChip(x)]})})):
+        meta:['Planejado '+brl(cents(x.planejado)),x.dia&&x.pago?'vence dia '+pad(x.dia):'',x.pago?localNome(x.local):'',chip(st.txt,st.cls),porChip(x)]})})):
     h('p',{class:'empty'},'Nenhuma conta fixa neste mês. Cadastre aluguel, condomínio, água, luz, internet e parcelas fixas.'));
   const porCartao={};for(const g of c.G)if(isCredito(g.forma)){const k=g.cartao||'Crédito';porCartao[k]=(porCartao[k]||0)+cents(g.valor)}
   const pares=c.G.slice().sort(byData).map(x=>[x,row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),onclick:()=>formGasto(x),
-      icon:icone(x.categoria),meta:[x.categoria,x.forma+(x.cartao?' '+x.cartao:''),diaMes(x.data),x.quem,x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.essencial?chip('Essencial','ok'):null,porChip(x)]})]);
+      icon:icone(x.categoria),meta:[x.categoria,x.forma+(x.cartao?' '+x.cartao:''),diaMes(x.data),x.quem,isCredito(x.forma)?'':localNome(x.local),x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.essencial?chip('Essencial','ok'):null,porChip(x)]})]);
   const rap=frequentes();
   const lGastos=card('Gastos',brl(c.gastos),addBtn('Gasto',()=>formGasto()),
     rap.length?h('div',{class:'rapidos'},h('span',{class:'note'},'Lançar de novo:'),rap.map(x=>h('button',{class:'chip-btn',type:'button',title:x.categoria+' · '+x.forma+(x.cartao?' '+x.cartao:''),onclick:()=>formGasto(null,x)},icone(x.categoria)+' '+x.descricao))):null,
@@ -720,7 +849,7 @@ function viewMes(){
   const lRes=card('Reservas e investimentos',brl(c.reservas),addBtn('Reserva',()=>formReserva()),
     Object.keys(acum).length?h('p',{class:'note num',style:'margin-bottom:8px'},'Acumulado até '+nomeMes(m)+': '+brl(acumTot)+' ('+Object.entries(acum).map(([k,v])=>k+' '+brl(v)).join(' · ')+')'):null,
     c.R.length?h('div',{class:'rows'},c.R.slice().sort(byData).map(x=>row({title:x.nome,icon:icone(x.tipo),value:brl(cents(x.valor)),cls:x.valor<0?'neg':'',onclick:()=>formReserva(x),
-      meta:[x.tipo,x.metaId&&metaNome(x.metaId)?'meta '+metaNome(x.metaId):'',diaMes(x.data),x.quem,x.valor<0?chip('Resgate','late'):null,porChip(x)]}))):
+      meta:[x.tipo,x.metaId&&metaNome(x.metaId)?'meta '+metaNome(x.metaId):'',diaMes(x.data),x.quem,localNome(x.local),x.valor<0?chip('Resgate','late'):null,porChip(x)]}))):
     h('p',{class:'empty'},'Nada guardado neste mês. Lance reserva de emergência, renda fixa, renda variável ou valores para uma meta.'));
   /* no celular: abas "Resumo" e "Lançamentos"; no computador e no PDF aparece tudo */
   const abas=[['resumo','Resumo'],['lancamentos','Lançamentos']];
@@ -905,7 +1034,7 @@ function cardOrcamento(c){
 }
 
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
-const COLS=['entradas','gastos','contas','reservas','metas'];
+const COLS=['entradas','gastos','contas','reservas','metas','movs'];
 async function todosRegistros(){
   if(S.mode!=='cloud'){const out=[];for(const col of COLS)for(const x of rows(col)){const d=Object.assign({},x);delete d.id;out.push({id:x.id,col,ano:YEARLY.includes(col)?d.ano:null,dados:d})}
     out.push({id:'geral',col:'config',ano:null,dados:cfg()});return out}
@@ -925,13 +1054,14 @@ async function exportar(modo,btn){
   finally{btn.disabled=false}
 }
 /* aceita o formato novo (registros) e o antigo (listas por tipo); devolve só registros válidos, agrupados */
-const TEXTOS=['descricao','categoria','forma','cartao','quem','tipo','nome','data','dataPago','mes','prazo','grupo','metaId','lancadoPor','alteradoPor'];
-const DINHEIRO={entradas:['valor'],gastos:['valor'],reservas:['valor'],contas:['planejado'],metas:['alvo']};
+const TEXTOS=['descricao','categoria','forma','cartao','quem','tipo','nome','data','dataPago','mes','prazo','grupo','metaId','lancadoPor','alteradoPor','local','de','para'];
+const DINHEIRO={entradas:['valor'],gastos:['valor'],reservas:['valor'],contas:['planejado'],metas:['alvo'],movs:[]};
 const numOk=v=>typeof v==='number'&&isFinite(v)&&Math.abs(v)<=99999999.99;
 function registroValido(col,d){
   for(const k of TEXTOS)if(d[k]!=null&&typeof d[k]!=='string')return false;
   for(const k of DINHEIRO[col])if(!numOk(d[k]))return false;
   if(col==='contas'&&d.valor!=null&&d.valor!==''&&!numOk(d.valor))return false;
+  if(col==='movs'&&(!(d.tipo==='transf'||d.tipo==='fatura')||(d.tipo==='transf'&&!numOk(d.valor))))return false;
   for(const k of['data','dataPago'])if(d[k]&&!/^\d{4}-\d\d-\d\d$/.test(d[k]))return false;
   if(col!=='metas'&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(d.mes||''))return false;
   return true;
@@ -965,7 +1095,7 @@ async function colsExistentes(){
     if(error){writeErr(error);throw error}for(const r of data)m.set(r.id,r.col);if(data.length<1000)break}
   return m;
 }
-const NOMES_COL={entradas:['entrada','entradas'],gastos:['gasto','gastos'],contas:['conta fixa','contas fixas'],reservas:['reserva','reservas'],metas:['meta','metas']};
+const NOMES_COL={entradas:['entrada','entradas'],gastos:['gasto','gastos'],contas:['conta fixa','contas fixas'],reservas:['reserva','reservas'],metas:['meta','metas'],movs:['movimentação entre locais','movimentações entre locais']};
 function cardBackup(){
   const msg=h('div',{class:'note restaurar-info','aria-live':'polite'});
   let lido=null;
@@ -1011,6 +1141,7 @@ function viewAjustes(){
   const falta=faltando(['config']);
   if(falta.length){out.push(aguardando(falta,'os ajustes'),cardTema());return out}
   if(S.email)out.push(cardUsuario());
+  out.push(cardLocaisCfg());
   out.push(h('div',{class:'cfg'},Object.keys(CFG_LABELS).map(k=>{
     const inp=h('input',{type:'text',id:'cfg-'+k,placeholder:'Novo item',maxLength:40,'aria-label':'Novo item em '+CFG_LABELS[k][0]});
     const add=()=>{const v=inp.value.trim();if(!v)return;if(c[k].some(x=>norm(x)===norm(v))){toast('Esse item já existe.');return}inp.value='';
@@ -1093,9 +1224,11 @@ function abrirImportar(){
   const forma=h('select',{id:'imp-forma'},c.formas.map(x=>h('option',{value:x},x)));
   const cartao=h('select',{id:'imp-cartao'},[['','Sem cartão definido']].concat(c.cartoes.map(x=>[x,x])).map(([v,l])=>h('option',{value:v},l)));
   const quem=h('select',{id:'imp-quem'},c.pessoas.map(x=>h('option',{value:x,selected:x===quemDefault()},x)));
+  const local=h('select',{id:'imp-local'},[['','Não informar']].concat(locais().map(l=>[l.id,localRot(l)])).map(([v,l])=>h('option',{value:v,selected:v===localDefault()},l)));
+  const wLocal=h('div',{class:'fld',hidden:true},h('label',{for:'imp-local'},'Local (conta do extrato)'),local);
   const arq=h('input',{type:'file',id:'imp-arq',accept:'.csv,.ofx,.txt,text/csv'});
   const wCart=h('div',{class:'fld',hidden:true},h('label',{for:'imp-cartao'},'Cartão'),cartao);
-  const atual=()=>{wCart.hidden=!(isCredito(forma.value)&&c.cartoes.length)};forma.addEventListener('change',atual);
+  const atual=()=>{wCart.hidden=!(isCredito(forma.value)&&c.cartoes.length);wLocal.hidden=isCredito(forma.value)||!locais().length};forma.addEventListener('change',atual);
   const ler=async ev=>{ev.preventDefault();err.hidden=true;const f=arq.files[0];
     if(!f){err.textContent='Escolha o arquivo do extrato.';err.hidden=false;return}
     if(f.size>5e6){err.textContent='Arquivo grande demais (máximo 5 MB).';err.hidden=false;return}
@@ -1104,13 +1237,13 @@ function abrirImportar(){
     const btn=ev.submitter||null;if(btn)btn.disabled=true;
     await esperarAnos([...new Set(r.itens.flatMap(x=>[anoDe(x.data),anoDe(addMes(x.data.slice(0,7),2))]))]);
     if(!dlg.open||!dlg.contains(arq))return;/* cancelado enquanto carregava */
-    revisar(r,{forma:forma.value,cartao:isCredito(forma.value)?cartao.value:'',quem:quem.value});
+    revisar(r,{forma:forma.value,cartao:isCredito(forma.value)?cartao.value:'',quem:quem.value,local:isCredito(forma.value)?'':localValido(local.value)});
   };
   dlg.replaceChildren(h('form',{novalidate:true,onsubmit:ler},h('h2',{id:'dlg-title'},'Importar extrato'),
     h('p',{class:'note'},'Baixe no app ou site do banco o extrato da conta ou a fatura do cartão em CSV ou OFX. Você confere tudo antes de lançar, e importar o mesmo arquivo de novo não duplica nada.'),
     h('div',{class:'fld'},h('label',{for:'imp-arq'},'Arquivo (CSV ou OFX)'),arq),
     h('div',{class:'grid2'},h('div',{class:'fld'},h('label',{for:'imp-forma'},'Forma de pagamento'),forma),h('div',{class:'fld'},h('label',{for:'imp-quem'},'Quem'),quem)),
-    wCart,err,
+    wCart,wLocal,err,
     h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn ghost',onclick:()=>dlg.close()},'Cancelar'),h('button',{type:'submit',class:'btn primary'},'Ler arquivo'))));
   atual();dlg.showModal();
 }
@@ -1148,9 +1281,9 @@ function revisar(r,opc){
     try{const agora=Date.now(),G=[],E=[];let i=0;
       for(const l of linhas){const x=l.x,v=Math.round(Math.abs(x.valor)*100)/100;i++;
         if(l.tipo.value==='gasto'){const r2=deslocFatura(opc.forma,opc.cartao,x.data),off=r2||0,mes=addMes(x.data.slice(0,7),off);
-          const o={id:x.id,descricao:x.desc.slice(0,80),categoria:l.cat.value,forma:opc.forma,cartao:opc.cartao,data:x.data,essencial:false,quem:opc.quem,valor:v,mes,ano:anoDe(mes),criado:agora+i,importado:true};
+          const o={id:x.id,descricao:x.desc.slice(0,80),categoria:l.cat.value,forma:opc.forma,cartao:opc.cartao,data:x.data,essencial:false,quem:opc.quem,valor:v,mes,ano:anoDe(mes),criado:agora+i,importado:true};if(opc.local)o.local=opc.local;
           if(off)o.desloc=off;G.push(o)}
-        else if(l.tipo.value==='entrada'){const mes=x.data.slice(0,7);E.push({id:x.id,tipo:l.tent.value,descricao:x.desc.slice(0,80),valor:v,data:x.data,quem:opc.quem,mes,ano:anoDe(mes),criado:agora+i,importado:true})}}
+        else if(l.tipo.value==='entrada'){const mes=x.data.slice(0,7);E.push(Object.assign({id:x.id,tipo:l.tent.value,descricao:x.desc.slice(0,80),valor:v,data:x.data,quem:opc.quem,mes,ano:anoDe(mes),criado:agora+i,importado:true},opc.local?{local:opc.local}:{}))}}
       /* ignorar: um lançamento que já existe nunca é sobrescrito */
       for(let k=0;k<G.length;k+=500)await putMany('gastos',G.slice(k,k+500),{novo:true,ignorar:true});
       for(let k=0;k<E.length;k+=500)await putMany('entradas',E.slice(k,k+500),{novo:true,ignorar:true});
@@ -1207,12 +1340,15 @@ try{const a=sessionStorage.getItem('fin.aba');if(a==='lancamentos'||a==='resumo'
 $('#fab').addEventListener('click',()=>formGasto());
 aplicarTema();
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',aplicarTema)}catch(_){}
-/* iPhone: o teclado cobre a parte de baixo da tela sem o layout saber; mede esse espaço e sobe o formulário */
+/* iPhone: o teclado cobre a parte de baixo da tela sem o layout saber, e o Safari ainda desloca a página.
+   Mede a área que continua visível (começo e fim) e centraliza o formulário exatamente nela. */
 if(window.visualViewport){const vv=window.visualViewport,raiz=document.documentElement;let tk=0;
-  const ajusta=()=>{const kb=Math.max(0,Math.round(window.innerHeight-vv.height-vv.offsetTop)),aberto=kb>80&&vv.scale<1.05;
-    raiz.style.setProperty('--kb',(aberto?kb:0)+'px');raiz.style.setProperty('--vvh',Math.round(vv.height)+'px');raiz.classList.toggle('kb',aberto);
+  const ajusta=()=>{const topo=Math.max(0,Math.round(vv.offsetTop)),kb=Math.max(0,Math.round(window.innerHeight-vv.height-vv.offsetTop)),aberto=kb>80&&vv.scale<1.05;
+    raiz.style.setProperty('--kb',(aberto?kb:0)+'px');raiz.style.setProperty('--vvt',(aberto?topo:0)+'px');raiz.style.setProperty('--vvh',Math.round(vv.height)+'px');raiz.classList.toggle('kb',aberto);
+    /* mantém o campo em uso à vista rolando só o formulário, nunca a página */
     clearTimeout(tk);if(aberto)tk=setTimeout(()=>{const e=document.activeElement,d=document.getElementById('dlg');
-      if(e&&d&&d.open&&d.contains(e))try{e.scrollIntoView({block:'center'})}catch(_){}},80)};
+      if(!e||!d||!d.open||!d.contains(e))return;const r=e.getBoundingClientRect(),q=d.getBoundingClientRect();
+      if(r.top<q.top+8||r.bottom>q.bottom-76)d.scrollTop+=r.top-q.top-Math.max(8,(q.height-76-r.height)/2)},120)};
   vv.addEventListener('resize',ajusta);vv.addEventListener('scroll',ajusta);ajusta()}
 route();connect();
 /* guarda os arquivos do app para abrir mesmo sem internet (sempre busca a versão nova quando há rede) */

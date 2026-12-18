@@ -14,6 +14,9 @@ Aplicativo web de controle financeiro doméstico para duas pessoas. Registra ent
 - **Lançamento rápido:** os gastos que se repetem (mesma descrição, categoria e forma, duas vezes ou mais nos últimos 4 meses) viram atalhos no formulário do "+ Gasto" e na lista de gastos. Um toque preenche tudo com a data de hoje e deixa o valor selecionado para digitar.
 - **Importar extrato:** na lista de gastos, "Importar extrato do banco ou do cartão" lê o arquivo CSV ou OFX baixado do banco (Nubank, Inter, Itaú e outros com colunas de data e valor). O app sugere a categoria (pelo que já foi lançado antes e por palavras como "mercado", "farmácia", "uber"), separa o que parece pagamento de fatura ou transferência e marca o que parece já lançado. Você confere e lança tudo de uma vez. Importar o mesmo arquivo de novo não duplica nada.
 - **Acerto do casal:** no Resumo do mês, quanto cada pessoa pagou (gastos e contas pagas) e quem passa quanto para quem. A divisão é meio a meio ou proporcional às entradas de cada um, em Ajustes. A conta fixa paga guarda "Quem pagou".
+- **Saldo em cada local:** em Ajustes você cadastra onde o dinheiro fica (conta corrente, cartão de vale-alimentação, dinheiro em espécie), com dono, saldo inicial e mês de início. Cada entrada informa onde o valor entrou, e cada gasto, conta paga ou reserva informa de onde saiu. O Resumo do mês mostra, por local, quanto veio do mês anterior, quanto entrou, quanto saiu e quanto fica, além do total e do valor livre depois das contas e faturas a pagar. A sobra de cada local passa sozinha para o mês seguinte, identificada como "Veio de Novembro 2026". O quadro sai no PDF.
+- **Fatura paga:** compra no crédito não tira dinheiro de nenhum local na hora. No quadro de saldos, cada fatura do mês aparece como "A pagar"; ao marcar como paga, você escolhe o local e o total sai dele.
+- **Transferir ou sacar:** move dinheiro entre dois locais (saque é da conta para "Dinheiro em espécie") sem contar como gasto nem como entrada.
 - **Reservas e investimentos:** aportes e resgates por tipo, com total acumulado.
 - **Metas:** valor guardado no mês, total acumulado e quanto falta. Com um prazo ("Viagem: R$ 6.000 até julho"), mostra quanto guardar por mês e se o mês atual está em dia.
 - **Orçamento por categoria:** limite mensal por categoria, definido em Ajustes. A tela do mês avisa quando uma categoria passa de 80% do limite e quando estoura.
@@ -89,7 +92,11 @@ Para testar no computador: `npx serve .` dentro da pasta. Sem o `config.js` pree
 - Saídas do mês = gastos + contas fixas pagas + reservas e investimentos.
 - Conta fixa só entra nas saídas depois de marcada como paga. As demais aparecem em "Contas ainda a pagar".
 - Compra no crédito entra como gasto no mês de cada parcela. Não lance a fatura do cartão como conta fixa, para não contar duas vezes.
-- A sobra de um mês não passa para o mês seguinte.
+- "Resta para gastar" é o orçamento do mês e começa do zero a cada mês. O dinheiro que sobra de verdade passa de um mês para o outro no quadro "Saldo em cada local".
+- Saldo de um local no fim do mês = saldo vindo do mês anterior + entradas nesse local − gastos fora do crédito − contas fixas pagas − reservas (resgate soma de volta) − faturas pagas com ele ± transferências. O primeiro mês usa o saldo inicial informado em Ajustes; lançamentos de meses anteriores ao mês de início não mexem no saldo.
+- A fatura paga desconta do local o total das compras no crédito daquele cartão naquele mês, mesmo que uma compra seja lançada depois do pagamento.
+- Lançamento sem local não entra em nenhum saldo. O quadro avisa quantos são e quanto somam, para você corrigir.
+- Livre depois de pagar tudo = total nos locais − contas fixas ainda a pagar − faturas ainda a pagar.
 - O mês de uma entrada, gasto ou reserva segue a data informada: um gasto com data 28/11 lançado com dezembro aberto entra em novembro. Na compra parcelada, a data define o mês da primeira parcela.
 - Compra parcelada é gravada de uma vez: ou todas as parcelas entram, ou nenhuma.
 - Se outra pessoa alterar ou excluir um lançamento enquanto você o edita, o app avisa dentro do formulário e não grava por cima. A conferência é feita no próprio banco: a gravação só acontece se a versão lá ainda for a que estava na sua tela.

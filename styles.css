@@ -311,9 +311,21 @@ dialog input[type=text],dialog input[type=date],dialog input[type=month],dialog 
 input[type=month]{border:1px solid var(--field);background:var(--surface);border-radius:9px;padding:9px 10px;width:100%;font-size:16px}
 input[type=date],input[type=month]{-webkit-appearance:none;appearance:none;display:block;text-align:left}
 input[type=date]::-webkit-date-and-time-value,input[type=month]::-webkit-date-and-time-value{text-align:left;margin:0}
-/* celular: o formulário fica no meio da tela; com o teclado aberto, no meio do espaço que sobra acima dele
-   (--kb e --vvh vêm do app.js) */
+/* celular: o formulário fica no meio da tela; com o teclado aberto, no meio da área que continua visível
+   (--vvt, --kb e --vvh vêm do app.js: começo da área visível, altura do teclado e altura visível) */
 @media (max-width:600px){
-dialog{inset:0 0 var(--kb,0px) 0;margin:auto;width:calc(100% - 24px);max-width:calc(100% - 24px);max-height:min(88dvh,calc(var(--vvh,100dvh) - 24px));border-radius:18px;border-bottom:1px solid var(--line)}
+dialog{inset:var(--vvt,0px) 0 var(--kb,0px) 0;margin:auto;width:calc(100% - 24px);max-width:calc(100% - 24px);max-height:min(88dvh,calc(var(--vvh,100dvh) - 24px));border-radius:18px;border-bottom:1px solid var(--line)}
 dialog .actions{padding-bottom:12px;border-radius:0 0 18px 18px}
 }
+
+/* ---------- saldo em cada local ---------- */
+.locs{display:grid;gap:8px}
+.loc{border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:grid;gap:4px;min-width:0}
+.loc.inativo{opacity:.7}
+.loc-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.loc-top .t{font-weight:600;overflow-wrap:anywhere}
+.loc-top strong{font:700 18px/1.2 var(--display);white-space:nowrap}
+.loc-det{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;color:var(--muted)}
+.loc-total{margin-top:12px}
+.card h3.sub{font-size:14px;margin:14px 0 2px;color:var(--muted)}
+@media print{.loc{break-inside:avoid}}
