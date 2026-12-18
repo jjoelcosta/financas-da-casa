@@ -573,8 +573,9 @@ function stepper(label,prev,next,extra,onTitle){
 function porDia(c,m,base,nadaAPagar){
   const hj=hoje();if(m!==hj.slice(0,7)||(base==null&&!c.entradas))return null;
   const[y,mo,d]=hj.split('-').map(Number),ult=new Date(y,mo,0).getDate(),dias=ult-d+1,livre=base!=null?base:c.restante-c.contasPend;
-  /* ritmo: gastos com data deste mês até hoje (sem parcelas de compras antigas) */
-  const ritmo=sum(c.G.filter(g=>g.data&&g.data.slice(0,7)===m&&g.data<=hj&&!(g.parcela>1)),g=>cents(g.valor))/d;
+  /* ritmo: gastos com data deste mês até hoje (sem parcelas de compras antigas). Com locais, inclui o crédito que vai para a fatura seguinte,
+     porque o saldo disponível também já desconta essas compras; sem locais o mês é o da fatura */
+  const ritmo=sum((base!=null?rows('gastos'):c.G).filter(g=>g.data&&g.data.slice(0,7)===m&&g.data<=hj&&!(g.parcela>1)),g=>cents(g.valor))/d;
   let proj=null;if(d>=5&&ritmo>0&&dias>1){const fim=livre-Math.round(ritmo*(ult-d));
     proj=h('small',{title:'Gasto médio até hoje: '+brl(Math.round(ritmo))+' por dia'},'No ritmo atual, o mês fecha '+(fim>=0?'com '+brl(fim)+' de sobra':'faltando '+brl(-fim))+'.')}
   return h('p',{class:'hero-dia num'},
@@ -813,7 +814,7 @@ function cardLocais(c,m){
     h('div',{class:'loc-top'},h('span',{class:'t'},'Total de todos os locais'),h('strong',{class:'num'+(s.total.fim<0?' neg':'')},brl(s.total.fim))),
     h('div',{class:'loc-det num'},h('span',null,'Começou o mês com: '+brl(s.total.vindo)),h('span',{class:'pos'},'Entrou: '+brl(s.total.entrou)),h('span',{class:'neg'},'Saiu: '+brl(s.total.saiu))));
   const corpo=[h('div',{class:'locs'},geral,s.linhas.map(linha))];
-  if(s.sem.n)corpo.push(h('div',{class:'banner aviso',role:'status'},'⚠ '+s.sem.n+(s.sem.n===1?' lançamento que mexe no dinheiro de ':' lançamentos que mexem no dinheiro de ')+nomeMes(m)+' sem local informado, ou em um local que ainda não tinha começado a contar,'
+  if(s.sem.n)corpo.push(h('div',{class:'banner aviso',role:'status'},'⚠ '+s.sem.n+(s.sem.n===1?' lançamento que mexe no dinheiro de ':' lançamentos que mexem no dinheiro de ')+nomeMes(m)+' sem local informado, ou em um local que ainda não tinha começado a contar'
     +' (entrou '+brl(s.sem.entrou)+', saiu '+brl(s.sem.saiu)+'). Esses valores não estão nos saldos acima: abra cada um e escolha o local. Pode ser uma conta de outro mês paga neste.'));
   corpo.push(h('div',{class:'legend loc-total'},
     s.temAnterior?leg('Saldo vindo de '+ant,brl(sum(s.linhas.filter(x=>x.ativo&&!x.novo),x=>x.vindo))):null,
@@ -897,8 +898,8 @@ function viewMes(){
   const LISTA={'Entradas':'Entradas','Saídas':'Gastos','Reservas e investimentos':'Reservas e investimentos','Uso do débito':'Gastos','Uso do crédito':'Gastos'};
   const kpi=(cls,label,val,prev,bomSubir)=>h('button',{class:'kpi '+cls,type:'button',title:'Ver e editar os lançamentos',onclick:()=>irLista(LISTA[label])},h('small',null,label),h('strong',{class:'num'},brl(val)),h('span',{class:'num'},'Mês anterior: '+brl(prev)),variacao(val,prev,bomSubir));
   const out=[];
-  out.push(stepper(nomeMes(m),()=>go(addMes(m,-1)),()=>go(addMes(m,1)),
-    h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},hoje().slice(0,7)!==m&&h('button',{class:'btn small',type:'button',onclick:()=>go(hoje().slice(0,7)),'aria-label':'Ir para o mês atual'},h('span',{class:'so-largo'},'Ir para o mês atual'),h('span',{class:'so-curto'},'Hoje')),
+  out.push(stepper(h('span',null,h('span',{class:'mes-longo'},nomeMes(m)),h('span',{class:'mes-curto'},MESES[Number(m.slice(5))-1].slice(0,3)+' '+m.slice(0,4))),()=>go(addMes(m,-1)),()=>go(addMes(m,1)),
+    h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},hoje().slice(0,7)!==m&&h('button',{class:'btn small ir-hoje',type:'button',onclick:()=>go(hoje().slice(0,7)),'aria-label':'Ir para o mês atual'},h('span',{class:'so-largo'},'Ir para o mês atual'),h('span',{class:'so-curto'},'Hoje')),
       h('button',{class:'btn small',type:'button',onclick:exportarPDF,'aria-label':'Exportar PDF'},h('span',{class:'so-largo'},'Exportar '),'PDF')),escolherMes));
   const falta=faltando([...new Set([anoDe(m),anoDe(addMes(m,-1))])].flatMap(y=>YEARLY.map(col=>keyOf(col,y))).concat(['reservas','metas','movs','config']));
   S.mesPronto=!falta.length;
@@ -909,7 +910,7 @@ function viewMes(){
   const sTopo=locais().length?saldosLocais(m):null;
   /* enquanto os anos carregam, não mostra o topo antigo para depois trocar: avisa que está calculando */
   out.push(sTopo&&sTopo.falta?h('section',{class:'hero','aria-label':'Saldo disponível'},h('div',{class:'hero-top'},h('span',null,'Saldo disponível'),h('strong',null,'…')),
-      h('p',{class:'hero-info'},(sTopo.falta.some(k=>S.falhas.has(k))||!navigator.onLine||(S.mode==='cloud'&&S.anosOk===false&&S.anosVez>1))?'Sem conexão para calcular os saldos. O app tenta de novo sozinho.':'Carregando os lançamentos para calcular os saldos…'))
+      h('p',{class:'hero-info'},(sTopo.falta.some(k=>S.falhas.has(k))||!navigator.onLine||(S.mode==='cloud'&&S.anosOk===false&&S.anosErro))?'Sem conexão para calcular os saldos. O app tenta de novo sozinho.':'Carregando os lançamentos para calcular os saldos…'))
     :sTopo&&sTopo.temAtivo?heroSaldo(c,m,sTopo):hero(c,m));
   const resumo=[];
   resumo.push(cardLocais(c,m));
@@ -1262,7 +1263,9 @@ function cardBackup(){
       if(lido.config){const b=lido.config,txt=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'&&x.trim()):[];
         const obj=(o,ok)=>{const r={};if(o&&typeof o==='object'&&!Array.isArray(o))for(const[k,v]of Object.entries(o))if(ok(v))r[k]=v;return r};
         cfgOk=await saveConfig(f=>{const o=Object.assign({},f);
-          for(const k of Object.keys(CFG_LABELS)){const l=txt(b[k]).filter(x=>k!=='cartoes'||norm(x)!=='credito');if(l.length)o[k]=[...new Set([].concat(f[k]||[],l))]}
+          for(const k of Object.keys(CFG_LABELS)){const l=txt(b[k]).filter(x=>k!=='cartoes'||norm(x)!=='credito');
+            /* lista ainda igual à de fábrica (ex.: "Pessoa 1", "Pessoa 2" num aparelho novo): fica só a da cópia */
+            const atual=JSON.stringify(f[k])===JSON.stringify(DEF[k])?[]:f[k]||[];if(l.length)o[k]=[...new Set([].concat(atual,l))]}
           o.orcamentos=Object.assign({},obj(b.orcamentos,v=>numOk(v)&&v>0),f.orcamentos||{});
           o.usuarios=Object.assign({},obj(b.usuarios,v=>typeof v==='string'&&v.trim()),f.usuarios||{});
           o.fechamento=Object.assign({},obj(b.fechamento,v=>Number.isInteger(v)&&v>=1&&v<=31),f.fechamento||{});
@@ -1275,7 +1278,7 @@ function cardBackup(){
               &&!(f.locais||[]).some(l=>l&&norm(l.nome)===norm(x.nome)&&(l.dono||'')===(typeof x.dono==='string'?x.dono:''))&&!!tem.add(x.id))
               .map(x=>({id:x.id,nome:x.nome.trim().slice(0,40),tipo:TIPOS_LOCAL.some(t=>t[0]===x.tipo)?x.tipo:'outro',dono:typeof x.dono==='string'?x.dono.slice(0,40):'',inicial:x.inicial||0,desde:x.desde}));
             if(novos.length)o.locais=(f.locais||[]).concat(novos)}
-          if(!f.divisao&&['metade','proporcional','nao'].includes(b.divisao))o.divisao=b.divisao;return o})}
+          if((!f.divisao||f.divisao===DEF.divisao)&&['metade','proporcional','nao'].includes(b.divisao))o.divisao=b.divisao;return o})}
       toast('Cópia restaurada: '+n+(n===1?' lançamento.':' lançamentos.')+(pulados?' '+pulados+(pulados===1?' ignorado porque o código já é':' ignorados porque o código já é')+' de outro tipo de lançamento.':'')+(mesmoLocal?' '+mesmoLocal+(mesmoLocal===1?' transferência ignorada: os dois locais dela':' transferências ignoradas: os dois locais delas')+' são o mesmo local daqui.':'')+(cfgOk?'':' As listas de Ajustes não foram salvas; restaure de novo para tentar.'));
       lido=null;confirmar.hidden=true;msg.textContent='';arq.value='';
     }catch(e){if(!(e&&e.shown))toast('A restauração parou no meio. Pode repetir: nada fica duplicado.')}
@@ -1425,14 +1428,15 @@ function revisar(r,opc){
   const dlg=$('#dlg'),c=cfg(),err=h('p',{class:'err',hidden:true,role:'alert'}),resumo=h('p',{class:'note num imp-resumo','aria-live':'polite'});
   const aprendido={};for(const g of rows('gastos').slice().sort((a,b)=>(a.criado||0)-(b.criado||0)))if(g.descricao)aprendido[norm(g.descricao)]=g.categoria;
   const ids=new Set([...rows('gastos'),...rows('entradas')].map(x=>x.id));
-  const jaTem=new Set(rows('gastos').map(g=>g.data+'|'+cents(g.valor)));
+  const jaTem=new Set(rows('gastos').map(g=>g.data+'|'+cents(g.valor))),jaTemEnt=new Set(rows('entradas').map(e=>e.data+'|'+cents(e.valor)));
+  const ehSaida=x=>sinal==='negativo'?x.valor<0:x.valor>0,parece=x=>(ehSaida(x)?jaTem:jaTemEnt).has(x.data+'|'+Math.round(Math.abs(x.valor)*100));
   let sinal=r.sinal;const vistos={};
   const itens=r.itens.map(x=>{const n=norm(x.desc),base=x.data+'|'+Math.round(x.valor*100)+'|'+n+'|'+(x.ref||'')+'|'+norm(opc.forma)+'|'+norm(opc.cartao);vistos[base]=(vistos[base]||0)+1;
     return Object.assign({},x,{id:'imp-'+hashTxt(base+'|'+vistos[base]),cat:adivinharCategoria(x.desc,aprendido)})});
-  const tipoInicial=x=>{const saida=sinal==='negativo'?x.valor<0:x.valor>0,n=norm(x.desc);
+  const tipoInicial=x=>{const saida=ehSaida(x),n=norm(x.desc);
     if(ids.has(x.id))return'ignorar';
     if(saida)return PAG_FATURA.test(n)||/estorno|aplicacao|resgate|transferencia entre contas/.test(n)?'ignorar':'gasto';
-    return sinal==='negativo'&&/salario|folha|proventos|vencimentos/.test(n)?'entrada':'ignorar'};
+    return sinal==='negativo'&&/salario|folha|proventos|vencimentos/.test(n)&&!parece(x)?'entrada':'ignorar'};
   const linhas=[],lista=h('div',{class:'imp-lista'});
   const tiposEnt=c.tiposEntrada,entPadrao=tiposEnt.includes('Salário')?'Salário':tiposEnt[0];
   const desenhar=()=>{linhas.length=0;lista.replaceChildren(...itens.map(x=>{
@@ -1440,7 +1444,7 @@ function revisar(r,opc){
     tipo.value=tipoInicial(x);
     const cat=h('select',{'aria-label':'Categoria de '+x.desc,onchange(){x.cat=cat.value}},c.categorias.map(k=>h('option',{value:k,selected:k===x.cat},k)));
     const tent=h('select',{'aria-label':'Tipo de entrada de '+x.desc,onchange(){x.tent=tent.value}},tiposEnt.map(k=>h('option',{value:k,selected:k===(x.tent||entPadrao)},k)));
-    const aviso=ids.has(x.id)?'Já importado antes':jaTem.has(x.data+'|'+Math.round(Math.abs(x.valor)*100))?'Parece já lançado':'';
+    const aviso=ids.has(x.id)?'Já importado antes':parece(x)?'Parece já lançado':'';
     if(aviso&&!ids.has(x.id)&&tipo.value==='gasto')tipo.value='ignorar';
     const el=h('div',{class:'imp-item'},
       h('div',{class:'imp-top'},h('span',{class:'imp-desc'},x.desc),h('b',{class:'num '+(x.valor<0?'neg':'')},brl(Math.round(x.valor*100)))),
@@ -1499,7 +1503,7 @@ function render(force){
   else if(S.mode==='falha')set('off','Sem conexão','O aplicativo não terminou de carregar');
   else if(S.mode==='login')set('','Desconectado');
   else if(S.mode==='connecting')set('','Conectando…');
-  else if(!navigator.onLine||S.falhas.size||(S.slow&&!allLoaded))set('off','Sem conexão','Sem resposta do servidor; os dados na tela podem estar desatualizados');
+  else if(!navigator.onLine||S.falhas.size||(S.mode==='cloud'&&S.anosErro)||(S.slow&&!allLoaded))set('off','Sem conexão','Sem resposta do servidor; os dados na tela podem estar desatualizados');
   else if(!allLoaded)set('','Carregando…');
   else if(S.naoMembro)set('off','Sem acesso','Esta conta não está na lista de membros');
   else if(S.rt===false)set('off','Reconectando…','A atualização ao vivo caiu; o app reconecta sozinho e recarrega os dados ao voltar');

@@ -369,3 +369,9 @@ button.kpi{text-align:left;font:inherit;color:inherit;cursor:pointer;display:blo
   .titulo .seta{display:none}
   .hero-locais b{font-size:14px}
 }
+
+/* nome do mês: curto quando o botão "Hoje" divide a linha no celular; atalhos "Repetir:" sem quebrar letra a letra */
+.mes-curto{display:none}
+@media (max-width:430px){.bar-top:has(.ir-hoje) .mes-longo{display:none}.bar-top:has(.ir-hoje) .mes-curto{display:inline}}
+@media print{.mes-curto{display:none!important}.mes-longo{display:inline!important}}
+.rapidos.no-form .note{flex:none;white-space:nowrap}
