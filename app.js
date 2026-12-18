@@ -72,10 +72,12 @@ const ICONES=[['plano de saude','🏥'],['emprestimo','💳'],['financiamento','
 const nomeCurto=k=>{const c=String(k).replace(/\s*\(.*\)\s*/,' ').trim().split(/ e /)[0].trim();return c.length>=3?c:k};
 const icone=nome=>{const n=norm(nome);for(const[k,i]of ICONES)if(n.includes(k))return i;return '•'};
 const isDebito=f=>norm(f).includes('debito');
-let toastT,toastN=0;function toast(msg){if(pilhaDesfazer.falhou&&pilhaDesfazer.grupos.length){toastAcao(msg+' Ainda há exclusão a desfazer.',[['Desfazer',restaurarPilha]],15000);return}
+let toastT,toastN=0;function toast(msg){
+  /* exclusão ainda não desfeita (falha de rede, ou aviso de Desfazer na tela): o aviso novo mantém o botão */
+  const P=pilhaDesfazer;if(P.grupos.length&&(P.falhou||P.toast===toastN&&!$('#toast').hidden)){P.toast=toastAcao(msg+' Ainda dá para desfazer a exclusão.',[['Desfazer',restaurarPilha]],P.falhou?15000:7000);return}
   toastN++;const t=$('#toast');t.textContent=msg;t.classList.remove('acao');t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,4500)}
 /* aviso com botões (Desfazer, Trocar…): fica mais tempo na tela */
-function toastAcao(msg,acoes,ms){toastN++;const t=$('#toast');clearTimeout(toastT);t.classList.add('acao');
+function toastAcao(msg,acoes,ms){if(pilhaDesfazer.falhou&&pilhaDesfazer.grupos.length&&!acoes.some(a=>a[1]===restaurarPilha))acoes=acoes.concat([['Desfazer exclusão',restaurarPilha]]);toastN++;const t=$('#toast');clearTimeout(toastT);t.classList.add('acao');
   t.replaceChildren(h('span',null,msg),...acoes.map(([l,fn])=>h('button',{type:'button',class:'toast-btn',onclick(){clearTimeout(toastT);t.hidden=true;fn()}},l)));
   t.hidden=false;toastT=setTimeout(()=>t.hidden=true,ms||7000);return toastN}
 /* aviso de erro: com um formulário aberto, aparece dentro dele (o aviso comum ficaria atrás do formulário) */
@@ -257,7 +259,8 @@ function oferecerDesfazer(col,recs,msg,msgFeito){
 async function apagarComDesfazer(col,recs,msg,msgFeito){
   /* a versão guardada na tela (o formulário pode ter recebido uma cópia já alterada) */
   recs=recs.filter(Boolean).map(x=>Object.assign({},rows(col).find(r=>r.id===x.id)||x));if(!recs.length)return;
-  for(const x of recs)await del(col,x.id);
+  /* se a conexão cair no meio, o que já foi apagado continua com Desfazer */
+  const feitos=[];try{for(const x of recs){await del(col,x.id);feitos.push(x)}}catch(e){if(feitos.length)oferecerDesfazer(col,feitos,feitos.length+(feitos.length===1?' lançamento excluído.':' lançamentos excluídos.'),msgFeito);throw e}
   oferecerDesfazer(col,recs,msg||(recs.length===1?'Lançamento excluído.':recs.length+' lançamentos excluídos.'),msgFeito);
 }
 /* fn recebe as listas mais recentes do banco e devolve as novas (ou null para cancelar),
@@ -303,7 +306,7 @@ function sair(){
   const d=$('#dlg');if(d.open)d.close();
   for(const k in S.timers)clearTimeout(S.timers[k]);
   S.mode='login';S.store={};S.config=null;S.subs=new Set();S.loaded=new Set();S.falhas=new Set();S.timers={};S.rt=null;S.naoMembro=false;
-  S.filtro=null;S.mes=S.mesHoje=hoje().slice(0,7);S.semana=null;render(true);
+  S.filtro=null;S.atencaoTodos=false;S.mes=S.mesHoje=hoje().slice(0,7);S.semana=null;render(true);
 }
 /* sem internet o signOut normal falha e mantém a sessão: aí apaga a sessão só deste aparelho */
 async function sairDaConta(){
@@ -332,7 +335,7 @@ function connect(){
 /* ao voltar para o app: troca para o mês novo se virou o mês, e recarrega se passou mais de 30 s */
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden)return;const atual=hoje().slice(0,7);
-  if(S.mesHoje!==atual){if(S.mes===S.mesHoje)S.mes=atual;S.mesHoje=atual;render(true)}
+  if(S.mesHoje!==atual){if(S.mes===S.mesHoje){S.mes=atual;S.atencaoTodos=false}S.mesHoje=atual;render(true)}
   reloadAll();
 });
 function viewFalha(){
@@ -887,7 +890,7 @@ function formFatura(m,cartao,total,it,opc){
   /* "pagar o que falta": um pagamento só por fatura. Se o já pago é deste mês, basta somar; se é de mês anterior
      (ou de antes dos locais), mudar valor e data levaria o que já foi pago para hoje, então o formulário só avisa */
   const mpAnt=it?mesDaData(it.dataPago,m):'',quitar=!!(opc&&opc.quitar&&it&&mpAnt===hoje().slice(0,7)&&!antesDosLocais(mpAnt,m));
-  const notaAnt=it&&pagoAntes!=null&&cents(pagoAntes)<total&&mpAnt&&mpAnt<hoje().slice(0,7)?' Já foram pagos '+brl(cents(pagoAntes))+' em '+dataBR(it.dataPago)+'. O app guarda um pagamento por fatura: se você aumentar o valor, o total passa a contar na data informada.':'';
+  const notaAnt=it&&pagoAntes!=null&&cents(pagoAntes)<total&&(opc&&opc.quitar&&!quitar||mpAnt<hoje().slice(0,7))?' Já foram pagos '+brl(cents(pagoAntes))+(it.dataPago?' em '+dataBR(it.dataPago):'')+'. O app guarda um pagamento por fatura: se você aumentar o valor, o total passa a contar na data informada.':'';
   openForm({title:'Fatura '+cartao+' de '+nomeMes(m),top:detalheFatura(m,cartao),values:it?{local:localValido(it.local),dataPago:quitar?hoje():it.dataPago,valor:quitar?total/100:pagoAntes!=null?pagoAntes:total/100}:{local:localDefault(hoje().slice(0,7)),dataPago:anterior?'':hoje(),valor:total/100},
     fields:[{name:'aviso',type:'info',text:v=>'Compras lançadas nesta fatura: '+brl(total)+'.'+notaAnt+(v.valor!=null&&cents(v.valor)!==total?' O valor pago é diferente: '+(cents(v.valor)<total?'faltam '+brl(total-cents(v.valor))+' e ficam como "a pagar".':'sobram '+brl(cents(v.valor)-total)+'.'):'')+(anterior?' Esta fatura é de antes de '+nomeMes(inicioLocais())+', quando os locais começam: informe a data real do pagamento. Se foi paga antes desse mês, o valor não sai de nenhum local (o saldo inicial já conta com isso).':'')+(it?' "Excluir" desfaz o pagamento.':'')+' Pagou em mais de uma vez? Informe o total pago e a data do último pagamento.'},
       {name:'valor',label:'Valor pago',type:'money',required:true},
