@@ -771,8 +771,8 @@ function formTransf(it){
 /* quadro do mês: saldo de cada local, faturas do cartão e transferências */
 function cardLocais(c,m){
   const titulo='Saldo em cada local';
-  if(!locais().length)return card(titulo,null,h('a',{class:'btn small',href:'#ajustes'},'Cadastrar locais'),
-    h('p',{class:'empty'},'Cadastre em Ajustes onde o dinheiro fica (conta corrente, cartão de vale-alimentação, dinheiro em espécie). O app passa a mostrar o saldo de cada local e leva a sobra de um mês para o seguinte.'));
+  /* sem locais cadastrados o quadro não aparece: o cadastro fica só em Ajustes */
+  if(!locais().length)return null;
   const s=saldosLocais(m);
   if(s.falta)return card(titulo,null,null,aguardando(s.falta,'os meses anteriores, usados no cálculo dos saldos'));
   if(!s.temAtivo)return card(titulo,null,null,h('p',{class:'empty'},'Os saldos por local começam em '+nomeMes(s.inicio||s.primeiro)+'. Antes disso, este mês mostra só o orçamento.'));
