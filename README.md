@@ -40,9 +40,9 @@ Aplicativo web de controle financeiro doméstico para duas pessoas. Registra ent
 
 1. **Instale:** abra o site no navegador do celular e use "Adicionar à tela inicial".
 2. **Uma vez só, em Ajustes:** escreva seu nome, cadastre os cartões e, em **Fatura do cartão**, o dia em que cada fatura fecha e vence. Escolha a divisão do **Acerto do casal**.
-3. **No começo do mês:** lance as entradas e use "Copiar do mês anterior" nas contas fixas.
+3. **No começo do mês:** lance as entradas e use "Copiar do mês anterior" nas contas fixas (se um mês ficou sem contas, o botão copia do último mês que tem).
 4. **A cada compra:** toque em **+ Gasto**, digite o valor, toque na categoria e salve. Se for um gasto repetido, toque no atalho (Padaria, Mercado…). No crédito, o app já mostra em que fatura a compra entra. Para entrada, conta, transferência ou fatura, use o "⋯" ao lado.
-5. **Conta paga:** marque a caixa ao lado da conta (ou toque em **Pagar** no quadro "Precisa de atenção"). Fica paga na hora, com a data de hoje e o local de costume; o aviso deixa **Desfazer** ou **Trocar** o local e a data.
+5. **Conta paga:** marque a caixa ao lado da conta (ou toque em **Pagar** no quadro "Precisa de atenção"). Fica paga na hora, com a data de hoje e o local de costume; o aviso deixa **Desfazer** ou **Trocar** o local e a data. Desmarcar a caixa também mostra **Desfazer**, que volta a data, o local e quem pagou.
 6. **Extrato:** em vez de lançar um por um, baixe o CSV ou OFX no app do banco e use "Importar extrato" no fim da lista de gastos (aba Lançamentos). Confira as categorias e lance tudo de uma vez.
 7. **No fim do mês:** veja o Resumo (quanto sobrou, acerto do casal, metas) e, se quiser, exporte o PDF.
 

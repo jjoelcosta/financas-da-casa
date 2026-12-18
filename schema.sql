@@ -37,6 +37,8 @@ revoke all on public.membros   from anon, authenticated, service_role;
 grant select, insert, update, delete on public.registros to authenticated;
 -- Backup mensal automático (GitHub Actions com a chave secret): só leitura.
 grant select on public.registros to service_role;
+-- o Supabase dá todos os direitos ao service_role em tabelas novas: a chave do backup fica só com leitura
+revoke insert, update, delete on public.registros from service_role;
 -- Ninguém pela API esvazia a tabela nem cria gatilhos ou referências nela.
 revoke truncate, references, trigger on public.registros from authenticated, service_role;
 

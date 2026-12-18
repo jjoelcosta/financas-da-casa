@@ -13,7 +13,14 @@ function h(tag,attrs,...kids){
 }
 const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const cents=v=>Math.round((Number(v)||0)*100);
-const brl=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+/* o sinal de menos fica preso ao valor (no celular "-" sozinho no fim da linha confundia) */
+const brl=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}).replace(/^-/,'-\u2060');
+/* data que existe no calendário, com ano entre 2000 e 2100 (31/02 e mês 13 não passam) */
+const dataReal=d=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(String(d||''));if(!m)return false;const y=+m[1],mo=+m[2],di=+m[3];
+  if(y<2000||y>2100)return false;const dt=new Date(y,mo-1,di);return dt.getFullYear()===y&&dt.getMonth()===mo-1&&dt.getDate()===di};
+const mesReal=m=>/^(\d{4})-(0[1-9]|1[0-2])$/.test(String(m||''))&&+String(m).slice(0,4)>=2000&&+String(m).slice(0,4)<=2100;
+/* corta texto sem partir um emoji ao meio */
+const cortar=(t,n)=>{const a=Array.from(String(t||''));return a.length>n?a.slice(0,n).join(''):String(t||'')};
 const pct=(a,b)=>b>0?(a/b*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':'0%';
 const sum=(arr,f)=>arr.reduce((s,x)=>s+f(x),0);
 const pad=n=>String(n).padStart(2,'0');
@@ -262,7 +269,10 @@ function oferecerDesfazer(col,recs,msg,msgFeito){
 /* exclui na hora e oferece "Desfazer" por alguns segundos: grava de novo exatamente o que foi apagado */
 async function apagarComDesfazer(col,recs,msg,msgFeito){
   /* a versão guardada na tela (o formulário pode ter recebido uma cópia já alterada) */
-  recs=recs.filter(Boolean).map(x=>Object.assign({},rows(col).find(r=>r.id===x.id)||x));if(!recs.length)return;
+  recs=recs.filter(Boolean);
+  if(recs.some(x=>{const at=rows(col).find(r=>r.id===x.id);return at&&x.atualizado&&at.atualizado&&at.atualizado!==x.atualizado}))
+    throw Object.assign(new Error(msgAlterado()),{field:true});
+  recs=recs.map(x=>Object.assign({},rows(col).find(r=>r.id===x.id)||x));if(!recs.length)return;
   /* se a conexão cair no meio, o que já foi apagado continua com Desfazer */
   const feitos=[];try{for(const x of recs){await del(col,x.id);feitos.push(x)}}catch(e){if(feitos.length)oferecerDesfazer(col,feitos,feitos.length+(feitos.length===1?' lançamento excluído.':' lançamentos excluídos.'),msgFeito);throw e}
   oferecerDesfazer(col,recs,msg||(recs.length===1?'Lançamento excluído.':recs.length+' lançamentos excluídos.'),msgFeito);
@@ -378,8 +388,15 @@ function calc(m){
 function parcelas(totalC,n){const base=Math.floor(totalC/n);const out=Array(n).fill(base);out[0]+=totalC-base*n;return out}
 
 /* ---------- formulário em diálogo ---------- */
+/* foco de volta depois do formulário: a tela é redesenhada, então guarda "qual botão era" (tipo, classe e posição)
+   e devolve o foco ao equivalente; sem isso o leitor de tela voltava ao topo da página a cada lançamento */
+function chaveFoco(el){const app=$('#app');if(!el||!app||!app.contains(el))return null;
+  const sel=el.tagName.toLowerCase()+[...el.classList].map(c=>'.'+CSS.escape(c)).join('');return{sel,i:[...app.querySelectorAll(sel)].indexOf(el)}}
+function voltarFoco(k){const app=$('#app');if(!k||!app||$('#dlg').open)return;const l=app.querySelectorAll(k.sel);
+  const el=l[Math.min(k.i,l.length-1)]||app.querySelector('h1 .titulo,h2');if(el){if(!el.hasAttribute('tabindex')&&!/^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(el.tagName))el.setAttribute('tabindex','-1');try{el.focus({preventScroll:true})}catch(_){}}}
 function openForm(o){
   const dlg=$('#dlg'),ctl={};
+  if(!dlg.open){const k=chaveFoco(document.activeElement);if(k)dlg.addEventListener('close',()=>setTimeout(()=>voltarFoco(k),80),{once:true})}
   const err=h('p',{class:'err',hidden:true,role:'alert'});
   const show=()=>{for(const f of o.fields){
     if(f.showIf){const vis=!!f.showIf(vals());ctl[f.name].wrap.hidden=!vis}
@@ -488,7 +505,7 @@ function formGasto(it,modelo){
   {const u=ultGasto(base0.quem);if(u&&c.formas.includes(u.forma)){base0.forma=u.forma;if(c.cartoes.includes(u.cartao))base0.cartao=u.cartao}}
   /* modelo: um gasto frequente; repete tudo menos a data (hoje) e as parcelas */
   if(modelo)Object.assign(base0,{descricao:modelo.descricao,categoria:modelo.categoria,forma:modelo.forma,cartao:modelo.cartao||'',essencial:!!modelo.essencial,
-    quem:c.pessoas.includes(modelo.quem)?modelo.quem:quemDefault()},localDe(modelo.local)?{local:modelo.local}:{},modelo.parcelas?{}:{valor:modelo.valor});
+    quem:quemDefault()},modelo.parcelas?{}:{valor:modelo.valor});
   const textoFatura=v=>{
     if(!cred(v)||(it&&it.grupo))return'';const r=regra(v);
     if(r==null)return it?'':'Dica: cadastre em Ajustes o dia em que a fatura'+(v.cartao?' do '+v.cartao:'')+' fecha e vence, e o app escolhe a fatura sozinho.';
@@ -557,7 +574,11 @@ function formConta(it,marcando){
       {name:'dia',label:'Dia do vencimento',type:'number',min:1,max:31,hint:'Opcional. O app avisa quando estiver perto de vencer ou vencida.'},
       {name:'pago',label:'Conta paga',type:'check'},{name:'dataPago',label:'Data do pagamento',type:'date',showIf:v=>v.pago,half:true},
       {name:'quem',label:'Quem pagou',type:'select',options:cfg().pessoas,showIf:v=>v.pago,half:true}].concat(localCampo('De onde saiu o dinheiro',{showIf:v=>v.pago})),
-    async onSave(v){if(v.pago&&!v.dataPago)v.dataPago=hoje();if(!v.pago){v.dataPago='';v.quem='';if('local' in v)v.local=''}else{exigirLocalAtivo(v.local,mesDaData(v.dataPago,mesF),(!!it&&!!it.pago&&!marcando&&(it.local||'')===(v.local||'')&&it.dataPago===v.dataPago)||antesDosLocais(mesDaData(v.dataPago,mesF),mesF));localLembrar(v.local)}if(v.valor==null)v.valor=null;
+    async onSave(v){if(v.pago&&!v.dataPago)v.dataPago=hoje();if(!v.pago){v.dataPago='';v.quem='';if('local' in v)v.local=''}else{
+      /* sem local, a data errada (ano trocado) tiraria a conta do "a pagar" sem sair de saldo nenhum */
+      {const mpC=mesDaData(v.dataPago,mesF),ini=inicioLocais();
+        if(ini&&!v.local&&mesF>=ini&&mpC<addMes(ini,-1)&&!(it&&it.pago&&it.dataPago===v.dataPago))throw{field:1,message:'A data do pagamento é anterior a '+nomeMes(addMes(ini,-1))+'. Confira o ano.'}}
+      exigirLocalAtivo(v.local,mesDaData(v.dataPago,mesF),(!!it&&!!it.pago&&!marcando&&(it.local||'')===(v.local||'')&&it.dataPago===v.dataPago)||antesDosLocais(mesDaData(v.dataPago,mesF),mesF));localLembrar(v.local)}if(v.valor==null)v.valor=null;
       if(v.dia!=null&&(v.dia<1||v.dia>31))throw{field:1,message:'O dia do vencimento vai de 1 a 31.'};
       await put('contas',Object.assign({},it,v,{mes:mesF,ano:anoDe(mesF),criado:it?it.criado:Date.now()}));if(mesF!==S.mes)toast('Conta lançada em '+nomeMes(mesF)+'.')},
     onDelete:it&&(()=>apagarComDesfazer('contas',[it],'Conta excluída.'))});
@@ -582,11 +603,14 @@ function formMeta(it){
     onDelete:it&&(()=>apagarComDesfazer('metas',[it],'Meta excluída.'))});
 }
 let copiando=false;
+/* o mês mais recente antes de m que tem contas (até 12 meses para trás) */
+function mesComContas(m){let melhor='';for(const x of rows('contas'))if(x.mes<m&&x.mes>=addMes(m,-12)&&x.mes>melhor)melhor=x.mes;return melhor}
 async function copiarContas(btn){
   if(copiando)return;copiando=true;if(btn)btn.disabled=true;
   try{
-    const m=S.mes,ant=addMes(m,-1);
+    const m=S.mes,ant=mesComContas(m);
     if(rows('contas').some(c=>c.mes===m)){toast('Este mês já tem contas.');return}
+    if(!ant){toast('Não há contas nos meses anteriores para copiar.');return}
     const prev=rows('contas').filter(c=>c.mes===ant).sort((a,b)=>a.criado-b.criado),agora=Date.now();
     /* código fixo por conta e mês (sem acumular os "cp-" das cópias anteriores): dois celulares copiando juntos não duplicam */
     const base=id=>String(id).replace(/^(cp-\d{4}-\d\d-)+/,'');
@@ -695,7 +719,7 @@ function cardAtencao(c,m,s){
       else if(f.falta&&!f.pend)add({ico:'💳',t:nome,d:'faltam '+brl(f.falta)+' do total das compras',v:f.falta,cls:'late',abrir:()=>formFatura(f.mes,f.cartao,f.total,f.pg,{quitar:true})})}
     for(const f of faturasVencendo(m))add({ico:'💳',t:nomeF(f),d:f.dias===0?'vence hoje':'vence em '+f.dias+(f.dias===1?' dia':' dias'),v:f.total,cls:f.dias===0?'vencida':'late',abrir:()=>formFatura(f.mes,f.cartao,f.total,null)})
     for(const[col,x]of s.sem.itens)add({ico:'❓',t:(col==='movs'?(x.tipo==='transf'?'Transferência':'Pagamento de fatura'):x.descricao||x.nome||x.tipo||x.categoria||'Lançamento'),
-      d:'sem local'+(x.local&&localDe(x.local)?' ativo neste mês':'')+': fora dos saldos',v:Math.abs(col==='contas'?contaValor(x):cents(x.valor)),cls:'late',abrir:()=>abrirRegistro(col,x)})}
+      d:'sem local'+(x.local&&localDe(x.local)?' ativo neste mês':'')+': fora dos saldos',v:Math.abs(col==='contas'?contaValor(x):col==='movs'&&x.tipo==='fatura'&&!numOk(x.valor)?sum(comprasFatura(x.mes,x.cartao),g=>cents(g.valor)):cents(x.valor)),cls:'late',abrir:()=>abrirRegistro(col,x)})}
   /* sem locais: conta dos dois meses anteriores ainda não paga */
   if(!locais().length&&m===mh){ensureYear(anoDe(addMes(m,-2)));
     for(const x of rows('contas').filter(x=>!x.pago&&(x.mes===addMes(m,-1)||x.mes===addMes(m,-2))).sort((a,b)=>a.mes.localeCompare(b.mes)||ordemContas(a,b)))
@@ -885,6 +909,8 @@ function saldosLocais(m){
   const total={vindo:sum(at,x=>x.vindo),entrou:sum(at,x=>x.entrou)-interno,saiu:sum(at,x=>x.saiu)-interno,fim:sum(at,x=>x.fim)};
   const transf=rows('movs').filter(x=>x.tipo==='transf'&&x.mes===m).sort((a,b)=>(b.data||'').localeCompare(a.data||'')||b.criado-a.criado);
   contasAnt.sort((a,b)=>a.mes.localeCompare(b.mes)||a.criado-b.criado);
+  /* uma transferência mexe em dois locais, mas é um lançamento só */
+  if(sem.itens.length)sem.n=sem.itens.length;
   return{linhas,sem,total,faturas,transf,aPagar,contasAnt,primeiro,temAtivo,inicio:L.reduce((a,l)=>!a||(l.desde&&l.desde<a)?l.desde||a:a,''),livre:total.fim-aPagar.contas-aPagar.contasAnt-aPagar.fat-aPagar.fatAnt-aPagar.cartao,temAnterior:at.some(x=>!x.novo)};
 }
 function formFatura(m,cartao,total,it,opc){
@@ -1009,7 +1035,7 @@ function formLocal(it){
     async onSave(v){
       const anoD=anoDe(v.desde),anoH=anoDe(S.mesHoje);
       if(anoD<anoH-10||anoD>anoH+1)throw{field:1,message:'"Contar a partir de" precisa ficar entre '+(anoH-10)+' e '+(anoH+1)+'.'};
-      const novo={id:it?it.id:newId(),nome:v.nome.slice(0,40),tipo:v.tipo,dono:v.dono,inicial:(v.negativo?-1:1)*(v.inicial||0),desde:v.desde};
+      const novo={id:it?it.id:newId(),nome:cortar(v.nome,40),tipo:v.tipo,dono:v.dono,inicial:(v.negativo?-1:1)*(v.inicial||0),desde:v.desde};
       let repetido=false;
       const ok=await saveConfig(f=>{const outros=(f.locais||[]).filter(x=>x.id!==novo.id);
         if(outros.some(x=>norm(x.nome)===norm(novo.nome)&&x.dono===novo.dono)){repetido=true;return null}
@@ -1114,13 +1140,17 @@ function viewMes(){
   const byData=(a,b)=>(b.data||'').localeCompare(a.data||'')||b.criado-a.criado;
   const lEnt=card('Entradas',brl(c.entradas),addBtn('Entrada',()=>formEntrada()),c.E.length?h('div',{class:'rows'},c.E.slice().sort(byData).map(x=>row({title:x.descricao?x.tipo+' · '+x.descricao:x.tipo,icon:icone(x.tipo),value:brl(cents(x.valor)),cls:'pos',onclick:()=>formEntrada(x),
     meta:[pct(cents(x.valor),c.entradas)+' do total',diaMes(x.data),x.quem,localNome(x.local),porChip(x)]}))):h('p',{class:'empty'},'Nenhuma entrada neste mês. Lance salário, benefícios, auxílio-alimentação, 13º, férias ou bônus.'));
-  const prevTem=rows('contas').some(x=>x.mes===addMes(m,-1));
-  const lContas=card('Contas fixas',brl(c.contasPagas+c.contasPend),[prevTem&&!c.C.length&&h('button',{class:'btn small',type:'button',disabled:copiando,onclick:ev=>copiarContas(ev.currentTarget)},'Copiar do mês anterior'),addBtn('Conta',()=>formConta())],
+  const prevTem=!!mesComContas(m);
+  const lContas=card('Contas fixas',brl(c.contasPagas+c.contasPend),[prevTem&&!c.C.length&&h('button',{class:'btn small',type:'button',disabled:copiando,onclick:ev=>copiarContas(ev.currentTarget)},prevTem&&mesComContas(m)!==addMes(m,-1)?'Copiar de '+nomeMes(mesComContas(m)):'Copiar do mês anterior'),addBtn('Conta',()=>formConta())],
     c.C.length?h('div',{class:'rows'},c.C.slice().sort(ordemContas).map(x=>{
       const cb=h('input',{type:'checkbox',checked:!!x.pago,'aria-label':'Marcar '+x.nome+' como paga',onchange(){
         /* marcar como paga grava na hora (data de hoje e local de costume); sem local possível, abre o formulário */
         if(cb.checked){pagarConta(x,cb);return}
-        cb.disabled=true;put('contas',Object.assign({},x,{pago:cb.checked,dataPago:cb.checked?(x.dataPago||hoje()):''},{quem:cb.checked?quemDefault():''},locais().length?{local:cb.checked?localValido(x.local):''}:{})).catch(()=>{cb.checked=!cb.checked}).finally(()=>{cb.disabled=false;render(true)})}});
+        cb.disabled=true;const antes=Object.assign({},x);
+        put('contas',Object.assign({},x,{pago:false,dataPago:'',quem:''},locais().length?{local:''}:{}))
+          .then(()=>toastAcao(x.nome+' desmarcada: não paga.',[['Desfazer',()=>{const at=rows('contas').find(r=>r.id===antes.id);
+            put('contas',Object.assign({},at||antes,{pago:true,dataPago:antes.dataPago,quem:antes.quem},locais().length?{local:antes.local}:{})).then(()=>toast(x.nome+' paga de novo'+(antes.dataPago?' em '+dataBR(antes.dataPago):'')+'.')).catch(()=>{})}]]))
+          .catch(()=>{cb.checked=!cb.checked}).finally(()=>{cb.disabled=false;render(true)})}});
       const st=situacaoConta(x);
       return row({check:cb,title:x.nome,icon:icone(x.nome),value:brl(contaValor(x)),onclick:()=>formConta(x),rowCls:st.vencida?'vencida':'',
         meta:['Planejado '+brl(cents(x.planejado)),x.dia&&x.pago?'vence dia '+pad(x.dia):'',x.pago?localNome(x.local):'',chip(st.txt,st.cls),porChip(x)]})})):
@@ -1289,6 +1319,11 @@ function cardUsuario(){
       if(salvandoCfg){toast('Aguarde: salvando os ajustes…');return}
       if(S.mode==='cloud'&&!S.cfgConfirmed){toast('Os ajustes ainda estão carregando. Tente de novo em instantes.');return}
       const btn=ev.submitter||ev.target.querySelector('button');if(btn)btn.disabled=true;
+      /* "Pessoa 1/2" com lançamentos (feitos antes de escolher o nome) não é substituída: os lançamentos ficariam sem pessoa */
+      const pessoaEmUso=new Set([].concat(rows('entradas'),rows('gastos'),rows('contas'),rows('reservas')).map(x=>x.quem));
+      if(S.mode==='cloud'){const genericos=cfg().pessoas.filter(x=>/^Pessoa \d+$/.test(x)&&!pessoaEmUso.has(x));
+        for(const x of genericos){const{data,error}=await sb.from('registros').select('id').eq('dados->>quem',x).limit(1);
+          if(error||data&&data.length)pessoaEmUso.add(x)}}
       let trocados=0;
       try{if(velho&&velho!==n){try{trocados=await trocarQuem(velho,n)}catch(_){toast('Não foi possível trocar o nome agora. Confira a internet e tente de novo com o mesmo nome.');return}
         /* o que o aparelho lembrava pelo nome antigo passa para o novo */
@@ -1298,7 +1333,7 @@ function cardUsuario(){
         if(velho&&velho!==n){const i=p.indexOf(velho);if(i>=0){if(p.includes(n))p.splice(i,1);else p[i]=n}
           f=Object.assign({},f,{locais:(f.locais||[]).map(l=>l.dono===velho?Object.assign({},l,{dono:n}):l)})}
         /* entra na lista de Pessoas no lugar de um "Pessoa 1/2" ainda não usado */
-        if(!p.includes(n)){const i=p.findIndex(x=>/^Pessoa \d+$/.test(x)&&!usados.includes(x));if(i>=0)p[i]=n;else p.push(n)}
+        if(!p.includes(n)){const i=p.findIndex(x=>/^Pessoa \d+$/.test(x)&&!usados.includes(x)&&!pessoaEmUso.has(x));if(i>=0)p[i]=n;else p.push(n)}
         return Object.assign({},f,{usuarios:u,pessoas:p})}).then(ok=>{if(ok)toast('Pronto, '+n+'.'+(trocados?' '+trocados+(trocados===1?' lançamento passou':' lançamentos passaram')+' de "'+velho+'" para "'+n+'".':''))})}},inp,h('button',{class:'btn',type:'submit'},'Salvar')));
 }
 
@@ -1388,8 +1423,14 @@ function registroValido(col,d){
   if(col==='contas'&&d.valor!=null&&d.valor!==''&&!(numOk(d.valor)&&d.valor>=0))return false;
   const txtOk=v=>typeof v==='string'&&!!v&&v.length<=64;
   if(col==='movs'&&!((d.tipo==='transf'&&numOk(d.valor)&&d.valor>0&&txtOk(d.de)&&txtOk(d.para)&&d.de!==d.para)||(d.tipo==='fatura'&&txtOk(d.cartao)&&txtOk(d.local)&&(d.valor==null||numOk(d.valor)&&d.valor>=0))))return false;
-  for(const k of['data','dataPago'])if(d[k]&&!/^\d{4}-\d\d-\d\d$/.test(d[k]))return false;
-  if(col!=='metas'&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(d.mes||''))return false;
+  for(const k of['data','dataPago'])if(d[k]&&!dataReal(d[k]))return false;
+  if(col!=='metas'&&!mesReal(d.mes))return false;
+  if(col==='metas'&&d.prazo&&!mesReal(d.prazo))return false;
+  if(d.dia!=null&&d.dia!==''&&!(Number.isInteger(Number(d.dia))&&Number(d.dia)>=1&&Number(d.dia)<=31))return false;
+  for(const k of['essencial','pago','importado'])if(d[k]!=null&&typeof d[k]!=='boolean')return false;
+  for(const k of['parcela','parcelas'])if(d[k]!=null&&!(Number.isInteger(d[k])&&d[k]>=1&&d[k]<=999))return false;
+  if(d.desloc!=null&&!Number.isInteger(d.desloc))return false;
+  for(const k of['criado','atualizado'])if(d[k]!=null&&!Number.isFinite(d[k]))return false;
   return true;
 }
 function lerBackup(txt){
@@ -1463,7 +1504,7 @@ function cardBackup(){
               &&typeof x.nome==='string'&&x.nome.trim()&&(x.inicial==null||numOk(x.inicial))&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.desde||'')
               &&anoDe(x.desde)>=anoDe(S.mesHoje)-10&&anoDe(x.desde)<=anoDe(S.mesHoje)+1&&!troca[x.id]
               &&!(f.locais||[]).some(l=>l&&norm(l.nome)===norm(x.nome)&&(l.dono||'')===(typeof x.dono==='string'?x.dono:''))&&!!tem.add(x.id))
-              .map(x=>({id:x.id,nome:x.nome.trim().slice(0,40),tipo:TIPOS_LOCAL.some(t=>t[0]===x.tipo)?x.tipo:'outro',dono:typeof x.dono==='string'?x.dono.slice(0,40):'',inicial:x.inicial||0,desde:x.desde}));
+              .map(x=>({id:x.id,nome:cortar(x.nome.trim(),40),tipo:TIPOS_LOCAL.some(t=>t[0]===x.tipo)?x.tipo:'outro',dono:typeof x.dono==='string'?cortar(x.dono,40):'',inicial:x.inicial||0,desde:x.desde}));
             if(novos.length)o.locais=(f.locais||[]).concat(novos)}
           if(!divSalva&&['metade','proporcional','nao'].includes(b.divisao))o.divisao=b.divisao;return o})}
       toast('Cópia restaurada: '+n+(n===1?' lançamento.':' lançamentos.')+(pulados?' '+pulados+(pulados===1?' ignorado porque o código já é':' ignorados porque o código já é')+' de outro tipo de lançamento.':'')+(mesmoLocal?' '+mesmoLocal+(mesmoLocal===1?' transferência ignorada: os dois locais dela':' transferências ignoradas: os dois locais delas')+' são o mesmo local daqui.':'')+(cfgOk?'':' As listas de Ajustes não foram salvas; restaure de novo para tentar.'));
@@ -1513,9 +1554,9 @@ function viewAjustes(){
 
 /* ---------- importar extrato do banco ou do cartão (CSV ou OFX) ---------- */
 /* lê "05/12/2026", "05/12/26", "2026-12-05", "05-12-2026" */
-function lerDataExtrato(t){t=String(t||'').trim();let m=t.match(/^(\d{4})-(\d\d)-(\d\d)/);if(m)return m[1]+'-'+m[2]+'-'+m[3];
+function lerDataExtrato(t){t=String(t||'').trim();let m=t.match(/^(\d{4})-(\d\d)-(\d\d)/);if(m){const d=m[1]+'-'+m[2]+'-'+m[3];return dataReal(d)?d:null}
   m=t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);if(!m)return null;const y=m[3].length===2?'20'+m[3]:m[3];
-  const d=y+'-'+pad(m[2])+'-'+pad(m[1]),dt=new Date(Number(y),Number(m[2])-1,Number(m[1]));return dt.getMonth()===Number(m[2])-1&&dt.getDate()===Number(m[1])?d:null}
+  const d=y+'-'+pad(m[2])+'-'+pad(m[1]);return dataReal(d)?d:null}
 function lerValorExtrato(t){t=String(t||'').replace(/[R$\s]/g,'');let neg=false;
   const dc=t.match(/([DC])$/i);if(dc){t=t.slice(0,-1);if(dc[1].toUpperCase()==='D')neg=true}
   t=t.replace(/^\+/,'');
@@ -1528,7 +1569,8 @@ function dividirLinha(l,sep){const out=[];let cur='',q=false;
 function lerOFX(t){const itens=[];
   for(const b of t.split(/<STMTTRN>/i).slice(1)){const tag=n=>{const m=b.match(new RegExp('<'+n+'>\\s*([^<\\r\\n]*)','i'));return m?m[1].trim():''};
     const dt=tag('DTPOSTED'),v=Number(tag('TRNAMT').replace(',','.'));if(!/^\d{8}/.test(dt)||!isFinite(v)||!v)continue;
-    itens.push({data:dt.slice(0,4)+'-'+dt.slice(4,6)+'-'+dt.slice(6,8),valor:v,desc:(tag('MEMO')||tag('NAME')||'Sem descrição').replace(/\s+/g,' '),ref:tag('FITID')})}
+    const data=dt.slice(0,4)+'-'+dt.slice(4,6)+'-'+dt.slice(6,8);if(!dataReal(data))continue;
+    itens.push({data,valor:v,desc:(tag('MEMO')||tag('NAME')||'Sem descrição').replace(/\s+/g,' '),ref:tag('FITID')})}
   /* OFX: valor negativo é saída, tanto em conta quanto em cartão */
   if(!itens.length)throw new Error('Não encontrei lançamentos neste arquivo OFX.');
   return{itens,sinal:'negativo'}}
@@ -1652,9 +1694,9 @@ function revisar(r,opc){
     try{const agora=Date.now(),G=[],E=[];let i=0,semLocal=0;
       for(const l of linhas){const x=l.x,v=Math.round(Math.abs(x.valor)*100)/100;i++;
         if(l.tipo.value==='gasto'){const r2=deslocFatura(opc.forma,opc.cartao,x.data),off=r2||0,mes=addMes(x.data.slice(0,7),off);
-          const o={id:x.id,descricao:x.desc.slice(0,80),categoria:l.cat.value,forma:opc.forma,cartao:opc.cartao,data:x.data,essencial:false,quem:opc.quem,valor:v,mes,ano:anoDe(mes),criado:agora+i,importado:true};if(usaLocal&&localAtivo(opc.local,mes))o.local=opc.local;else if(usaLocal)semLocal++;
+          const o={id:x.id,descricao:cortar(x.desc,80),categoria:l.cat.value,forma:opc.forma,cartao:opc.cartao,data:x.data,essencial:false,quem:opc.quem,valor:v,mes,ano:anoDe(mes),criado:agora+i,importado:true};if(usaLocal&&localAtivo(opc.local,mes))o.local=opc.local;else if(usaLocal)semLocal++;
           if(off)o.desloc=off;G.push(o)}
-        else if(l.tipo.value==='entrada'){const mes=x.data.slice(0,7);E.push(Object.assign({id:x.id,tipo:l.tent.value,descricao:x.desc.slice(0,80),valor:v,data:x.data,quem:opc.quem,mes,ano:anoDe(mes),criado:agora+i,importado:true},usaLocal&&localAtivo(opc.local,mes)?{local:opc.local}:(usaLocal&&semLocal++,{})))}}
+        else if(l.tipo.value==='entrada'){const mes=x.data.slice(0,7);E.push(Object.assign({id:x.id,tipo:l.tent.value,descricao:cortar(x.desc,80),valor:v,data:x.data,quem:opc.quem,mes,ano:anoDe(mes),criado:agora+i,importado:true},usaLocal&&localAtivo(opc.local,mes)?{local:opc.local}:(usaLocal&&semLocal++,{})))}}
       /* ignorar: um lançamento que já existe nunca é sobrescrito */
       for(let k=0;k<G.length;k+=500)await putMany('gastos',G.slice(k,k+500),{novo:true,ignorar:true});
       for(let k=0;k<E.length;k+=500)await putMany('entradas',E.slice(k,k+500),{novo:true,ignorar:true});
