@@ -437,3 +437,14 @@ details.mais>summary::after{content:'▾';margin-left:auto;color:var(--muted)}de
 #toast.acao{width:max-content;max-width:calc(100vw - 32px)}
 .at-todos{margin-top:8px;width:100%}
 .busca-tot b.pos{color:var(--good)}
+/* a caixa de marcar fica dentro de um rótulo: o toque vale na área toda */
+.row label.chk{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;align-self:center}
+/* revisão 18/12: "3 locais" não quebra no meio; toques de pelo menos 40 px no celular */
+.hero-loc-btn span{white-space:nowrap;overflow-wrap:normal}
+@media (pointer:coarse){
+  .row label.chk{min-width:44px;min-height:44px}
+  .chip-btn{min-height:40px}
+  .stepper h1 .titulo{min-height:40px}
+  .seg-per button{min-width:44px}
+  input[type=file]{min-height:44px}
+}

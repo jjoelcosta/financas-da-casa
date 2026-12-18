@@ -77,7 +77,11 @@ let toastT,toastN=0;function toast(msg){
   const P=pilhaDesfazer;if(P.grupos.length&&(P.falhou||P.toast===toastN&&!$('#toast').hidden)){P.toast=toastAcao(msg+' Ainda dá para desfazer a exclusão.',[['Desfazer',restaurarPilha]],P.falhou?15000:7000);return}
   toastN++;const t=$('#toast');t.textContent=msg;t.classList.remove('acao');t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,4500)}
 /* aviso com botões (Desfazer, Trocar…): fica mais tempo na tela */
-function toastAcao(msg,acoes,ms){if(pilhaDesfazer.falhou&&pilhaDesfazer.grupos.length&&!acoes.some(a=>a[1]===restaurarPilha))acoes=acoes.concat([['Desfazer exclusão',restaurarPilha]]);toastN++;const t=$('#toast');clearTimeout(toastT);t.classList.add('acao');
+function toastAcao(msg,acoes,ms){const P=pilhaDesfazer;
+  /* exclusão ainda desfazível (aviso de Desfazer na tela ou falha de rede): o aviso novo leva o botão junto */
+  const manter=P.grupos.length&&(P.falhou||P.toast===toastN&&!$('#toast').hidden)&&!acoes.some(a=>a[1]===restaurarPilha);
+  if(manter)acoes=acoes.concat([['Desfazer exclusão',restaurarPilha]]);
+  toastN++;if(manter)P.toast=toastN;const t=$('#toast');clearTimeout(toastT);t.classList.add('acao');
   t.replaceChildren(h('span',null,msg),...acoes.map(([l,fn])=>h('button',{type:'button',class:'toast-btn',onclick(){clearTimeout(toastT);t.hidden=true;fn()}},l)));
   t.hidden=false;toastT=setTimeout(()=>t.hidden=true,ms||7000);return toastN}
 /* aviso de erro: com um formulário aberto, aparece dentro dele (o aviso comum ficaria atrás do formulário) */
@@ -309,7 +313,7 @@ function sair(){
   S.filtro=null;S.atencaoTodos=false;S.mes=S.mesHoje=hoje().slice(0,7);S.semana=null;render(true);
 }
 /* sem internet o signOut normal falha e mantém a sessão: aí apaga a sessão só deste aparelho */
-async function sairDaConta(){
+async function sairDaConta(){pilhaDesfazer={grupos:[],toast:-1,falhou:false};{const t=$('#toast');if(t)t.hidden=true}
   const b=$('#sair');b.disabled=true;
   try{let r;try{r=await sb.auth.signOut()}catch(e){r={error:e}}
     if(r&&r.error)await sb.auth.signOut({scope:'local'}).catch(()=>{});
@@ -547,7 +551,7 @@ function formGasto(it,modelo){
 /* marcando: veio da caixa "paga" da lista; aí sugere o local pelo mês de hoje */
 function formConta(it,marcando){
   const mesF=it?it.mes:S.mes;
-  openForm({title:it?'Editar conta':'Nova conta fixa de '+nomeMes(mesF),values:it?Object.assign({},it,{quem:it.pago&&it.quem?it.quem:quemDefault(),local:localValido(it.local)||(it.pago&&!marcando?'':localDefault(marcando?hoje().slice(0,7):null))}):{pago:false,quem:quemDefault(),local:localDefault()},
+  openForm({title:it?'Editar conta':'Nova conta fixa de '+nomeMes(mesF),values:it?Object.assign({},it,{quem:it.pago&&it.quem?it.quem:quemDefault(),local:localValido(it.local)||(it.pago&&!marcando?'':localDefault(marcando||!it.pago?hoje().slice(0,7):null))}):{pago:false,quem:quemDefault(),local:localDefault()},
     fields:[{name:'nome',label:'Nome',required:true},{name:'planejado',label:'Valor planejado',type:'money',required:true,half:true},
       {name:'valor',label:'Valor real',type:'money',hint:'Vazio usa o planejado.',half:true},
       {name:'dia',label:'Dia do vencimento',type:'number',min:1,max:31,hint:'Opcional. O app avisa quando estiver perto de vencer ou vencida.'},
@@ -600,7 +604,7 @@ const addBtn=(label,fn)=>h('button',{class:'btn small primary',type:'button',onc
 /* linha de lançamento: textos simples viram uma linha "Mercado · Débito · 15/12 · Ana"; etiquetas ficam só para o que é exceção */
 function row(o){
   const txt=o.meta.filter(x=>typeof x==='string'&&x),els=o.meta.filter(x=>x&&typeof x!=='string');
-  return h('div',{class:'row'+(o.check?'':' nocheck')+(o.rowCls?' '+o.rowCls:'')},o.check,
+  return h('div',{class:'row'+(o.check?'':' nocheck')+(o.rowCls?' '+o.rowCls:'')},o.check?h('label',{class:'chk'},o.check):null,
     h('button',{class:'hit',type:'button',onclick:o.onclick,title:'Editar'},
       h('span',{class:'t'},o.icon?h('span',{class:'ico','aria-hidden':'true'},o.icon):null,o.title),h('span',{class:'v num '+(o.cls||'')},o.value),
       h('span',{class:'m'},txt.length?h('span',{class:'mt'},txt.join(' · ')):null,els,h('span',{class:'ed','aria-hidden':'true'},'✎ editar'))));
@@ -776,18 +780,19 @@ function cardAcerto(c){
   const coletiva=p=>/^(casal|conjunto|familia|todos|ambos|nos|casa)$/.test(norm(p).trim());
   const pessoas=conf.pessoas.filter(p=>!coletiva(p)&&(pago[p]||!/^Pessoa \d+$/.test(p)));
   if(pessoas.length<2||!sum(pessoas,p=>pago[p]||0))return null;
+  const doCasal=sum(Object.keys(pago).filter(p=>!pessoas.includes(p)),p=>pago[p]);
   const total=sum(pessoas,p=>pago[p]||0),ent={};for(const e of c.E)if(pessoas.includes(e.quem))ent[e.quem]=(ent[e.quem]||0)+cents(e.valor);
   const totEnt=sum(pessoas,p=>ent[p]||0),prop=conf.divisao==='proporcional'&&totEnt>0;
   const parte=p=>prop?Math.round(total*(ent[p]||0)/totEnt):Math.round(total/pessoas.length);
   const saldo=pessoas.map(p=>({p,s:(pago[p]||0)-parte(p)}));
   /* quem pagou menos que a parte passa a diferença para quem pagou mais */
   const dev=saldo.filter(x=>x.s<0).map(x=>({p:x.p,v:-x.s})),cred=saldo.filter(x=>x.s>0).map(x=>({p:x.p,v:x.s})),acertos=[];
-  for(const d of dev)for(const k of cred){const v=Math.min(d.v,k.v);if(v>=100){acertos.push(d.p+' passa '+brl(v)+' para '+k.p)}d.v-=v;k.v-=v}
+  for(const d of dev)for(const k of cred){const v=Math.min(d.v,k.v);if(v>=2){acertos.push(d.p+' passa '+brl(v)+' para '+k.p)}d.v-=v;k.v-=v}
   return card('Acerto do casal',null,null,
     h('div',{class:'legend'},pessoas.map(p=>h('div',null,h('span',null,p+' pagou'),h('span',{class:'num'},brl(pago[p]||0)+(prop?' · parte '+brl(parte(p)):''))))),
     h('p',{class:'acerto num'},acertos.length?acertos.join(' · '):'Está equilibrado: ninguém precisa passar nada.'),
     h('p',{class:'note'},(prop?'Divisão proporcional às entradas de cada um. ':conf.divisao==='proporcional'?'Sem entradas por pessoa neste mês: divisão meio a meio. ':'Divisão meio a meio. ')+
-      'Conta gastos e contas pagas, não reservas.'+(semPessoa?' '+brl(semPessoa)+' sem pessoa definida ficou de fora.':'')+' Para mudar a divisão, vá em Ajustes.'));
+      'Conta gastos e contas pagas, não reservas.'+(semPessoa?' '+brl(semPessoa)+' sem pessoa definida ficou de fora.':'')+(doCasal?' '+brl(doCasal)+' lançado para '+Object.keys(pago).filter(p=>!pessoas.includes(p)).join(' e ')+' ficou de fora.':'')+' Para mudar a divisão, vá em Ajustes.'));
 }
 /* ---------- locais do dinheiro: saldo por conta, cartão de benefício e dinheiro ---------- */
 const TIPOS_LOCAL=[['conta','Conta corrente'],['poupanca','Poupança'],['beneficio','Cartão de benefício (vale)'],['dinheiro','Dinheiro em espécie'],['outro','Outro']];
@@ -1256,20 +1261,35 @@ function viewPeriodos(){
   return out;
 }
 /* ---------- nome de quem está logado ---------- */
+/* troca "quem" de todos os lançamentos (todos os anos) de um nome para outro; devolve quantos mudaram */
+async function trocarQuem(velho,novo){
+  const recs=[];
+  if(S.mode==='cloud'){for(let i=0;;i+=1000){const{data,error}=await sb.from('registros').select('id,col,ano,dados').eq('dados->>quem',velho).order('id').range(i,i+999);
+      if(error){writeErr(error);throw error}
+      for(const r of data||[])if(r.col!=='config')recs.push([r.col,Object.assign({},r.dados,{id:r.id,ano:r.ano!=null?r.ano:r.dados.ano})]);
+      if(!data||data.length<1000)break}}
+  else for(const col of COLS)for(const x of rows(col))if(x.quem===velho)recs.push([col,Object.assign({},x)]);
+  const por={},agora=Date.now();for(const[c,x]of recs)(por[c]=por[c]||[]).push(Object.assign(x,{quem:novo,atualizado:agora}));
+  /* preservar: não marca cada lançamento como "alterado por"; a versão (atualizado) muda para o outro aparelho ver */
+  for(const c in por)for(let i=0;i<por[c].length;i+=300)await putMany(c,por[c].slice(i,i+300),{preservar:true});
+  return recs.length}
 function cardUsuario(){
   const inp=h('input',{type:'text',id:'meu-nome',value:(cfg().usuarios||{})[S.email]||'',placeholder:euNome(),maxLength:30,autocomplete:'given-name','aria-label':'Seu nome'});
   return card('Seu nome no aplicativo',null,null,
     h('p',{class:'note',style:'margin-bottom:8px'},'Conectado como '+S.email+'. Este nome aparece no topo da página e em cada lançamento que você fizer, inclusive nos relatórios e no PDF.'),
     h('form',{class:'addline',async onsubmit(ev){ev.preventDefault();const n=inp.value.trim().replace(/\s+/g,' ');if(!n){toast('Escreva seu nome.');inp.focus();return}
-      /* nome antigo: sai da lista de Pessoas (trocado pelo novo) se nenhum lançamento usa */
-      const velho=(cfg().usuarios||{})[S.email];let emUso=false;
-      if(velho&&velho!==n){emUso=['entradas','gastos','contas','reservas'].some(col=>rows(col).some(x=>x.quem===velho))||locais().some(l=>l.dono===velho);
-        if(!emUso&&S.mode==='cloud'){const{data,error}=await sb.from('registros').select('id').eq('dados->>quem',velho).limit(1);emUso=!!error||!!(data&&data.length)}}
+      /* nome antigo: é a mesma pessoa, então os lançamentos e os locais dela passam para o nome novo
+         (senão o acerto do casal veria três pessoas) */
+      const velho=(cfg().usuarios||{})[S.email],outros=Object.entries(cfg().usuarios||{}).filter(([e])=>e!==S.email).map(([,v])=>v);
+      if(velho&&velho!==n&&outros.includes(n)){toast('"'+n+'" já é o nome de outra pessoa conectada. Escolha outro.');inp.focus();return}
+      let trocados=0;
+      if(velho&&velho!==n){try{trocados=await trocarQuem(velho,n)}catch(_){toast('Não foi possível trocar o nome agora. Confira a internet e tente de novo.');return}}
       saveConfig(f=>{const u=Object.assign({},f.usuarios||{},{[S.email]:n}),usados=Object.values(f.usuarios||{});let p=f.pessoas.slice();
-        if(velho&&velho!==n&&!emUso){const i=p.indexOf(velho);if(i>=0){if(p.includes(n))p.splice(i,1);else p[i]=n}}
+        if(velho&&velho!==n){const i=p.indexOf(velho);if(i>=0){if(p.includes(n))p.splice(i,1);else p[i]=n}
+          f=Object.assign({},f,{locais:(f.locais||[]).map(l=>l.dono===velho?Object.assign({},l,{dono:n}):l)})}
         /* entra na lista de Pessoas no lugar de um "Pessoa 1/2" ainda não usado */
         if(!p.includes(n)){const i=p.findIndex(x=>/^Pessoa \d+$/.test(x)&&!usados.includes(x));if(i>=0)p[i]=n;else p.push(n)}
-        return Object.assign({},f,{usuarios:u,pessoas:p})}).then(ok=>{if(ok)toast('Pronto, '+n+'.'+(velho&&velho!==n&&emUso?' "'+velho+'" continua na lista de Pessoas porque aparece em lançamentos.':''))})}},inp,h('button',{class:'btn',type:'submit'},'Salvar')));
+        return Object.assign({},f,{usuarios:u,pessoas:p})}).then(ok=>{if(ok)toast('Pronto, '+n+'.'+(trocados?' '+trocados+(trocados===1?' lançamento passou':' lançamentos passaram')+' de "'+velho+'" para "'+n+'".':''))})}},inp,h('button',{class:'btn',type:'submit'},'Salvar')));
 }
 
 /* ---------- aparência: automático, claro ou escuro ---------- */
