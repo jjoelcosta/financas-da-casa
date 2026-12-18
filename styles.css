@@ -329,3 +329,6 @@ dialog .actions{padding-bottom:12px;border-radius:0 0 18px 18px}
 .loc-total{margin-top:12px}
 .card h3.sub{font-size:14px;margin:14px 0 2px;color:var(--muted)}
 @media print{.loc{break-inside:avoid}}
+.loc.geral{background:var(--accent-soft);border-color:var(--accent)}
+.loc.geral .loc-top strong{font-size:22px}
+.loc.geral .loc-det{color:var(--ink)}

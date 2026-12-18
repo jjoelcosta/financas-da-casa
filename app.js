@@ -715,7 +715,11 @@ function cardLocais(c,m){
       h('div',{class:'loc-top'},h('span',{class:'t'},(ICO_LOCAL[x.l.tipo]||'📁')+' '+localRot(x.l)),h('strong',{class:'num'+(x.fim<0?' neg':'')},brl(x.fim))),
       h('div',{class:'loc-det num'},h('span',null,(x.novo?'Saldo inicial: ':'Veio de '+ant+': ')+brl(x.vindo)),h('span',{class:'pos'},'Entrou: '+brl(x.entrou)),h('span',{class:'neg'},'Saiu: '+brl(x.saiu))))};
   const leg=(a,b,cls)=>h('div',{class:cls},h('span',null,a),h('span',{class:'num'},b));
-  const corpo=[h('div',{class:'locs'},s.linhas.map(linha))];
+  /* primeiro o total de todos os locais, depois cada um */
+  const geral=h('div',{class:'loc geral'},
+    h('div',{class:'loc-top'},h('span',{class:'t'},'Total de todos os locais'),h('strong',{class:'num'+(s.total.fim<0?' neg':'')},brl(s.total.fim))),
+    h('div',{class:'loc-det num'},h('span',null,'Começou o mês com: '+brl(s.total.vindo)),h('span',{class:'pos'},'Entrou: '+brl(s.total.entrou)),h('span',{class:'neg'},'Saiu: '+brl(s.total.saiu))));
+  const corpo=[h('div',{class:'locs'},geral,s.linhas.map(linha))];
   if(s.sem.n)corpo.push(h('div',{class:'banner aviso',role:'status'},'⚠ '+s.sem.n+(s.sem.n===1?' lançamento':' lançamentos')+' de '+nomeMes(m)+' sem local informado'
     +' (entrou '+brl(s.sem.entrou)+', saiu '+brl(s.sem.saiu)+'). Esses valores não estão nos saldos acima: abra cada um e escolha o local.'));
   corpo.push(h('div',{class:'legend loc-total'},
