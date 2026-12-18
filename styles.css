@@ -433,3 +433,7 @@ details.mais>summary::after{content:'▾';margin-left:auto;color:var(--muted)}de
 .hero-locais.fechado{display:none}
 @media print{.hero-locais.fechado{display:grid!important}}
 @media (max-width:360px){.cats{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.cat-btn{font-size:10.5px;min-height:56px}}
+.fat-links .link{min-height:40px;padding:8px 4px;display:inline-flex;align-items:center}
+#toast.acao{width:max-content;max-width:calc(100vw - 32px)}
+.at-todos{margin-top:8px;width:100%}
+.busca-tot b.pos{color:var(--good)}
