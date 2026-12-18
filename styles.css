@@ -311,8 +311,9 @@ dialog input[type=text],dialog input[type=date],dialog input[type=month],dialog 
 input[type=month]{border:1px solid var(--field);background:var(--surface);border-radius:9px;padding:9px 10px;width:100%;font-size:16px}
 input[type=date],input[type=month]{-webkit-appearance:none;appearance:none;display:block;text-align:left}
 input[type=date]::-webkit-date-and-time-value,input[type=month]::-webkit-date-and-time-value{text-align:left;margin:0}
-/* com o teclado aberto, o formulário sobe e fica inteiro acima dele (--kb e --vvh vêm do app.js) */
+/* celular: o formulário fica no meio da tela; com o teclado aberto, no meio do espaço que sobra acima dele
+   (--kb e --vvh vêm do app.js) */
 @media (max-width:600px){
-dialog{margin-bottom:var(--kb,0px);max-height:min(92dvh,calc(var(--vvh,100dvh) - 8px))}
-html.kb dialog .actions{padding-bottom:10px}
+dialog{inset:0 0 var(--kb,0px) 0;margin:auto;width:calc(100% - 24px);max-width:calc(100% - 24px);max-height:min(88dvh,calc(var(--vvh,100dvh) - 24px));border-radius:18px;border-bottom:1px solid var(--line)}
+dialog .actions{padding-bottom:12px;border-radius:0 0 18px 18px}
 }
