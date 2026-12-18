@@ -9,12 +9,13 @@ self.addEventListener('fetch',e=>{
   const r=e.request;if(r.method!=='GET')return;
   const u=new URL(r.url),local=u.origin===self.location.origin,fonte=/^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
   if(!local&&!fonte)return;
-  /* arquivos do app sempre conferidos no servidor (sem o cache de 10 min do navegador), para não misturar versões;
-     com sinal ruim, depois de 5 s usa a cópia guardada */
-  const rede=local?fetch(r.url,{cache:'no-cache',credentials:'same-origin'}):fetch(r);
-  const lento=new Promise(ok=>setTimeout(ok,5000)).then(()=>caches.match(r,{ignoreSearch:true})).then(m=>m||rede);
-  e.respondWith(Promise.race([rede.then(res=>{
-    if(res.ok){const copia=res.clone();caches.open(CACHE).then(c=>c.put(r,copia)).catch(()=>{})}
-    return res;
-  }),lento]).catch(()=>caches.match(r,{ignoreSearch:true}).then(m=>m||(r.mode==='navigate'?caches.match('index.html'):Response.error()))));
+  /* arquivos do app (js, css, imagens) sempre conferidos no servidor, sem o cache de 10 min do navegador, para não misturar
+     versões; a página em si segue o pedido normal do navegador. Com sinal ruim, depois de 5 s usa a cópia guardada,
+     e a resposta da rede, quando chegar, ainda atualiza a cópia (waitUntil) */
+  const rede=local&&r.mode!=='navigate'?fetch(r.url,{cache:'no-cache',credentials:'same-origin'}):fetch(r);
+  let salvo=null;
+  const pronta=rede.then(res=>{if(res.ok){const copia=res.clone();salvo=caches.open(CACHE).then(c=>c.put(u.origin+u.pathname,copia)).catch(()=>{})}return res});
+  e.waitUntil(pronta.then(()=>salvo,()=>{}));
+  const lento=new Promise(ok=>setTimeout(ok,5000)).then(()=>caches.match(r,{ignoreSearch:true})).then(m=>m||pronta);
+  e.respondWith(Promise.race([pronta,lento]).catch(()=>caches.match(r,{ignoreSearch:true}).then(m=>m||(r.mode==='navigate'?caches.match('index.html'):Response.error()))));
 });

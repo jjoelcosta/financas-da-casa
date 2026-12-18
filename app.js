@@ -445,13 +445,13 @@ function openForm(o){
   const foco=el=>{const d=el.closest('details');if(d)d.open=true;el.focus()};
   const form=h('form',{method:'dialog',novalidate:true,onsubmit(ev){ev.preventDefault();run(async()=>{const v=vals();
       for(const f of o.fields){if(f.type==='info'||ctl[f.name].wrap.hidden)continue;
-        if(f.type==='month'&&v[f.name]&&!/^\d{4}-(0[1-9]|1[0-2])$/.test(v[f.name])){foco(ctl[f.name].el);throw{field:1,message:'Mês inválido em "'+f.label+'". Use o formato AAAA-MM.'}}
+        if(f.type==='month'&&v[f.name]&&!mesReal(v[f.name])){foco(ctl[f.name].el);throw{field:1,message:'Mês inválido em "'+f.label+'". Use o formato AAAA-MM, com ano entre 2000 e 2100.'}}
         if(f.type==='money'&&ctl[f.name].el.value.trim()&&v[f.name]==null){foco(ctl[f.name].el);throw{field:1,message:'Valor inválido em "'+f.label+'". Digite só os números, com os centavos.'}}
         if(f.required&&(v[f.name]==null||v[f.name]==='')){foco(ctl[f.name].el);throw{field:1,message:'Preencha o campo "'+f.label+'".'}}
         if(f.type==='money'&&v[f.name]!=null&&v[f.name]<0){foco(ctl[f.name].el);throw{field:1,message:'"'+f.label+'" não pode ser negativo.'}}
         if(f.type==='money'&&f.required&&v[f.name]===0){foco(ctl[f.name].el);throw{field:1,message:'Informe em "'+f.label+'" um valor maior que zero.'}}
         if(f.type==='number'&&v[f.name]!=null){const mn=f.min||1,mx=f.max||48;if(isNaN(v[f.name])||v[f.name]<mn||v[f.name]>mx){foco(ctl[f.name].el);throw{field:1,message:'"'+f.label+'" vai de '+mn+' a '+mx+'.'}}}
-        if(f.type==='date'&&v[f.name]){const d=v[f.name],y=Number(d.slice(0,4));if(!/^\d{4}-\d\d-\d\d$/.test(d)||y<2000||y>2100){foco(ctl[f.name].el);throw{field:1,message:'Data inválida em "'+f.label+'". Confira o dia, o mês e o ano.'}}}}
+        if(f.type==='date'&&v[f.name]){const d=v[f.name];if(!dataReal(d)){foco(ctl[f.name].el);throw{field:1,message:'Data inválida em "'+f.label+'". Confira o dia, o mês e o ano.'}}}}
       await o.onSave(v)})}},
     h('h2',{id:'dlg-title'},o.title),o.top||null,packed,err,
     h('div',{class:'actions'},h('div',{class:'left'},delBtn,extra),
@@ -604,7 +604,7 @@ function formMeta(it){
 }
 let copiando=false;
 /* o mês mais recente antes de m que tem contas (até 12 meses para trás) */
-function mesComContas(m){let melhor='';for(const x of rows('contas'))if(x.mes<m&&x.mes>=addMes(m,-12)&&x.mes>melhor)melhor=x.mes;return melhor}
+function mesComContas(m){ensureYear(anoDe(addMes(m,-12)));let melhor='';for(const x of rows('contas'))if(x.mes<m&&x.mes>=addMes(m,-12)&&x.mes>melhor)melhor=x.mes;return melhor}
 async function copiarContas(btn){
   if(copiando)return;copiando=true;if(btn)btn.disabled=true;
   try{
@@ -1322,8 +1322,8 @@ function cardUsuario(){
       /* "Pessoa 1/2" com lançamentos (feitos antes de escolher o nome) não é substituída: os lançamentos ficariam sem pessoa */
       const pessoaEmUso=new Set([].concat(rows('entradas'),rows('gastos'),rows('contas'),rows('reservas')).map(x=>x.quem));
       if(S.mode==='cloud'){const genericos=cfg().pessoas.filter(x=>/^Pessoa \d+$/.test(x)&&!pessoaEmUso.has(x));
-        for(const x of genericos){const{data,error}=await sb.from('registros').select('id').eq('dados->>quem',x).limit(1);
-          if(error||data&&data.length)pessoaEmUso.add(x)}}
+        for(const x of genericos){try{const{data,error}=await sb.from('registros').select('id').eq('dados->>quem',x).limit(1);
+          if(error||data&&data.length)pessoaEmUso.add(x)}catch(_){pessoaEmUso.add(x)}}}
       let trocados=0;
       try{if(velho&&velho!==n){try{trocados=await trocarQuem(velho,n)}catch(_){toast('Não foi possível trocar o nome agora. Confira a internet e tente de novo com o mesmo nome.');return}
         /* o que o aparelho lembrava pelo nome antigo passa para o novo */
