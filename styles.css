@@ -351,3 +351,21 @@ dialog input[type=file]{max-width:100%;min-width:0}
 button.kpi{text-align:left;font:inherit;color:inherit;cursor:pointer;display:block;width:100%}
 @media print{.row .ed{display:none}}
 @media print{.card .banner{display:block!important;border:1px solid #bbb;background:none!important;color:#111!important}}
+/* ---------- celular estreito (320 a 430 px): nada corta, número nunca quebra no meio ---------- */
+.legend div>span:last-child{white-space:nowrap}
+@media (max-width:699px){
+  .legend div{flex-wrap:wrap;column-gap:8px;row-gap:0}
+  .legend div>span:first-child{min-width:0}
+  .legend div>span:last-child{margin-left:auto}
+  .hero-locais{grid-template-columns:repeat(auto-fit,minmax(min(112px,100%),1fr))}
+  .hero-locais span.tot{grid-column:1/-1}
+  .imp-sub select{font-size:16px}
+}
+@media (max-width:360px){
+  .stepper h1{font-size:16px}
+  .stepper{gap:4px}
+  .stepper>button{width:36px;min-width:36px;padding-left:0;padding-right:0}
+  .stepper h1 .titulo{padding:2px 2px;gap:3px}
+  .titulo .seta{display:none}
+  .hero-locais b{font-size:14px}
+}
