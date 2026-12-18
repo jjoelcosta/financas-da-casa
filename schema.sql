@@ -10,7 +10,7 @@ create table public.membros (
 -- Todos os lançamentos: entradas, gastos, contas, reservas, metas e ajustes.
 create table public.registros (
   id    text primary key,
-  col   text not null,        -- entradas | gastos | contas | reservas | metas | config
+  col   text not null,        -- entradas | gastos | contas | reservas | metas | movs | config
   ano   integer,              -- preenchido em entradas, gastos e contas
   dados jsonb not null
 );
