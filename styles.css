@@ -450,5 +450,5 @@ details.mais>summary::after{content:'▾';margin-left:auto;color:var(--muted)}de
 }
 /* iPhone em paisagem (viewport-fit=cover): nada fica sob o entalhe */
 body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
-.tabs{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+@media (max-width:699px){.tabs{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}}
 .fab-grupo{margin-right:env(safe-area-inset-right)}

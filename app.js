@@ -1277,19 +1277,22 @@ function cardUsuario(){
   const inp=h('input',{type:'text',id:'meu-nome',value:(cfg().usuarios||{})[S.email]||'',placeholder:euNome(),maxLength:30,autocomplete:'given-name','aria-label':'Seu nome'});
   return card('Seu nome no aplicativo',null,null,
     h('p',{class:'note',style:'margin-bottom:8px'},'Conectado como '+S.email+'. Este nome aparece no topo da página e em cada lançamento que você fizer, inclusive nos relatórios e no PDF.'),
-    h('form',{class:'addline',async onsubmit(ev){ev.preventDefault();const n=inp.value.trim().replace(/\s+/g,' ');if(!n){toast('Escreva seu nome.');inp.focus();return}
+    h('form',{class:'addline',async onsubmit(ev){ev.preventDefault();let n=inp.value.trim().replace(/\s+/g,' ');if(!n){toast('Escreva seu nome.');inp.focus();return}
+      /* "joel" com "Joel" na lista é a mesma pessoa: fica a grafia da lista */
+      {const igual=cfg().pessoas.find(p=>norm(p)===norm(n));if(igual&&!(cfg().usuarios||{})[S.email])n=igual}
       /* nome antigo: é a mesma pessoa, então os lançamentos e os locais dela passam para o nome novo
          (senão o acerto do casal veria três pessoas) */
       const velho=(cfg().usuarios||{})[S.email],outros=Object.entries(cfg().usuarios||{}).filter(([e])=>e!==S.email).map(([,v])=>v);
       if(n!==velho&&outros.some(o=>norm(o)===norm(n))){toast('"'+n+'" já é o nome de outra pessoa conectada. Escolha outro.');inp.focus();return}
       /* trocar para um nome que já está em Pessoas misturaria os lançamentos dos dois sem volta */
       if(velho&&norm(velho)!==norm(n)&&cfg().pessoas.some(p=>norm(p)===norm(n))){toast('"'+n+'" já está na lista de Pessoas. Escolha outro nome.');inp.focus();return}
-      if(S.mode==='cloud'&&!S.cfgConfirmed||salvandoCfg){toast('Os ajustes ainda estão carregando. Tente de novo em instantes.');return}
+      if(salvandoCfg){toast('Aguarde: salvando os ajustes…');return}
+      if(S.mode==='cloud'&&!S.cfgConfirmed){toast('Os ajustes ainda estão carregando. Tente de novo em instantes.');return}
       const btn=ev.submitter||ev.target.querySelector('button');if(btn)btn.disabled=true;
       let trocados=0;
       try{if(velho&&velho!==n){try{trocados=await trocarQuem(velho,n)}catch(_){toast('Não foi possível trocar o nome agora. Confira a internet e tente de novo com o mesmo nome.');return}
         /* o que o aparelho lembrava pelo nome antigo passa para o novo */
-        const u=lsGet(ultKey(velho));if(u&&!lsGet(ultKey(n)))lsSet(ultKey(n),u);if(S.filtro&&S.filtro.quem===velho)S.filtro=null}}
+        const u=lsGet(ultKey(velho));if(u&&!lsGet(ultKey(n)))lsSet(ultKey(n),u);if(S.filtro&&S.filtro.quem===velho)S.filtro=Object.assign({},S.filtro,{quem:''})}}
       finally{if(btn)btn.disabled=false}
       saveConfig(f=>{const u=Object.assign({},f.usuarios||{},{[S.email]:n}),usados=Object.values(f.usuarios||{});let p=f.pessoas.slice();
         if(velho&&velho!==n){const i=p.indexOf(velho);if(i>=0){if(p.includes(n))p.splice(i,1);else p[i]=n}
