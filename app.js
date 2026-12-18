@@ -1245,7 +1245,7 @@ function cardBackup(){
     if(!lido)return;confirmar.disabled=true;
     try{let n=0,pulados=0,mesmoLocal=0;const existe=await colsExistentes();
       /* local da cópia com o mesmo nome e dono de um local que já existe aqui (com outro código): os lançamentos passam a usar o daqui */
-      let atuais=locais();if(S.mode==='cloud'){const{data,error}=await sb.from('registros').select('dados').eq('id','geral').maybeSingle();if(error){writeErr(error);throw error}atuais=((data&&data.dados&&data.dados.locais)||[]).filter(l=>l&&l.id&&l.nome)}
+      let atuais=locais(),divSalva=S.config&&S.config.divisao;if(S.mode==='cloud'){const{data,error}=await sb.from('registros').select('dados').eq('id','geral').maybeSingle();if(error){writeErr(error);throw error}atuais=((data&&data.dados&&data.dados.locais)||[]).filter(l=>l&&l.id&&l.nome);divSalva=data&&data.dados&&data.dados.divisao}
       const troca={};{const bl=lido.config&&Array.isArray(lido.config.locais)?lido.config.locais:[];
         for(const x of bl){if(!x||typeof x.id!=='string'||typeof x.nome!=='string')continue;
           const igual=atuais.find(l=>l.id!==x.id&&norm(l.nome)===norm(x.nome)&&(l.dono||'')===(typeof x.dono==='string'?x.dono:''));
@@ -1264,8 +1264,8 @@ function cardBackup(){
         const obj=(o,ok)=>{const r={};if(o&&typeof o==='object'&&!Array.isArray(o))for(const[k,v]of Object.entries(o))if(ok(v))r[k]=v;return r};
         cfgOk=await saveConfig(f=>{const o=Object.assign({},f);
           for(const k of Object.keys(CFG_LABELS)){const l=txt(b[k]).filter(x=>k!=='cartoes'||norm(x)!=='credito');
-            /* lista ainda igual à de fábrica (ex.: "Pessoa 1", "Pessoa 2" num aparelho novo): fica só a da cópia */
-            const atual=JSON.stringify(f[k])===JSON.stringify(DEF[k])?[]:f[k]||[];if(l.length)o[k]=[...new Set([].concat(atual,l))]}
+            /* nomes de fábrica "Pessoa 1", "Pessoa 2" num aparelho novo: ficam só os da cópia; as outras listas são somadas */
+            const atual=k==='pessoas'&&JSON.stringify(f[k])===JSON.stringify(DEF[k])&&!rows('entradas').concat(rows('gastos'),rows('contas')).some(x=>DEF.pessoas.includes(x.quem))?[]:f[k]||[];if(l.length)o[k]=[...new Set([].concat(atual,l))]}
           o.orcamentos=Object.assign({},obj(b.orcamentos,v=>numOk(v)&&v>0),f.orcamentos||{});
           o.usuarios=Object.assign({},obj(b.usuarios,v=>typeof v==='string'&&v.trim()),f.usuarios||{});
           o.fechamento=Object.assign({},obj(b.fechamento,v=>Number.isInteger(v)&&v>=1&&v<=31),f.fechamento||{});
@@ -1278,7 +1278,7 @@ function cardBackup(){
               &&!(f.locais||[]).some(l=>l&&norm(l.nome)===norm(x.nome)&&(l.dono||'')===(typeof x.dono==='string'?x.dono:''))&&!!tem.add(x.id))
               .map(x=>({id:x.id,nome:x.nome.trim().slice(0,40),tipo:TIPOS_LOCAL.some(t=>t[0]===x.tipo)?x.tipo:'outro',dono:typeof x.dono==='string'?x.dono.slice(0,40):'',inicial:x.inicial||0,desde:x.desde}));
             if(novos.length)o.locais=(f.locais||[]).concat(novos)}
-          if((!f.divisao||f.divisao===DEF.divisao)&&['metade','proporcional','nao'].includes(b.divisao))o.divisao=b.divisao;return o})}
+          if(!divSalva&&['metade','proporcional','nao'].includes(b.divisao))o.divisao=b.divisao;return o})}
       toast('Cópia restaurada: '+n+(n===1?' lançamento.':' lançamentos.')+(pulados?' '+pulados+(pulados===1?' ignorado porque o código já é':' ignorados porque o código já é')+' de outro tipo de lançamento.':'')+(mesmoLocal?' '+mesmoLocal+(mesmoLocal===1?' transferência ignorada: os dois locais dela':' transferências ignoradas: os dois locais delas')+' são o mesmo local daqui.':'')+(cfgOk?'':' As listas de Ajustes não foram salvas; restaure de novo para tentar.'));
       lido=null;confirmar.hidden=true;msg.textContent='';arq.value='';
     }catch(e){if(!(e&&e.shown))toast('A restauração parou no meio. Pode repetir: nada fica duplicado.')}
