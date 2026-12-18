@@ -546,15 +546,16 @@ function stepper(label,prev,next,extra,onTitle){
 }
 /* faixa de destaque: quanto resta para gastar no mês */
 /* mês atual: quanto dá para gastar por dia até o fim do mês e como o mês fecha no ritmo atual */
-function porDia(c,m){
-  const hj=hoje();if(m!==hj.slice(0,7)||!c.entradas)return null;
-  const[y,mo,d]=hj.split('-').map(Number),ult=new Date(y,mo,0).getDate(),dias=ult-d+1,livre=c.restante-c.contasPend;
+/* base: com locais cadastrados, o valor livre vem dos saldos (total nos locais menos o que falta pagar) */
+function porDia(c,m,base){
+  const hj=hoje();if(m!==hj.slice(0,7)||(base==null&&!c.entradas))return null;
+  const[y,mo,d]=hj.split('-').map(Number),ult=new Date(y,mo,0).getDate(),dias=ult-d+1,livre=base!=null?base:c.restante-c.contasPend;
   /* ritmo: gastos com data deste mês até hoje (sem parcelas de compras antigas) */
   const ritmo=sum(c.G.filter(g=>g.data&&g.data.slice(0,7)===m&&g.data<=hj&&!(g.parcela>1)),g=>cents(g.valor))/d;
   let proj=null;if(d>=5&&ritmo>0&&dias>1){const fim=livre-Math.round(ritmo*(ult-d));
     proj=h('small',{title:'Gasto médio até hoje: '+brl(Math.round(ritmo))+' por dia'},'No ritmo atual, o mês fecha '+(fim>=0?'com '+brl(fim)+' de sobra':'faltando '+brl(-fim))+'.')}
   return h('p',{class:'hero-dia num'},
-    livre>0?[h('b',null,brl(Math.floor(livre/dias))+' por dia'),' até '+pad(ult)+'/'+pad(mo)+' ('+dias+(dias===1?' dia)':' dias)')]:h('b',null,'Sem folga: as contas a pagar já usam o que resta.'),
+    livre>0?[h('b',null,brl(Math.floor(livre/dias))+' por dia'),' até '+pad(ult)+'/'+pad(mo)+' ('+dias+(dias===1?' dia)':' dias)')]:h('b',null,base!=null?'Sem folga: o que falta pagar já usa todo o saldo.':'Sem folga: as contas a pagar já usam o que resta.'),
     proj);
 }
 function hero(c,m){
@@ -568,6 +569,22 @@ function hero(c,m){
     h('div',{class:'hero-bar',role:'img','aria-label':'Usado '+Math.round(usado)+'% das entradas'},h('i',{style:'width:'+usado+'%'})),
     h('p',{class:'hero-info num'},info.join(' · ')),
     porDia(c,m),
+    venc.length||perto.length?h('p',{class:'hero-alerta'},venc.length?'⚠ '+venc.length+(venc.length===1?' conta vencida: ':' contas vencidas: ')+venc.map(x=>x.nome).join(', '):
+      '⏰ Vence em breve: '+perto.map(x=>x.nome+' ('+situacaoConta(x).txt.toLowerCase()+')').join(', ')):null);
+}
+/* topo do mês com locais cadastrados: saldo disponível de verdade, o saldo de cada local e o total */
+function heroSaldo(c,m,s){
+  const aPagarFat=sum(s.faturas.filter(f=>!f.pg),f=>f.total),livre=s.total.fim-c.contasPend-aPagarFat;
+  const venc=c.C.filter(x=>situacaoConta(x).vencida),perto=c.C.filter(x=>situacaoConta(x).perto);
+  const falta=[c.contasPend?brl(c.contasPend)+' em contas fixas':null,aPagarFat?brl(aPagarFat)+' em faturas do cartão':null].filter(Boolean);
+  return h('section',{class:'hero'+(livre<0?' neg':''),'aria-label':'Saldo disponível'},
+    h('div',{class:'hero-top'},h('span',null,livre<0?'Falta para pagar tudo':'Saldo disponível'),h('strong',{class:'num'},brl(livre<0?-livre:livre))),
+    h('p',{class:'hero-info num'},falta.length?'Já descontado o que falta pagar neste mês: '+falta.join(' e ')+'.':'Nada a pagar neste mês: é todo o dinheiro dos locais.'),
+    h('div',{class:'hero-locais num'},s.linhas.filter(x=>x.ativo).map(x=>h('span',null,h('small',null,localRot(x.l)),h('b',{class:x.fim<0?'neg':''},brl(x.fim)))),
+      h('span',{class:'tot'},h('small',null,'Total de todos os locais'),h('b',null,brl(s.total.fim)))),
+    s.sem.n?h('p',{class:'hero-alerta'},'⚠ '+s.sem.n+(s.sem.n===1?' lançamento sem local não está':' lançamentos sem local não estão')+' nos saldos.'):null,
+    porDia(c,m,livre),
+    h('p',{class:'hero-info hero-orc num'},'Orçamento do mês (entradas − saídas): '+brl(c.restante)),
     venc.length||perto.length?h('p',{class:'hero-alerta'},venc.length?'⚠ '+venc.length+(venc.length===1?' conta vencida: ':' contas vencidas: ')+venc.map(x=>x.nome).join(', '):
       '⏰ Vence em breve: '+perto.map(x=>x.nome+' ('+situacaoConta(x).txt.toLowerCase()+')').join(', ')):null);
 }
@@ -780,7 +797,8 @@ function viewMes(){
   out.push(h('p',{class:'print-only'},'Finanças da casa · Resumo de '+nomeMes(m)+' · gerado em '+dataBR(hoje())));
   if(S.email&&!(cfg().usuarios||{})[S.email])out.push(h('div',{class:'banner'},h('span',null,'Como você quer aparecer nos lançamentos? Hoje aparece "'+euNome()+'".'),h('a',{class:'btn small',href:'#ajustes'},'Definir meu nome')));
   if(S.mode==='local')out.push(h('div',{class:'banner'},'Modo de demonstração: o Supabase ainda não foi configurado. O que você lançar aqui vale só até fechar a página. Preencha o arquivo config.js seguindo o README.'));
-  out.push(hero(c,m));
+  const sTopo=locais().length?saldosLocais(m):null;
+  out.push(sTopo&&!sTopo.falta?heroSaldo(c,m,sTopo):hero(c,m));
   const resumo=[];
   resumo.push(cardLocais(c,m));
   resumo.push(h('div',{class:'kpis'},kpi('in','Entradas',c.entradas,p.entradas,true),kpi('out','Saídas',c.saidas,p.saidas,false),kpi('res','Reservas e investimentos',c.reservas,p.reservas,true),kpi('pay','Uso do débito',c.debito,p.debito,false),kpi('pay','Uso do crédito',c.credito,p.credito,false)));

@@ -332,3 +332,13 @@ dialog .actions{padding-bottom:12px;border-radius:0 0 18px 18px}
 .loc.geral{background:var(--accent-soft);border-color:var(--accent)}
 .loc.geral .loc-top strong{font-size:22px}
 .loc.geral .loc-det{color:var(--ink)}
+
+/* topo do mês: saldo de cada local e total */
+.hero-locais{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:6px}
+.hero-locais span{background:rgba(255,255,255,.13);border-radius:8px;padding:6px 10px;display:grid;gap:1px;min-width:0}
+.hero-locais span.tot{background:rgba(255,255,255,.26)}
+.hero-locais small{font-size:12px;opacity:.92;overflow-wrap:anywhere}
+.hero-locais b{font-size:15.5px;white-space:nowrap}
+.hero-locais b.neg{color:#ffd0c8}
+.hero-orc{opacity:.85;font-size:12.5px}
+@media print{.hero-locais span{background:none!important;border:1px solid #bbb}.hero-locais b.neg{color:#c53d2c}}
