@@ -723,10 +723,10 @@ function saldosLocais(m){
     if(mes<m)x.vindo+=v;else if(v>0)x.entrou+=v;else x.saiu-=v};
   /* fatura do mês anterior ao início ainda sem pagamento também entra no "a pagar" (ex.: fatura de novembro paga em dezembro) */
   const janela=addMes(primeiro,-1);
-  const fat={},aPagar={contas:0,contasAnt:0,fat:0,fatAnt:0,cartao:0},contasAnt=[],futuro={};
+  const fat={},aPagar={contas:0,contasAnt:0,fat:0,fatAnt:0,cartao:0},contasAnt=[],futuro={},ateM={};
   for(const e of rows('entradas'))mov(e.local,e.mes,cents(e.valor));
   for(const g of rows('gastos')){if(isCredito(g.forma)){const k=g.mes+'|'+cartaoKey(g);fat[k]=(fat[k]||0)+cents(g.valor);
-      if(g.mes>m&&!(g.parcela>1)&&mesDaData(g.data,g.mes)<=m)futuro[k]=(futuro[k]||0)+cents(g.valor)}
+      if(g.mes>m&&mesDaData(g.data,g.mes)<=m){ateM[k]=(ateM[k]||0)+cents(g.valor);if(!(g.parcela>1))futuro[k]=(futuro[k]||0)+cents(g.valor)}}
     else mov(g.local,g.mes,-cents(g.valor))}
   for(const c of rows('contas')){
     const mp=c.pago?mesDaData(c.dataPago,c.mes):null;
@@ -754,7 +754,7 @@ function saldosLocais(m){
   /* fatura paga que ficou sem compras: continua na lista para o pagamento poder ser desfeito */
   for(const[k,x]of pagos)if(x.mes===m&&!(k in fat)){const mp=mesDaData(x.dataPago,x.mes),pend=mp>m,pago=valorPago(k,x);faturas.push({mes:m,cartao:x.cartao,total:0,pg:x,mp,pend,antiga:false,pago,falta:0,sobra:pend?0:pago})}
   /* fatura seguinte paga antes (adiantada) já saiu do local: não conta de novo */
-  for(const k in futuro){const pg=pagos.get(k);aPagar.cartao+=!pg||mesDaData(pg.dataPago,pg.mes)>m?futuro[k]:Math.min(futuro[k],Math.max(0,(fat[k]||0)-valorPago(k,pg)))}
+  for(const k in futuro){const pg=pagos.get(k);aPagar.cartao+=!pg||mesDaData(pg.dataPago,pg.mes)>m?futuro[k]:Math.min(futuro[k],Math.max(0,(ateM[k]||0)-valorPago(k,pg)))}
   faturas.sort((a,b)=>a.mes.localeCompare(b.mes)||a.cartao.localeCompare(b.cartao));
   const linhas=[...mapa.values()].map(x=>Object.assign(x,{fim:x.vindo+x.entrou-x.saiu})),at=linhas.filter(x=>x.ativo);
   /* no total, transferência entre dois locais não conta como entrada nem como saída */
@@ -1410,15 +1410,17 @@ function abrirImportar(){
   atual();dlg.showModal();
 }
 /* linha do extrato que é pagamento de fatura (o valor sai da conta quando a fatura é marcada como paga, não como gasto) */
-const CARTAO_TERMO=/cartao|\bcart\b|credito|\bcard\b|nubank|\bnu\b|\bitau\b|itaucard|\binter\b|santander|bradesco|bradescard|\bc6\b|\bxp\b|picpay|mercado ?pago|ourocard|\bbb\b|\bcaixa\b|\bneon\b|\bnext\b|sicoob|sicredi|\bbtg\b|digio|credicard|hipercard|\bvisa\b|\bmaster(card)?\b|\belo\b|amex|porto ?seguro|will bank|\bpan\b/;
+const CARTAO_TERMO=/cart(ao|oes)|\bcart\b|credito|\bcard\b|nubank|\bnu\b|\bitau\b|itaucard|\binter\b|santander|bradesco|bradescard|\bc6\b|\bxp\b|picpay|mercado ?pago|ourocard|\bbb\b|\bcaixa\b|\bneon\b|\bnext\b|sicoob|sicredi|\bbtg\b|digio|credicard|hipercard|\bvisa\b|\bmaster(card)?\b|\belo\b|amex|porto ?seguro|will bank|\bpan\b|carrefour|atacadao|riachuelo|renner|marisa|\bc ?& ?a\b|pernambucanas|havan|\bzara\b/;
 /* "Pagamento de fatura" sozinho (Nubank), seguido de data/número ou do nome do cartão; "PAG FATURA CEMIG" (conta de luz) e seguros/planos de saúde não */
 const PAG_FATURA={test(n){
-  n=n.replace(/\s+/g,' ');if(/saude|seguro|segurad|odonto|\bplano\b/.test(n)&&!/cartao|credito/.test(n))return false;
+  n=n.replace(/\s+/g,' ');if(/saude|seguro|segurad|odonto|\bplano\b/.test(n)&&!/cart(ao|oes)|credito/.test(n))return false;
+  /* saída que é gasto por natureza: Pix/TED para alguém, compra, consórcio, empréstimo */
+  if(/^(pix|ted|doc|transf)|pix enviado|transferencia enviada|\bcompra\b|consorcio|emprestimo|financiamento|credito pessoal/.test(n))return false;
   /* cartões que não são de crédito: benefício, presente, cartão de desconto */
-  if(/cartao (de )?(alimentacao|refeicao|presente|beneficio|transporte|combustivel|todos|desconto)|cartao (sodexo|alelo|ticket|vr|va|flash|caju|swile|pluxee)|gift ?card|recarga/.test(n)&&!/fatura|credito/.test(n))return false;
-  const m=n.match(/\b(pag(amento|to)?|pgto|deb(ito)?\.? ?aut(omatico)?)\.? ?(de |da |do )?fat(ura)?\b(.*)$/);
-  if(m){const resto=m[7].replace(/[^a-z ]/g,' ').trim();if(!resto||CARTAO_TERMO.test(resto))return true}
-  return /fatura (do |de )?cartao|\b(pag(amento|to)?|pgto|deb(ito)?\.? ?aut(omatico)?)\.? ?(de |da |do )?cartao\b|cartao (de )?credito .*\bpag|fatura paga|\bda cartao|itaucard|pagamento recebido/.test(n)}};
+  if(/cartao (de )?(alimentacao|refeicao|presente|beneficio|transporte|combustivel|todos|desconto|saude)|sodexo|alelo|ticket|\bvr\b|\bva\b|visa vale|flash|caju|swile|pluxee|gift ?card|pet card|recarga/.test(n)&&!/credito/.test(n))return false;
+  const m=n.match(/\b(pag(amento|to)?|pgto|deb(ito)?[ .:-]*aut(om(atico)?)?)[ .:-]*(de |da |do )?fat(ura)?\b(.*)$/);
+  if(m){const resto=m[8].replace(/[^a-z ]/g,' ').trim();if(!resto||CARTAO_TERMO.test(resto))return true}
+  return /fatura (do |de )?cartao|\b(pag(amento|to)?|pgto|deb(ito)?([ .:-]*aut(om(atico)?)?)?)[ .:-]*(de |da |do )?cart(ao|oes)\b(?! (de )?debito)|cart(ao|oes) (de )?credito .*\b(pag|deb)|\bcard\b.*\bdeb(ito)?[ .:-]*aut|fatura paga$|\bda cartao|itaucard|\bdeb(ito)?[ .:-]*aut(om(atico)?)?[ .:-]*(ourocard|itaucard|bradescard|credicard|hipercard|nubank|santander card)|bradescard|pagamento recebido|(boleto|\btit(ulo)?\b|cobranca).*\bnu pagamentos/.test(n)}};
 function revisar(r,opc){
   const dlg=$('#dlg'),c=cfg(),err=h('p',{class:'err',hidden:true,role:'alert'}),resumo=h('p',{class:'note num imp-resumo','aria-live':'polite'});
   const aprendido={};for(const g of rows('gastos').slice().sort((a,b)=>(a.criado||0)-(b.criado||0)))if(g.descricao)aprendido[norm(g.descricao)]=g.categoria;
