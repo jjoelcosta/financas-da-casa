@@ -167,7 +167,9 @@ input[type=file]{font-size:14px;max-width:100%;margin:4px 0 8px}
 /* nome de quem está logado e "lançado por" */
 .usuario{font-size:13.5px;color:var(--ink);white-space:nowrap;max-width:14em;overflow:hidden;text-overflow:ellipsis}
 .chip.por{background:none;border:1px dashed var(--line);font-style:italic}
-@media (max-width:420px){.usuario .ola{display:none}}
+/* o "Olá," aparece em qualquer tela; no celular estreito o nome do app encurta para sobrar espaço */
+.usuario{min-width:0;flex:0 1 auto}
+@media (max-width:420px){.brand b{display:none}.usuario{font-size:13px}}
 /* ---------- layout 2: abas embaixo, destaque do mês, abas internas, linhas limpas ---------- */
 .tabs a{display:inline-flex;align-items:center;gap:6px}
 .so-curto{display:none}
