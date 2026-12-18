@@ -397,7 +397,7 @@ function formEntrada(it){
     values:it?Object.assign({},it,{local:localValido(it.local)}):{tipo:cfg().tiposEntrada[0],data:dataDefault(),quem:quemDefault(),local:localDefault()},
     fields:[{name:'tipo',label:'Tipo',type:'select',options:cfg().tiposEntrada,half:true},{name:'valor',label:'Valor',type:'money',required:true,half:true},
       {name:'descricao',label:'Descrição (opcional)'},{name:'data',label:'Data',type:'date',required:true,half:true},quemField()].concat(localCampo('Onde o valor entrou')),
-    async onSave(v){lsSet(quemKey(),v.quem);localLembrar(v.local);const mes=mesDaData(v.data,it?it.mes:S.mes);
+    async onSave(v){const mes=mesDaData(v.data,it?it.mes:S.mes);exigirLocalAtivo(v.local,mes);lsSet(quemKey(),v.quem);localLembrar(v.local);
       await put('entradas',Object.assign({},it,v,{mes,ano:anoDe(mes),criado:it?it.criado:Date.now()}));avisoMes(mes)},
     onDelete:it&&(()=>del('entradas',it.id))});
 }
@@ -429,7 +429,7 @@ function formGasto(it,modelo){
     async onSave(v){lsSet(quemKey(),v.quem);
       const credito=isCredito(v.forma);if(!credito)v.cartao='';
       /* no crédito o dinheiro só sai do local quando a fatura é paga */
-      if(credito)v.local='';else localLembrar(v.local);
+      if(credito){if(locais().length)v.local=''}else{exigirLocalAtivo(v.local,it&&it.grupo?it.mes:mesDaData(v.data,it?it.mes:S.mes));localLembrar(v.local)}
       if(it){const o=Object.assign({},it,v);delete o.proximo;if(it.parcelas)o.parcelas=it.parcelas;else delete o.parcelas;
         /* parcela fica no mês dela; gasto avulso só muda de mês se a data (ou crédito/não crédito) mudar,
            e o crédito lançado na fatura do mês seguinte continua um mês depois da data */
@@ -464,7 +464,7 @@ function formConta(it){
       {name:'dia',label:'Dia do vencimento',type:'number',min:1,max:31,hint:'Opcional. O app avisa quando estiver perto de vencer ou vencida.'},
       {name:'pago',label:'Conta paga',type:'check'},{name:'dataPago',label:'Data do pagamento',type:'date',showIf:v=>v.pago,half:true},
       {name:'quem',label:'Quem pagou',type:'select',options:cfg().pessoas,showIf:v=>v.pago,half:true}].concat(localCampo('De onde saiu o dinheiro',{showIf:v=>v.pago})),
-    async onSave(v){if(v.pago&&!v.dataPago)v.dataPago=hoje();if(!v.pago){v.dataPago='';v.quem='';if('local' in v)v.local=''}else localLembrar(v.local);if(v.valor==null)v.valor=null;
+    async onSave(v){if(v.pago&&!v.dataPago)v.dataPago=hoje();if(!v.pago){v.dataPago='';v.quem='';if('local' in v)v.local=''}else{exigirLocalAtivo(v.local,mesDaData(v.dataPago,mesF));localLembrar(v.local)}if(v.valor==null)v.valor=null;
       if(v.dia!=null&&(v.dia<1||v.dia>31))throw{field:1,message:'O dia do vencimento vai de 1 a 31.'};
       await put('contas',Object.assign({},it,v,{mes:mesF,ano:anoDe(mesF),criado:it?it.criado:Date.now()}));if(mesF!==S.mes)toast('Conta lançada em '+nomeMes(mesF)+'.')},
     onDelete:it&&(()=>del('contas',it.id))});
@@ -477,7 +477,7 @@ function formReserva(it){
       {name:'mov',label:'Movimento',type:'select',options:[['aporte','Aporte (guardei)'],['resgate','Resgate (retirei)']],half:true},
       {name:'valor',label:'Valor',type:'money',required:true,half:true},{name:'data',label:'Data',type:'date',required:true,half:true},
       {name:'metaId',label:'Conta para a meta',type:'select',options:[['','Nenhuma']].concat(metas.map(m=>[m.id,m.nome])),half:true},quemField()].concat(localCampo('Local de onde saiu (ou para onde voltou, no resgate)')),
-    async onSave(v){lsSet(quemKey(),v.quem);localLembrar(v.local);const mes=mesDaData(v.data,it?it.mes:S.mes);
+    async onSave(v){const mes=mesDaData(v.data,it?it.mes:S.mes);exigirLocalAtivo(v.local,mes);lsSet(quemKey(),v.quem);localLembrar(v.local);
       const o=Object.assign({},it,v,{valor:v.mov==='resgate'?-Math.abs(v.valor):Math.abs(v.valor),mes,criado:it?it.criado:Date.now()});delete o.mov;delete o.ano;await put('reservas',o);avisoMes(mes)},
     onDelete:it&&(()=>del('reservas',it.id))});
 }
@@ -550,7 +550,7 @@ function stepper(label,prev,next,extra,onTitle){
 /* faixa de destaque: quanto resta para gastar no mês */
 /* mês atual: quanto dá para gastar por dia até o fim do mês e como o mês fecha no ritmo atual */
 /* base: com locais cadastrados, o valor livre vem dos saldos (total nos locais menos o que falta pagar) */
-function porDia(c,m,base){
+function porDia(c,m,base,nadaAPagar){
   const hj=hoje();if(m!==hj.slice(0,7)||(base==null&&!c.entradas))return null;
   const[y,mo,d]=hj.split('-').map(Number),ult=new Date(y,mo,0).getDate(),dias=ult-d+1,livre=base!=null?base:c.restante-c.contasPend;
   /* ritmo: gastos com data deste mês até hoje (sem parcelas de compras antigas) */
@@ -558,7 +558,7 @@ function porDia(c,m,base){
   let proj=null;if(d>=5&&ritmo>0&&dias>1){const fim=livre-Math.round(ritmo*(ult-d));
     proj=h('small',{title:'Gasto médio até hoje: '+brl(Math.round(ritmo))+' por dia'},'No ritmo atual, o mês fecha '+(fim>=0?'com '+brl(fim)+' de sobra':'faltando '+brl(-fim))+'.')}
   return h('p',{class:'hero-dia num'},
-    livre>0?[h('b',null,brl(Math.floor(livre/dias))+' por dia'),' até '+pad(ult)+'/'+pad(mo)+' ('+dias+(dias===1?' dia)':' dias)')]:h('b',null,base!=null?'Sem folga: o que falta pagar já usa todo o saldo.':'Sem folga: as contas a pagar já usam o que resta.'),
+    livre>0?[h('b',null,brl(Math.floor(livre/dias))+' por dia'),' até '+pad(ult)+'/'+pad(mo)+' ('+dias+(dias===1?' dia)':' dias)')]:h('b',null,base!=null?(nadaAPagar?'Sem saldo disponível para gastar neste mês.':'Sem folga: o que falta pagar já usa todo o saldo.'):'Sem folga: as contas a pagar já usam o que resta.'),
     proj);
 }
 function hero(c,m){
@@ -581,12 +581,12 @@ function heroSaldo(c,m,s){
   const venc=c.C.filter(x=>situacaoConta(x).vencida),perto=c.C.filter(x=>situacaoConta(x).perto);
   const falta=[pc?brl(pc)+' em contas fixas':null,pf?brl(pf)+' em faturas do cartão':null].filter(Boolean);
   return h('section',{class:'hero'+(livre<0?' neg':''),'aria-label':'Saldo disponível'},
-    h('div',{class:'hero-top'},h('span',null,livre<0?'Falta para pagar tudo':'Saldo disponível'),h('strong',{class:'num'},brl(livre<0?-livre:livre))),
-    h('p',{class:'hero-info num'},falta.length?'Já descontado o que falta pagar: '+falta.join(' e ')+(P.contasAnt||P.fatAnt?' (inclui meses anteriores)':'')+'.':'Nada a pagar: é todo o dinheiro dos locais.'),
+    h('div',{class:'hero-top'},h('span',null,livre<0?(falta.length?'Falta para pagar tudo':'Saldo negativo'):'Saldo disponível'),h('strong',{class:'num'},brl(livre<0?-livre:livre))),
+    h('p',{class:'hero-info num'},falta.length?'Já descontado o que falta pagar: '+falta.join(' e ')+(P.contasAnt||P.fatAnt?' (inclui meses anteriores)':'')+'.':livre<0?'Nada a pagar, mas os locais somam um valor negativo.':'Nada a pagar: é todo o dinheiro dos locais.'),
     h('div',{class:'hero-locais num'},s.linhas.filter(x=>x.ativo).map(x=>h('span',null,h('small',null,localRot(x.l)),h('b',{class:x.fim<0?'neg':''},brl(x.fim)))),
       h('span',{class:'tot'},h('small',null,'Total de todos os locais'),h('b',null,brl(s.total.fim)))),
     s.sem.n?h('p',{class:'hero-alerta'},'⚠ '+s.sem.n+(s.sem.n===1?' lançamento sem local não está':' lançamentos sem local não estão')+' nos saldos.'):null,
-    porDia(c,m,livre),
+    porDia(c,m,livre,!falta.length),
     h('p',{class:'hero-info hero-orc num'},'Orçamento do mês (entradas − saídas): '+brl(c.restante)),
     venc.length||perto.length?h('p',{class:'hero-alerta'},venc.length?'⚠ '+venc.length+(venc.length===1?' conta vencida: ':' contas vencidas: ')+venc.map(x=>x.nome).join(', '):
       '⏰ Vence em breve: '+perto.map(x=>x.nome+' ('+situacaoConta(x).txt.toLowerCase()+')').join(', ')):null);
@@ -664,6 +664,10 @@ const localLembrar=id=>{if(localDe(id))lsSet(localKey(),id)};
 const localValido=id=>localDe(id)?id:'';
 /* campo "local" dos formulários: só existe quando há locais cadastrados em Ajustes */
 const localCampo=(label,extra)=>locais().length?[Object.assign({name:'local',label,type:'select',options:[['','Não informar']].concat(locais().map(l=>[l.id,localRot(l)]))},extra||{})]:[];
+/* um local só aceita lançamento de um mês em que já está contando (senão o valor sumiria dos saldos) */
+const localAtivo=(id,mes)=>{const l=localDe(id);return!!l&&(l.desde||mes)<=mes};
+function exigirLocalAtivo(id,mes){const l=localDe(id);
+  if(l&&mes&&(l.desde||mes)>mes)throw{field:1,message:'"'+l.nome+'" só começa a contar em '+nomeMes(l.desde)+'. Escolha outro local ou mude o início dele em Ajustes.'}}
 const cartaoKey=g=>g.cartao||'Crédito';
 const idFatura=(mes,cartao)=>'fat-'+mes+'-'+hashTxt(cartao);
 const pagFatura=(mes,cartao)=>rows('movs').find(x=>x.tipo==='fatura'&&x.mes===mes&&x.cartao===cartao)||null;
@@ -673,9 +677,10 @@ const pagFatura=(mes,cartao)=>rows('movs').find(x=>x.tipo==='fatura'&&x.mes===me
 function saldosLocais(m){
   const L=locais();if(!L.length)return null;
   const primeiro=L.reduce((a,l)=>(l.desde||m)<a?(l.desde||m):a,m);
-  /* nunca carrega mais de 10 anos para trás */
-  const anoIni=Math.max(anoDe(primeiro),anoDe(m)-10),chaves=['movs','reservas'];
-  for(let y=anoIni;y<=anoDe(m);y++){ensureYear(y);for(const c of YEARLY)chaves.push(keyOf(c,y))}
+  /* conta e fatura saem no mês do pagamento, que pode ser de outro ano que o do lançamento:
+     por isso carrega também o ano anterior ao primeiro local e o ano seguinte ao mês aberto */
+  const chaves=['movs','reservas'];
+  for(let y=anoDe(primeiro)-1;y<=anoDe(m)+1;y++){ensureYear(y);for(const c of YEARLY)chaves.push(keyOf(c,y))}
   const falta=faltando(chaves);if(falta.length)return{falta};
   const mapa=new Map(L.map(l=>[l.id,{l,ativo:(l.desde||m)<=m,novo:(l.desde||m)===m,vindo:cents(l.inicial),entrou:0,saiu:0}]));
   const temAtivo=[...mapa.values()].some(x=>x.ativo),sem={entrou:0,saiu:0,n:0};
@@ -684,7 +689,8 @@ function saldosLocais(m){
   const mov=(id,mes,v)=>{
     if(!v||!mes||mes>m)return;const x=id?mapa.get(id):null;
     if(!x){if(mes===m&&temAtivo){sem.n++;if(v>0)sem.entrou+=v;else sem.saiu-=v}return}
-    if(mes<(x.l.desde||mes))return;/* antes do saldo inicial: já está dentro dele */
+    /* antes do início do local: não mexe no saldo (o saldo inicial já cobre); no mês aberto, entra no aviso para não sumir calado */
+    if(mes<(x.l.desde||mes)){if(mes===m&&temAtivo){sem.n++;if(v>0)sem.entrou+=v;else sem.saiu-=v}return}
     if(mes<m)x.vindo+=v;else if(v>0)x.entrou+=v;else x.saiu-=v};
   const fat={},aPagar={contas:0,contasAnt:0,fat:0,fatAnt:0};
   for(const e of rows('entradas'))mov(e.local,e.mes,cents(e.valor));
@@ -712,7 +718,7 @@ function saldosLocais(m){
   /* no total, transferência entre dois locais não conta como entrada nem como saída */
   const total={vindo:sum(at,x=>x.vindo),entrou:sum(at,x=>x.entrou)-interno,saiu:sum(at,x=>x.saiu)-interno,fim:sum(at,x=>x.fim)};
   const transf=rows('movs').filter(x=>x.tipo==='transf'&&x.mes===m).sort((a,b)=>(b.data||'').localeCompare(a.data||'')||b.criado-a.criado);
-  return{linhas,sem,total,faturas,transf,aPagar,livre:total.fim-aPagar.contas-aPagar.contasAnt-aPagar.fat-aPagar.fatAnt,temAnterior:at.some(x=>!x.novo)};
+  return{linhas,sem,total,faturas,transf,aPagar,primeiro,temAtivo,livre:total.fim-aPagar.contas-aPagar.contasAnt-aPagar.fat-aPagar.fatAnt,temAnterior:at.some(x=>!x.novo)};
 }
 function formFatura(m,cartao,total,it){
   if(!locais().length){toast('Cadastre os locais do dinheiro em Ajustes para marcar a fatura como paga.');return}
@@ -720,7 +726,7 @@ function formFatura(m,cartao,total,it){
     fields:[{name:'aviso',type:'info',text:()=>'Total da fatura: '+brl(total)+'. Ao salvar, esse valor sai do local escolhido'+(it?'. "Excluir" desfaz o pagamento.':'.')},
       {name:'local',label:'Paga com',type:'select',options:[['','Escolha o local']].concat(locais().map(l=>[l.id,localRot(l)])),required:true,half:true},
       {name:'dataPago',label:'Data do pagamento',type:'date',required:true,half:true}],
-    async onSave(v){localLembrar(v.local);
+    async onSave(v){exigirLocalAtivo(v.local,mesDaData(v.dataPago,m));localLembrar(v.local);
       if(it)await put('movs',Object.assign({},it,{local:v.local,dataPago:v.dataPago}));
       else await putMany('movs',[{id:idFatura(m,cartao),tipo:'fatura',mes:m,cartao,local:v.local,dataPago:v.dataPago,criado:Date.now()}],{novo:true})},
     onDelete:it&&(()=>del('movs',it.id))});
@@ -734,7 +740,7 @@ function formTransf(it){
       {name:'valor',label:'Valor',type:'money',required:true,half:true},{name:'data',label:'Data',type:'date',required:true,half:true},
       {name:'descricao',label:'Descrição (opcional)',hint:'Saque é uma transferência da conta para "Dinheiro em espécie". Transferência não conta como gasto nem como entrada.'}],
     async onSave(v){if(v.de===v.para)throw{field:1,message:'Escolha dois locais diferentes.'};
-      const mes=mesDaData(v.data,it?it.mes:S.mes);
+      const mes=mesDaData(v.data,it?it.mes:S.mes);exigirLocalAtivo(v.de,mes);exigirLocalAtivo(v.para,mes);
       await put('movs',Object.assign({},it,v,{tipo:'transf',mes,criado:it?it.criado:Date.now()}));avisoMes(mes)},
     onDelete:it&&(()=>del('movs',it.id))});
 }
@@ -745,6 +751,7 @@ function cardLocais(c,m){
     h('p',{class:'empty'},'Cadastre em Ajustes onde o dinheiro fica (conta corrente, cartão de vale-alimentação, dinheiro em espécie). O app passa a mostrar o saldo de cada local e leva a sobra de um mês para o seguinte.'));
   const s=saldosLocais(m);
   if(s.falta)return card(titulo,null,null,aguardando(s.falta,'os meses anteriores, usados no cálculo dos saldos'));
+  if(!s.temAtivo)return card(titulo,null,null,h('p',{class:'empty'},'Os saldos por local começam em '+nomeMes(s.primeiro)+'. Antes disso, este mês mostra só o orçamento.'));
   const ant=nomeMes(addMes(m,-1)),P=s.aPagar;
   const linha=x=>{
     if(!x.ativo)return h('div',{class:'loc inativo'},h('div',{class:'loc-top'},h('span',{class:'t'},(ICO_LOCAL[x.l.tipo]||'📁')+' '+localRot(x.l)),h('span',{class:'note'},'começa em '+nomeMes(x.l.desde))));
@@ -757,8 +764,8 @@ function cardLocais(c,m){
     h('div',{class:'loc-top'},h('span',{class:'t'},'Total de todos os locais'),h('strong',{class:'num'+(s.total.fim<0?' neg':'')},brl(s.total.fim))),
     h('div',{class:'loc-det num'},h('span',null,'Começou o mês com: '+brl(s.total.vindo)),h('span',{class:'pos'},'Entrou: '+brl(s.total.entrou)),h('span',{class:'neg'},'Saiu: '+brl(s.total.saiu))));
   const corpo=[h('div',{class:'locs'},geral,s.linhas.map(linha))];
-  if(s.sem.n)corpo.push(h('div',{class:'banner aviso',role:'status'},'⚠ '+s.sem.n+(s.sem.n===1?' lançamento':' lançamentos')+' de '+nomeMes(m)+' sem local informado'
-    +' (entrou '+brl(s.sem.entrou)+', saiu '+brl(s.sem.saiu)+'). Esses valores não estão nos saldos acima: abra cada um e escolha o local.'));
+  if(s.sem.n)corpo.push(h('div',{class:'banner aviso',role:'status'},'⚠ '+s.sem.n+(s.sem.n===1?' lançamento que mexe no dinheiro de ':' lançamentos que mexem no dinheiro de ')+nomeMes(m)+' sem local informado, ou em um local que ainda não tinha começado a contar,'
+    +' (entrou '+brl(s.sem.entrou)+', saiu '+brl(s.sem.saiu)+'). Esses valores não estão nos saldos acima: abra cada um e escolha o local. Pode ser uma conta de outro mês paga neste.'));
   corpo.push(h('div',{class:'legend loc-total'},
     s.temAnterior?leg('Saldo vindo de '+ant,brl(sum(s.linhas.filter(x=>x.ativo&&!x.novo),x=>x.vindo))):null,
     leg('Total nos locais no fim de '+nomeMes(m),brl(s.total.fim),'hl'),
@@ -789,11 +796,19 @@ function formLocal(it){
       const anoD=anoDe(v.desde),anoH=anoDe(S.mesHoje);
       if(anoD<anoH-10||anoD>anoH+1)throw{field:1,message:'"Contar a partir de" precisa ficar entre '+(anoH-10)+' e '+(anoH+1)+'.'};
       const novo={id:it?it.id:newId(),nome:v.nome.slice(0,40),tipo:v.tipo,dono:v.dono,inicial:(v.negativo?-1:1)*(v.inicial||0),desde:v.desde};
+      let repetido=false;
       const ok=await saveConfig(f=>{const outros=(f.locais||[]).filter(x=>x.id!==novo.id);
-        if(outros.some(x=>norm(x.nome)===norm(novo.nome)&&x.dono===novo.dono)){toast('Já existe um local com esse nome para essa pessoa.');return null}
+        if(outros.some(x=>norm(x.nome)===norm(novo.nome)&&x.dono===novo.dono)){repetido=true;return null}
         return Object.assign({},f,{locais:it?(f.locais||[]).map(x=>x.id===novo.id?novo:x):outros.concat(novo)})});
+      if(repetido)throw{field:1,message:'Já existe um local com esse nome para essa pessoa.'};
       if(!ok)throw marcado(new Error('ajustes'))},
-    onDelete:it&&(async()=>{const n=usos(it.id);
+    onDelete:it&&(async()=>{let n=usos(it.id);
+      /* na nuvem confere o banco inteiro, não só os anos já carregados neste aparelho */
+      if(!n&&S.mode==='cloud'){for(const k of['local','de','para']){
+        const{data,error}=await sb.from('registros').select('id').eq('dados->>'+k,it.id).limit(1);
+        if(error)throw{field:1,message:'Não foi possível conferir se o local está em uso. Verifique a internet e tente de novo.'};
+        if(data&&data.length){n=-1;break}}}
+      if(n<0)throw{field:1,message:'Este local é usado em lançamentos de outros anos. Excluir tiraria esse dinheiro dos saldos. Troque o local desses lançamentos antes, ou apenas renomeie este.'};
       if(n)throw{field:1,message:'Este local é usado em '+n+(n===1?' lançamento':' lançamentos')+'. Excluir tiraria esse dinheiro dos saldos. Troque o local desses lançamentos antes, ou apenas renomeie este.'};
       const ok=await saveConfig(f=>Object.assign({},f,{locais:(f.locais||[]).filter(x=>x.id!==it.id)}));if(!ok)throw marcado(new Error('ajustes'))})});
 }
@@ -828,7 +843,7 @@ function viewMes(){
   if(S.email&&!(cfg().usuarios||{})[S.email])out.push(h('div',{class:'banner'},h('span',null,'Como você quer aparecer nos lançamentos? Hoje aparece "'+euNome()+'".'),h('a',{class:'btn small',href:'#ajustes'},'Definir meu nome')));
   if(S.mode==='local')out.push(h('div',{class:'banner'},'Modo de demonstração: o Supabase ainda não foi configurado. O que você lançar aqui vale só até fechar a página. Preencha o arquivo config.js seguindo o README.'));
   const sTopo=locais().length?saldosLocais(m):null;
-  out.push(sTopo&&!sTopo.falta?heroSaldo(c,m,sTopo):hero(c,m));
+  out.push(sTopo&&!sTopo.falta&&sTopo.temAtivo?heroSaldo(c,m,sTopo):hero(c,m));
   const resumo=[];
   resumo.push(cardLocais(c,m));
   resumo.push(h('div',{class:'kpis'},kpi('in','Entradas',c.entradas,p.entradas,true),kpi('out','Saídas',c.saidas,p.saidas,false),kpi('res','Reservas e investimentos',c.reservas,p.reservas,true),kpi('pay','Uso do débito',c.debito,p.debito,false),kpi('pay','Uso do crédito',c.credito,p.credito,false)));
@@ -1079,7 +1094,7 @@ function cardOrcamento(c){
   const cat=h('select',{id:'orc-cat','aria-label':'Categoria do orçamento'},c.categorias.map(x=>h('option',{value:x},x)));
   const val=mascaraMoeda(h('input',{type:'text',id:'orc-valor',inputMode:'numeric',placeholder:'R$ 0,00',autocomplete:'off','aria-label':'Limite mensal'}));
   const salvar=ev=>{ev.preventDefault();const v=parseMoney(val.value),k=cat.value;
-    if(v==null||v<=0){toast('Informe um limite maior que zero, no formato 800,00.');val.focus();return}
+    if(v==null||v<=0){toast('Informe um limite maior que zero.');val.focus();return}
     saveConfig(f=>Object.assign({},f,{orcamentos:Object.assign({},f.orcamentos||{},{[k]:v})})).then(ok=>{if(ok){val.value='';toast('Limite de '+k+': '+brl(cents(v))+' por mês.')}})};
   return card('Orçamento mensal por categoria',null,null,
     h('p',{class:'note',style:'margin-bottom:8px'},'Limite de gastos por mês. A tela do mês avisa quando a categoria passa de 80% do limite. Para mudar um limite, adicione a categoria de novo com o valor novo.'),
@@ -1137,7 +1152,8 @@ function lerBackup(txt){
     const d=Object.assign({},r.dados);delete d.id;
     if(!registroValido(r.col,d)){ignorados++;continue}
     if(YEARLY.includes(r.col))d.ano=anoDe(d.mes);
-    (grupos[r.col]=grupos[r.col]||[]).push(Object.assign(d,{id:r.id}));
+    /* fatura paga tem código fixo por mês e cartão: duas cópias viram uma só */
+    (grupos[r.col]=grupos[r.col]||[]).push(Object.assign(d,{id:r.col==='movs'&&d.tipo==='fatura'?idFatura(d.mes,d.cartao):r.id}));
   }
   const total=sum(Object.values(grupos),g=>g.length);
   if(!total&&!config)throw new Error('Nenhum lançamento válido encontrado neste arquivo.');
@@ -1173,7 +1189,8 @@ function cardBackup(){
           /* locais do dinheiro: entram os que ainda não existem aqui (os atuais ficam como estão) */
           {const tem=new Set((f.locais||[]).map(x=>x&&x.id));
             const novos=(Array.isArray(b.locais)?b.locais:[]).filter(x=>x&&typeof x==='object'&&typeof x.id==='string'&&x.id&&x.id.length<=64&&!tem.has(x.id)
-              &&typeof x.nome==='string'&&x.nome.trim()&&(x.inicial==null||numOk(x.inicial))&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.desde||''))
+              &&typeof x.nome==='string'&&x.nome.trim()&&(x.inicial==null||numOk(x.inicial))&&/^\d{4}-(0[1-9]|1[0-2])$/.test(x.desde||'')
+              &&anoDe(x.desde)>=anoDe(S.mesHoje)-10&&anoDe(x.desde)<=anoDe(S.mesHoje)+1&&!!tem.add(x.id))
               .map(x=>({id:x.id,nome:x.nome.trim().slice(0,40),tipo:TIPOS_LOCAL.some(t=>t[0]===x.tipo)?x.tipo:'outro',dono:typeof x.dono==='string'?x.dono.slice(0,40):'',inicial:x.inicial||0,desde:x.desde}));
             if(novos.length)o.locais=(f.locais||[]).concat(novos)}
           if(!f.divisao&&['metade','proporcional','nao'].includes(b.divisao))o.divisao=b.divisao;return o})}
@@ -1343,9 +1360,9 @@ function revisar(r,opc){
     try{const agora=Date.now(),G=[],E=[];let i=0;
       for(const l of linhas){const x=l.x,v=Math.round(Math.abs(x.valor)*100)/100;i++;
         if(l.tipo.value==='gasto'){const r2=deslocFatura(opc.forma,opc.cartao,x.data),off=r2||0,mes=addMes(x.data.slice(0,7),off);
-          const o={id:x.id,descricao:x.desc.slice(0,80),categoria:l.cat.value,forma:opc.forma,cartao:opc.cartao,data:x.data,essencial:false,quem:opc.quem,valor:v,mes,ano:anoDe(mes),criado:agora+i,importado:true};if(opc.local)o.local=opc.local;
+          const o={id:x.id,descricao:x.desc.slice(0,80),categoria:l.cat.value,forma:opc.forma,cartao:opc.cartao,data:x.data,essencial:false,quem:opc.quem,valor:v,mes,ano:anoDe(mes),criado:agora+i,importado:true};if(opc.local&&localAtivo(opc.local,mes))o.local=opc.local;
           if(off)o.desloc=off;G.push(o)}
-        else if(l.tipo.value==='entrada'){const mes=x.data.slice(0,7);E.push(Object.assign({id:x.id,tipo:l.tent.value,descricao:x.desc.slice(0,80),valor:v,data:x.data,quem:opc.quem,mes,ano:anoDe(mes),criado:agora+i,importado:true},opc.local?{local:opc.local}:{}))}}
+        else if(l.tipo.value==='entrada'){const mes=x.data.slice(0,7);E.push(Object.assign({id:x.id,tipo:l.tent.value,descricao:x.desc.slice(0,80),valor:v,data:x.data,quem:opc.quem,mes,ano:anoDe(mes),criado:agora+i,importado:true},opc.local&&localAtivo(opc.local,mes)?{local:opc.local}:{}))}}
       /* ignorar: um lançamento que já existe nunca é sobrescrito */
       for(let k=0;k<G.length;k+=500)await putMany('gastos',G.slice(k,k+500),{novo:true,ignorar:true});
       for(let k=0;k<E.length;k+=500)await putMany('entradas',E.slice(k,k+500),{novo:true,ignorar:true});
@@ -1406,7 +1423,7 @@ try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',aplicar
    Mede a área que continua visível (começo e fim) e centraliza o formulário exatamente nela. */
 if(window.visualViewport){const vv=window.visualViewport,raiz=document.documentElement;let tk=0;
   const ajusta=()=>{const topo=Math.max(0,Math.round(vv.offsetTop)),kb=Math.max(0,Math.round(window.innerHeight-vv.height-vv.offsetTop)),aberto=kb>80&&vv.scale<1.05;
-    raiz.style.setProperty('--kb',(aberto?kb:0)+'px');raiz.style.setProperty('--vvt',(aberto?topo:0)+'px');raiz.style.setProperty('--vvh',Math.round(vv.height)+'px');raiz.classList.toggle('kb',aberto);
+    raiz.style.setProperty('--kb',(aberto?kb:0)+'px');raiz.style.setProperty('--vvt',(aberto?topo:0)+'px');if(aberto)raiz.style.setProperty('--vvh',Math.round(vv.height)+'px');else raiz.style.removeProperty('--vvh');raiz.classList.toggle('kb',aberto);
     /* mantém o campo em uso à vista rolando só o formulário, nunca a página */
     clearTimeout(tk);if(aberto)tk=setTimeout(()=>{const e=document.activeElement,d=document.getElementById('dlg');
       if(!e||!d||!d.open||!d.contains(e))return;const r=e.getBoundingClientRect(),q=d.getBoundingClientRect();
