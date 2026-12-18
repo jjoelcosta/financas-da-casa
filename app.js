@@ -72,11 +72,12 @@ const ICONES=[['plano de saude','🏥'],['emprestimo','💳'],['financiamento','
 const nomeCurto=k=>{const c=String(k).replace(/\s*\(.*\)\s*/,' ').trim().split(/ e /)[0].trim();return c.length>=3?c:k};
 const icone=nome=>{const n=norm(nome);for(const[k,i]of ICONES)if(n.includes(k))return i;return '•'};
 const isDebito=f=>norm(f).includes('debito');
-let toastT;function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.remove('acao');t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,4500)}
+let toastT,toastN=0;function toast(msg){if(pilhaDesfazer.falhou&&pilhaDesfazer.grupos.length){toastAcao(msg+' Ainda há exclusão a desfazer.',[['Desfazer',restaurarPilha]],15000);return}
+  toastN++;const t=$('#toast');t.textContent=msg;t.classList.remove('acao');t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,4500)}
 /* aviso com botões (Desfazer, Trocar…): fica mais tempo na tela */
-function toastAcao(msg,acoes,ms){const t=$('#toast');clearTimeout(toastT);t.classList.add('acao');
+function toastAcao(msg,acoes,ms){toastN++;const t=$('#toast');clearTimeout(toastT);t.classList.add('acao');
   t.replaceChildren(h('span',null,msg),...acoes.map(([l,fn])=>h('button',{type:'button',class:'toast-btn',onclick(){clearTimeout(toastT);t.hidden=true;fn()}},l)));
-  t.hidden=false;toastT=setTimeout(()=>t.hidden=true,ms||7000)}
+  t.hidden=false;toastT=setTimeout(()=>t.hidden=true,ms||7000);return toastN}
 /* aviso de erro: com um formulário aberto, aparece dentro dele (o aviso comum ficaria atrás do formulário) */
 function aviso(msg){const d=$('#dlg'),e=d&&d.open?d.querySelector('.err'):null;
   if(e){e.textContent=msg;e.hidden=false;try{e.scrollIntoView({block:'nearest'})}catch(_){}}else toast(msg)}
@@ -233,18 +234,24 @@ async function del(col,id){
   if(S.mode==='cloud'){S.wseq++;const{error}=await sb.from('registros').delete().eq('id',id);if(error){writeErr(error);throw error}S.wseq++}
   removeLocal(col,id);schedule();
 }
-/* "Desfazer" das exclusões: exclusões seguidas (enquanto o aviso está na tela) entram no mesmo "Desfazer";
-   sem conexão, o aviso volta com "Tentar de novo" e os mesmos dados, para nada se perder */
-let pilhaDesfazer={grupos:[],ate:0};
+/* "Desfazer" das exclusões: exclusões seguidas, enquanto o aviso de Desfazer está na tela, entram no mesmo Desfazer.
+   Se desfazer falhar (sem conexão), nada se perde: as exclusões ficam guardadas, a próxima exclusão se junta a elas
+   e o aviso volta com "Tentar de novo" até dar certo */
+let pilhaDesfazer={grupos:[],toast:-1,falhou:false};
+async function restaurarPilha(){
+  const grupos=pilhaDesfazer.grupos;pilhaDesfazer={grupos:[],toast:-1,falhou:false};if(!grupos.length)return;
+  let k=0;
+  try{for(;k<grupos.length;k++){const[c,r]=grupos[k];await putMany(c,r,{preservar:true});for(const x of r)if(x.ano)ensureYear(x.ano)}
+    toast(grupos.length>1?'Exclusões desfeitas.':(grupos[0][3]||'Exclusão desfeita.'))}
+  catch(_){pilhaDesfazer.grupos=grupos.slice(k).concat(pilhaDesfazer.grupos);pilhaDesfazer.falhou=true;
+    setTimeout(()=>{if(pilhaDesfazer.falhou&&pilhaDesfazer.grupos.length)pilhaDesfazer.toast=toastAcao('Não foi possível desfazer agora. Confira a internet.',[['Tentar de novo',restaurarPilha]],15000)},2600)}
+}
 function oferecerDesfazer(col,recs,msg,msgFeito){
-  const agora=Date.now();if(agora>pilhaDesfazer.ate)pilhaDesfazer={grupos:[],ate:0};
-  pilhaDesfazer.grupos.push([col,recs]);pilhaDesfazer.ate=agora+7000;
-  const grupos=pilhaDesfazer.grupos,n=sum(grupos,g=>g[1].length);
-  const restaurar=async()=>{pilhaDesfazer={grupos:[],ate:0};
-    try{for(const[c,r]of grupos){await putMany(c,r,{preservar:true});for(const x of r)if(x.ano)ensureYear(x.ano)}
-      toast(grupos.length>1?'Exclusões desfeitas.':(msgFeito||'Exclusão desfeita.'))}
-    catch(_){setTimeout(()=>toastAcao('Não foi possível desfazer agora. Confira a internet.',[['Tentar de novo',restaurar]],15000),2600)}};
-  toastAcao(grupos.length>1?n+' lançamentos excluídos.':msg,[['Desfazer',restaurar]]);
+  const t=$('#toast'),visivel=pilhaDesfazer.toast===toastN&&!t.hidden;
+  if(!visivel&&!pilhaDesfazer.falhou)pilhaDesfazer.grupos=[];
+  pilhaDesfazer.grupos.push([col,recs,msg,msgFeito]);
+  const g=pilhaDesfazer.grupos,n=sum(g,x=>x[1].length);
+  pilhaDesfazer.toast=toastAcao(g.length>1?n+' lançamentos excluídos.':msg,[['Desfazer',restaurarPilha]],pilhaDesfazer.falhou?15000:7000);
 }
 /* exclui na hora e oferece "Desfazer" por alguns segundos: grava de novo exatamente o que foi apagado */
 async function apagarComDesfazer(col,recs,msg,msgFeito){
@@ -668,7 +675,7 @@ function cardAtencao(c,m,s){
   const hj=hoje(),mh=hj.slice(0,7);if(m>mh)return null;
   const itens=[],add=(o)=>itens.push(o);
   for(const x of c.C.slice().sort(ordemContas)){if(x.pago)continue;const st=situacaoConta(x);
-    if(st.vencida||st.perto||m<mh)add({ico:icone(x.nome),t:x.nome,d:m<mh&&!st.vencida?'não paga':st.txt.toLowerCase(),v:contaValor(x),cls:st.vencida||m<mh?'vencida':'late',abrir:()=>formConta(x),pagar:()=>pagarConta(x)})}
+    if(st.vencida||st.perto||m<mh)add({ico:icone(x.nome),t:x.nome,d:m<mh&&!st.vencida?'não paga':st.txt.toLowerCase(),v:contaValor(x),cls:st.vencida||m<mh||/hoje/i.test(st.txt)?'vencida':'late',abrir:()=>formConta(x),pagar:()=>pagarConta(x)})}
   if(s&&!s.falta&&s.temAtivo){
     for(const x of s.contasAnt)if(!x.pago)add({ico:icone(x.nome),t:x.nome+' de '+nomeMes(x.mes),d:'atrasada',v:contaValor(x),cls:'vencida',abrir:()=>formConta(x),pagar:()=>pagarConta(x)});
     const nomeF=f=>'Fatura '+(f.cartao==='Crédito'?'do crédito':f.cartao)+(f.mes!==m?' de '+nomeMes(f.mes):'');
@@ -877,8 +884,12 @@ function formFatura(m,cartao,total,it,opc){
   /* o valor pago fica gravado: compra lançada ou excluída depois não muda o que já saiu do local */
   const pagoAntes=it&&numOk(it.valor)?it.valor:null;
   const anterior=!!inicioLocais()&&m<inicioLocais();
-  openForm({title:'Fatura '+cartao+' de '+nomeMes(m),top:detalheFatura(m,cartao),values:it?{local:localValido(it.local),dataPago:opc&&opc.quitar?hoje():it.dataPago,valor:opc&&opc.quitar?total/100:pagoAntes!=null?pagoAntes:total/100}:{local:localDefault(hoje().slice(0,7)),dataPago:anterior?'':hoje(),valor:total/100},
-    fields:[{name:'aviso',type:'info',text:v=>'Compras lançadas nesta fatura: '+brl(total)+'.'+(v.valor!=null&&cents(v.valor)!==total?' O valor pago é diferente: '+(cents(v.valor)<total?'faltam '+brl(total-cents(v.valor))+' e ficam como "a pagar".':'sobram '+brl(cents(v.valor)-total)+'.'):'')+(anterior?' Esta fatura é de antes de '+nomeMes(inicioLocais())+', quando os locais começam: informe a data real do pagamento. Se foi paga antes desse mês, o valor não sai de nenhum local (o saldo inicial já conta com isso).':'')+(it?' "Excluir" desfaz o pagamento.':'')+' Pagou em mais de uma vez? Informe o total pago e a data do último pagamento.'},
+  /* "pagar o que falta": um pagamento só por fatura. Se o já pago é deste mês, basta somar; se é de mês anterior
+     (ou de antes dos locais), mudar valor e data levaria o que já foi pago para hoje, então o formulário só avisa */
+  const mpAnt=it?mesDaData(it.dataPago,m):'',quitar=!!(opc&&opc.quitar&&it&&mpAnt===hoje().slice(0,7)&&!antesDosLocais(mpAnt,m));
+  const notaAnt=it&&pagoAntes!=null&&cents(pagoAntes)<total&&mpAnt&&mpAnt<hoje().slice(0,7)?' Já foram pagos '+brl(cents(pagoAntes))+' em '+dataBR(it.dataPago)+'. O app guarda um pagamento por fatura: se você aumentar o valor, o total passa a contar na data informada.':'';
+  openForm({title:'Fatura '+cartao+' de '+nomeMes(m),top:detalheFatura(m,cartao),values:it?{local:localValido(it.local),dataPago:quitar?hoje():it.dataPago,valor:quitar?total/100:pagoAntes!=null?pagoAntes:total/100}:{local:localDefault(hoje().slice(0,7)),dataPago:anterior?'':hoje(),valor:total/100},
+    fields:[{name:'aviso',type:'info',text:v=>'Compras lançadas nesta fatura: '+brl(total)+'.'+notaAnt+(v.valor!=null&&cents(v.valor)!==total?' O valor pago é diferente: '+(cents(v.valor)<total?'faltam '+brl(total-cents(v.valor))+' e ficam como "a pagar".':'sobram '+brl(cents(v.valor)-total)+'.'):'')+(anterior?' Esta fatura é de antes de '+nomeMes(inicioLocais())+', quando os locais começam: informe a data real do pagamento. Se foi paga antes desse mês, o valor não sai de nenhum local (o saldo inicial já conta com isso).':'')+(it?' "Excluir" desfaz o pagamento.':'')+' Pagou em mais de uma vez? Informe o total pago e a data do último pagamento.'},
       {name:'valor',label:'Valor pago',type:'money',required:true},
       {name:'local',label:'Paga com',type:'select',options:[['','Escolha o local']].concat(locais().map(l=>[l.id,localRot(l)])),required:true,half:true},
       {name:'dataPago',label:'Data do pagamento',type:'date',required:true,half:true}],
@@ -1632,7 +1643,7 @@ function menuLancar(){
   const s=locais().length?saldosLocais(S.mes):null,fats=s&&!s.falta&&s.temAtivo?s.faturas.filter(f=>f.pend&&!f.pg||f.falta&&!f.pend):[];
   const op=[['💸','Gasto',()=>formGasto()],['💰','Entrada',()=>formEntrada()],['🧾','Conta fixa',()=>formConta()],['🛟','Reserva ou investimento',()=>formReserva()]];
   if(locais().length>1)op.push(['⇄','Transferir ou sacar',()=>formTransf()]);
-  for(const f of fats.concat(faturasVencendo(S.mes)))op.push(['💳','Pagar fatura '+(f.cartao==='Crédito'?'do crédito':f.cartao)+(f.mes!==S.mes?' de '+nomeMes(f.mes):'')+' · '+brl(f.falta||f.total),()=>formFatura(f.mes,f.cartao,f.total,f.pg||null,{quitar:!!f.falta})]);
+  for(const f of fats.concat(s&&!s.falta&&s.temAtivo?faturasVencendo(S.mes):[]))op.push(['💳','Pagar fatura '+(f.cartao==='Crédito'?'do crédito':f.cartao)+(f.mes!==S.mes?' de '+nomeMes(f.mes):'')+' · '+brl(f.falta||f.total),()=>formFatura(f.mes,f.cartao,f.total,f.pg||null,{quitar:!!f.falta})]);
   op.push(['⇪','Importar extrato',()=>abrirImportar()],['🔍','Buscar em todos os meses',()=>abrirBusca()]);
   dlg.replaceChildren(h('div',{class:'folha menu-lancar'},h('h2',{id:'dlg-title'},'Lançar em '+nomeMes(S.mes)),
     h('div',{class:'menu-ops'},op.map(([i,l,fn])=>h('button',{type:'button',class:'menu-op',onclick:fechar(fn)},h('span',{class:'mi','aria-hidden':'true'},i),h('span',null,l)))),
@@ -1660,7 +1671,7 @@ function abrirBusca(){
     /* entradas e saídas somadas à parte (juntar salário com gastos não diria nada) */
     const soma=()=>({s:0,e:0}),T=soma(),porAno={},porMes={};
     for(const a of achou){const y=a.mes.slice(0,4),k=a.v>0?'e':'s',v=Math.abs(a.v);T[k]+=v;(porAno[y]=porAno[y]||soma())[k]+=v;(porMes[a.mes]=porMes[a.mes]||soma())[k]+=v}
-    const fmt=o=>[o.s?(T.e?'saídas ':'')+brl(o.s):'',o.e?(T.s?'entradas ':'')+brl(o.e):''].filter(Boolean).join(' · ');
+    const fmt=o=>[o.s||!o.e?(T.e?'saídas ':'')+brl(o.s):'',o.e?(T.s?'entradas ':'')+brl(o.e):''].filter(Boolean).join(' e ');
     const LIM=150,out=[h('p',{class:'busca-tot num'},T.s&&T.e?[h('b',null,brl(T.s)),' de saídas e ',h('b',{class:'pos'},brl(T.e)),' de entradas']:h('b',null,brl(T.s||T.e)),' em '+achou.length+(achou.length===1?' lançamento':' lançamentos')),
       h('p',{class:'note num'},Object.keys(porAno).sort().reverse().map(y=>y+': '+fmt(porAno[y])).join(' · '))];
     let mesAtual='';
@@ -1707,7 +1718,7 @@ function render(force){
 }
 document.addEventListener('focusout',()=>{if(pending)setTimeout(()=>{if(pending)render()},50)});
 /* a navegação fica entre 10 anos antes e 10 depois de hoje (cada ano aberto é carregado do banco) */
-function go(m){const a=anoDe(S.mesHoje),min=(a-10)+'-01',max=(a+10)+'-12';S.mes=m<min?min:m>max?max:m;render(true)}
+function go(m){S.atencaoTodos=false;const a=anoDe(S.mesHoje),min=(a-10)+'-01',max=(a+10)+'-12';S.mes=m<min?min:m>max?max:m;render(true)}
 function route(){let v=location.hash.slice(1);if(v==='ano'){v='periodos';S.per='ano'}S.view=['mes','periodos','ajustes'].includes(v)?v:'mes';render(true)}
 addEventListener('hashchange',route);
 (()=>{let x0=null,y0=0,t0=0;const app=$('#app');
