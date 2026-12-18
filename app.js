@@ -264,12 +264,12 @@ function oferecerDesfazer(col,recs,msg,msgFeito){
   if(!visivel&&!pilhaDesfazer.falhou)pilhaDesfazer.grupos=[];
   pilhaDesfazer.grupos.push([col,recs,msg,msgFeito]);
   const g=pilhaDesfazer.grupos,n=sum(g,x=>x[1].length);
-  pilhaDesfazer.msg=g.length>1?n+' lançamentos excluídos.':msg;pilhaDesfazer.quando=Date.now();
+  pilhaDesfazer.msg=g.length>1?n+' lançamentos excluídos.':msg;pilhaDesfazer.quando=Date.now();{const d=$('#dlg');if(d&&d.open)pilhaDesfazer.escondido=true}
   pilhaDesfazer.toast=toastAcao(pilhaDesfazer.msg,[['Desfazer',restaurarPilha]],pilhaDesfazer.falhou?15000:7000);
 }
 /* o aviso de Desfazer fica atrás de um formulário aberto (não dá para tocar): quando o formulário fecha,
    uma exclusão do último minuto que ainda não foi desfeita ganha o aviso de volta */
-function desfazerDeVolta(){const P=pilhaDesfazer,t=$('#toast'),volta=P.escondido;P.escondido=false;
+function desfazerDeVolta(){const P=pilhaDesfazer,t=$('#toast'),d=$('#dlg');if(d&&d.open)return;const volta=P.escondido;P.escondido=false;
   if(volta&&P.grupos.length&&P.msg&&Date.now()-(P.quando||0)<60000&&t&&t.hidden)P.toast=toastAcao(P.msg,[['Desfazer',restaurarPilha]],P.falhou?15000:7000);
 }
 /* exclui na hora e oferece "Desfazer" por alguns segundos: grava de novo exatamente o que foi apagado */
@@ -852,7 +852,6 @@ const antesDosLocais=(mesPag,mesItem)=>{const i=inicioLocais();return!!i&&!!mesP
 /* nome do cartão nos Ajustes (compras sem cartão usam a chave "Crédito") */
 const cartaoCfg=k=>k==='Crédito'?'':k;
 const cartaoKey=g=>g.cartao||'Crédito';
-const idFatura=(mes,cartao)=>'fat-'+mes+'-'+hashTxt(cartao);
 /* pagamentos de uma fatura (pode ser pago em mais de uma vez), na ordem da data; registro repetido idêntico
    (mesma data, valor e local, como cópias antigas deixavam) conta uma vez só */
 function listaPagamentos(lista){const vistos=new Set(),out=[];
@@ -922,8 +921,8 @@ function saldosLocais(m){
   for(const[k,pgs]of pagos)if(pgs.length&&pgs[0].mes===m&&!(k in fat)){const ate=pgs.filter(x=>mesDaData(x.dataPago,x.mes)<=m),ult=ate[ate.length-1]||pgs[pgs.length-1],P=pagoAte(k),pend=!P.tem;
     faturas.push({mes:m,cartao:pgs[0].cartao,total:0,pg:pgs[0],pgs,ult,mp:mesDaData(ult.dataPago,ult.mes),pend,antiga:false,pago:P.v,falta:0,sobra:pend?0:P.v,nAte:ate.length,pagoTudo:sum(pgs,x=>valPg.get(x))})}
   /* fatura seguinte paga antes (adiantada) já saiu do local: não conta de novo */
-  /* o que já foi pago (antecipado) dessa fatura sai primeiro das compras que entram aqui */
-  for(const k in futuro){const P=pagoAte(k);aPagar.cartao+=!P.tem?futuro[k]:Math.max(0,futuro[k]-P.v)}
+  /* fatura paga (ou antecipada) em parte: entra só o que ainda falta dela, nunca mais que as compras que contam aqui */
+  for(const k in futuro){const P=pagoAte(k);aPagar.cartao+=!P.tem?futuro[k]:Math.min(futuro[k],Math.max(0,(ateM[k]||0)-P.v))}
   faturas.sort((a,b)=>a.mes.localeCompare(b.mes)||a.cartao.localeCompare(b.cartao));
   const linhas=[...mapa.values()].map(x=>Object.assign(x,{fim:x.vindo+x.entrou-x.saiu})),at=linhas.filter(x=>x.ativo);
   /* no total, transferência entre dois locais não conta como entrada nem como saída */
@@ -982,18 +981,20 @@ function faturasParaAntecipar(){const hj=hoje(),mh=hj.slice(0,7),out=[];ensureYe
   return out}
 function abrirAntecipar(){
   if(!locais().length){toast('Cadastre os locais do dinheiro em Ajustes para registrar pagamentos de fatura.');return}
-  const dlg=$('#dlg'),mh=hoje().slice(0,7);ensureYear(anoDe(mh));ensureYear(anoDe(mh)+1);
-  const falta=faltando([anoDe(mh),anoDe(mh)+1].flatMap(y=>YEARLY.map(c=>keyOf(c,y))));
-  if(falta.length){const erro=falta.some(k=>S.falhas.has(k))||!navigator.onLine;
-    dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},'Antecipar fatura do cartão'),h('p',{class:'note'},erro?'Sem conexão para carregar as faturas. Tentando de novo…':'Carregando as faturas…'),
-      h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));
-    if(!dlg.open)dlg.showModal();const t0=dlg.firstChild;setTimeout(()=>{if(dlg.open&&dlg.firstChild===t0)abrirAntecipar()},erro?1500:400);return}
+  const dlg=$('#dlg'),y=anoDe(hoje().slice(0,7)),anos=[y,y+1,y+2];for(const a of anos)ensureYear(a);
+  const falta=faltando(anos.flatMap(a=>YEARLY.map(c=>keyOf(c,a))));
+  if(falta.length){const erro=falta.some(k=>S.falhas.has(k))||!navigator.onLine,txt=erro?'Sem conexão para carregar as faturas. Tentando de novo…':'Carregando as faturas…';
+    let folha=dlg.open&&dlg.firstChild&&dlg.firstChild.dataset&&dlg.firstChild.dataset.antecipar?dlg.firstChild:null;
+    if(folha)folha.querySelector('.note').textContent=txt;
+    else{folha=h('div',{class:'folha','data-antecipar':'1'},h('h2',{id:'dlg-title'},'Antecipar fatura do cartão'),h('p',{class:'note','aria-live':'polite'},txt),
+      h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar')));dlg.replaceChildren(folha)}
+    if(!dlg.open)dlg.showModal();setTimeout(()=>{if(dlg.open&&dlg.firstChild===folha)abrirAntecipar()},erro?1500:400);return}
   const L=faturasParaAntecipar();
   dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},'Antecipar fatura do cartão'),
     h('p',{class:'note'},'Escolha a fatura. Você informa quanto quer antecipar (o total ou uma parte), de onde sai o dinheiro e a data.'),
     L.length?h('div',{class:'fat-lista'},L.map(f=>h('button',{type:'button',class:'fat-item',onclick:()=>formFatura(f.mes,f.cartao,f.total,null,{novo:true,antecipar:true})},
       h('span',{class:'fd'},'💳'),h('span',{class:'ft'},(f.cartao==='Crédito'?'Crédito':f.cartao)+' · '+nomeMes(f.mes),h('small',null,(f.aberta?'aberta · ':'')+'compras até agora '+brl(f.total)+(f.pago?' · já pago '+brl(f.pago):''))),
-      h('b',{class:'num'},brl(Math.max(0,f.total-f.pago)))))):h('p',{class:'empty'},'Nenhum cartão cadastrado. Cadastre os cartões em Ajustes.'),
+      h('b',{class:'num'},brl(Math.max(0,f.total-f.pago)))))):h('p',{class:'empty'},cfg().cartoes.length||rows('gastos').some(g=>isCredito(g.forma))?'Nenhuma fatura a antecipar: as faturas abertas já estão pagas.':'Nenhum cartão cadastrado. Cadastre os cartões em Ajustes.'),
     h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));
   if(!dlg.open)dlg.showModal();
 }
@@ -1069,7 +1070,7 @@ function cardLocais(c,m){
     P.cartao?leg('Compras no cartão para as próximas faturas',brl(P.cartao)):null,
     leg('Livre depois de pagar tudo',brl(s.livre),'hl')));
   if(s.faturas.length||cfg().cartoes.length)corpo.push(h('h3',{class:'sub'},'Faturas do cartão'),h('button',{type:'button',class:'btn small',onclick:()=>abrirAntecipar()},'⏩ Antecipar fatura'),h('div',{class:'rows'},s.faturas.map(f=>row({title:'Fatura '+f.cartao+(f.antiga?' de '+nomeMes(f.mes):''),icon:'💳',value:brl(f.total),onclick:()=>formFatura(f.mes,f.cartao,f.total,null),
-    meta:f.pg?(f.pend?[(f.pagoTudo<f.total?'pagamento de '+brl(f.pagoTudo)+' em ':'paga em ')+dataBR(f.pg.dataPago)+': sai do saldo em '+nomeMes(mesDaData(f.pg.dataPago,f.pg.mes)),f.pagoTudo<f.total?chip('A pagar '+brl(f.total-f.pagoTudo),'late'):chip('Paga','ok')]
+    meta:f.pg?(f.pend?[(f.pgs.length>1?f.pgs.length+' pagamentos ('+brl(f.pagoTudo)+'), o 1º em ':f.pagoTudo<f.total?'pagamento de '+brl(f.pagoTudo)+' em ':'paga em ')+dataBR(f.pg.dataPago)+': sai do saldo em '+nomeMes(mesDaData(f.pg.dataPago,f.pg.mes)),f.pagoTudo<f.total?chip('Paga em parte','late'):chip('Paga','ok')]
         :['paga com '+(localNome(f.ult.local)||'local removido'),diaMes(f.ult.dataPago),f.nAte>1?f.nAte+' pagamentos':null,f.pago!==f.total?'pago '+brl(f.pago):null,
           f.falta?chip('Faltam '+brl(f.falta)+' do total das compras','late'):f.sobra?(f.total?'as compras somam '+brl(f.sobra)+' a menos que o pago':'sem compras; toque para desfazer'):null,chip('Paga','ok')])
       :['toque para marcar como paga',chip(f.antiga?'Atrasada':'A pagar','late')]}))));
