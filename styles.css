@@ -137,8 +137,10 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px}
 .banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
 .banner.erro{background:color-mix(in srgb,var(--bad) 14%,var(--surface));border:1px solid color-mix(in srgb,var(--bad) 40%,transparent)}
 /* botão flutuante de lançar gasto: a ação mais usada sempre à mão no celular */
-.fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:6;border:0;border-radius:28px;padding:0 22px;min-height:56px;background:var(--accent);color:var(--on-accent);font:700 16px/1 var(--body);box-shadow:0 6px 18px rgba(20,30,90,.35)}
-@media (min-width:900px){.fab{display:none}}
+.fab-grupo{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:6;display:flex;align-items:center;gap:10px}
+.fab-grupo[hidden]{display:none}
+.fab{border:0;border-radius:28px;padding:0 22px;min-height:56px;background:var(--accent);color:var(--on-accent);font:700 16px/1 var(--body);box-shadow:0 6px 18px rgba(20,30,90,.35)}
+@media (min-width:900px){.fab-grupo{display:none!important}}
 @media (max-width:899px){main{padding-bottom:96px}}
 /* alvos de toque de pelo menos 44 px em telas de toque */
 @media (pointer:coarse){.btn,.btn.small,.tabs a,.seg button{min-height:44px}.tabs a{display:inline-flex;align-items:center}.stepper button{width:44px;height:44px}.fld.check input{width:24px;height:24px}.tag button{min-width:40px;min-height:40px}}
@@ -227,7 +229,7 @@ input[type=file]{font-size:14px;max-width:100%;margin:4px 0 8px}
 .tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent);box-shadow:none}
 .tabs .ti{display:block}
 main{padding-bottom:calc(var(--nav-h) + 100px + env(safe-area-inset-bottom))}
-.fab{bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom))}
+.fab-grupo{bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom))}
 #toast{bottom:calc(var(--nav-h) + 86px + env(safe-area-inset-bottom))}
 .stepper h1{font-size:19px}.stepper{gap:6px}.bar-top{gap:8px}.so-largo{display:none}.so-curto{display:inline}
 .seg-per{display:grid;grid-template-columns:repeat(5,auto);width:100%;flex-wrap:nowrap}.seg-per button{padding:8px 4px;font-size:13.5px}
@@ -287,7 +289,7 @@ dialog .actions{position:sticky;bottom:0;z-index:1;background:var(--surface);mar
 @media print{
 :root,:root:not([data-theme="light"]){color-scheme:light;--bg:#fff;--surface:#fff;--ink:#111;--muted:#444;--line:#bbb;--accent:#3346c9;--accent-soft:#e5e8fb;--on-accent:#fff;--good:#17734a;--bad:#c53d2c;--warn:#8a5600;--reserve:#0b8585}
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.top,.btn,.fab,.filtro,#toast,.stepper button,.banner,.seg,dialog{display:none!important}
+.top,.btn,.fab,.fab-grupo,.filtro,#toast,.atencao .at-pagar,.hero-loc-btn,.stepper button,.banner,.seg,dialog{display:none!important}
 .print-only{display:block;font-size:12px;color:#444;margin:0}
 body{background:#fff;font-size:12px}main{padding:0;max-width:none;gap:10px}
 .stepper h1{text-align:left;min-width:0}
@@ -375,3 +377,59 @@ button.kpi{text-align:left;font:inherit;color:inherit;cursor:pointer;display:blo
 @media (max-width:430px){.bar-top:has(.ir-hoje) .mes-longo{display:none}.bar-top:has(.ir-hoje) .mes-curto{display:inline}}
 @media print{.mes-curto{display:none!important}.mes-longo{display:inline!important}}
 .rapidos.no-form .note{flex:none;white-space:nowrap}
+
+/* ---------- usabilidade: lançar rápido, desfazer, atenção, busca ---------- */
+/* botão "+ Gasto" com o "⋯" ao lado; rolando, vira só "+" */
+.fab{display:inline-flex;align-items:center;justify-content:center;transition:padding .18s,width .18s;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.fab .fab-ico{font-size:22px;line-height:1;margin-right:4px}
+.fab.mini{width:56px;padding:0}.fab.mini .fab-txt{display:none}.fab.mini .fab-ico{margin:0;font-size:28px}
+.fab-mais{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--accent);font:700 20px/1 var(--body);box-shadow:0 3px 10px rgba(20,30,90,.22)}
+/* aviso com botões */
+#toast.acao{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:8px 10px 8px 16px}
+#toast.acao[hidden]{display:none}
+.toast-btn{border:0;background:none;color:var(--bg);font:inherit;font-weight:800;text-decoration:underline;text-underline-offset:3px;padding:8px 6px;min-height:40px}
+/* categorias em botões */
+.fld .lbl{font-size:13.5px;font-weight:600;color:var(--muted)}
+.cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.cat-btn{display:grid;justify-items:center;gap:2px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;padding:7px 3px;min-height:60px;font:inherit;font-size:11.5px;line-height:1.15;cursor:pointer}
+.cat-btn .ci{font-size:21px}.cat-btn .cn{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-align:center;overflow-wrap:normal;word-break:normal;hyphens:auto;max-width:100%}
+.cat-btn[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:700;box-shadow:inset 0 0 0 1px var(--accent)}
+.cats-sel{margin-top:6px}
+/* "Mais opções" recolhido */
+details.mais{border:1px solid var(--line);border-radius:10px;padding:0 12px}
+details.mais>summary{display:flex;align-items:center;gap:8px;min-height:46px;cursor:pointer;font-weight:600;list-style:none}
+details.mais>summary::-webkit-details-marker{display:none}
+details.mais>summary::after{content:'▾';margin-left:auto;color:var(--muted)}details.mais[open]>summary::after{content:'▴'}
+.mais-res{color:var(--muted);font-weight:500;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.mais-corpo{display:grid;gap:12px;padding-bottom:12px}
+/* compras de uma fatura e resultados da busca */
+.fat-det{border:1px solid var(--line);border-radius:10px;padding:0 12px}
+.fat-det>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--accent)}
+.fat-lista{display:grid;padding-bottom:8px;max-height:46vh;overflow:auto}
+.fat-item{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;text-align:left;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;padding:9px 2px;min-height:44px;cursor:pointer;width:100%}
+.fat-item .fd{color:var(--muted);font-size:13px}.fat-item .ft{min-width:0;overflow-wrap:anywhere;display:grid}.fat-item .ft small{color:var(--muted);font-size:12px}
+.fat-item b{white-space:nowrap}.fat-item b.pos{color:var(--good)}
+.folha{padding:18px;display:grid;gap:12px}
+.fat-links .link{border:0;background:none;color:var(--accent);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;padding:4px 2px;margin-right:6px;cursor:pointer}
+/* menu de lançamentos */
+.menu-ops{display:grid;gap:8px}
+.menu-op{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px;padding:10px 14px;min-height:52px;font:inherit;font-weight:600;text-align:left;cursor:pointer}
+.menu-op .mi{font-size:22px;width:28px;text-align:center}
+/* busca */
+.busca-campos{display:grid;grid-template-columns:1fr auto;gap:8px}
+.busca-campos input,.busca-campos select{height:46px;font-size:16px;min-width:0}
+.busca-res{display:grid;gap:4px}.busca-res h3.sub{margin-top:10px}
+.busca-tot{font-size:16px}.busca-tot b{font-size:20px}
+/* precisa de atenção */
+.card.atencao{border-color:var(--warn);box-shadow:inset 4px 0 0 var(--warn)}
+.row.nocheck.at-row{grid-template-columns:minmax(0,1fr) auto}
+.row.nocheck.at-row .hit{grid-column:1/2}
+.row.nocheck.at-row .hit{grid-template-columns:minmax(0,1fr)}.at-row .m{grid-column:1;align-items:center}.at-row .at-v{color:var(--ink);font-size:14px;margin-right:4px}
+.at-pagar{grid-column:2;grid-row:1;align-self:center;min-height:40px}
+/* locais do topo recolhidos */
+.hero-loc-btn{display:flex;align-items:center;gap:8px;width:100%;border:0;border-radius:10px;background:rgba(255,255,255,.16);color:inherit;font:inherit;padding:9px 12px;min-height:44px;cursor:pointer;text-align:left}
+.hero-loc-btn b{margin-left:auto;white-space:nowrap}.hero-loc-btn .seta{transition:transform .15s}
+.hero-loc-btn[aria-expanded="true"] .seta{transform:rotate(180deg)}
+.hero-locais.fechado{display:none}
+@media print{.hero-locais.fechado{display:grid!important}}
+@media (max-width:360px){.cats{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.cat-btn{font-size:10.5px;min-height:56px}}
