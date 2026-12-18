@@ -514,7 +514,7 @@ function row(o){
   return h('div',{class:'row'+(o.check?'':' nocheck')+(o.rowCls?' '+o.rowCls:'')},o.check,
     h('button',{class:'hit',type:'button',onclick:o.onclick,title:'Editar'},
       h('span',{class:'t'},o.icon?h('span',{class:'ico','aria-hidden':'true'},o.icon):null,o.title),h('span',{class:'v num '+(o.cls||'')},o.value),
-      h('span',{class:'m'},txt.length?h('span',{class:'mt'},txt.join(' · ')):null,els)));
+      h('span',{class:'m'},txt.length?h('span',{class:'mt'},txt.join(' · ')):null,els,h('span',{class:'ed','aria-hidden':'true'},'✎ editar'))));
 }
 const diaMes=d=>dataBR(d).slice(0,5);
 /* situação da conta fixa pelo dia de vencimento */
@@ -831,7 +831,12 @@ function viewMes(){
     const r=Math.abs(d/prev*100),t=r<0.05?'menos de 0,1':r<10?r.toLocaleString('pt-BR',{maximumFractionDigits:1}):Math.round(r).toLocaleString('pt-BR');
     return h('em',{class:'var num '+((d>0)===bomSubir?'pos':'neg'),title:t+'% '+(d>0?'a mais':'a menos')+' que o mês anterior'},(d>0?'▲ ':'▼ ')+t+'% vs. mês anterior');
   };
-  const kpi=(cls,label,val,prev,bomSubir)=>h('div',{class:'kpi '+cls},h('small',null,label),h('strong',{class:'num'},brl(val)),h('span',{class:'num'},'Mês anterior: '+brl(prev)),variacao(val,prev,bomSubir));
+  /* tocar num total abre a lista dos lançamentos que o formam, onde cada linha pode ser editada */
+  const irLista=titulo=>{S.mesAba='lancamentos';try{sessionStorage.setItem('fin.aba','lancamentos')}catch(_){}render(true);
+    const alvo=[...document.querySelectorAll('.so-lanc section.card')].find(x=>{const t=x.querySelector('h2');return t&&t.textContent===titulo});
+    if(alvo)try{alvo.scrollIntoView({block:'start'});window.scrollBy(0,-70)}catch(_){}};
+  const LISTA={'Entradas':'Entradas','Saídas':'Gastos','Reservas e investimentos':'Reservas e investimentos','Uso do débito':'Gastos','Uso do crédito':'Gastos'};
+  const kpi=(cls,label,val,prev,bomSubir)=>h('button',{class:'kpi '+cls,type:'button',title:'Ver e editar os lançamentos',onclick:()=>irLista(LISTA[label])},h('small',null,label),h('strong',{class:'num'},brl(val)),h('span',{class:'num'},'Mês anterior: '+brl(prev)),variacao(val,prev,bomSubir));
   const out=[];
   out.push(stepper(nomeMes(m),()=>go(addMes(m,-1)),()=>go(addMes(m,1)),
     h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},hoje().slice(0,7)!==m&&h('button',{class:'btn small',type:'button',onclick:()=>go(hoje().slice(0,7)),'aria-label':'Ir para o mês atual'},h('span',{class:'so-largo'},'Ir para o mês atual'),h('span',{class:'so-curto'},'Hoje')),

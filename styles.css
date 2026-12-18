@@ -343,3 +343,8 @@ dialog .actions{padding-bottom:12px;border-radius:0 0 18px 18px}
 .hero-orc{opacity:.85;font-size:12.5px}
 @media print{.hero-locais span{background:none!important;border:1px solid #bbb}.hero-locais b.neg{color:#c53d2c}}
 dialog input[type=file]{max-width:100%;min-width:0}
+
+/* editar: indicação em cada linha e totais que levam à lista */
+.row .ed{margin-left:auto;color:var(--accent);font-weight:600;font-size:12.5px;white-space:nowrap}
+button.kpi{text-align:left;font:inherit;color:inherit;cursor:pointer;display:block;width:100%}
+@media print{.row .ed{display:none}}
