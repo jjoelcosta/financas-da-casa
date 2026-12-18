@@ -448,3 +448,7 @@ details.mais>summary::after{content:'▾';margin-left:auto;color:var(--muted)}de
   .seg-per button{min-width:44px}
   input[type=file]{min-height:44px}
 }
+/* iPhone em paisagem (viewport-fit=cover): nada fica sob o entalhe */
+body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+.tabs{padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+.fab-grupo{margin-right:env(safe-area-inset-right)}

@@ -305,7 +305,7 @@ function entrar(){
   setTimeout(()=>{if(!S.loaded.size){S.slow=true;schedule()}},10000);
   render(true);
 }
-function sair(){
+function sair(){pilhaDesfazer={grupos:[],toast:-1,falhou:false};{const t=$('#toast');if(t)t.hidden=true}
   if(canal){sb.removeChannel(canal);canal=null}
   const d=$('#dlg');if(d.open)d.close();
   for(const k in S.timers)clearTimeout(S.timers[k]);
@@ -313,7 +313,7 @@ function sair(){
   S.filtro=null;S.atencaoTodos=false;S.mes=S.mesHoje=hoje().slice(0,7);S.semana=null;render(true);
 }
 /* sem internet o signOut normal falha e mantém a sessão: aí apaga a sessão só deste aparelho */
-async function sairDaConta(){pilhaDesfazer={grupos:[],toast:-1,falhou:false};{const t=$('#toast');if(t)t.hidden=true}
+async function sairDaConta(){
   const b=$('#sair');b.disabled=true;
   try{let r;try{r=await sb.auth.signOut()}catch(e){r={error:e}}
     if(r&&r.error)await sb.auth.signOut({scope:'local'}).catch(()=>{});
@@ -787,12 +787,12 @@ function cardAcerto(c){
   const saldo=pessoas.map(p=>({p,s:(pago[p]||0)-parte(p)}));
   /* quem pagou menos que a parte passa a diferença para quem pagou mais */
   const dev=saldo.filter(x=>x.s<0).map(x=>({p:x.p,v:-x.s})),cred=saldo.filter(x=>x.s>0).map(x=>({p:x.p,v:x.s})),acertos=[];
-  for(const d of dev)for(const k of cred){const v=Math.min(d.v,k.v);if(v>=2){acertos.push(d.p+' passa '+brl(v)+' para '+k.p)}d.v-=v;k.v-=v}
+  for(const d of dev)for(const k of cred){const v=Math.min(d.v,k.v);if(v>=1){acertos.push(d.p+' passa '+brl(v)+' para '+k.p)}d.v-=v;k.v-=v}
   return card('Acerto do casal',null,null,
     h('div',{class:'legend'},pessoas.map(p=>h('div',null,h('span',null,p+' pagou'),h('span',{class:'num'},brl(pago[p]||0)+(prop?' · parte '+brl(parte(p)):''))))),
     h('p',{class:'acerto num'},acertos.length?acertos.join(' · '):'Está equilibrado: ninguém precisa passar nada.'),
     h('p',{class:'note'},(prop?'Divisão proporcional às entradas de cada um. ':conf.divisao==='proporcional'?'Sem entradas por pessoa neste mês: divisão meio a meio. ':'Divisão meio a meio. ')+
-      'Conta gastos e contas pagas, não reservas.'+(semPessoa?' '+brl(semPessoa)+' sem pessoa definida ficou de fora.':'')+(doCasal?' '+brl(doCasal)+' lançado para '+Object.keys(pago).filter(p=>!pessoas.includes(p)).join(' e ')+' ficou de fora.':'')+' Para mudar a divisão, vá em Ajustes.'));
+      'Conta gastos e contas pagas, não reservas.'+(semPessoa?' '+brl(semPessoa)+' sem pessoa definida ficou de fora.':'')+(doCasal?' '+brl(doCasal)+' lançado para '+Object.keys(pago).filter(p=>!pessoas.includes(p)&&pago[p]).join(' e ')+' ficou de fora.':'')+' Para mudar a divisão, vá em Ajustes.'));
 }
 /* ---------- locais do dinheiro: saldo por conta, cartão de benefício e dinheiro ---------- */
 const TIPOS_LOCAL=[['conta','Conta corrente'],['poupanca','Poupança'],['beneficio','Cartão de benefício (vale)'],['dinheiro','Dinheiro em espécie'],['outro','Outro']];
@@ -1281,9 +1281,16 @@ function cardUsuario(){
       /* nome antigo: é a mesma pessoa, então os lançamentos e os locais dela passam para o nome novo
          (senão o acerto do casal veria três pessoas) */
       const velho=(cfg().usuarios||{})[S.email],outros=Object.entries(cfg().usuarios||{}).filter(([e])=>e!==S.email).map(([,v])=>v);
-      if(velho&&velho!==n&&outros.includes(n)){toast('"'+n+'" já é o nome de outra pessoa conectada. Escolha outro.');inp.focus();return}
+      if(n!==velho&&outros.some(o=>norm(o)===norm(n))){toast('"'+n+'" já é o nome de outra pessoa conectada. Escolha outro.');inp.focus();return}
+      /* trocar para um nome que já está em Pessoas misturaria os lançamentos dos dois sem volta */
+      if(velho&&norm(velho)!==norm(n)&&cfg().pessoas.some(p=>norm(p)===norm(n))){toast('"'+n+'" já está na lista de Pessoas. Escolha outro nome.');inp.focus();return}
+      if(S.mode==='cloud'&&!S.cfgConfirmed||salvandoCfg){toast('Os ajustes ainda estão carregando. Tente de novo em instantes.');return}
+      const btn=ev.submitter||ev.target.querySelector('button');if(btn)btn.disabled=true;
       let trocados=0;
-      if(velho&&velho!==n){try{trocados=await trocarQuem(velho,n)}catch(_){toast('Não foi possível trocar o nome agora. Confira a internet e tente de novo.');return}}
+      try{if(velho&&velho!==n){try{trocados=await trocarQuem(velho,n)}catch(_){toast('Não foi possível trocar o nome agora. Confira a internet e tente de novo com o mesmo nome.');return}
+        /* o que o aparelho lembrava pelo nome antigo passa para o novo */
+        const u=lsGet(ultKey(velho));if(u&&!lsGet(ultKey(n)))lsSet(ultKey(n),u);if(S.filtro&&S.filtro.quem===velho)S.filtro=null}}
+      finally{if(btn)btn.disabled=false}
       saveConfig(f=>{const u=Object.assign({},f.usuarios||{},{[S.email]:n}),usados=Object.values(f.usuarios||{});let p=f.pessoas.slice();
         if(velho&&velho!==n){const i=p.indexOf(velho);if(i>=0){if(p.includes(n))p.splice(i,1);else p[i]=n}
           f=Object.assign({},f,{locais:(f.locais||[]).map(l=>l.dono===velho?Object.assign({},l,{dono:n}):l)})}

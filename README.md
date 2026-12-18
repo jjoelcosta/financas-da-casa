@@ -34,7 +34,7 @@ Aplicativo web de controle financeiro doméstico para duas pessoas. Registra ent
 - **Compras da fatura:** ao marcar uma fatura como paga, "Ver as compras" lista cada compra dela (data, descrição, parcela, quem comprou), para conferir com o app do banco. Na lista de gastos, tocar em "Fatura do mês: Nubank R$ …" abre a mesma lista (com locais cadastrados, abre o pagamento da fatura).
 - **Lançamentos fáceis de ler:** cada lançamento tem um ícone pela categoria e uma linha só com os detalhes ("Mercado · Débito · 15/12 · Ana"). Etiquetas ficam só para o que é exceção: parcela, essencial, resgate e situação da conta. "Lançado por" aparece só quando quem lançou não é a pessoa do gasto.
 - **Tema:** em Ajustes, Automático (segue o celular), Claro ou Escuro. Vale só para o aparelho.
-- **Ajustes:** seu nome no aplicativo, dias de fechamento e vencimento de cada cartão, divisão do acerto do casal, tema, listas editáveis de pessoas, categorias, formas de pagamento, cartões e tipos, orçamento por categoria e cópia de segurança.
+- **Ajustes:** seu nome no aplicativo, dias de fechamento e vencimento de cada cartão, divisão do acerto do casal, tema, listas editáveis de pessoas, categorias, formas de pagamento, cartões e tipos, orçamento por categoria e cópia de segurança. Trocar o próprio nome leva junto os lançamentos e os locais com o nome antigo (é a mesma pessoa); não dá para escolher o nome de outra pessoa conectada nem um nome que já está na lista de Pessoas.
 
 ## Uso no dia a dia (celular)
 
