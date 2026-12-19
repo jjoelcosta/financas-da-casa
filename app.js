@@ -1826,17 +1826,24 @@ function lerLinhasExtrato(linhas0,tipoEscolhido){
   /* colunas pelo cabeçalho (vale para as linhas seguintes, também nas páginas seguintes) */
   let cols=null;const totais={};const itens=[];let curData=null,semSinal=true,temDC=false;
   const papel=s=>{const n=norm(s);return /saldo/.test(n)?'saldo':/(us\$|dolar|usd|u\$)/.test(n)?'usd':/^(debito|debitos|saida|saidas|retirada)s?\b/.test(n)?'debito':/^(credito|creditos|entrada|entradas|deposito)s?\b/.test(n)?'credito':/(valor|r\$|^em reais)/.test(n)?'valor':null};
-  for(const l of linhas){const n=norm(l.t);
+  /* tab: faixa horizontal da tabela de lançamentos (pelo cabeçalho); o que fica fora dela é outro quadro da página
+     (na fatura do Itaú, à direita: encargos, limites e parcelas das próximas faturas) */
+  let tab=null,curCab=false;const diarios=[];
+  for(const l0 of linhas){const n0=norm(l0.t);
+    const cab=l0.cel.map(c=>({c,papel:papel(c.s)})).filter(x=>x.papel);
+    /* cabeçalho da tabela: define as colunas e volta a contar depois de uma seção de próximas faturas */
+    if(/\bdata\b/.test(n0)&&cab.length&&!valoresNoTexto(l0.t).length){const x0=Math.min(...l0.cel.map(c=>c.x)),x1=Math.max(...l0.cel.map(c=>c.x2));
+      if(tab&&x0>tab.x1)continue;/* cabeçalho de outro quadro, todo à direita da tabela */
+      tab={x0,x1};cols=cab.map(x=>({papel:x.papel,cx:(x.c.x+x.c.x2)/2,x2:x.c.x2}));futura=false;continue}
+    const cel=tab?l0.cel.filter(c=>c.x>=tab.x0-30&&c.x<tab.x1+6):l0.cel;if(!cel.length)continue;
+    const l=cel===l0.cel?l0:{p:l0.p,y:l0.y,t:cel.map(c=>c.s).join('   '),cel},n=norm(l.t);
     const semValor=!valoresNoTexto(l.t).length;
     if(semValor&&SECAO_FUTURA.test(n)){futura=true;continue}if(semValor&&SECAO_ATUAL.test(n))futura=false;
-    const cab=l.cel.map(c=>({c,papel:papel(c.s)})).filter(x=>x.papel);
-    /* cabeçalho da tabela: define as colunas e volta a contar depois de uma seção de próximas faturas */
-    if(/\bdata\b/.test(n)&&cab.length&&semValor){cols=cab.map(x=>({papel:x.papel,cx:(x.c.x+x.c.x2)/2,x2:x.c.x2}));futura=false;continue}
     if(futura)continue;
     /* totais e saldos para a conferência */
     const vals=valoresNoTexto(l.t);
     if(vals.length){const ult=vals[vals.length-1].v;
-      if(/total (desta|da) fatura|valor total (desta|da) fatura|total a pagar|^total da fatura/.test(n)&&totais.fatura==null)totais.fatura=Math.abs(ult);
+      if(/total (desta|da) fatura(?! anterior)|valor total (desta|da) fatura|^total a pagar/.test(n)&&!/anterior/.test(n)&&totais.fatura==null)totais.fatura=Math.abs(ult);
       else if(/total dos lancamentos atuais|lancamentos atuais|total de lancamentos|total das compras|total de compras/.test(n)&&totais.lancamentos==null)totais.lancamentos=Math.abs(ult);
       else if(/saldo anterior/.test(n)&&totais.saldoAnterior==null)totais.saldoAnterior=ult;
       else if(/saldo (final|atual|em conta)|^saldo do dia|saldo total|saldo disponivel/.test(n))totais.saldoFinal=ult}
@@ -1844,9 +1851,10 @@ function lerLinhasExtrato(linhas0,tipoEscolhido){
     let resto=l.cel.slice();if(dn){const s=resto[0].s.slice(dn.len).trim();resto=s?[Object.assign({},resto[0],{s})].concat(resto.slice(1)):resto.slice(1)}
     const data=dn?dataComAno(dn.d,dn.m,dn.y,ref):null;
     /* só a data na linha: cabeçalho do dia ("05 DEZ") para as linhas seguintes */
-    if(dn&&!vals.length){if(data&&resto.map(c=>c.s).join(' ').trim().length<3)curData=data;continue}
+    if(dn&&!vals.length){if(data&&resto.map(c=>c.s).join(' ').trim().length<3){curData=data;curCab=true}continue}
     if(!vals.length)continue;
-    if(data)curData=data;const d=data||curData;if(!d)continue;
+    /* linha sem data só é lançamento no formato com a data como título do dia ("05 DEZ" sozinho na linha) */
+    if(data){curData=data;curCab=false}else if(!curCab)continue;const d=data||curData;if(!d)continue;
     /* valores de cada célula, com o papel da coluna mais próxima */
     const vs=[],desc=[];
     for(const c of resto){const vc=valoresNoTexto(c.s);if(!vc.length){desc.push(c.s);continue}
@@ -1854,7 +1862,9 @@ function lerLinhasExtrato(linhas0,tipoEscolhido){
       const antes=c.s.slice(0,vc[0].ini).trim();if(antes&&!/^(R\$|US\$|-|\+)$/i.test(antes))desc.push(antes);
       for(const v of vc)vs.push({v:v.v,dc:v.dc,pap})}
     const descTxt=desc.join(' ').replace(/\s+/g,' ').trim();const nd=norm(descTxt);
-    if(!descTxt||LINHA_RESUMO.test(nd))continue;
+    /* data só com o saldo (saldo do fim do dia, no extrato do Itaú): serve para a conferência */
+    if(!descTxt){if(data&&vs.length&&vs.every(x=>x.pap==='saldo'))diarios.push({data,v:vs[vs.length-1].v});continue}
+    if(LINHA_RESUMO.test(nd))continue;
     let valor=null;
     const deCol=vs.filter(x=>x.pap==='valor'||x.pap==='debito'||x.pap==='credito');
     if(deCol.length){valor=0;for(const x of deCol)valor+=x.pap==='debito'?-Math.abs(x.v):x.pap==='credito'?Math.abs(x.v):x.v;if(deCol.some(x=>x.pap!=='valor'))semSinal=false}
@@ -1874,15 +1884,17 @@ function lerLinhasExtrato(linhas0,tipoEscolhido){
   const pos=itens.filter(x=>x.valor>0).length;
   /* fatura: compras sem sinal (ou com sinal de menos, em alguns bancos) */
   const sinal=tipo==='fatura'?(pos>=itens.length-pos?'positivo':'negativo'):'negativo';
+  /* saldos do fim de cada dia: do primeiro ao último dia, sem depender de "saldo anterior" impresso */
+  if(diarios.length>=2){diarios.sort((a,b)=>a.data<b.data?-1:a.data>b.data?1:0);totais.diaIni=diarios[0];totais.diaFim=diarios[diarios.length-1]}
   return{itens,sinal,tipo,detectado,venc,totais,formato:'PDF',semSinal:sem,textoCartao:cab0,linhas:linhas0}}
 async function lerPdfExtrato(buf,senha){return lerLinhasExtrato(await linhasPdf(buf,senha))}
 /* código fixo por lançamento do extrato: importar o mesmo arquivo de novo não duplica */
 function hashTxt(t){let a=0x811c9dc5,b=0x01000193;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,2246822519)}return(a>>>0).toString(36)+(b>>>0).toString(36)}
 const PALAVRAS_CAT=[[/mercado ?livre|mercadolivre|mercado ?pago|amazon|shopee|magalu|magazine|aliexpress|shein|americanas/,'Compras online'],[/supermerc|mercado|atacad|assai|atacadao|carrefour|pao de acucar|hortifruti|sacolao|big box|dia%|extra hiper/,'Mercado'],
-  [/padaria|panific|confeitaria|cafeteria|cafe /,'Padaria e lanches'],[/ifood|rappi|restaurante|lanchonete|burger|pizza|churrasc|sushi|bar |delivery|mcdonald|bobs|subway/,'Restaurante e delivery'],
-  [/drogaria|farmacia|droga ?raia|\bdroga\b|pague menos|panvel/,'Farmácia'],[/uber|99 ?app|99pop|cabify|indriver/,'Uber e apps de transporte'],[/posto|combust|shell|ipiranga|petrobras|br mania|ale /,'Combustível'],
+  [/padaria|panific|confeitaria|cafeteria|cafe |acai|sorvete|doceria|lanchonete/,'Padaria e lanches'],[/ifood|rappi|restaurante|lanchonete|burger|pizza|churrasc|sushi|bar |delivery|mcdonald|bobs|subway/,'Restaurante e delivery'],
+  [/drogaria|farmacia|droga ?raia|\braia\b|drogasil|\brd saude|\bdroga\b|pague menos|panvel/,'Farmácia'],[/uber|99 ?app|99pop|cabify|indriver/,'Uber e apps de transporte'],[/posto|combust|shell|ipiranga|petrobras|br mania|ale /,'Combustível'],
   [/netflix|spotify|prime video|disney|hbo|max\.com|youtube|globoplay|deezer|apple\.com|icloud|google one|paramount/,'Assinaturas e streaming'],
-  [/amazon|mercado ?livre|mercadolivre|shopee|magalu|magazine|aliexpress|shein|americanas/,'Compras online'],[/academia|smart ?fit|bluefit|crossfit|wellhub|gympass|totalpass|natacao/,'Academia e esportes'],
+  [/amazon|mercado ?livre|mercadolivre|shopee|magalu|magazine|aliexpress|shein|americanas/,'Compras online'],[/universidade|faculdade|centro universitario|\bestacio\b|anhanguera|\bunip\b|uniceub|mensalidade escolar/,'Faculdade'],[/igreja|paroquia|dizimo|\boferta\b|congregacao/,'Doações e dízimo'],[/consigaz|ultragaz|liquigas|supergasbras|copagaz|nacional gas|\bgas (glp|de cozinha)/,'Casa e manutenção'],[/academia|smart ?fit|bluefit|crossfit|wellhub|gympass|totalpass|natacao/,'Academia e esportes'],
   [/estacion|sem parar|conectcar|veloe|pedagio/,'Estacionamento e pedágio'],[/cinema|ingresso|cinemark|teatro|show/,'Lazer'],[/pet ?shop|petz|cobasi|veterin/,'Pets'],
   [/hotel|airbnb|booking|latam|gol linhas|azul linhas|decolar/,'Viagens'],[/tarifa|\btar\b|pacote (de )?serv|cesta (de )?serv|anuidade|juros|iof\b|encargos/,'Tarifas bancárias e juros']];
 function adivinharCategoria(desc,aprendido){const c=cfg().categorias,n=norm(desc);
@@ -1985,6 +1997,10 @@ function conferirTotal(r,itens,sinal){const t=r.totais||{};if(!t)return null;
     const soma=-sum(itens.filter(x=>!PAG_FATURA.test(norm(x.desc))&&!/^(pagamento|pagto|pgto)\b/.test(norm(x.desc))),assin),a=Math.round(alvo*100);
     return{ok:soma===a,texto:soma===a?'✓ A soma das compras confere com o '+(t.lancamentos!=null?'total dos lançamentos':'total da fatura')+' do arquivo ('+brl(a)+').'
       :'⚠ A soma lida ('+brl(soma)+') não bate com o '+(t.lancamentos!=null?'total dos lançamentos':'total da fatura')+' impresso ('+brl(a)+'): diferença de '+brl(Math.abs(a-soma))+'.'+(t.lancamentos==null?' O total da fatura pode incluir saldo anterior, juros ou pagamentos.':' Confira se falta algum lançamento.')}}
+  if(t.diaIni&&t.diaFim&&t.diaIni.data<t.diaFim.data&&!(t.saldoAnterior!=null&&t.saldoFinal!=null)){const a=t.diaIni,b=t.diaFim,ini=Math.round(a.v*100),fim=Math.round(b.v*100);
+    const calc=ini+sum(itens.filter(x=>x.data>a.data&&x.data<=b.data),assin);
+    return{ok:calc===fim,texto:calc===fim?'✓ Saldo de '+dataBR(a.data)+' + lançamentos lidos = saldo de '+dataBR(b.data)+' ('+brl(fim)+'). Nada ficou de fora.'
+      :'⚠ Saldo de '+dataBR(a.data)+' + lançamentos lidos dá '+brl(calc)+', mas o saldo de '+dataBR(b.data)+' no arquivo é '+brl(fim)+': diferença de '+brl(Math.abs(fim-calc))+'. Confira se falta algum lançamento.'}}
   if(t.saldoAnterior!=null&&t.saldoFinal!=null){const ini=Math.round(t.saldoAnterior*100),fim=Math.round(t.saldoFinal*100),calc=ini+sum(itens,assin);
     return{ok:calc===fim,texto:calc===fim?'✓ Saldo anterior + lançamentos lidos = saldo final do arquivo ('+brl(fim)+'). Nada ficou de fora.'
       :'⚠ Saldo anterior + lançamentos lidos dá '+brl(calc)+', mas o saldo final impresso é '+brl(fim)+': diferença de '+brl(Math.abs(fim-calc))+'. Confira se falta algum lançamento.'}}
@@ -1993,6 +2009,8 @@ function revisar(r,opc){
   const dlg=$('#dlg'),c=cfg(),err=h('p',{class:'err',hidden:true,role:'alert'}),resumo=h('p',{class:'note num imp-resumo','aria-live':'polite'});
   const tipoDoc=opc.tipo||(isCredito(opc.forma)?'fatura':'conta');
   const aprendido={};for(const g of rows('gastos').slice().sort((a,b)=>(a.criado||0)-(b.criado||0)))if(g.descricao)aprendido[norm(g.descricao)]=g.categoria;
+  /* entradas já lançadas com a mesma descrição (o salário que chega por Pix todo mês): vêm como entrada, do mesmo tipo */
+  const entAprendida={};for(const e of rows('entradas').slice().sort((a,b)=>(a.criado||0)-(b.criado||0)))if(e.descricao)entAprendida[norm(e.descricao)]=e.tipo;
   const ids=new Set([...rows('gastos'),...rows('entradas')].map(x=>x.id)),contasImp=new Set(rows('contas').map(x=>x.imp).filter(Boolean));
   const jaTem=new Set(rows('gastos').map(g=>g.data+'|'+cents(g.valor)).concat(rows('contas').filter(x=>x.pago&&!contaCredito(x)&&x.dataPago).map(x=>x.dataPago+'|'+contaValor(x))));
   /* parcela ("LOJA 04/10"): a data é a da compra, igual em todas; vale a data, o valor e o mês da fatura */
@@ -2019,10 +2037,15 @@ function revisar(r,opc){
     for(const passo of[(k,x)=>contaValor(k)===cv(x)&&nomeBate(k,x),(k,x)=>nomeBate(k,x)&&k.mes===x.data.slice(0,7)])
       for(const x of itens){if(sugestao[x.id]||!ehSaida(x)||ids.has(x.id)||contasImp.has(x.id)||parece(x))continue;
         const ks=candidatas(x).filter(k=>!usadas.has(k.id)&&passo(k,x));if(ks.length===1){sugestao[x.id]=ks[0].id;usadas.add(ks[0].id)}}};
+  /* nome de alguém cadastrado em Pessoas na descrição (Pix para o cônjuge): dinheiro que fica na família */
+  const nomesFam=c.pessoas.map(p=>norm(p).split(/\s+/)[0]).filter(w=>w.length>=4),familia=n=>tipoDoc==='conta'&&/\b(pix|ted|doc|transf|transferencia)\b/.test(n)&&nomesFam.some(w=>new RegExp('\\b'+w.replace(/[^a-z0-9]/g,'')+'\\b').test(n));
   const tipoInicial=x=>{const saida=ehSaida(x),n=norm(x.desc);
     if(ids.has(x.id)||contasImp.has(x.id))return'ignorar';
-    if(saida){if(sugestao[x.id])return'c:'+sugestao[x.id];return PAG_FATURA.test(n)||/estorno|aplicacao|resgate|\baplic\b|\bres aplic|transferencia entre contas|\bmesma titularidade/.test(n)?'ignorar':'gasto'}
+    if(saida){if(sugestao[x.id])return'c:'+sugestao[x.id];return familia(n)||PAG_FATURA.test(n)||/estorno|aplicacao|resgate|\baplic\b|\bres aplic|transferencia entre contas|\bmesma titularidade|\b(pix|pagamento|transferencia)( enviado| enviada)? (com|no|pelo) (cartao|credito)/.test(n)?'ignorar':'gasto'}
     if(parece(x))return'ignorar';
+    if(tipoDoc!=='fatura'&&entAprendida[n]&&tiposEnt.includes(entAprendida[n])){x.tent=x.tent||entAprendida[n];return'entrada'}
+    /* crédito de empresa ("PIX RECEBIDO EMPRESA X S A", "TED ... LTDA") de valor alto: provavelmente salário */
+    if(tipoDoc==='conta'&&cv(x)>=50000&&!familia(n)&&/\b(s ?\/? ?a|ltda|eireli|spe|epp|me)$|\b(s ?\/? ?a|ltda|eireli|spe) /.test(n.trim()))return'entrada';
     if(sinal==='negativo'&&/salario|folha|proventos|vencimentos/.test(n))return'entrada';
     if(tipoDoc==='beneficio'&&/credito|recarga|disponibiliz|deposito|beneficio/.test(n))return'entrada';
     return'ignorar'};
