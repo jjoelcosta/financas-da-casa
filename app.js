@@ -767,6 +767,8 @@ function hero(c,m){
    só com o vencimento, vence no mês seguinte ao da fatura. Sem o dia de vencimento, não se sabe (null) */
 const vencFatura=(mes,cartao)=>{const c=cartaoCfg(cartao),vc=diaVencCartao(c);if(vc==null)return null;
   const mv=diaFechamento(c)!=null?mes:addMes(mes,1),[y,mo]=mv.split('-').map(Number);return mv+'-'+pad(Math.min(vc,new Date(y,mo,0).getDate()))};
+/* mês em que a fatura vence: pelo dia dos Ajustes; sem ele, o mês seguinte ao da fatura (regra única para alertas, calendário e importação) */
+const mesVencFatura=(mes,cartao)=>{const v=vencFatura(mes,cartao);return v?v.slice(0,7):addMes(mes,1)};
 const diasAte=d=>Math.round((new Date(d+'T12:00:00')-new Date(hoje()+'T12:00:00'))/864e5);
 /* fatura do mês seguinte que vence em até 5 dias (cartão que fecha num mês e vence no outro, ex.: fecha 25 e vence 2) */
 function faturasVencendo(m){const hj=hoje();if(m!==hj.slice(0,7)||!locais().length)return[];const prox=addMes(m,1),out=[],por={};ensureYear(anoDe(prox));
@@ -788,7 +790,7 @@ function cardAtencao(c,m,s){
       if(f.pend&&!f.pg){const dv=vencFatura(f.mes,f.cartao);let d=null,urg=false;
         if(dv){const dias=diasAte(dv);if(dias<0){d='vencida há '+(-dias)+(dias===-1?' dia':' dias');urg=true}else if(dias===0){d='vence hoje';urg=true}else if(dias<=5)d='vence em '+dias+(dias===1?' dia':' dias')}
         /* sem dia de vencimento: a fatura vence no mês seguinte ao dela */
-        else{const mv=addMes(f.mes,1);if(mv<mh){d='atrasada';urg=true}else if(mv===mh)d='vence neste mês'}
+        else{const mv=mesVencFatura(f.mes,f.cartao);if(mv<mh){d='atrasada';urg=true}else if(mv===mh)d='vence neste mês'}
         if(d)add({ico:'💳',t:nome,d,v:f.total,cls:urg?'vencida':'late',abrir:()=>formFatura(f.mes,f.cartao,f.total,null)})}
       else if(f.falta&&!f.pend)add({ico:'💳',t:nome,d:'faltam '+brl(f.falta)+' do total das compras',v:f.falta,cls:'late',abrir:()=>formFatura(f.mes,f.cartao,f.total,null,{novo:true})})}
     for(const f of faturasVencendo(m))add({ico:'💳',t:nomeF(f),d:f.dias===0?'vence hoje':'vence em '+f.dias+(f.dias===1?' dia':' dias'),v:f.falta||f.total,cls:f.dias===0?'vencida':'late',abrir:()=>formFatura(f.mes,f.cartao,f.total,null,{novo:true})})
@@ -1025,7 +1027,7 @@ function usoCartoes(){
     const falta=faltando(chaves);if(falta.length)return{falta};
     uso={};const dia=Number(hoje().slice(8)),ant=addMes(m,-1);
     /* com fechamento e vencimento nos Ajustes a fatura leva o nome do mês em que vence; sem isso ela vence no mês seguinte */
-    const aberta=(mes,ct)=>{const k=cartaoCfg(ct),v=diaVencCartao(k);if(diaFechamento(k)!=null&&v!=null)return mes>m||(mes===m&&dia<=v);return mes>=ant};
+    const aberta=(mes,ct)=>{const vf=vencFatura(mes,ct);if(vf){const mv=vf.slice(0,7);return mv>m||(mv===m&&dia<=Number(vf.slice(8)))}return mes>=ant};
     for(const g of rows('gastos'))if(isCredito(g.forma)&&g.mes&&mesDaData(g.data,g.mes)<=m&&aberta(g.mes,cartaoKey(g)))uso[cartaoKey(g)]=(uso[cartaoKey(g)]||0)+cents(g.valor);
     for(const c of rows('contas'))if(contaCredito(c)&&c.mes<=m&&aberta(mesFaturaConta(c),cartaoKey(c)))uso[cartaoKey(c)]=(uso[cartaoKey(c)]||0)+contaValor(c)}
   return{estimado,cartoes:ks.sort((a,b)=>a.localeCompare(b,'pt-BR')).map(k=>({nome:k||'Crédito sem cartão',limite:cents(lim[k]),usado:uso[k||'Crédito']||0}))}}
@@ -1093,7 +1095,7 @@ function vencimentosDoMes(m){const[y,mo]=m.split('-').map(Number),ult=new Date(y
   for(const x of rows('contas'))if(x.mes===m&&!contaCredito(x))out.push({dia:x.dia?Math.min(x.dia,ult):0,nome:x.nome,v:contaValor(x),pago:!!x.pago,abrir:()=>formConta(x),tipo:'Conta fixa'});
   /* a fatura vence no mês dela (cartão com fechamento) ou no seguinte (sem fechamento nos Ajustes): olha as faturas de m e de m-1 */
   for(const ct of cfg().cartoes.concat(['Crédito']))for(const mf of[addMes(m,-1),m]){const t=totalFatura(mf,ct);if(!(t>0))continue;const vf=vencFatura(mf,ct);
-    if(vf?vf.slice(0,7)!==m:mf!==m)continue;
+    if(mesVencFatura(mf,ct)!==m)continue;
     const pgs=comLocais?pagamentosFatura(mf,ct):[],vals=valoresPagamentos(pgs,t),pago=sum(pgs,q=>vals.get(q));
     /* sem locais o app não registra pagamento de fatura: a situação fica sem dizer */
     out.push({dia:vf?Number(vf.slice(8)):0,nome:'Fatura '+(ct==='Crédito'?'do crédito':ct)+(mf!==m?' de '+nomeMes(mf):''),v:t,pago:comLocais&&pago>=t,semSit:!comLocais,parcial:comLocais&&pago>0&&pago<t?pago:0,abrir:()=>verFatura(mf,ct),tipo:'Fatura'})}
@@ -1806,7 +1808,7 @@ function cardBackup(){
             /* nomes de fábrica "Pessoa 1", "Pessoa 2" num aparelho novo: ficam só os da cópia; as outras listas são somadas */
             const atual=k==='pessoas'&&JSON.stringify(f[k])===JSON.stringify(DEF[k])&&!rows('entradas').concat(rows('gastos'),rows('contas')).some(x=>DEF.pessoas.includes(x.quem))?[]:f[k]||[];if(l.length)o[k]=[...new Set([].concat(atual,l))]}
           o.orcamentos=Object.assign({},obj(b.orcamentos,v=>numOk(v)&&v>0),f.orcamentos||{});
-          {const tem=new Set((f.regrasCat||[]).map(r=>r&&norm(r.t)));o.regrasCat=(f.regrasCat||[]).concat((Array.isArray(b.regrasCat)?b.regrasCat:[]).filter(r=>r&&typeof r.t==='string'&&r.t.trim()&&r.t.length<=40&&typeof r.c==='string'&&r.c.trim()&&!tem.has(norm(r.t))&&(tem.add(norm(r.t)),true)).map(r=>({t:r.t.trim(),c:r.c.trim()}))).slice(0,200)}
+          {const lim=t=>t.replace(/\s+/g,' ').trim(),tem=new Set((f.regrasCat||[]).map(r=>r&&norm(lim(String(r.t||'')))));o.regrasCat=(f.regrasCat||[]).concat((Array.isArray(b.regrasCat)?b.regrasCat:[]).filter(r=>r&&typeof r.t==='string'&&lim(r.t)&&lim(r.t).length<=40&&typeof r.c==='string'&&r.c.trim()&&!tem.has(norm(lim(r.t)))&&(tem.add(norm(lim(r.t))),true)).map(r=>({t:lim(r.t),c:r.c.trim()}))).slice(0,200)}
           o.usuarios=Object.assign({},obj(b.usuarios,v=>typeof v==='string'&&v.trim()),f.usuarios||{});
           o.fechamento=Object.assign({},obj(b.fechamento,v=>Number.isInteger(v)&&v>=1&&v<=31),f.fechamento||{});
           o.vencCartao=Object.assign({},obj(b.vencCartao,v=>Number.isInteger(v)&&v>=1&&v<=31),f.vencCartao||{});
@@ -2390,12 +2392,8 @@ function revisar(r,opc){
     return jaMarc.has(x)};
   /* parcela ("LOJA 04/10"): a data é a da compra, igual em todas; vale a data, o valor e o mês da fatura */
   const numParc=g=>g.parcela||(parcelaNaDesc(g.descricao||'')||{}).parcela||0;
-  const jaTemParc=new Set(rows('gastos').filter(numParc).map(g=>g.data+'|'+cents(g.valor)+'|'+numParc(g)));
-  const jaTemMes=new Set(rows('gastos').filter(g=>!numParc(g)).map(g=>g.data+'|'+cents(g.valor)+'|'+g.mes));
   /* conta fixa no cartão não tem data exata: vale o mês e o valor */
-  const credImp=isCredito(opc.forma),cartImp=opc.cartao||'Crédito',jaTemConta=new Set(credImp?rows('contas').filter(x=>contaCredito(x)&&cartaoKey(x)===cartImp).map(x=>mesFaturaConta(x)+'|'+contaValor(x)):[]);
-  /* entrada: mesma data, valor e pessoa (o salário de um não esconde o do outro); entrada antiga sem pessoa vale para qualquer um */
-  const jaTemEnt=new Set(rows('entradas').map(e=>e.data+'|'+cents(e.valor)+'|'+(e.quem||'')));
+  const credImp=isCredito(opc.forma),cartImp=opc.cartao||'Crédito';
   /* mês da fatura de cada compra: o escolhido na importação, ou pela data e o fechamento do cartão */
   const mesGasto=x=>{const m0=x.data.slice(0,7);if(credImp&&opc.mesFatura&&opc.mesFatura>=m0)return opc.mesFatura;return addMes(m0,deslocFatura(opc.forma,opc.cartao,x.data)||0)};
   /* o mesmo lançamento vindo de outro formato (OFX com a data de compensação, PDF com a da operação): até 3 dias de diferença,
@@ -2417,7 +2415,21 @@ function revisar(r,opc){
       for(const[g,cand]of resto){const livre=cand.filter(i=>!pertoMarc.has(i)).sort((a,b)=>dif(g.data,a.data)-dif(g.data,b.data))[0];if(livre)pertoMarc.add(livre)}}
     return pertoMarc.has(x)};
   const ehSaida=x=>sinal==='negativo'?x.valor<0:x.valor>0,cv=x=>Math.round(Math.abs(x.valor)*100),
-    parece=x=>{const k=x.data+'|'+cv(x);return ehSaida(x)?(x.parc?jaTemParc.has(k+'|'+x.parc.parcela)||jaTemMes.has(k+'|'+mesGasto(x)):jaTem(x)||perto(x))||jaTemConta.has(mesGasto(x)+'|'+cv(x)):jaTemEnt.has(k+'|'+opc.quem)||jaTemEnt.has(k+'|')||perto(x)};
+    /* parcela pela data, valor e número; compra parcelada salva sem número pelo mês; conta fixa no cartão pelo mês e valor;
+       entrada pela data, valor e pessoa (a antiga sem pessoa vale para qualquer um). Cada registro salvo explica uma linha só,
+       e a linha já importada (mesmo código) gasta o registro dela primeiro */
+    salvoAqui=i=>ids.has(i.id)||contasImp.has(i.id),
+    pareceSet=()=>{if(parMarc&&parSinal===sinal)return parMarc;parMarc=new Set();parSinal=sinal;
+      const explica=(salvos,cand,chave)=>{const n={};for(const k of salvos)n[k]=(n[k]||0)+1;
+        for(const i of cand.filter(i=>!parMarc.has(i)).sort((a,b)=>(salvoAqui(b)?1:0)-(salvoAqui(a)?1:0))){const k=chave(i);if(n[k]>0){n[k]--;parMarc.add(i)}}};
+      const sai=itens.filter(ehSaida),ent=itens.filter(i=>!ehSaida(i)),k0=i=>i.data+'|'+cv(i),G=rows('gastos');
+      explica(G.filter(numParc).map(g=>g.data+'|'+cents(g.valor)+'|'+numParc(g)),sai.filter(i=>i.parc),i=>k0(i)+'|'+i.parc.parcela);
+      explica(G.filter(g=>!numParc(g)).map(g=>g.data+'|'+cents(g.valor)+'|'+g.mes),sai.filter(i=>i.parc),i=>k0(i)+'|'+mesGasto(i));
+      if(credImp)explica(rows('contas').filter(x=>contaCredito(x)&&cartaoKey(x)===cartImp).map(x=>mesFaturaConta(x)+'|'+contaValor(x)),sai,i=>mesGasto(i)+'|'+cv(i));
+      const E=rows('entradas');explica(E.filter(e=>e.quem===opc.quem).map(e=>e.data+'|'+cents(e.valor)),ent,k0);explica(E.filter(e=>!e.quem).map(e=>e.data+'|'+cents(e.valor)),ent,k0);
+      return parMarc},
+    parece=x=>pareceSet().has(x)||(ehSaida(x)?!x.parc&&(jaTem(x)||perto(x)):perto(x));
+  let parMarc=null,parSinal=null;
   /* planilha da fatura com o nome do portador: a compra do cartão adicional vai para a pessoa dele */
   const pal=t=>norm(t).split(/[^a-z0-9]+/).filter(Boolean);
   const quemDe=x=>{if(!x.pessoa||tipoDoc!=='fatura')return opc.quem;const ws=pal(x.pessoa);let melhor=[],top=0;
@@ -2435,7 +2447,7 @@ function revisar(r,opc){
   const nomeBate=(k,x)=>{const d=' '+norm(x.desc).replace(/[^a-z0-9]+/g,' ')+' ';return norm(k.nome).split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!GENERICAS.test(w)).some(w=>d.includes(' '+w+' '))};
   /* sugestão: valor igual ao da conta, ou o nome dela na descrição; cada conta para uma linha só */
   const sugestao={};
-  const sugerir=()=>{for(const k in sugestao)delete sugestao[k];const usadas=new Set();
+  const sugerir=()=>{for(const k in sugestao)delete sugestao[k];const usadas=new Set();fatSug=null;fatJaMarc=null;
     for(const passo of[(k,x)=>contaValor(k)===cv(x)&&nomeBate(k,x),(k,x)=>nomeBate(k,x)&&k.mes===x.data.slice(0,7)&&Math.abs(cv(x)-contaValor(k))<=contaValor(k)*0.35])
       for(const x of itens){if(sugestao[x.id]||!ehSaida(x)||ids.has(x.id)||contasImp.has(x.id)||parece(x))continue;
         const ks=candidatas(x).filter(k=>!usadas.has(k.id)&&passo(k,x));if(ks.length===1){sugestao[x.id]=ks[0].id;usadas.add(ks[0].id)}}};
@@ -2459,18 +2471,27 @@ function revisar(r,opc){
   const fatMes={},fatAbertas=x=>{if(tipoDoc!=='conta'||!ehSaida(x))return[];const m0=x.data.slice(0,7);
     if(!fatMes[m0]){fatMes[m0]=[];for(const m of[addMes(m0,-1),m0,addMes(m0,1)])for(const ct of c.cartoes.concat(['Crédito'])){const tot=totalFatura(m,ct);if(!(tot>0))continue;
         const pgs=pagamentosFatura(m,ct),vals=valoresPagamentos(pgs,tot),pago=sum(pgs,y=>vals.get(y));if(pago<tot)fatMes[m0].push({k:m+'|'+ct,m,ct,tot,falta:tot-pago,venc:vencFatura(m,ct),rot:(ct==='Crédito'?'crédito':ct)+' de '+nomeMes(m)})}}
-    /* a mais provável primeiro: a que vence mais perto da data da linha (sem vencimento nos Ajustes, o dia 10 do mês da fatura) */
-    const perto=f=>dif(f.venc||f.m+'-10',x.data);return fatMes[m0].slice().sort((a,b)=>perto(a)-perto(b))};
-  /* a fatura que cada saída paga: o valor é o total dela ou exatamente o que ainda falta, descontando as linhas anteriores do mesmo arquivo */
-  let fatSug=null,fatSugSinal=null;const fatSugs=()=>{if(fatSug&&fatSugSinal===sinal)return fatSug;fatSug={};fatSugSinal=sinal;const usado={};for(const x of itens){if(cv(x)<1000||ids.has(x.id)||x.rep||tipoDoc!=='conta'||!ehSaida(x))continue;
-    const f=fatAbertas(x).find(q=>{const u=usado[q.k]||0;return q.falta-u>0&&(q.tot===cv(x)&&!u||q.falta-u===cv(x))});if(f){fatSug[x.id]=f;usado[f.k]=(usado[f.k]||0)+cv(x)}}return fatSug};
-  const fatDe=x=>fatSugs()[x.id]||null,pagaFat=x=>{const f=fatDe(x);return f?f.rot:''};
-  /* pagamento de fatura já registrado no app com o mesmo valor, até 3 dias de diferença: a linha não lança de novo.
-     Só para saída que não é Pix/TED/compra, e cada pagamento explica uma linha só */
-  let fatJaMarc=null,fatJaSinal=null;const fatJaSet=()=>{if(fatJaMarc&&fatJaSinal===sinal)return fatJaMarc;fatJaMarc=new Set();fatJaSinal=sinal;const usados=new Set();for(const x of itens){if(tipoDoc!=='conta'||!ehSaida(x)||cv(x)<1000||ids.has(x.id)||GASTO_NATO.test(norm(x.desc)))continue;
-    const t=rows('movs').find(t=>t.tipo==='fatura'&&!usados.has(t.id)&&t.dataPago&&numOk(t.valor)&&cents(t.valor)===cv(x)&&dif(t.dataPago,x.data)<=3&&(!usaLocal||!t.local||t.local===opc.local));
-    if(t){usados.add(t.id);fatJaMarc.add(x)}}return fatJaMarc};
-  const fatJa=x=>fatJaSet().has(x)&&!sugestao[x.id];
+    /* a mais provável primeiro: a que vence mais perto da data da linha (sem dia de vencimento nos Ajustes, o dia 10 do mês em que vence) */
+    const perto=f=>dif(f.venc||mesVencFatura(f.m,f.ct)+'-10',x.data);return fatMes[m0].slice().sort((a,b)=>perto(a)-perto(b))};
+  /* linha que pode ser pagamento de fatura: saída de R$ 10 ou mais do extrato da conta que nenhuma etapa anterior explicou
+     (já importada, repetida, transferência, conta fixa) e que não é Pix, TED ou compra */
+  const livreFat=x=>tipoDoc==='conta'&&ehSaida(x)&&cv(x)>=1000&&!salvoAqui(x)&&!x.rep&&!sugestao[x.id]&&!transfJa(x)&&!parece(x)&&!localFam(x)&&!GASTO_NATO.test(norm(x.desc));
+  /* as que falam de fatura ("PAGTO FATURA", "DEB AUTOM CARTAO") têm a preferência; depois, a ordem do arquivo */
+  const ordemFat=L=>L.slice().sort((a,b)=>(PAG_FATURA.test(norm(b.desc))?1:0)-(PAG_FATURA.test(norm(a.desc))?1:0));
+  /* pagamento de fatura já registrado no app (mesmo valor, até 3 dias): explica uma linha só, a que fala de fatura e a de data mais perto */
+  let fatJaMarc=null,fatJaSinal=null;const fatJaSet=()=>{if(fatJaMarc&&fatJaSinal===sinal)return fatJaMarc;fatJaMarc=new Set();fatJaSinal=sinal;
+    const daqui=new Set(itens.map(i=>i.id)),cand=itens.filter(livreFat),pf=x=>PAG_FATURA.test(norm(x.desc))?0:1;
+    for(const t of rows('movs')){if(t.tipo!=='fatura'||daqui.has(t.id)||!t.dataPago||!numOk(t.valor)||(usaLocal&&t.local&&t.local!==opc.local))continue;const ct=cents(t.valor);
+      const i=cand.filter(i=>!fatJaMarc.has(i)&&cv(i)===ct&&dif(t.dataPago,i.data)<=3).sort((a,b)=>pf(a)-pf(b)||dif(t.dataPago,a.data)-dif(t.dataPago,b.data))[0];if(i)fatJaMarc.add(i)}
+    return fatJaMarc};
+  const fatJa=x=>fatJaSet().has(x);
+  /* a fatura que cada saída paga: o valor é exatamente o que ainda falta, descontando as linhas já atribuídas a ela */
+  let fatSug=null,fatSugSinal=null;const fatSugs=()=>{if(fatSug&&fatSugSinal===sinal)return fatSug;fatSug={};fatSugSinal=sinal;const usado={};
+    for(const x of ordemFat(itens.filter(i=>livreFat(i)&&!fatJa(i)))){const f=fatAbertas(x).find(q=>q.falta-(usado[q.k]||0)===cv(x));if(f){fatSug[x.id]=f;usado[f.k]=(usado[f.k]||0)+cv(x)}}
+    return fatSug};
+  const fatDe=x=>fatSugs()[x.id]||null;
+  /* nota da linha: a fatura sugerida, ou (Pix, TED, compra) uma fatura em aberto com o mesmo valor, só como aviso */
+  const pagaFat=x=>{const f=fatDe(x)||(tipoDoc==='conta'&&ehSaida(x)&&cv(x)>=1000&&GASTO_NATO.test(norm(x.desc))?fatAbertas(x).find(q=>q.falta===cv(x)):null);return f?f.rot:''};
   const tipoInicial=x=>{const saida=ehSaida(x),n=norm(x.desc);
     if(ids.has(x.id)||contasImp.has(x.id)||x.rep||transfJa(x)||fatJa(x))return'ignorar';
     const lf=localFam(x);
@@ -2510,7 +2531,7 @@ function revisar(r,opc){
       h('div',{class:'imp-sub'},h('span',{class:'note'},dataBR(x.data)+(extra?' · '+extra:'')+(aviso?' · '+aviso:'')),tipo,cat,tent),dest);
     const vis=()=>{const tx=porExtenso();dest.textContent=tx;dest.hidden=!tx;cat.hidden=tipo.value!=='gasto';tent.hidden=tipo.value!=='entrada';
       if(!cat.hidden)encher(cat,c.categorias,x.cat);if(!tent.hidden)encher(tent,tiposEnt,x.tent||entPadrao);el.classList.toggle('off',tipo.value==='ignorar');el.classList.toggle('conta',tipo.value.startsWith('c:')||tipo.value.startsWith('t:')||tipo.value.startsWith('f:'))};
-    tipo.addEventListener('change',()=>{vis();conta()});linhas.push({x,tipo,cat,tent,vis});return el}));for(const l of linhas)l.vis();conta()};
+    tipo.addEventListener('change',()=>{vis();for(const l of linhas)if(l.tipo!==tipo&&l.tipo.value.startsWith('f:'))l.vis();conta()});linhas.push({x,tipo,cat,tent,vis});return el}));for(const l of linhas)l.vis();conta()};
   const conta=()=>{let ng=0,vg=0,ne=0,ve=0,nc=0,vc=0,nt=0,vt=0,nf=0,vf=0;for(const l of linhas){const v=cv(l.x);if(l.tipo.value==='gasto'){ng++;vg+=v}else if(l.tipo.value==='entrada'){ne++;ve+=v}else if(l.tipo.value.startsWith('c:')){nc++;vc+=v}else if(l.tipo.value.startsWith('t:')){nt++;vt+=v}else if(l.tipo.value.startsWith('f:')){nf++;vf+=v}}
     if(usaLocal){const n=linhas.filter(l=>l.tipo.value!=='ignorar'&&!localAtivo(opc.local,l.x.data.slice(0,7))).length;avisoLocal.hidden=!n;
       if(n)avisoLocal.textContent='⚠ '+n+(n===1?' lançamento é de antes':' lançamentos são de antes')+' de '+nomeMes(localDe(opc.local).desde)+', quando "'+localDe(opc.local).nome+'" começa a contar: '+(n===1?'ele entra sem local e não mexe':'eles entram sem local e não mexem')+' nos saldos.'}
@@ -2528,9 +2549,11 @@ function revisar(r,opc){
   const avisoLocal=h('p',{class:'banner aviso',role:'status',hidden:true});
   const lancar=async ev=>{ev.preventDefault();if(btnOk.disabled)return;err.hidden=true;
     /* a mesma conta fixa não pode ser paga por duas linhas */
-    {const pf={};for(const l of linhas)if(l.tipo.value.startsWith('f:'))pf[l.tipo.value]=(pf[l.tipo.value]||0)+cv(l.x);
-      for(const k in pf){const f=linhas.map(l=>fatAbertas(l.x).find(q=>'f:'+q.k===k)).filter(Boolean)[0];
-        if(f&&pf[k]>f.falta){err.textContent='As linhas marcadas para a fatura '+f.rot+' somam '+brl(pf[k])+', mais do que falta pagar nela ('+brl(f.falta)+'). Confira qual linha paga qual fatura.';err.hidden=false;return}}}
+    {const pf={};for(const l of linhas)if(l.tipo.value.startsWith('f:'))(pf[l.tipo.value]=pf[l.tipo.value]||[]).push(l);
+      for(const k in pf){const L=pf[k];if(L.length<2)continue;const f=fatAbertas(L[0].x).find(q=>'f:'+q.k===k);if(!f)continue;
+        const igual=L.find((l,i)=>L.some((l2,j)=>j<i&&l2.x.data===l.x.data&&cv(l2.x)===cv(l.x)));
+        if(igual){err.textContent='Duas linhas de '+brl(cv(igual.x))+' no dia '+dataBR(igual.x.data)+' pagam a fatura '+f.rot+': o app guarda um pagamento por dia e valor. Lance uma delas e some o valor na outra pela tela da fatura.';err.hidden=false;return}
+        const tot=sum(L,l=>cv(l.x));if(tot>f.falta){err.textContent='As linhas marcadas para a fatura '+f.rot+' somam '+brl(tot)+', mais do que falta pagar nela ('+brl(f.falta)+'). Confira qual linha paga qual fatura.';err.hidden=false;return}}}
     const esc={};for(const l of linhas)if(l.tipo.value.startsWith('c:')){const k=l.tipo.value.slice(2);if(esc[k]){err.textContent='A conta "'+((rows('contas').find(q=>q.id===k)||{}).nome||'')+'" foi escolhida em duas linhas. Escolha uma só.';err.hidden=false;return}esc[k]=1}
     btnOk.disabled=true;
     try{const agora=Date.now(),G=[],E=[],C=[],T=[],F=[];let i=0,semLocal=0,jaPagas=0;
