@@ -450,7 +450,7 @@ function openForm(o){
     else if(f.type==='money')el=mascaraMoeda(h('input',{id,type:'text',inputMode:'numeric',placeholder:'R$ 0,00',autocomplete:'off',value:fmtInput(val)}));
     else if(f.type==='number')el=h('input',{id,type:'number',min:f.min||1,max:f.max||48,step:1,value:val==null?'':val});
     else el=h('input',{id,type:f.type||'text',value:val==null?'':val,autocomplete:'off',maxLength:f.type==='date'||f.type==='month'?null:80,placeholder:f.type==='month'?'AAAA-MM':null});
-    el.addEventListener('change',show);
+    el.addEventListener('change',()=>{if(o.aoMudar)o.aoMudar(f.name,ctl,vals);show()});
     const wrap=f.type==='check'?h('div',{class:'fld check'},el,h('label',{for:id},f.label))
       :h('div',{class:'fld'},h('label',{for:id},f.label),el,f.hint&&h('small',null,f.hint));
     ctl[f.name]={el,wrap};return wrap;
@@ -544,8 +544,12 @@ function formGasto(it,modelo){
     if(it&&v.data===it.data&&(v.cartao||'')===(it.cartao||'')&&isCredito(it.forma))return'';
     const n=it?1:Math.min(Math.max(v.parcelas||1,1),48),vc=diaVencCartao(v.cartao);
     return(v.cartao||'O cartão')+' fecha dia '+diaFechamento(v.cartao)+(vc?' e vence dia '+vc:'')+': '+(n>1?'a 1ª parcela':'esta compra')+' entra na fatura '+(vc?'que vence em ':'de ')+nomeMes(addMes(v.data.slice(0,7),r))+'.'};
+  if(!it&&locais().length&&!isCredito(base0.forma))base0.local=localDaForma(base0.forma,base0.quem,base0.local,S.mes);
+  let mexeuLocal=false;
   const rap=!it&&!modelo?frequentes():[];
   openForm({title:it?'Editar gasto':'Novo gasto de '+nomeMes(S.mes),focus:it?null:'valor',maisAberto:!!it,
+    /* gasto novo: trocar a forma leva o local junto (vale, dinheiro), a não ser que a pessoa já tenha escolhido o local à mão */
+    aoMudar(nome,ctl,vals){if(nome==='local')mexeuLocal=true;else if(nome==='forma'&&!it&&!mexeuLocal&&ctl.local){const v=vals();if(!isCredito(v.forma))ctl.local.el.value=localDaForma(v.forma,v.quem,ctl.local.el.value,S.mes)}},
     maisResumo:v=>[v.data===hoje()?'hoje':v.data?dataBR(v.data):'',v.quem,cred(v)&&!it&&(v.parcelas||1)>1?v.parcelas+' parcelas':'',v.essencial?'essencial':''].filter(Boolean).join(' · '),
     top:rap.length?h('div',{class:'rapidos no-form'},h('span',{class:'note'},'Repetir:'),rap.map(x=>h('button',{class:'chip-btn',type:'button',onclick:()=>formGasto(null,x)},icone(x.categoria)+' '+x.descricao))):null,
     values:it?Object.assign({},it,{local:localValido(it.local)||(isCredito(it.forma)?localDefault():'')}):base0,
@@ -602,7 +606,8 @@ function formGasto(it,modelo){
 function formConta(it,marcando){
   const mesF=it?it.mes:S.mes,conf=cfg(),cred=v=>isCredito(v.forma);
   const formas=(it&&!it.forma?[['','Não informada']]:[]).concat(conf.formas.map(f=>[f,f])),formaPadrao=conf.formas.includes('Pix')?'Pix':conf.formas[0]||'';
-  openForm({title:it?'Editar conta':'Nova conta fixa de '+nomeMes(mesF),values:it?Object.assign({},it,{forma:it.forma||'',cartao:it.cartao||(contaCredito(it)?'':conf.cartoes[0]||''),ate:it.ate||'',quem:(it.pago||contaCredito(it))&&it.quem?it.quem:quemDefault(),local:localValido(it.local)||(it.pago&&!marcando?'':localDefault(marcando||!it.pago?hoje().slice(0,7):null))}):{pago:false,forma:formaPadrao,cartao:conf.cartoes[0]||'',ate:'',quem:quemDefault(),local:localDefault()},
+  openForm({title:it?'Editar conta':'Nova conta fixa de '+nomeMes(mesF),
+    aoMudar(nome,ctl){if(nome==='pago'&&ctl.pago&&ctl.pago.el.checked&&ctl.dataPago&&!ctl.dataPago.el.value)ctl.dataPago.el.value=hoje()},values:it?Object.assign({},it,{forma:it.forma||'',cartao:it.cartao||(contaCredito(it)?'':conf.cartoes[0]||''),ate:it.ate||'',quem:(it.pago||contaCredito(it))&&it.quem?it.quem:quemDefault(),local:localValido(it.local)||(it.pago&&!marcando?'':localDefault(marcando||!it.pago?hoje().slice(0,7):null))}):{pago:false,forma:formaPadrao,cartao:conf.cartoes[0]||'',ate:'',quem:quemDefault(),local:localDefault()},
     fields:[{name:'nome',label:'Nome',required:true},{name:'planejado',label:'Valor planejado',type:'money',required:true,half:true},
       {name:'valor',label:'Valor real',type:'money',hint:'Vazio usa o planejado.',half:true},
       {name:'forma',label:'Forma de pagamento',type:'select',options:formas,half:true},
@@ -884,6 +889,11 @@ const localKey=()=>'fin.local'+(S.email?':'+S.email:'');
 const localDefault=mesRef=>{const mr=mesRef||S.mes,ok=locais().filter(l=>(l.desde||mr)<=mr),q=lsGet(localKey());if(ok.some(l=>l.id===q))return q;const eu=quemDefault(),l=ok.find(x=>x.dono===eu&&x.tipo==='conta')||ok[0];return l?l.id:''};
 const localLembrar=id=>{if(localDe(id))lsSet(localKey(),id)};
 const localValido=id=>localDe(id)?id:'';
+/* local que combina com a forma de pagamento: vale → cartão de benefício; dinheiro → espécie; as outras → um local que não seja nenhum dos dois.
+   O que já está escolhido fica se combina; sem local do tipo certo, também fica */
+const localDaForma=(forma,quem,atual,mes)=>{const n=norm(forma||''),tipo=/vale|alimenta|refei|benef|\b(vr|va)\b|ticket|sodexo|alelo|caju|flash|pluxee|swile/.test(n)?'beneficio':/dinheiro|especie/.test(n)?'dinheiro':null;
+  const bom=l=>tipo?l.tipo===tipo:(l.tipo!=='beneficio'&&l.tipo!=='dinheiro'),a=localDe(atual);if(a&&bom(a))return atual;
+  const cand=locais().filter(l=>localAtivo(l.id,mes)&&bom(l)),l=cand.find(x=>x.dono===quem)||cand[0];return l?l.id:atual};
 /* campo "local" dos formulários: só existe quando há locais cadastrados em Ajustes */
 const localCampo=(label,extra)=>locais().length?[Object.assign({name:'local',label,type:'select',options:[['','Não informar']].concat(locais().map(l=>[l.id,localRot(l)]))},extra||{})]:[];
 /* um local só aceita lançamento de um mês em que já está contando (senão o valor sumiria dos saldos) */
