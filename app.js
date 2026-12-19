@@ -2397,44 +2397,60 @@ function revisar(r,opc){
     gImp=rows('gastos').filter(g=>g.importado&&g.data&&!!isCredito(g.forma)===!!credImp&&(!credImp||(g.cartao||'')===(opc.cartao||''))),
     eImp=rows('entradas').filter(e=>e.importado&&e.data&&(!e.quem||e.quem===opc.quem));
   const ehSaida=x=>sinal==='negativo'?x.valor<0:x.valor>0,cv=x=>Math.round(Math.abs(x.valor)*100),
-    /* "Parece já lançado": UMA correspondência só entre as linhas do arquivo e os lançamentos já salvos. Cada registro salvo
-       explica no máximo uma linha, e cada linha é explicada por no máximo um registro, nesta ordem de prioridade:
-       1) a linha já importada (mesmo código) é explicada pelo próprio registro, que fica fora do resto;
-       2) chave exata: parcela (data, valor e número), compra parcelada salva sem número (data, valor e mês da fatura),
-          gasto ou conta paga (data e valor), conta fixa no cartão (mês da fatura e valor), entrada (data, valor e pessoa;
-          a antiga sem pessoa vale para qualquer um);
-       3) o mesmo lançamento vindo de outro formato: já importado, até 3 dias, mesmo valor e uma palavra do nome em comum
-          (primeiro a linha da mesma data, depois a mais próxima), e só se a data do registro está no período do arquivo */
+    /* O que já está no app: UMA correspondência só entre as linhas do arquivo e TODOS os registros já salvos que podem
+       explicá-las — gastos, contas pagas, contas fixas no cartão, entradas, transferências entre locais e pagamentos de fatura.
+       Cada registro explica no máximo uma linha e cada linha no máximo um registro. A escolha é uma correspondência máxima por
+       prioridade (caminhos de aumento): uma linha só troca de registro se isso explica mais uma linha, então nenhuma ordem de
+       etapas esconde uma linha nova nem deixa passar uma duplicata.
+       Prioridade das ligações: 0 = chave exata com uma palavra do nome em comum, mesma data no outro formato, transferência que
+       cita o outro local, débito que fala de fatura; 1 = outro formato / transferência / pagamento de fatura com data próxima
+       (o mais perto primeiro); 2 = chave exata sem nome em comum.
+       A linha já importada (mesmo código) é explicada pelo próprio registro e fica fora; registros desta mesma importação não contam.
+       Só valem registros da mesma espécie do arquivo: extrato da conta não casa com compra no crédito nem no vale, e vice-versa. */
     salvoAqui=i=>ids.has(i.id)||contasImp.has(i.id),
-    pareceSet=()=>{if(parMarc&&parSinal===sinal)return parMarc;parMarc=new Set();parSinal=sinal;
-      const daqui=new Set(itens.map(i=>i.id)),usado=new Set(),livres=itens.filter(i=>!salvoAqui(i)&&!transfJa(i)),k0=i=>i.data+'|'+cv(i);
-      const sai=livres.filter(ehSaida),ent=livres.filter(i=>!ehSaida(i));
-      const casar=(cand,lista,chaveReg,chaveLin,comNome)=>{const m={};for(const o of lista){const k=chaveReg(o);(m[k]=m[k]||[]).push(o)}
-        for(const i of cand){if(parMarc.has(i))continue;const l=m[chaveLin(i)];if(!l)continue;
-          const o=l.find(o=>!usado.has(o)&&(!comNome||parecida(o.descricao||o.nome||'',i.desc)));if(o){usado.add(o);parMarc.add(i)}}};
-      const G=rows('gastos').filter(g=>!daqui.has(g.id)),E=rows('entradas').filter(e=>!daqui.has(e.id)),C=rows('contas').filter(x=>!daqui.has(x.imp));
-      /* chave exata: primeiro só os pares com uma palavra do nome em comum, depois (após o outro formato) os demais */
-      const exatos=comNome=>{
-      casar(sai.filter(i=>i.parc),G.filter(numParc),g=>g.data+'|'+cents(g.valor)+'|'+numParc(g),i=>k0(i)+'|'+i.parc.parcela,comNome);
-      casar(sai.filter(i=>i.parc),G.filter(g=>!numParc(g)),g=>g.data+'|'+cents(g.valor)+'|'+g.mes,i=>k0(i)+'|'+mesGasto(i),comNome);
-      casar(sai.filter(i=>!i.parc),G,g=>g.data+'|'+cents(g.valor),k0,comNome);
-      casar(sai.filter(i=>!i.parc),C.filter(x=>x.pago&&!contaCredito(x)&&x.dataPago),x=>x.dataPago+'|'+contaValor(x),k0,comNome);
-      if(credImp)casar(sai,C.filter(x=>contaCredito(x)&&cartaoKey(x)===cartImp),x=>mesFaturaConta(x)+'|'+contaValor(x),i=>mesGasto(i)+'|'+cv(i),comNome);
-      casar(ent,E.filter(e=>e.quem===opc.quem),e=>e.data+'|'+cents(e.valor),k0,comNome);
-      casar(ent,E.filter(e=>!e.quem),e=>e.data+'|'+cents(e.valor),k0,comNome);
-      };
-      exatos(true);
+    formaBenef=f=>/vale|alimenta|refei|benef|\b(vr|va)\b|ticket|sodexo|alelo|caju|flash|pluxee|swile/.test(norm(f||'')),
+    /* gasto com local de outro lugar (outra conta, carteira) também não é deste arquivo */
+    mesmaEspecie=g=>(credImp?isCredito(g.forma)&&(g.cartao||'')===(opc.cartao||''):tipoDoc==='beneficio'?formaBenef(g.forma):!isCredito(g.forma)&&!formaBenef(g.forma)&&!/dinheiro|especie/.test(norm(g.forma||'')))
+      &&!(opc.local&&g.local&&g.local!==opc.local),
+    explicSet=()=>{if(explic&&explicSinal===sinal)return explic;explic=new Map();explicSinal=sinal;
+      const daqui=new Set(itens.map(i=>i.id)),livres=itens.filter(i=>!salvoAqui(i)&&!i.rep),k0=i=>i.data+'|'+cv(i);
+      const sai=livres.filter(ehSaida),ent=credImp?[]:livres.filter(i=>!ehSaida(i));
+      const ar=new Map(),tipoReg=new Map(),add=(i,o,p,d,t)=>{tipoReg.set(o,t);let l=ar.get(i);if(!l)ar.set(i,l=[]);const e=l.find(e=>e.o===o);if(e){if(p<e.p||(p===e.p&&d<e.d)){e.p=p;e.d=d}}else l.push({o,p,d})};
+      const casar=(cand,lista,chaveReg,chaveLin)=>{const m={};for(const o of lista){const k=chaveReg(o);(m[k]=m[k]||[]).push(o)}
+        for(const i of cand){const l=m[chaveLin(i)];if(l)for(const o of l)add(i,o,parecida(o.descricao||o.nome||'',i.desc)?0:2,0,'parece')}};
+      const G=rows('gastos').filter(g=>!daqui.has(g.id)&&mesmaEspecie(g)),E=rows('entradas').filter(e=>!daqui.has(e.id)),C=rows('contas').filter(x=>!daqui.has(x.imp));
+      casar(sai.filter(i=>i.parc),G.filter(numParc),g=>g.data+'|'+cents(g.valor)+'|'+numParc(g),i=>k0(i)+'|'+i.parc.parcela);
+      casar(sai.filter(i=>i.parc),G.filter(g=>!numParc(g)),g=>g.data+'|'+cents(g.valor)+'|'+g.mes,i=>k0(i)+'|'+mesGasto(i));
+      casar(sai.filter(i=>!i.parc),G,g=>g.data+'|'+cents(g.valor),k0);
+      if(tipoDoc==='conta')casar(sai.filter(i=>!i.parc),C.filter(x=>x.pago&&!contaCredito(x)&&x.dataPago),x=>x.dataPago+'|'+contaValor(x),k0);
+      if(credImp)casar(sai,C.filter(x=>contaCredito(x)&&cartaoKey(x)===cartImp),x=>mesFaturaConta(x)+'|'+contaValor(x),i=>mesGasto(i)+'|'+cv(i));
+      casar(ent,E.filter(e=>e.quem===opc.quem),e=>e.data+'|'+cents(e.valor),k0);
+      casar(ent,E.filter(e=>!e.quem),e=>e.data+'|'+cents(e.valor),k0);
+      /* outro formato (OFX com a data de compensação, PDF com a da operação): já importado, até 3 dias, palavra em comum, data no período do arquivo; parcela não entra (todas têm a mesma data, valor e nome) */
       const ds=itens.map(i=>i.data).sort(),ini=ds[0],fim=ds[ds.length-1];
-      /* outro formato: a parcela fica fora (todas as parcelas da compra têm a mesma data, valor e nome) */
-      for(const[lista,cand]of[[gImp.filter(g=>!daqui.has(g.id)),sai.filter(i=>!i.parc)],[eImp.filter(e=>!daqui.has(e.id)),ent]]){const resto=[];
-        for(const g of lista){if(usado.has(g)||g.data<ini||g.data>fim)continue;const cg=cents(g.valor);
-          const cs=cand.filter(i=>cv(i)===cg&&dif(g.data,i.data)<=3&&parecida(g.descricao,i.desc));
-          const igual=cs.find(i=>i.data===g.data&&!parMarc.has(i));if(igual){usado.add(g);parMarc.add(igual)}else if(cs.length)resto.push([g,cs])}
-        for(const[g,cs]of resto){const l=cs.filter(i=>!parMarc.has(i)).sort((a,b)=>dif(g.data,a.data)-dif(g.data,b.data))[0];if(l){usado.add(g);parMarc.add(l)}}}
-      exatos(false);
-      return parMarc},
-    parece=x=>pareceSet().has(x);
-  let parMarc=null,parSinal=null;
+      for(const[lista,cand]of[[gImp.filter(g=>!daqui.has(g.id)&&mesmaEspecie(g)),sai.filter(i=>!i.parc)],[eImp.filter(e=>!daqui.has(e.id)),ent]])
+        for(const g of lista){if(g.data<ini||g.data>fim)continue;const cg=cents(g.valor);
+          for(const i of cand)if(cv(i)===cg&&dif(g.data,i.data)<=3&&parecida(g.descricao,i.desc))add(i,g,i.data===g.data?0:1,dif(g.data,i.data),'parece')}
+      /* transferência entre locais já lançada (pelo outro extrato ou à mão): até 1 dia, mesmo valor e sentido */
+      if(usaLocal)for(const t of rows('movs')){if(t.tipo!=='transf'||!t.data||(t.de!==opc.local&&t.para!==opc.local)||t.de===t.para||daqui.has(t.id))continue;
+        const sa=t.de===opc.local,ct=Math.abs(cents(t.valor)),outro=sa?t.para:t.de;
+        for(const i of sa?sai:livres.filter(i=>!ehSaida(i)))if(cv(i)===ct&&dif(t.data,i.data)<=1){const l=localFam(i);add(i,t,l&&l.id===outro?0:1,dif(t.data,i.data),'transf')}}
+      /* pagamento de fatura já lançado: saída de R$ 10 ou mais do extrato da conta, até 3 dias, mesmo valor; Pix, TED e compra não são */
+      if(tipoDoc==='conta')for(const t of rows('movs')){if(t.tipo!=='fatura'||daqui.has(t.id)||!t.dataPago||!numOk(t.valor)||(usaLocal&&t.local&&t.local!==opc.local))continue;const ct=cents(t.valor);
+        for(const i of sai)if(cv(i)>=1000&&cv(i)===ct&&dif(t.dataPago,i.data)<=3&&!GASTO_NATO.test(norm(i.desc)))add(i,t,PAG_FATURA.test(norm(i.desc))?0:1,dif(t.dataPago,i.data),'fatura')}
+      for(const l of ar.values())l.sort((a,b)=>a.p-b.p||a.d-b.d);
+      /* primeiro um registro livre (na ordem de prioridade); só se não houver, desloca outra linha para um registro dela */
+      const dono=new Map(),tenta=(i,vis,maxP)=>{const L=ar.get(i).filter(e=>e.p<=maxP);
+        for(const e of L)if(!dono.has(e.o)&&!vis.has(e.o)){vis.add(e.o);dono.set(e.o,i);return true}
+        for(const e of L){if(vis.has(e.o))continue;vis.add(e.o);if(tenta(dono.get(e.o),vis,maxP)){dono.set(e.o,i);return true}}return false};
+      const casado=new Set();for(const maxP of[0,1,2])for(const i of livres)if(!casado.has(i)&&ar.has(i)&&tenta(i,new Set(),maxP))casado.add(i);
+      for(const[o,i]of dono)explic.set(i,tipoReg.get(o));
+      return explic},
+    explicada=x=>explicSet().has(x),
+    parece=x=>explicSet().get(x)==='parece',
+    transfJa=x=>explicSet().get(x)==='transf',
+    fatJa=x=>explicSet().get(x)==='fatura';
+  let explic=null,explicSinal=null;
   /* planilha da fatura com o nome do portador: a compra do cartão adicional vai para a pessoa dele */
   const pal=t=>norm(t).split(/[^a-z0-9]+/).filter(Boolean);
   const quemDe=x=>{if(!x.pessoa||tipoDoc!=='fatura')return opc.quem;const ws=pal(x.pessoa);let melhor=[],top=0;
@@ -2452,9 +2468,9 @@ function revisar(r,opc){
   const nomeBate=(k,x)=>{const d=' '+norm(x.desc).replace(/[^a-z0-9]+/g,' ')+' ';return norm(k.nome).split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!GENERICAS.test(w)).some(w=>d.includes(' '+w+' '))};
   /* sugestão: valor igual ao da conta, ou o nome dela na descrição; cada conta para uma linha só */
   const sugestao={};
-  const sugerir=()=>{for(const k in sugestao)delete sugestao[k];const usadas=new Set();fatSug=null;fatJaMarc=null;
+  const sugerir=()=>{for(const k in sugestao)delete sugestao[k];const usadas=new Set();fatSug=null;
     for(const passo of[(k,x)=>contaValor(k)===cv(x)&&nomeBate(k,x),(k,x)=>nomeBate(k,x)&&k.mes===x.data.slice(0,7)&&Math.abs(cv(x)-contaValor(k))<=contaValor(k)*0.35])
-      for(const x of itens){if(sugestao[x.id]||!ehSaida(x)||ids.has(x.id)||contasImp.has(x.id)||x.rep||transfJa(x)||parece(x))continue;
+      for(const x of itens){if(sugestao[x.id]||!ehSaida(x)||ids.has(x.id)||contasImp.has(x.id)||x.rep||explicada(x))continue;
         const ks=candidatas(x).filter(k=>!usadas.has(k.id)&&passo(k,x));if(ks.length===1){sugestao[x.id]=ks[0].id;usadas.add(ks[0].id)}}};
   /* nome de alguém cadastrado em Pessoas na descrição (Pix para o cônjuge): dinheiro que fica na família */
   const nomesFam=c.pessoas.map(p=>norm(p).split(/\s+/)[0]).filter(w=>w.length>=3),familia=n=>tipoDoc==='conta'&&/\b(pix|ted|doc|transf|transferencia)\b/.test(n)&&n.split(/[^a-z]+/).some(p=>p.length>=3&&nomesFam.some(w=>w===p||(p.length>=6&&w.startsWith(p))));
@@ -2462,14 +2478,6 @@ function revisar(r,opc){
   const outrosLocais=x=>{const mes=x.data.slice(0,7);return usaLocal&&localAtivo(opc.local,mes)?locais().filter(l=>l.id!==opc.local&&localAtivo(l.id,mes)):[]};
   const pessoasNaDesc=n=>{const ps=n.split(/[^a-z]+/);return c.pessoas.filter(p=>{const w=norm(p).split(/\s+/)[0];return w.length>=3&&ps.some(q=>q.length>=3&&(w===q||(q.length>=6&&w.startsWith(q))))})};
   const localFam=x=>{const n=norm(x.desc);if(tipoDoc!=='conta'||!familia(n))return null;const ps=pessoasNaDesc(n),ls=outrosLocais(x).filter(l=>(l.tipo==='conta'||l.tipo==='poupanca')&&ps.includes(l.dono));return ls.length===1?ls[0]:null};
-  /* a mesma transferência aparece nos dois extratos: se já foi lançada (pelo outro extrato ou à mão), a linha não lança de novo. Cada transferência explica uma linha */
-  let transfMarc=null,transfSinal=null;
-  const transfJa=x=>{if(!usaLocal)return false;if(!transfMarc||transfSinal!==sinal){transfMarc=new Set();transfSinal=sinal;
-      const daqui=new Set(itens.map(i=>i.id));
-      for(const t of rows('movs')){if(t.tipo!=='transf'||!t.data||(t.de!==opc.local&&t.para!==opc.local)||t.de===t.para||daqui.has(t.id))continue;const sai=t.de===opc.local,ct=Math.abs(cents(t.valor));
-        const outro=sai?t.para:t.de,cita=i=>{const l=localFam(i);return l&&l.id===outro?0:1};
-        const livre=itens.filter(i=>!transfMarc.has(i)&&!ids.has(i.id)&&!contasImp.has(i.id)&&!i.rep&&ehSaida(i)===sai&&cv(i)===ct&&dif(t.data,i.data)<=1).sort((a,b)=>cita(a)-cita(b)||dif(t.data,a.data)-dif(t.data,b.data))[0];if(livre)transfMarc.add(livre)}}
-    return transfMarc.has(x)};
   /* Pix, TED ou compra: gasto por natureza; o valor igual ao de uma fatura pode ser coincidência */
   const GASTO_NATO=/^(pix|ted|doc|transf)|pix enviado|transferencia enviada|\bcompra\b/;
   /* faturas do app ainda não quitadas, perto da data da linha (mês da data, o anterior e o seguinte) */
@@ -2480,24 +2488,17 @@ function revisar(r,opc){
     const perto=f=>dif(f.venc||mesVencFatura(f.m,f.ct)+'-10',x.data);return fatMes[m0].slice().sort((a,b)=>perto(a)-perto(b))};
   /* linha que pode ser pagamento de fatura: saída de R$ 10 ou mais do extrato da conta que nenhuma etapa anterior explicou
      (já importada, repetida, transferência, conta fixa) e que não é Pix, TED ou compra */
-  const livreBase=x=>tipoDoc==='conta'&&ehSaida(x)&&cv(x)>=1000&&!salvoAqui(x)&&!x.rep&&!sugestao[x.id]&&!transfJa(x)&&!parece(x)&&!localFam(x),
+  const livreBase=x=>tipoDoc==='conta'&&ehSaida(x)&&cv(x)>=1000&&!salvoAqui(x)&&!x.rep&&!sugestao[x.id]&&!explicada(x)&&!localFam(x),
     livreFat=x=>livreBase(x)&&!GASTO_NATO.test(norm(x.desc));
   /* as que falam de fatura ("PAGTO FATURA", "DEB AUTOM CARTAO") têm a preferência; depois, a ordem do arquivo */
   const ordemFat=L=>L.slice().sort((a,b)=>(PAG_FATURA.test(norm(b.desc))?1:0)-(PAG_FATURA.test(norm(a.desc))?1:0));
-  /* pagamento de fatura já registrado no app (mesmo valor, até 3 dias): explica uma linha só, a que fala de fatura e a de data mais perto */
-  let fatJaMarc=null,fatJaSinal=null;const fatJaSet=()=>{if(fatJaMarc&&fatJaSinal===sinal)return fatJaMarc;fatJaMarc=new Set();fatJaSinal=sinal;
-    const daqui=new Set(itens.map(i=>i.id)),cand=itens.filter(livreFat),pf=x=>PAG_FATURA.test(norm(x.desc))?0:1;
-    for(const t of rows('movs')){if(t.tipo!=='fatura'||daqui.has(t.id)||!t.dataPago||!numOk(t.valor)||(usaLocal&&t.local&&t.local!==opc.local))continue;const ct=cents(t.valor);
-      const i=cand.filter(i=>!fatJaMarc.has(i)&&cv(i)===ct&&dif(t.dataPago,i.data)<=3).sort((a,b)=>pf(a)-pf(b)||dif(t.dataPago,a.data)-dif(t.dataPago,b.data))[0];if(i)fatJaMarc.add(i)}
-    return fatJaMarc};
-  const fatJa=x=>fatJaSet().has(x);
   /* a fatura que cada saída paga: o valor é exatamente o que ainda falta, descontando as linhas já atribuídas a ela */
   let fatSug=null,fatSugSinal=null,fatUsado={};const fatSugs=()=>{if(fatSug&&fatSugSinal===sinal)return fatSug;fatSug={};fatSugSinal=sinal;const usado=fatUsado={};
-    for(const x of ordemFat(itens.filter(i=>livreFat(i)&&!fatJa(i)))){const f=fatAbertas(x).find(q=>q.falta-(usado[q.k]||0)===cv(x));if(f){fatSug[x.id]=f;usado[f.k]=(usado[f.k]||0)+cv(x)}}
+    for(const x of ordemFat(itens.filter(livreFat))){const f=fatAbertas(x).find(q=>q.falta-(usado[q.k]||0)===cv(x));if(f){fatSug[x.id]=f;usado[f.k]=(usado[f.k]||0)+cv(x)}}
     return fatSug};
   const fatDe=x=>fatSugs()[x.id]||null;
   /* nota da linha: a fatura sugerida, ou (Pix, TED, compra) uma fatura em aberto com o mesmo valor, só como aviso */
-  const pagaFat=x=>{const f=fatDe(x)||(livreBase(x)&&!fatJa(x)&&GASTO_NATO.test(norm(x.desc))?(fatSugs(),fatAbertas(x).find(q=>q.falta-(fatUsado[q.k]||0)===cv(x))):null);return f?f.rot:''};
+  const pagaFat=x=>{const f=fatDe(x)||(livreBase(x)&&GASTO_NATO.test(norm(x.desc))?(fatSugs(),fatAbertas(x).find(q=>q.falta-(fatUsado[q.k]||0)===cv(x))):null);return f?f.rot:''};
   const tipoInicial=x=>{const saida=ehSaida(x),n=norm(x.desc);
     if(ids.has(x.id)||contasImp.has(x.id)||x.rep||transfJa(x)||fatJa(x))return'ignorar';
     const lf=localFam(x);
