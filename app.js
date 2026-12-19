@@ -2407,26 +2407,31 @@ function revisar(r,opc){
           (primeiro a linha da mesma data, depois a mais próxima), e só se a data do registro está no período do arquivo */
     salvoAqui=i=>ids.has(i.id)||contasImp.has(i.id),
     pareceSet=()=>{if(parMarc&&parSinal===sinal)return parMarc;parMarc=new Set();parSinal=sinal;
-      const daqui=new Set(itens.map(i=>i.id)),usado=new Set(),livres=itens.filter(i=>!salvoAqui(i)),k0=i=>i.data+'|'+cv(i);
+      const daqui=new Set(itens.map(i=>i.id)),usado=new Set(),livres=itens.filter(i=>!salvoAqui(i)&&!transfJa(i)),k0=i=>i.data+'|'+cv(i);
       const sai=livres.filter(ehSaida),ent=livres.filter(i=>!ehSaida(i));
-      const casar=(cand,lista,chaveReg,chaveLin)=>{const m={};for(const o of lista){const k=chaveReg(o);(m[k]=m[k]||[]).push(o)}
-        /* empate de data e valor: primeiro o par com uma palavra do nome em comum, depois o resto na ordem do arquivo */
-        for(const comNome of[true,false])for(const i of cand){if(parMarc.has(i))continue;const l=m[chaveLin(i)];if(!l)continue;
+      const casar=(cand,lista,chaveReg,chaveLin,comNome)=>{const m={};for(const o of lista){const k=chaveReg(o);(m[k]=m[k]||[]).push(o)}
+        for(const i of cand){if(parMarc.has(i))continue;const l=m[chaveLin(i)];if(!l)continue;
           const o=l.find(o=>!usado.has(o)&&(!comNome||parecida(o.descricao||o.nome||'',i.desc)));if(o){usado.add(o);parMarc.add(i)}}};
       const G=rows('gastos').filter(g=>!daqui.has(g.id)),E=rows('entradas').filter(e=>!daqui.has(e.id)),C=rows('contas').filter(x=>!daqui.has(x.imp));
-      casar(sai.filter(i=>i.parc),G.filter(numParc),g=>g.data+'|'+cents(g.valor)+'|'+numParc(g),i=>k0(i)+'|'+i.parc.parcela);
-      casar(sai.filter(i=>i.parc),G.filter(g=>!numParc(g)),g=>g.data+'|'+cents(g.valor)+'|'+g.mes,i=>k0(i)+'|'+mesGasto(i));
-      casar(sai.filter(i=>!i.parc),G,g=>g.data+'|'+cents(g.valor),k0);
-      casar(sai.filter(i=>!i.parc),C.filter(x=>x.pago&&!contaCredito(x)&&x.dataPago),x=>x.dataPago+'|'+contaValor(x),k0);
-      if(credImp)casar(sai,C.filter(x=>contaCredito(x)&&cartaoKey(x)===cartImp),x=>mesFaturaConta(x)+'|'+contaValor(x),i=>mesGasto(i)+'|'+cv(i));
-      casar(ent,E.filter(e=>e.quem===opc.quem),e=>e.data+'|'+cents(e.valor),k0);
-      casar(ent,E.filter(e=>!e.quem),e=>e.data+'|'+cents(e.valor),k0);
+      /* chave exata: primeiro só os pares com uma palavra do nome em comum, depois (após o outro formato) os demais */
+      const exatos=comNome=>{
+      casar(sai.filter(i=>i.parc),G.filter(numParc),g=>g.data+'|'+cents(g.valor)+'|'+numParc(g),i=>k0(i)+'|'+i.parc.parcela,comNome);
+      casar(sai.filter(i=>i.parc),G.filter(g=>!numParc(g)),g=>g.data+'|'+cents(g.valor)+'|'+g.mes,i=>k0(i)+'|'+mesGasto(i),comNome);
+      casar(sai.filter(i=>!i.parc),G,g=>g.data+'|'+cents(g.valor),k0,comNome);
+      casar(sai.filter(i=>!i.parc),C.filter(x=>x.pago&&!contaCredito(x)&&x.dataPago),x=>x.dataPago+'|'+contaValor(x),k0,comNome);
+      if(credImp)casar(sai,C.filter(x=>contaCredito(x)&&cartaoKey(x)===cartImp),x=>mesFaturaConta(x)+'|'+contaValor(x),i=>mesGasto(i)+'|'+cv(i),comNome);
+      casar(ent,E.filter(e=>e.quem===opc.quem),e=>e.data+'|'+cents(e.valor),k0,comNome);
+      casar(ent,E.filter(e=>!e.quem),e=>e.data+'|'+cents(e.valor),k0,comNome);
+      };
+      exatos(true);
       const ds=itens.map(i=>i.data).sort(),ini=ds[0],fim=ds[ds.length-1];
-      for(const[lista,cand]of[[gImp.filter(g=>!daqui.has(g.id)),sai],[eImp.filter(e=>!daqui.has(e.id)),ent]]){const resto=[];
+      /* outro formato: a parcela fica fora (todas as parcelas da compra têm a mesma data, valor e nome) */
+      for(const[lista,cand]of[[gImp.filter(g=>!daqui.has(g.id)),sai.filter(i=>!i.parc)],[eImp.filter(e=>!daqui.has(e.id)),ent]]){const resto=[];
         for(const g of lista){if(usado.has(g)||g.data<ini||g.data>fim)continue;const cg=cents(g.valor);
           const cs=cand.filter(i=>cv(i)===cg&&dif(g.data,i.data)<=3&&parecida(g.descricao,i.desc));
           const igual=cs.find(i=>i.data===g.data&&!parMarc.has(i));if(igual){usado.add(g);parMarc.add(igual)}else if(cs.length)resto.push([g,cs])}
         for(const[g,cs]of resto){const l=cs.filter(i=>!parMarc.has(i)).sort((a,b)=>dif(g.data,a.data)-dif(g.data,b.data))[0];if(l){usado.add(g);parMarc.add(l)}}}
+      exatos(false);
       return parMarc},
     parece=x=>pareceSet().has(x);
   let parMarc=null,parSinal=null;
@@ -2463,7 +2468,7 @@ function revisar(r,opc){
       const daqui=new Set(itens.map(i=>i.id));
       for(const t of rows('movs')){if(t.tipo!=='transf'||!t.data||(t.de!==opc.local&&t.para!==opc.local)||t.de===t.para||daqui.has(t.id))continue;const sai=t.de===opc.local,ct=Math.abs(cents(t.valor));
         const outro=sai?t.para:t.de,cita=i=>{const l=localFam(i);return l&&l.id===outro?0:1};
-        const livre=itens.filter(i=>!transfMarc.has(i)&&!ids.has(i.id)&&ehSaida(i)===sai&&cv(i)===ct&&dif(t.data,i.data)<=1).sort((a,b)=>cita(a)-cita(b)||dif(t.data,a.data)-dif(t.data,b.data))[0];if(livre)transfMarc.add(livre)}}
+        const livre=itens.filter(i=>!transfMarc.has(i)&&!ids.has(i.id)&&!contasImp.has(i.id)&&!i.rep&&ehSaida(i)===sai&&cv(i)===ct&&dif(t.data,i.data)<=1).sort((a,b)=>cita(a)-cita(b)||dif(t.data,a.data)-dif(t.data,b.data))[0];if(livre)transfMarc.add(livre)}}
     return transfMarc.has(x)};
   /* Pix, TED ou compra: gasto por natureza; o valor igual ao de uma fatura pode ser coincidência */
   const GASTO_NATO=/^(pix|ted|doc|transf)|pix enviado|transferencia enviada|\bcompra\b/;
