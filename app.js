@@ -2394,6 +2394,11 @@ function revisar(r,opc){
     palavras=s=>norm(s||'').split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!GEN.test(w)&&!/^\d+$/.test(w)),
     parecida=(a,b)=>{const pb=palavras(b);return palavras(a).some(w=>pb.some(v=>w.startsWith(v)||v.startsWith(w)))},
     dif=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5,
+    /* combinações de 2 a 4 contas fixas que somam exatamente o valor (no máximo 4 combinações; a maior conta primeiro) */
+    somaContas=(lista,alvo)=>{const r=[],L=lista.filter(k=>contaValor(k)>0&&contaValor(k)<alvo).sort((a,b)=>contaValor(b)-contaValor(a)),ac=[];
+      const ir=(j0,resto)=>{if(resto===0){if(ac.length>=2)r.push(ac.slice());return}if(ac.length>=4)return;
+        for(let j=j0;j<L.length&&r.length<4;j++){const v=contaValor(L[j]);if(v>resto)continue;ac.push(L[j]);ir(j+1,resto-v);ac.pop()}};
+      ir(0,alvo);return r},
     gImp=rows('gastos').filter(g=>g.importado&&g.data&&!!isCredito(g.forma)===!!credImp&&(!credImp||!g.cartao||!opc.cartao||g.cartao===opc.cartao)),
     eImp=rows('entradas').filter(e=>e.importado&&e.data&&(!e.quem||e.quem===opc.quem));
   const ehSaida=x=>sinal==='negativo'?x.valor<0:x.valor>0,cv=x=>Math.round(Math.abs(x.valor)*100),
@@ -2414,7 +2419,7 @@ function revisar(r,opc){
     /* gasto com local de outro lugar (outra conta, carteira) também não é deste arquivo */
     mesmaEspecie=g=>(credImp?isCredito(g.forma)&&(!g.cartao||!opc.cartao||g.cartao===opc.cartao):tipoDoc==='beneficio'?formaBenef(g.forma)&&(!tipoVale(g.forma)||!tipoVale(opc.forma)||tipoVale(g.forma)===tipoVale(opc.forma)):!isCredito(g.forma)&&!formaBenef(g.forma)&&!/dinheiro|especie/.test(norm(g.forma||'')))
       &&!(opc.local&&g.local&&g.local!==opc.local),
-    explicSet=()=>{if(explic&&explicSinal===sinal)return explic;explic=new Map();explicSinal=sinal;
+    explicSet=()=>{if(explic&&explicSinal===sinal)return explic;explic=new Map();explicSinal=sinal;grupoPago=new Map();
       const daqui=new Set(itens.map(i=>i.id)),livres=itens.filter(i=>!salvoAqui(i)&&!i.rep),k0=i=>i.data+'|'+cv(i);
       const sai=livres.filter(ehSaida),ent=credImp?[]:livres.filter(i=>!ehSaida(i));
       const ar=new Map(),tipoReg=new Map(),add=(i,o,p,d,t)=>{tipoReg.set(o,t);let l=ar.get(i);if(!l)ar.set(i,l=[]);const e=l.find(e=>e.o===o);if(e){if(p<e.p||(p===e.p&&d<e.d)){e.p=p;e.d=d}}else l.push({o,p,d})};
@@ -2424,7 +2429,8 @@ function revisar(r,opc){
       casar(sai.filter(i=>i.parc),G.filter(numParc),g=>g.data+'|'+cents(g.valor)+'|'+numParc(g),i=>k0(i)+'|'+i.parc.parcela);
       casar(sai.filter(i=>i.parc),G.filter(g=>!numParc(g)),g=>g.data+'|'+cents(g.valor)+'|'+g.mes,i=>k0(i)+'|'+mesGasto(i));
       casar(sai.filter(i=>!i.parc),G,g=>g.data+'|'+cents(g.valor),k0);
-      if(!credImp)casar(sai.filter(i=>!i.parc),C.filter(x=>x.pago&&!contaCredito(x)&&x.dataPago&&!outroLocal(x)&&(tipoDoc==='beneficio'?formaBenef(x.forma):!formaBenef(x.forma)&&!/dinheiro|especie/.test(norm(x.forma||'')))),x=>x.dataPago+'|'+contaValor(x),k0);
+      const CP=credImp?[]:C.filter(x=>x.pago&&!contaCredito(x)&&x.dataPago&&!outroLocal(x)&&(tipoDoc==='beneficio'?formaBenef(x.forma):!formaBenef(x.forma)&&!/dinheiro|especie/.test(norm(x.forma||''))));
+      if(!credImp)casar(sai.filter(i=>!i.parc),CP,x=>x.dataPago+'|'+contaValor(x),k0);
       if(credImp)casar(sai,C.filter(x=>contaCredito(x)&&cartaoKey(x)===cartImp),x=>mesFaturaConta(x)+'|'+contaValor(x),i=>mesGasto(i)+'|'+cv(i));
       casar(ent,E.filter(e=>e.quem===opc.quem),e=>e.data+'|'+cents(e.valor),k0);
       casar(ent,E.filter(e=>!e.quem),e=>e.data+'|'+cents(e.valor),k0);
@@ -2448,12 +2454,18 @@ function revisar(r,opc){
       const casado=new Set();for(const i of livres){const e=(ar.get(i)||[]).find(e=>e.p===0&&tipoReg.get(e.o)!=='parece'&&!dono.has(e.o));if(e){dono.set(e.o,i);fixo.add(i);casado.add(i)}}
       for(const maxP of[0,1,2])for(const i of livres)if(!casado.has(i)&&ar.has(i)&&tenta(i,new Set(),maxP))casado.add(i);
       for(const[o,i]of dono)explic.set(i,tipoReg.get(o));
+      /* um pagamento só para várias contas fixas já pagas (aluguel + condomínio num Pix): as contas que sobraram, pagas até 3 dias da linha, somando o valor dela */
+      {const usadas=new Set(dono.keys());for(const i of sai){if(i.parc||explic.has(i))continue;
+        const g=somaContas(CP.filter(k=>!usadas.has(k)&&dif(k.dataPago,i.data)<=3),cv(i))[0];if(!g)continue;
+        for(const k of g)usadas.add(k);explic.set(i,'contas');grupoPago.set(i,g)}}
       return explic},
     explicada=x=>explicSet().has(x),
     parece=x=>explicSet().get(x)==='parece',
     transfJa=x=>explicSet().get(x)==='transf',
-    fatJa=x=>explicSet().get(x)==='fatura';
-  let explic=null,explicSinal=null;
+    fatJa=x=>explicSet().get(x)==='fatura',
+    contasJa=x=>explicSet().get(x)==='contas',
+    nomesGrupo=g=>g.map(k=>'"'+k.nome+'"').join(' + ');
+  let explic=null,explicSinal=null,grupoPago=new Map();
   /* planilha da fatura com o nome do portador: a compra do cartão adicional vai para a pessoa dele */
   const pal=t=>norm(t).split(/[^a-z0-9]+/).filter(Boolean);
   const quemDe=x=>{if(!x.pessoa||tipoDoc!=='fatura')return opc.quem;const ws=pal(x.pessoa);let melhor=[],top=0;
@@ -2470,11 +2482,16 @@ function revisar(r,opc){
   const GENERICAS=/^(conta|contas|pagamento|pagto|pgto|mensalidade|mensal|boleto|plano|fatura|servico|servicos|taxa|tarifa|debito|credito|compra|transf|transferencia|enviado|enviada|recebido|minha|nossa|casa|cartao|valor|parcela|fixa|fixo|mais)$/;
   const nomeBate=(k,x)=>{const d=' '+norm(x.desc).replace(/[^a-z0-9]+/g,' ')+' ';return norm(k.nome).split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!GENERICAS.test(w)).some(w=>d.includes(' '+w+' '))};
   /* sugestão: valor igual ao da conta, ou o nome dela na descrição; cada conta para uma linha só */
-  const sugestao={};
-  const sugerir=()=>{for(const k in sugestao)delete sugestao[k];const usadas=new Set();fatSug=null;
+  const sugestao={},sugGrupo={};
+  const sugerir=()=>{for(const k in sugestao)delete sugestao[k];for(const k in sugGrupo)delete sugGrupo[k];const usadas=new Set();fatSug=null;
     for(const passo of[(k,x)=>contaValor(k)===cv(x)&&nomeBate(k,x),(k,x)=>nomeBate(k,x)&&k.mes===x.data.slice(0,7)&&Math.abs(cv(x)-contaValor(k))<=contaValor(k)*0.35])
       for(const x of itens){if(sugestao[x.id]||!ehSaida(x)||ids.has(x.id)||contasImp.has(x.id)||x.rep||explicada(x))continue;
-        const ks=candidatas(x).filter(k=>!usadas.has(k.id)&&passo(k,x));if(ks.length===1){sugestao[x.id]=ks[0].id;usadas.add(ks[0].id)}}};
+        const ks=candidatas(x).filter(k=>!usadas.has(k.id)&&passo(k,x));if(ks.length===1){sugestao[x.id]=ks[0].id;usadas.add(ks[0].id)}}
+    /* um pagamento só para várias contas a pagar (aluguel + condomínio): só quando uma única combinação das contas ainda livres soma o valor */
+    for(const x of itens){if(sugestao[x.id]||!ehSaida(x)||ids.has(x.id)||contasImp.has(x.id)||x.rep||explicada(x)||localFam(x))continue;
+      /* uma conta sozinha com o mesmo valor deixa a escolha em aberto */
+      const cs=candidatas(x).filter(k=>!usadas.has(k.id));if(cs.some(k=>contaValor(k)===cv(x)))continue;
+      const gs=somaContas(cs,cv(x));if(gs.length===1){sugGrupo[x.id]=gs[0].map(k=>k.id).join(',');for(const k of gs[0])usadas.add(k.id)}}};
   /* nome de alguém cadastrado em Pessoas na descrição (Pix para o cônjuge): dinheiro que fica na família */
   const nomesFam=c.pessoas.map(p=>norm(p).split(/\s+/)[0]).filter(w=>w.length>=3),familia=n=>tipoDoc==='conta'&&/\b(pix|ted|doc|transf|transferencia)\b/.test(n)&&n.split(/[^a-z]+/).some(p=>p.length>=3&&nomesFam.some(w=>w===p||(p.length>=6&&w.startsWith(p))));
   /* com locais cadastrados, o Pix entre as contas da casa é transferência: sai de um local e entra no outro, sem virar gasto nem entrada */
@@ -2491,7 +2508,7 @@ function revisar(r,opc){
     const perto=f=>dif(f.venc||mesVencFatura(f.m,f.ct)+'-10',x.data);return fatMes[m0].slice().sort((a,b)=>perto(a)-perto(b))};
   /* linha que pode ser pagamento de fatura: saída de R$ 10 ou mais do extrato da conta que nenhuma etapa anterior explicou
      (já importada, repetida, transferência, conta fixa) e que não é Pix, TED ou compra */
-  const livreBase=x=>tipoDoc==='conta'&&ehSaida(x)&&cv(x)>=1000&&!salvoAqui(x)&&!x.rep&&!sugestao[x.id]&&!explicada(x)&&!localFam(x),
+  const livreBase=x=>tipoDoc==='conta'&&ehSaida(x)&&cv(x)>=1000&&!salvoAqui(x)&&!x.rep&&!sugestao[x.id]&&!sugGrupo[x.id]&&!explicada(x)&&!localFam(x),
     livreFat=x=>livreBase(x)&&!GASTO_NATO.test(norm(x.desc));
   /* as que falam de fatura ("PAGTO FATURA", "DEB AUTOM CARTAO") têm a preferência; depois, a ordem do arquivo */
   const ordemFat=L=>L.slice().sort((a,b)=>(PAG_FATURA.test(norm(b.desc))?1:0)-(PAG_FATURA.test(norm(a.desc))?1:0));
@@ -2503,9 +2520,9 @@ function revisar(r,opc){
   /* nota da linha: a fatura sugerida, ou (Pix, TED, compra) uma fatura em aberto com o mesmo valor, só como aviso */
   const pagaFat=x=>{const f=fatDe(x)||(livreBase(x)&&GASTO_NATO.test(norm(x.desc))?(fatSugs(),fatAbertas(x).find(q=>q.falta-(fatUsado[q.k]||0)===cv(x))):null);return f?f.rot:''};
   const tipoInicial=x=>{const saida=ehSaida(x),n=norm(x.desc);
-    if(ids.has(x.id)||contasImp.has(x.id)||x.rep||transfJa(x)||fatJa(x))return'ignorar';
+    if(ids.has(x.id)||contasImp.has(x.id)||x.rep||transfJa(x)||fatJa(x)||contasJa(x))return'ignorar';
     const lf=localFam(x);
-    if(saida){if(sugestao[x.id])return'c:'+sugestao[x.id];if(lf)return parece(x)?'ignorar':'t:'+lf.id;
+    if(saida){if(sugestao[x.id])return'c:'+sugestao[x.id];if(sugGrupo[x.id])return'cs:'+sugGrupo[x.id];if(lf)return parece(x)?'ignorar':'t:'+lf.id;
       /* com locais, a saída com o valor da fatura já marca a fatura como paga */
       {const f=fatDe(x);if(f&&!GASTO_NATO.test(n)&&usaLocal&&localAtivo(opc.local,x.data.slice(0,7)))return'f:'+f.k}
       return familia(n)||PAG_FATURA.test(n)||(pagaFat(x)&&!GASTO_NATO.test(n))||/estorno|aplicacao|resgate|\baplic\b|\bres aplic|transferencia entre contas|\bmesma titularidade|\b(pix|pagamento|transferencia)( enviado| enviada)? (com|no|pelo) (cartao|credito)|^pix (cartao|credito)\b/.test(n)?'ignorar':'gasto'}
@@ -2522,17 +2539,18 @@ function revisar(r,opc){
   const totalBox=h('p',{class:'banner','role':'status',hidden:true});
   const desenharTotal=()=>{const t=conferirTotal(Object.assign({},r,{tipo:tipoDoc}),itens,sinal);totalBox.hidden=!t;if(t){totalBox.textContent=t.texto;totalBox.className='banner'+(t.ok===true?' ok':t.ok===false?' aviso':'')}};
   const desenhar=()=>{sugerir();desenharTotal();linhas.length=0;lista.replaceChildren(...itens.map(x=>{
-    const ks=ehSaida(x)?candidatas(x):[];
-    const tipo=h('select',{'aria-label':'O que fazer com '+x.desc},[['gasto','Gasto'],['entrada','Entrada'],['ignorar','Não lançar']].concat(ks.map(k=>['c:'+k.id,'Pagar: '+k.nome+(k.mes!==x.data.slice(0,7)?' ('+nomeMes(k.mes)+')':'')]),outrosLocais(x).map(l=>['t:'+l.id,(ehSaida(x)?'Transf. para ':'Transf. de ')+localRot(l)]),usaLocal&&localAtivo(opc.local,x.data.slice(0,7))?fatAbertas(x).map(f=>['f:'+f.k,'Pagar fatura: '+f.rot]):[]).map(([v,l])=>h('option',{value:v},l)));
+    const ks=ehSaida(x)?candidatas(x):[],gs=ks.length>1?somaContas(ks,cv(x)):[];
+    const tipo=h('select',{'aria-label':'O que fazer com '+x.desc},[['gasto','Gasto'],['entrada','Entrada'],['ignorar','Não lançar']].concat(ks.map(k=>['c:'+k.id,'Pagar: '+k.nome+(k.mes!==x.data.slice(0,7)?' ('+nomeMes(k.mes)+')':'')]),gs.map(g=>['cs:'+g.map(k=>k.id).join(','),'Pagar juntas: '+g.map(k=>k.nome).join(' + ')]),outrosLocais(x).map(l=>['t:'+l.id,(ehSaida(x)?'Transf. para ':'Transf. de ')+localRot(l)]),usaLocal&&localAtivo(opc.local,x.data.slice(0,7))?fatAbertas(x).map(f=>['f:'+f.k,'Pagar fatura: '+f.rot]):[]).map(([v,l])=>h('option',{value:v},l)));
     tipo.value=tipoInicial(x);
     const cat=h('select',{'aria-label':'Categoria de '+x.desc,onchange(){x.cat=cat.value}}),tent=h('select',{'aria-label':'Tipo de entrada de '+x.desc,onchange(){x.tent=tent.value}});
     const encher=(sel,lista,val)=>{if(sel.options.length)return;sel.append(...lista.map(k=>h('option',{value:k},k)));sel.value=lista.includes(val)?val:lista[0]};
-    const aviso=ids.has(x.id)||contasImp.has(x.id)?'Já importado antes':transfJa(x)?'Transferência já lançada':fatJa(x)?'Pagamento de fatura já lançado':parece(x)?'Parece já lançado':x.rep?'Repetido em outra aba da planilha':'';
+    const aviso=ids.has(x.id)||contasImp.has(x.id)?'Já importado antes':transfJa(x)?'Transferência já lançada':fatJa(x)?'Pagamento de fatura já lançado':contasJa(x)?'Contas fixas já pagas: '+nomesGrupo(grupoPago.get(x)):parece(x)?'Parece já lançado':x.rep?'Repetido em outra aba da planilha':'';
     if(aviso&&!ids.has(x.id)&&tipo.value==='gasto')tipo.value='ignorar';
     const extra=[quemDe(x)!==opc.quem?quemDe(x):'',x.parc?'parcela '+x.parc.parcela+' de '+x.parc.parcelas:'',tipoDoc==='conta'&&ehSaida(x)?formaDaLinha(x.desc,tipoDoc):'',credImp&&mesGasto(x)!==x.data.slice(0,7)?'fatura de '+nomeMes(mesGasto(x)):'',ehSaida(x)&&familia(norm(x.desc))?'parece transferência na família':'',pagaFat(x)&&!PAG_FATURA.test(norm(x.desc))?'mesmo valor da fatura '+pagaFat(x)+(GASTO_NATO.test(norm(x.desc))?': se for o pagamento dela, escolha '+(usaLocal?'"Pagar fatura"':'"Não lançar"'):': parece o pagamento dela'):''].filter(Boolean).join(' · ');
     /* o select corta nomes compridos no celular: a escolha aparece por extenso embaixo */
     const dest=h('small',{class:'note imp-dest',hidden:true}),porExtenso=()=>{const v=tipo.value;
       if(v.startsWith('c:')){const k=ks.find(q=>q.id===v.slice(2));return k?'Marca como paga a conta fixa "'+k.nome+'" de '+nomeMes(k.mes)+'.':''}
+      if(v.startsWith('cs:')){const g=gs.find(q=>'cs:'+q.map(k=>k.id).join(',')===v);return g?'Marca como pagas juntas as contas fixas '+nomesGrupo(g)+', cada uma com o valor dela.':''}
       if(v.startsWith('f:')){const f=fatAbertas(x).find(q=>'f:'+q.k===v);if(!f)return'';const outras=sum(linhas.filter(l2=>l2.x!==x&&l2.tipo.value===v),l2=>cv(l2.x)),falta=f.falta-outras;
         const dup=pagamentosFatura(f.m,f.ct).some(q=>q.dataPago===x.data&&numOk(q.valor)&&cents(q.valor)===cv(x)&&(q.local||'')===opc.local)||linhas.some(l2=>l2.x!==x&&l2.tipo.value===v&&l2.x.data===x.data&&cv(l2.x)===cv(x));
         if(dup)return'⚠ Já existe um pagamento igual (mesmo dia e valor) nesta fatura: o app guarda um só. Lance pela tela da fatura com o valor somado, ou escolha "Não lançar".';
@@ -2542,14 +2560,14 @@ function revisar(r,opc){
       h('div',{class:'imp-top'},h('span',{class:'imp-desc'},x.desc),h('b',{class:'num '+(x.valor<0?'neg':'')},brl(Math.round(x.valor*100)))),
       h('div',{class:'imp-sub'},h('span',{class:'note'},dataBR(x.data)+(extra?' · '+extra:'')+(aviso?' · '+aviso:'')),tipo,cat,tent),dest);
     const vis=()=>{const tx=porExtenso();dest.textContent=tx;dest.hidden=!tx;cat.hidden=tipo.value!=='gasto';tent.hidden=tipo.value!=='entrada';
-      if(!cat.hidden)encher(cat,c.categorias,x.cat);if(!tent.hidden)encher(tent,tiposEnt,x.tent||entPadrao);el.classList.toggle('off',tipo.value==='ignorar');el.classList.toggle('conta',tipo.value.startsWith('c:')||tipo.value.startsWith('t:')||tipo.value.startsWith('f:'))};
+      if(!cat.hidden)encher(cat,c.categorias,x.cat);if(!tent.hidden)encher(tent,tiposEnt,x.tent||entPadrao);el.classList.toggle('off',tipo.value==='ignorar');el.classList.toggle('conta',tipo.value.startsWith('c:')||tipo.value.startsWith('cs:')||tipo.value.startsWith('t:')||tipo.value.startsWith('f:'))};
     tipo.addEventListener('change',()=>{vis();for(const l of linhas)if(l.tipo!==tipo&&l.tipo.value.startsWith('f:'))l.vis();conta()});linhas.push({x,tipo,cat,tent,vis});return el}));for(const l of linhas)l.vis();conta()};
-  const conta=()=>{let ng=0,vg=0,ne=0,ve=0,nc=0,vc=0,nt=0,vt=0,nf=0,vf=0;for(const l of linhas){const v=cv(l.x);if(l.tipo.value==='gasto'){ng++;vg+=v}else if(l.tipo.value==='entrada'){ne++;ve+=v}else if(l.tipo.value.startsWith('c:')){nc++;vc+=v}else if(l.tipo.value.startsWith('t:')){nt++;vt+=v}else if(l.tipo.value.startsWith('f:')){nf++;vf+=v}}
+  const conta=()=>{let ng=0,vg=0,ne=0,ve=0,nc=0,vc=0,nt=0,vt=0,nf=0,vf=0;for(const l of linhas){const v=cv(l.x);if(l.tipo.value==='gasto'){ng++;vg+=v}else if(l.tipo.value==='entrada'){ne++;ve+=v}else if(l.tipo.value.startsWith('c:')){nc++;vc+=v}else if(l.tipo.value.startsWith('cs:')){nc+=l.tipo.value.split(',').length;vc+=v}else if(l.tipo.value.startsWith('t:')){nt++;vt+=v}else if(l.tipo.value.startsWith('f:')){nf++;vf+=v}}
     if(usaLocal){const n=linhas.filter(l=>l.tipo.value!=='ignorar'&&!localAtivo(opc.local,l.x.data.slice(0,7))).length;avisoLocal.hidden=!n;
       if(n)avisoLocal.textContent='⚠ '+n+(n===1?' lançamento é de antes':' lançamentos são de antes')+' de '+nomeMes(localDe(opc.local).desde)+', quando "'+localDe(opc.local).nome+'" começa a contar: '+(n===1?'ele entra sem local e não mexe':'eles entram sem local e não mexem')+' nos saldos.'}
     resumo.textContent=ng+(ng===1?' gasto':' gastos')+' ('+brl(vg)+') e '+ne+(ne===1?' entrada':' entradas')+' ('+brl(ve)+') serão lançados'+(nc?'; '+nc+(nc===1?' conta fixa será marcada como paga':' contas fixas serão marcadas como pagas')+' ('+brl(vc)+')':'')+(nt?'; '+nt+(nt===1?' transferência entre locais':' transferências entre locais')+' ('+brl(vt)+')':'')+(nf?'; '+nf+(nf===1?' pagamento de fatura':' pagamentos de fatura')+' ('+brl(vf)+')':'')+'.';btnOk.disabled=!(ng+ne+nc+nt+nf);
     /* o que fica em "Não lançar" e faz diferença: estorno na fatura (a fatura do app fica maior) e linhas do extrato de um local (o saldo do local não acompanha o banco) */
-    const fora=linhas.filter(l=>l.tipo.value==='ignorar'&&!ids.has(l.x.id)&&!contasImp.has(l.x.id)&&!l.x.rep&&!transfJa(l.x)&&!fatJa(l.x)&&!parece(l.x)),av=[];
+    const fora=linhas.filter(l=>l.tipo.value==='ignorar'&&!ids.has(l.x.id)&&!contasImp.has(l.x.id)&&!l.x.rep&&!transfJa(l.x)&&!fatJa(l.x)&&!contasJa(l.x)&&!parece(l.x)),av=[];
     if(tipoDoc==='fatura'){const es=fora.filter(l=>!ehSaida(l.x)&&!PAG_FATURA.test(norm(l.x.desc))&&!/\b(pagamento|pagto|pgto)\b/.test(norm(l.x.desc))),v=sum(es,l=>cv(l.x));
       if(es.length)av.push('⚠ '+es.length+(es.length===1?' estorno ou crédito':' estornos ou créditos')+' de '+brl(v)+' não '+(es.length===1?'entra':'entram')+': a fatura no app fica '+brl(v)+' maior que a do banco. Para acertar, deixe em "Não lançar" a compra estornada ou diminua o valor dela.')}
     if(usaLocal&&fora.length){const sd=sum(fora.filter(l=>ehSaida(l.x)),l=>cv(l.x)),en=sum(fora.filter(l=>!ehSaida(l.x)),l=>cv(l.x));
@@ -2568,7 +2586,8 @@ function revisar(r,opc){
         const igual=L.find((l,i)=>L.some((l2,j)=>j<i&&l2.x.data===l.x.data&&cv(l2.x)===cv(l.x)));
         if(igual){err.textContent='Duas linhas de '+brl(cv(igual.x))+' no dia '+dataBR(igual.x.data)+' pagam a fatura '+f.rot+': o app guarda um pagamento por dia e valor. Lance uma delas e some o valor na outra pela tela da fatura.';err.hidden=false;return}
         const tot=sum(L,l=>cv(l.x));if(tot>f.falta){err.textContent='As linhas marcadas para a fatura '+f.rot+' somam '+brl(tot)+', mais do que falta pagar nela ('+brl(f.falta)+'). Confira qual linha paga qual fatura.';err.hidden=false;return}}}
-    const esc={};for(const l of linhas)if(l.tipo.value.startsWith('c:')){const k=l.tipo.value.slice(2);if(esc[k]){err.textContent='A conta "'+((rows('contas').find(q=>q.id===k)||{}).nome||'')+'" foi escolhida em duas linhas. Escolha uma só.';err.hidden=false;return}esc[k]=1}
+    const esc={};for(const l of linhas){const v=l.tipo.value,ks2=v.startsWith('c:')?[v.slice(2)]:v.startsWith('cs:')?v.slice(3).split(','):[];
+      for(const k of ks2){if(esc[k]){err.textContent='A conta "'+((rows('contas').find(q=>q.id===k)||{}).nome||'')+'" foi escolhida em duas linhas. Escolha uma só.';err.hidden=false;return}esc[k]=1}}
     btnOk.disabled=true;
     try{const agora=Date.now(),G=[],E=[],C=[],T=[],F=[];let i=0,semLocal=0,jaPagas=0;
       for(const l of linhas){const x=l.x,v=Math.round(Math.abs(x.valor)*100)/100;i++;
@@ -2581,6 +2600,12 @@ function revisar(r,opc){
           /* local: o do extrato, se vale nessa data; senão fica o que a conta já tinha */
           if(usaLocal&&localAtivo(opc.local,x.data.slice(0,7)))o.local=opc.local;else if(usaLocal&&!o.local)semLocal++;
           C.push(o)}
+        else if(l.tipo.value.startsWith('cs:')){
+          /* várias contas pagas por uma linha: cada uma fica paga com o próprio valor, a data e o código da linha (importar de novo não repete) */
+          for(const id of l.tipo.value.slice(3).split(',')){const k=rows('contas').find(q=>q.id===id);if(!k||k.pago){jaPagas++;continue}
+            const o=Object.assign({},k,{pago:true,dataPago:x.data,valor:contaValor(k)/100,quem:opc.quem,imp:x.id});if(!o.forma)o.forma=formaDaLinha(x.desc,tipoDoc);
+            if(usaLocal&&localAtivo(opc.local,x.data.slice(0,7)))o.local=opc.local;else if(usaLocal&&!o.local)semLocal++;
+            C.push(o)}}
         else if(l.tipo.value.startsWith('t:')){const o=l.tipo.value.slice(2),mes=x.data.slice(0,7),sai=ehSaida(x);
           if(!localAtivo(o,mes)||!localAtivo(opc.local,mes)){semLocal++;continue}
           T.push({id:x.id,tipo:'transf',de:sai?opc.local:o,para:sai?o:opc.local,valor:v,data:x.data,mes,descricao:cortar(x.desc,80),criado:agora+i,importado:true})}
