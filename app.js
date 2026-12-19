@@ -597,7 +597,7 @@ function formGasto(it,modelo){
 function formConta(it,marcando){
   const mesF=it?it.mes:S.mes,conf=cfg(),cred=v=>isCredito(v.forma);
   const formas=(it&&!it.forma?[['','Não informada']]:[]).concat(conf.formas.map(f=>[f,f])),formaPadrao=conf.formas.includes('Pix')?'Pix':conf.formas[0]||'';
-  openForm({title:it?'Editar conta':'Nova conta fixa de '+nomeMes(mesF),values:it?Object.assign({},it,{forma:it.forma||'',cartao:it.cartao||conf.cartoes[0]||'',ate:it.ate||'',quem:(it.pago||contaCredito(it))&&it.quem?it.quem:quemDefault(),local:localValido(it.local)||(it.pago&&!marcando?'':localDefault(marcando||!it.pago?hoje().slice(0,7):null))}):{pago:false,forma:formaPadrao,cartao:conf.cartoes[0]||'',ate:'',quem:quemDefault(),local:localDefault()},
+  openForm({title:it?'Editar conta':'Nova conta fixa de '+nomeMes(mesF),values:it?Object.assign({},it,{forma:it.forma||'',cartao:it.cartao||(contaCredito(it)?'':conf.cartoes[0]||''),ate:it.ate||'',quem:(it.pago||contaCredito(it))&&it.quem?it.quem:quemDefault(),local:localValido(it.local)||(it.pago&&!marcando?'':localDefault(marcando||!it.pago?hoje().slice(0,7):null))}):{pago:false,forma:formaPadrao,cartao:conf.cartoes[0]||'',ate:'',quem:quemDefault(),local:localDefault()},
     fields:[{name:'nome',label:'Nome',required:true},{name:'planejado',label:'Valor planejado',type:'money',required:true,half:true},
       {name:'valor',label:'Valor real',type:'money',hint:'Vazio usa o planejado.',half:true},
       {name:'forma',label:'Forma de pagamento',type:'select',options:formas,half:true},
@@ -678,7 +678,7 @@ function row(o){
 const diaMes=d=>dataBR(d).slice(0,5);
 /* situação da conta fixa pelo dia de vencimento */
 function situacaoConta(x){
-  if(contaCredito(x))return{cls:'acc',txt:'Na fatura '+(x.cartao||'do crédito')};
+  if(contaCredito(x)){const mf=mesFaturaConta(x);return{cls:'acc',txt:'Na fatura '+(x.cartao||'do crédito')+(mf!==x.mes?' de '+nomeMes(mf):'')}}
   if(x.pago)return{cls:'ok',txt:'Paga'+(x.dataPago?' em '+diaMes(x.dataPago):'')};
   if(!x.dia)return{cls:'late',txt:'A pagar'};
   const[y,mo]=x.mes.split('-').map(Number),dia=Math.min(x.dia,new Date(y,mo,0).getDate()),venc=x.mes+'-'+pad(dia);
@@ -711,7 +711,7 @@ function stepper(label,prev,next,extra,onTitle){
 /* mês atual: quanto dá para gastar por dia até o fim do mês e como o mês fecha no ritmo atual */
 /* base: com locais cadastrados, o valor livre vem dos saldos (total nos locais menos o que falta pagar) */
 function porDia(c,m,base,nadaAPagar){
-  const hj=hoje();if(m!==hj.slice(0,7)||(base==null&&!c.entradas&&!(c.sobra>0)))return null;
+  const hj=hoje();if(m!==hj.slice(0,7)||c.sobra===null||(base==null&&!c.entradas&&!(c.sobra>0)))return null;
   const[y,mo,d]=hj.split('-').map(Number),ult=new Date(y,mo,0).getDate(),dias=ult-d+1,livre=base!=null?base:c.restante-c.contasPend;
   /* ritmo: gastos com data deste mês até hoje (sem parcelas de compras antigas). Com locais, inclui o crédito que vai para a fatura seguinte,
      porque o saldo disponível também já desconta essas compras; sem locais o mês é o da fatura */
@@ -726,7 +726,7 @@ function hero(c,m){
   /* c.sobra: o que veio dos meses anteriores (já somado em c.restante); null enquanto calcula */
   const sob=c.sobra||0,base=c.entradas+Math.max(sob,0),gasto=c.saidas+Math.max(-sob,0);
   const usado=base>0?Math.min(100,Math.max(0,gasto/base*100)):gasto>0?100:0;
-  const semRede=S.mode==='cloud'&&!!S.anosErro||!navigator.onLine;
+  const semRede=S.mode==='cloud'&&!!S.anosErro||!navigator.onLine||S.falhas.size>0;
   const info=[c.sobra===null?(semRede?'sem conexão para somar os meses anteriores':'somando os meses anteriores…'):sob?(sob>0?'veio dos meses anteriores: ':'faltou nos meses anteriores: ')+brl(Math.abs(sob)):null,
     c.entradas>0||sob>0?pct(Math.max(c.restante,0),base)+(sob>0?' do disponível':' das entradas'):'Nenhuma entrada lançada',
     c.C.length?(c.contasPend?'faltam '+brl(c.contasPend)+' em contas':c.C.every(contaCredito)?'contas no cartão':'todas as contas pagas'):null,
@@ -844,7 +844,7 @@ function frequentes(){
 }
 /* acerto do casal: quanto cada pessoa pagou (gastos e contas pagas) e quem passa quanto para quem */
 function cardAcerto(c){
-  const conf=cfg();if(conf.divisao==='nao')return null;
+  const conf=cfg();if(!conf.divisaoEscolhida||conf.divisao==='nao')return null;
   const pago={};let semPessoa=0;
   const soma=(q,v)=>{if(q&&conf.pessoas.includes(q))pago[q]=(pago[q]||0)+v;else semPessoa+=v};
   for(const g of c.G)soma(g.quem,cents(g.valor));
@@ -933,7 +933,8 @@ function saldosLocais(m){
       if(g.mes>m&&mesDaData(g.data,g.mes)<=m){ateM[k]=(ateM[k]||0)+cents(g.valor);if(!(g.parcela>1))futuro[k]=(futuro[k]||0)+cents(g.valor)}}
     else mov(g.local,g.mes,-cents(g.valor),['gastos',g])}
   for(const c of rows('contas')){
-    if(contaCredito(c)){const k=mesFaturaConta(c)+'|'+cartaoKey(c);fat[k]=(fat[k]||0)+contaValor(c);continue}
+    if(contaCredito(c)){const mf=mesFaturaConta(c),k=mf+'|'+cartaoKey(c),v=contaValor(c);fat[k]=(fat[k]||0)+v;
+      if(mf>m&&c.mes<=m){ateM[k]=(ateM[k]||0)+v;futuro[k]=(futuro[k]||0)+v}continue}
     const mp=c.pago?mesDaData(c.dataPago,c.mes):null;
     if(c.pago)mov(c.local,mp,-contaValor(c),['contas',c]);
     if(c.mes<=m&&c.mes>=primeiro&&(!c.pago||mp>m)){if(c.mes===m)aPagar.contas+=contaValor(c);else{aPagar.contasAnt+=contaValor(c);contasAnt.push(c)}}}
@@ -1036,7 +1037,7 @@ function abrirAntecipar(){
     h('p',{class:'note'},'Escolha a fatura. Você informa quanto quer antecipar (o total ou uma parte), de onde sai o dinheiro e a data.'),
     L.length?h('div',{class:'fat-lista'},L.map(f=>h('button',{type:'button',class:'fat-item',onclick:()=>formFatura(f.mes,f.cartao,f.total,null,{novo:true,antecipar:true})},
       h('span',{class:'fd'},'💳'),h('span',{class:'ft'},(f.cartao==='Crédito'?'Crédito':f.cartao)+' · '+nomeMes(f.mes),h('small',null,(f.aberta?'aberta · ':'')+'compras até agora '+brl(f.total)+(f.pago?' · já pago '+brl(f.pago):''))),
-      h('b',{class:'num'},brl(Math.max(0,f.total-f.pago)))))):h('p',{class:'empty'},cfg().cartoes.length||rows('gastos').some(g=>isCredito(g.forma)&&g.mes>=hoje().slice(0,7))||rows('contas').some(c=>contaCredito(c)&&c.mes>=hoje().slice(0,7))?'Nenhuma fatura a antecipar: as faturas abertas já estão pagas.':'Nenhum cartão cadastrado. Cadastre os cartões em Ajustes.'),
+      h('b',{class:'num'},brl(Math.max(0,f.total-f.pago)))))):h('p',{class:'empty'},cfg().cartoes.length||rows('gastos').some(g=>isCredito(g.forma)&&g.mes>=hoje().slice(0,7))||rows('contas').some(c=>contaCredito(c)&&mesFaturaConta(c)>=hoje().slice(0,7))?'Nenhuma fatura a antecipar: as faturas abertas já estão pagas.':'Nenhum cartão cadastrado. Cadastre os cartões em Ajustes.'),
     h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));
   if(!dlg.open)dlg.showModal();
 }
@@ -1489,10 +1490,10 @@ function cardFechamento(c){
 }
 /* ---------- divisão das despesas do casal ---------- */
 function cardDivisao(c){
-  const atual=c.divisao||'nao';
+  const atual=c.divisaoEscolhida&&c.divisao||'nao';
   return card('Acerto do casal',null,null,h('p',{class:'note',style:'margin-bottom:8px'},'Desligado ("Não dividir"): o dinheiro do casal é da família e nada é dividido. Ligue só se vocês dividem as despesas: "Meio a meio" ou "Proporcional" às entradas de cada um, e o acerto aparece no Resumo do mês.'),
     h('div',{class:'seg',role:'group','aria-label':'Divisão das despesas'},[['nao','Não dividir'],['metade','Meio a meio'],['proporcional','Proporcional']].map(([k,l])=>
-      h('button',{type:'button','aria-pressed':String(atual===k),onclick(){saveConfig(f=>Object.assign({},f,{divisao:k}))}},l))));
+      h('button',{type:'button','aria-pressed':String(atual===k),onclick(){saveConfig(f=>Object.assign({},f,{divisao:k,divisaoEscolhida:true}))}},l))));
 }
 
 /* ---------- orçamento por categoria ---------- */
@@ -1630,7 +1631,7 @@ function cardBackup(){
               &&!(f.locais||[]).some(l=>l&&norm(l.nome)===norm(x.nome)&&(l.dono||'')===(typeof x.dono==='string'?x.dono:''))&&!!tem.add(x.id))
               .map(x=>({id:x.id,nome:cortar(x.nome.trim(),40),tipo:TIPOS_LOCAL.some(t=>t[0]===x.tipo)?x.tipo:'outro',dono:typeof x.dono==='string'?cortar(x.dono,40):'',inicial:x.inicial||0,desde:x.desde}));
             if(novos.length)o.locais=(f.locais||[]).concat(novos)}
-          if(!divSalva&&['metade','proporcional','nao'].includes(b.divisao))o.divisao=b.divisao;return o})}
+          if(!divSalva&&['metade','proporcional','nao'].includes(b.divisao)&&b.divisaoEscolhida===true){o.divisao=b.divisao;o.divisaoEscolhida=true}return o})}
       toast('Cópia restaurada: '+n+(n===1?' lançamento.':' lançamentos.')+(maisNovos?' '+maisNovos+(maisNovos===1?' ficou como estava aqui porque foi alterado depois da cópia.':' ficaram como estavam aqui porque foram alterados depois da cópia.'):'')+(pulados?' '+pulados+(pulados===1?' ignorado porque o código já é':' ignorados porque o código já é')+' de outro tipo de lançamento.':'')+(mesmoLocal?' '+mesmoLocal+(mesmoLocal===1?' transferência ignorada: os dois locais dela':' transferências ignoradas: os dois locais delas')+' são o mesmo local daqui.':'')+(cfgOk?'':' As listas de Ajustes não foram salvas; restaure de novo para tentar.'));
       lido=null;confirmar.hidden=true;msg.textContent='';arq.value='';
     }catch(e){if(!(e&&e.shown))toast('A restauração parou no meio. Pode repetir: nada fica duplicado.')}
@@ -1783,7 +1784,7 @@ function revisar(r,opc){
   const ids=new Set([...rows('gastos'),...rows('entradas')].map(x=>x.id));
   const jaTem=new Set(rows('gastos').map(g=>g.data+'|'+cents(g.valor)).concat(rows('contas').filter(x=>x.pago&&!contaCredito(x)&&x.dataPago).map(x=>x.dataPago+'|'+contaValor(x))));
   /* conta fixa no cartão não tem data exata: vale o mês e o valor */
-  const jaTemConta=new Set(rows('contas').filter(contaCredito).map(x=>x.mes+'|'+contaValor(x)));
+  const credImp=isCredito(opc.forma),cartImp=opc.cartao||'Crédito',jaTemConta=new Set(credImp?rows('contas').filter(x=>contaCredito(x)&&cartaoKey(x)===cartImp).map(x=>x.mes+'|'+contaValor(x)):[]);
   /* entrada: mesma data, valor e pessoa (o salário de um não esconde o do outro); entrada antiga sem pessoa vale para qualquer um */
   const jaTemEnt=new Set(rows('entradas').map(e=>e.data+'|'+cents(e.valor)+'|'+(e.quem||'')));
   const ehSaida=x=>sinal==='negativo'?x.valor<0:x.valor>0,parece=x=>{const k=x.data+'|'+Math.round(Math.abs(x.valor)*100);return ehSaida(x)?jaTem.has(k)||jaTemConta.has(x.data.slice(0,7)+'|'+Math.round(Math.abs(x.valor)*100)):jaTemEnt.has(k+'|'+opc.quem)||jaTemEnt.has(k+'|')};
