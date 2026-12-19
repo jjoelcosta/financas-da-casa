@@ -722,11 +722,12 @@ function porDia(c,m,base,nadaAPagar){
     livre>0?[h('b',null,brl(Math.floor(livre/dias))+' por dia'),' até '+pad(ult)+'/'+pad(mo)+' ('+dias+(dias===1?' dia)':' dias)')]:h('b',null,base!=null?(nadaAPagar?'Sem saldo disponível para gastar neste mês.':'Sem folga: o que falta pagar já usa todo o saldo.'):c.contasPend?'Sem folga: as contas a pagar já usam o que resta.':'Sem saldo para gastar neste mês.'),
     proj);
 }
+hero.semRede=()=>S.mode==='cloud'&&!!S.anosErro||!navigator.onLine||[...S.falhas].some(k=>/^(entradas|gastos|contas):|^reservas$/.test(k));
 function hero(c,m){
   /* c.sobra: o que veio dos meses anteriores (já somado em c.restante); null enquanto calcula */
   const sob=c.sobra||0,base=c.entradas+Math.max(sob,0),gasto=c.saidas+Math.max(-sob,0);
   const usado=base>0?Math.min(100,Math.max(0,gasto/base*100)):gasto>0?100:0;
-  const semRede=S.mode==='cloud'&&!!S.anosErro||!navigator.onLine||[...S.falhas].some(k=>/^(entradas|gastos|contas):|^reservas$/.test(k));
+  const semRede=hero.semRede();
   const info=[c.sobra===null?(semRede?'sem conexão para somar os meses anteriores':'somando os meses anteriores…'):sob?(sob>0?'veio dos meses anteriores: ':'faltou nos meses anteriores: ')+brl(Math.abs(sob)):null,
     c.sobra===null?null:c.entradas>0||sob>0?pct(Math.max(c.restante,0),base)+(sob>0?' do disponível':' das entradas'):'Nenhuma entrada lançada',
     c.C.length?(c.contasPend?'faltam '+brl(c.contasPend)+' em contas':c.C.every(contaCredito)?'contas no cartão':'todas as contas pagas'):null,
@@ -864,7 +865,7 @@ function cardAcerto(c){
     h('div',{class:'legend'},pessoas.map(p=>h('div',null,h('span',null,p+' pagou'),h('span',{class:'num'},brl(pago[p]||0)+(prop?' · parte '+brl(parte(p)):''))))),
     h('p',{class:'acerto num'},acertos.length?acertos.join(' · '):'Está equilibrado: ninguém precisa passar nada.'),
     h('p',{class:'note'},(prop?'Divisão proporcional às entradas de cada um. ':conf.divisao==='proporcional'?'Sem entradas por pessoa neste mês: divisão meio a meio. ':'Divisão meio a meio. ')+
-      'Conta gastos e contas pagas, não reservas.'+(semPessoa?' '+brl(semPessoa)+' sem pessoa definida ficou de fora.':'')+(doCasal?' '+brl(doCasal)+' lançado para '+Object.keys(pago).filter(p=>!pessoas.includes(p)&&pago[p]).join(' e ')+' ficou de fora.':'')+' Para mudar a divisão, vá em Ajustes.'));
+      'Conta gastos e contas pagas ou no cartão, não reservas.'+(semPessoa?' '+brl(semPessoa)+' sem pessoa definida ficou de fora.':'')+(doCasal?' '+brl(doCasal)+' lançado para '+Object.keys(pago).filter(p=>!pessoas.includes(p)&&pago[p]).join(' e ')+' ficou de fora.':'')+' Para mudar a divisão, vá em Ajustes.'));
 }
 /* ---------- locais do dinheiro: saldo por conta, cartão de benefício e dinheiro ---------- */
 const TIPOS_LOCAL=[['conta','Conta corrente'],['poupanca','Poupança'],['beneficio','Cartão de benefício (vale)'],['dinheiro','Dinheiro em espécie'],['outro','Outro']];
@@ -1051,7 +1052,7 @@ const comprasFatura=(m,cartao)=>rows('gastos').filter(g=>isCredito(g.forma)&&g.m
   .concat(rows('contas').filter(c=>contaCredito(c)&&mesFaturaConta(c)===m&&cartaoKey(c)===cartao)).sort((a,b)=>dataItem(a).localeCompare(dataItem(b))||a.criado-b.criado);
 const totalFatura=(m,cartao)=>sum(comprasFatura(m,cartao),valorCompra);
 function detalheFatura(m,cartao,aberto){const L=comprasFatura(m,cartao);if(!L.length)return null;
-  return h('details',{class:'fat-det',open:!!aberto},h('summary',null,'Ver '+(L.length===1?'a compra':'as '+L.length+' compras')+' ('+brl(sum(L,valorCompra))+')'),
+  return h('details',{class:'fat-det',open:!!aberto},h('summary',null,'Ver '+(L.length===1?(L[0].planejado!=null?'a conta':'a compra'):(L.some(x=>'planejado' in x)?'os '+L.length+' lançamentos':'as '+L.length+' compras'))+' ('+brl(sum(L,valorCompra))+')'),
     h('div',{class:'fat-lista'},L.map(g=>'planejado' in g
       ?h('button',{type:'button',class:'fat-item',onclick:()=>formConta(g),title:'Editar'},h('span',{class:'fd num'},g.dia?'dia '+pad(g.dia):'—'),
         h('span',{class:'ft'},g.nome,h('small',null,'conta fixa'+(g.quem?' · '+g.quem:''))),h('b',{class:'num'},brl(contaValor(g))))
@@ -1207,7 +1208,10 @@ function viewMes(){
   /* enquanto os anos carregam, não mostra o topo antigo para depois trocar: avisa que está calculando */
   out.push(sTopo&&sTopo.falta?h('section',{class:'hero','aria-label':'Saldo disponível'},h('div',{class:'hero-top'},h('span',null,'Saldo disponível'),h('strong',null,'…')),
       h('p',{class:'hero-info'},(sTopo.falta.some(k=>S.falhas.has(k))||!navigator.onLine||(S.mode==='cloud'&&S.anosOk===false&&S.anosErro))?'Sem conexão para calcular os saldos. O app tenta de novo sozinho.':'Carregando os lançamentos para calcular os saldos…'))
-    :sTopo&&sTopo.temAtivo?heroSaldo(c,m,sTopo):hero(cS,m));
+    :sTopo&&sTopo.temAtivo?heroSaldo(c,m,sTopo)
+    :cS.sobra===null?h('section',{class:'hero','aria-label':'Resumo do mês'},h('div',{class:'hero-top'},h('span',null,'Resta para gastar'),h('strong',null,'…')),
+      h('p',{class:'hero-info'},hero.semRede()?'Sem conexão para somar os meses anteriores. O app tenta de novo sozinho.':'Somando os meses anteriores…'))
+    :hero(cS,m));
   out.push(cardAtencao(c,m,sTopo));
   const resumo=[];
   resumo.push(cardLocais(c,m));
@@ -1215,7 +1219,7 @@ function viewMes(){
 
   /* painéis */
   const leg=(a,b,cls)=>h('div',{class:cls},h('span',null,a),h('span',{class:'num'},b));
-  const pRest=card('Para onde foi o dinheiro',null,null,donut(cS),h('div',{class:'legend'},
+  const pRest=cS.sobra===null?card('Para onde foi o dinheiro',null,null,h('p',{class:'note'},'Somando os meses anteriores…')):card('Para onde foi o dinheiro',null,null,donut(cS),h('div',{class:'legend'},
     cS.sobra?leg(cS.sobra>0?'Veio dos meses anteriores':'Faltou nos meses anteriores',brl(cS.sobra)):null,
     leg('Contas pagas'+(c.C.some(contaCredito)?' (e no cartão)':''),brl(c.contasPagas)),leg('Gastos',brl(c.gastos)),leg('Reservas e investimentos',brl(c.reservas)),
     leg('Contas ainda a pagar',brl(c.contasPend),'hl'),leg('Sobra depois das contas a pagar',brl(cS.restante-c.contasPend))));
