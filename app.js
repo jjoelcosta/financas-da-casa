@@ -602,7 +602,7 @@ function formConta(it,marcando){
       {name:'valor',label:'Valor real',type:'money',hint:'Vazio usa o planejado.',half:true},
       {name:'forma',label:'Forma de pagamento',type:'select',options:formas,half:true},
       {name:'dia',label:'Dia do vencimento',type:'number',min:1,max:31,half:true,hint:'Opcional.'},
-      {name:'cartao',label:'Cartão',type:'select',options:[['','Sem cartão definido']].concat(conf.cartoes.map(x=>[x,x])),showIf:v=>cred(v)&&conf.cartoes.length>0},
+      {name:'cartao',label:'Cartão',type:'select',options:[['','Sem cartão definido']].concat(conf.cartoes.concat(it&&it.cartao&&!conf.cartoes.includes(it.cartao)?[it.cartao]:[]).map(x=>[x,x])),showIf:v=>cred(v)&&(conf.cartoes.length>0||!!(it&&it.cartao))},
       {name:'avisoCartao',type:'info',text:v=>!cred(v)?'':'Entra na fatura '+(v.cartao?'do cartão '+v.cartao:'do crédito')+' de '+nomeMes(mesFaturaConta({mes:mesF,dia:v.dia,cartao:v.cartao}))+' e é paga junto com ela: não fica "a pagar" separada.'+(conf.cartoes.length?'':' Cadastre seus cartões em Ajustes para separar as faturas por cartão.')},
       {name:'ate',label:'Repete até (opcional)',type:'month',hint:'Último mês desta conta. Vazio: todo mês, sem fim. "Copiar do mês anterior" para de trazer a conta depois desse mês.'},
       {name:'pago',label:'Conta paga',type:'check',showIf:v=>!cred(v)},{name:'dataPago',label:'Data do pagamento',type:'date',showIf:v=>v.pago&&!cred(v),half:true},
@@ -726,11 +726,11 @@ function hero(c,m){
   /* c.sobra: o que veio dos meses anteriores (já somado em c.restante); null enquanto calcula */
   const sob=c.sobra||0,base=c.entradas+Math.max(sob,0),gasto=c.saidas+Math.max(-sob,0);
   const usado=base>0?Math.min(100,Math.max(0,gasto/base*100)):gasto>0?100:0;
-  const semRede=S.mode==='cloud'&&!!S.anosErro||!navigator.onLine||S.falhas.size>0;
+  const semRede=S.mode==='cloud'&&!!S.anosErro||!navigator.onLine||[...S.falhas].some(k=>/^(entradas|gastos|contas):|^reservas$/.test(k));
   const info=[c.sobra===null?(semRede?'sem conexão para somar os meses anteriores':'somando os meses anteriores…'):sob?(sob>0?'veio dos meses anteriores: ':'faltou nos meses anteriores: ')+brl(Math.abs(sob)):null,
-    c.entradas>0||sob>0?pct(Math.max(c.restante,0),base)+(sob>0?' do disponível':' das entradas'):'Nenhuma entrada lançada',
+    c.sobra===null?null:c.entradas>0||sob>0?pct(Math.max(c.restante,0),base)+(sob>0?' do disponível':' das entradas'):'Nenhuma entrada lançada',
     c.C.length?(c.contasPend?'faltam '+brl(c.contasPend)+' em contas':c.C.every(contaCredito)?'contas no cartão':'todas as contas pagas'):null,
-    c.contasPend?'sobra depois das contas: '+brl(c.restante-c.contasPend):null].filter(Boolean);
+    c.contasPend&&c.sobra!==null?'sobra depois das contas: '+brl(c.restante-c.contasPend):null].filter(Boolean);
   return h('section',{class:'hero'+(c.restante<0?' neg':''),'aria-label':'Resumo do mês'},
     h('div',{class:'hero-top'},h('span',null,c.restante<0?(c.saidas>c.entradas?'Saídas acima das entradas':'Faltou dinheiro nos meses anteriores'):'Resta para gastar'),h('strong',{class:'num'},c.sobra===null?'…':brl(c.restante))),
     h('div',{class:'hero-bar',role:'img','aria-label':'Usado '+Math.round(usado)+(sob>0?'% do disponível':'% das entradas')},h('i',{style:'width:'+usado+'%'})),
@@ -797,7 +797,7 @@ function locaisTopo(s){
 }
 function heroSaldo(c,m,s){
   const P=s.aPagar,livre=s.livre,pc=P.contas+P.contasAnt,pf=P.fat+P.fatAnt;
-  const falta=[pc?brl(pc)+' em contas fixas':null,pf?brl(pf)+' em faturas do cartão':null,P.cartao?brl(P.cartao)+' em compras no cartão que vão para as próximas faturas':null].filter(Boolean);
+  const falta=[pc?brl(pc)+' em contas fixas':null,pf?brl(pf)+' em faturas do cartão':null,P.cartao?brl(P.cartao)+' em compras e contas no cartão que vão para as próximas faturas':null].filter(Boolean);
   return h('section',{class:'hero'+(livre<0?' neg':''),'aria-label':'Saldo disponível'},
     h('div',{class:'hero-top'},h('span',null,livre<0?(falta.length?'Falta para pagar tudo':'Saldo negativo'):'Saldo disponível'),h('strong',{class:'num'},brl(livre<0?-livre:livre))),
     h('p',{class:'hero-info num'},falta.length?'Já descontado o que falta pagar: '+(falta.length>1?falta.slice(0,-1).join(', ')+' e '+falta[falta.length-1]:falta[0])+(P.contasAnt||P.fatAnt?' (inclui meses anteriores)':'')+'.':livre<0?'Nada a pagar, mas os locais somam um valor negativo.':'Nada a pagar: é todo o dinheiro dos locais.'),
@@ -1116,7 +1116,7 @@ function cardLocais(c,m){
     P.contasAnt?leg('Contas de meses anteriores não pagas',brl(P.contasAnt)):null,
     s.faturas.some(f=>!f.antiga)?leg('Faturas do cartão ainda a pagar',brl(P.fat)):null,
     P.fatAnt?leg('Faturas de meses anteriores não pagas',brl(P.fatAnt)):null,
-    P.cartao?leg('Compras no cartão para as próximas faturas',brl(P.cartao)):null,
+    P.cartao?leg('Compras e contas no cartão para as próximas faturas',brl(P.cartao)):null,
     leg('Livre depois de pagar tudo',brl(s.livre),'hl')));
   if(s.faturas.length||cfg().cartoes.length)corpo.push(h('h3',{class:'sub'},'Faturas do cartão'),h('button',{type:'button',class:'btn small',onclick:()=>abrirAntecipar()},'⏩ Antecipar fatura'),h('div',{class:'rows'},s.faturas.map(f=>row({title:'Fatura '+f.cartao+(f.antiga?' de '+nomeMes(f.mes):''),icon:'💳',value:brl(f.total),onclick:()=>formFatura(f.mes,f.cartao,f.total,null),
     meta:f.pg?(f.pend?[(f.pgs.length>1?f.pgs.length+' pagamentos ('+brl(f.pagoTudo)+') a partir de '+dataBR(f.pg.dataPago)+': cada um sai do saldo no mês da data dele':(f.pagoTudo<f.total?'pagamento de '+brl(f.pagoTudo)+' em ':'paga em ')+dataBR(f.pg.dataPago)+': sai do saldo em '+nomeMes(mesDaData(f.pg.dataPago,f.pg.mes))),f.pagoTudo<f.total?chip('A pagar','late'):chip('Paga','ok')]
@@ -1593,7 +1593,7 @@ function cardBackup(){
     if(!lido)return;confirmar.disabled=true;
     try{let n=0,pulados=0,mesmoLocal=0,maisNovos=0;const existe=await colsExistentes();
       /* local da cópia com o mesmo nome e dono de um local que já existe aqui (com outro código): os lançamentos passam a usar o daqui */
-      let atuais=locais(),divSalva=S.config&&S.config.divisao;if(S.mode==='cloud'){const{data,error}=await sb.from('registros').select('dados').eq('id','geral').maybeSingle();if(error){writeErr(error);throw error}atuais=((data&&data.dados&&data.dados.locais)||[]).filter(l=>l&&l.id&&l.nome);divSalva=data&&data.dados&&data.dados.divisao}
+      let atuais=locais(),divSalva=!!(S.config&&S.config.divisaoEscolhida===true);if(S.mode==='cloud'){const{data,error}=await sb.from('registros').select('dados').eq('id','geral').maybeSingle();if(error){writeErr(error);throw error}atuais=((data&&data.dados&&data.dados.locais)||[]).filter(l=>l&&l.id&&l.nome);divSalva=!!(data&&data.dados&&data.dados.divisaoEscolhida===true)}
       const troca={};{const bl=lido.config&&Array.isArray(lido.config.locais)?lido.config.locais:[];
         for(const x of bl){if(!x||typeof x.id!=='string'||typeof x.nome!=='string')continue;
           const igual=atuais.find(l=>l.id!==x.id&&norm(l.nome)===norm(x.nome)&&(l.dono||'')===(typeof x.dono==='string'?x.dono:''));
