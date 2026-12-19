@@ -510,3 +510,21 @@ details.mais{min-width:0}.mais-t{flex:none;white-space:nowrap}
 .btn,.hit,.kpi,.fab-mais,.tabs a,.seg button,.chip-btn,.menu-op,.cat-btn,.fat-item,.cat-lin{transition:transform .08s,opacity .08s}
 .fab{transition:padding .18s,width .18s,transform .08s,opacity .08s}
 .btn:active,.hit:active,.kpi:active,.fab:active,.fab-mais:active,.tabs a:active,.seg button:active,.chip-btn:active,.menu-op:active,.cat-btn:active,.fat-item:active,.cat-lin:active{transform:scale(.97);opacity:.8}
+/* cards que abrem e fecham (Lançamentos) */
+.dobra-bt{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-align:left;min-height:32px}
+.dobra-seta{display:inline-block;font-size:13px;color:var(--muted);transition:transform .15s}
+.card.fechado>header{margin-bottom:0}.card.fechado>:not(header){display:none!important}.card.fechado .dobra-seta,.filtro-bt[aria-expanded="false"] .dobra-seta{transform:rotate(-90deg)}
+@media (pointer:coarse){.dobra-bt{min-height:44px}}
+@media print{.card.fechado>:not(header){display:revert!important}.card.fechado>header{margin-bottom:10px}.dobra-seta{display:none}}
+/* contas: vencidas de meses anteriores e faturas */
+.sub-lista{margin:12px 0 6px;font-size:13px;font-weight:700;color:var(--muted)}.card .sub-lista:first-of-type{margin-top:0}.sub-lista.vencidas{color:var(--bad)}
+/* escolha dos meses da conta nova */
+.seg-meses{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.seg-meses button{padding:8px 4px;font-size:13.5px}
+.mes-grade{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 2px}.mes-grade[hidden]{display:none}
+.mes-chip{text-align:center;justify-content:center;min-height:40px;padding:6px 4px}
+.chip-btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.meses-info{display:block;margin-top:4px;color:var(--muted)}
+/* filtros de pessoas e formas */
+.filtro-bt{display:inline-flex;align-items:center;justify-content:space-between;gap:6px;min-height:40px;font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.filtro-bt>span:first-child{overflow:hidden;text-overflow:ellipsis}
+.filtro-ops{display:flex;flex-wrap:wrap;gap:6px}.filtro-ops[hidden]{display:none}
