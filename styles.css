@@ -484,6 +484,23 @@ details.mais{min-width:0}.mais-t{flex:none;white-space:nowrap}
 .cat-lin:hover{background:var(--accent-soft)}
 .cat-lin .lab{display:flex}.cat-lin .track{display:block}
 .sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.cat-var .neg{color:var(--bad);font-weight:600}
+/* regras de categoria e marcadores */
+.addline.regra input{flex:1;min-width:0}.addline.regra select{flex:1.2;min-width:0}
+.tag.fixa{padding:5px 10px}
+/* calendário de vencimentos */
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-sem{text-align:center;font-size:11.5px;color:var(--muted);font-weight:600}
+.cal-dia{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-height:44px;border-radius:9px;border:1px solid transparent;background:none;color:var(--muted);font:inherit;padding:2px 0;line-height:1.15}
+.cal-dia b{font-weight:500;font-size:14px}.cal-dia i{font-style:normal;font-size:12px;font-weight:700;height:13px;line-height:13px}
+.cal-dia.tem{background:var(--bg);border-color:var(--line);color:var(--ink)}.cal-dia.tem b{font-weight:700}
+.cal-dia.pend i{color:var(--accent)}.cal-dia.atras{border-color:var(--bad)}.cal-dia.atras i{color:var(--bad)}.cal-dia.ok i{color:var(--good)}
+.cal-dia.hoje{outline:2px solid var(--accent);outline-offset:-2px}
+.cal-dia.tem:active{transform:scale(.95);opacity:.8}
+.cal-leg{white-space:pre-wrap}
+.cal-lista{display:grid;gap:10px}.cal-grupo{border-radius:10px;scroll-margin:8px}.cal-grupo .lbl{margin:0 0 4px}
+.cal-grupo.pisca{box-shadow:0 0 0 2px var(--accent)}
+@media (max-width:360px){.addline.regra{flex-wrap:wrap}.addline.regra input,.addline.regra select{flex:1 1 100%}}
 .cat-var{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}.cat-var>:last-child{flex:none}
 .cat-nums{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .cat-nums>div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0;display:grid;gap:1px}
