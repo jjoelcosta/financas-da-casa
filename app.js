@@ -824,11 +824,14 @@ function locaisTopo(s){
   return[bt,grade];
 }
 function heroSaldo(c,m,s){
-  const P=s.aPagar,livre=s.livre,pc=P.contas+P.contasAnt,pf=P.fat+P.fatAnt;
-  const falta=[pc?brl(pc)+' em contas fixas':null,pf?brl(pf)+' em faturas do cartão':null,P.cartao?brl(P.cartao)+' em compras e contas no cartão que vão para as próximas faturas':null].filter(Boolean);
+  /* o cartão só sai do saldo quando a fatura é paga: as faturas a pagar e as compras para as próximas aparecem como aviso, sem descontar */
+  const P=s.aPagar,pc=P.contas+P.contasAnt,pf=P.fat+P.fatAnt,livre=s.total.fim-pc;
+  const falta=[pc?brl(pc)+' em contas fixas':null].filter(Boolean);
+  const cartao=[pf?brl(pf)+' em faturas a pagar'+(P.fatAnt?' (inclui meses anteriores)':''):null,P.cartao?brl(P.cartao)+' em compras para as próximas faturas':null].filter(Boolean);
   return h('section',{class:'hero'+(livre<0?' neg':''),'aria-label':'Saldo disponível'},
     h('div',{class:'hero-top'},h('span',null,livre<0?(falta.length?'Falta para pagar tudo':'Saldo negativo'):'Saldo disponível'),h('strong',{class:'num'},brl(livre<0?-livre:livre))),
-    h('p',{class:'hero-info num'},falta.length?'Já descontado o que falta pagar: '+(falta.length>1?falta.slice(0,-1).join(', ')+' e '+falta[falta.length-1]:falta[0])+(P.contasAnt||P.fatAnt?' (inclui meses anteriores)':'')+'.':livre<0?'Nada a pagar, mas os locais somam um valor negativo.':'Nada a pagar: é todo o dinheiro dos locais.'),
+    h('p',{class:'hero-info num'},falta.length?'Já descontado o que falta pagar: '+falta[0]+(P.contasAnt?' (inclui meses anteriores)':'')+'.':livre<0?'Nada a pagar, mas os locais somam um valor negativo.':'É todo o dinheiro dos locais.'),
+    cartao.length?h('p',{class:'hero-info num'},'💳 No cartão: '+cartao.join(' e ')+'. Sai do saldo quando você pagar a fatura.'):null,
     locaisTopo(s),
     porDia(c,m,livre,!falta.length),
     h('p',{class:'hero-info hero-orc num'},'Orçamento do mês (entradas − saídas): '+brl(c.restante)));
