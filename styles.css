@@ -256,6 +256,7 @@ dialog .actions{position:sticky;bottom:0;z-index:1;background:var(--surface);mar
 .fech-linha{display:grid;grid-template-columns:1fr 72px 72px;align-items:center;gap:8px;font-size:14px}
 .fech-linha span{min-width:0;overflow-wrap:anywhere}
 .fech-linha input{width:100%;text-align:center}
+.fech-linha.lim{grid-template-columns:1fr 152px}.fech-linha.lim input{text-align:right}
 .fech-cab small{color:var(--muted);font-size:12px;text-align:center;font-weight:600}
 .fech .btn{justify-self:start}
 .sel-cat{max-width:60%}
