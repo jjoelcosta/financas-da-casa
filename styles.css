@@ -471,3 +471,21 @@ details.mais{min-width:0}.mais-t{flex:none;white-space:nowrap}
 .hero :focus-visible{outline-color:#fff}
 @media (max-width:360px){.seg-per button{font-size:12.5px;padding:8px 2px;overflow-wrap:normal}.addline.orc{flex-wrap:wrap}.addline.orc select{flex:1 1 100%}}
 @media print{.so-tela{display:none}}
+
+/* gastos por categoria: cores das séries (validadas para daltonismo nos dois temas), barra do mês e detalhe */
+:root{--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s0:#9aa0b5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s0:#646a83}}
+:root[data-theme="dark"]{--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s0:#646a83}
+.s0{background:var(--s0)}.s1{background:var(--s1)}.s2{background:var(--s2)}.s3{background:var(--s3)}.s4{background:var(--s4)}.s5{background:var(--s5)}.s6{background:var(--s6)}
+.cat-barra{display:flex;gap:2px;height:30px;border-radius:7px;overflow:hidden;margin-bottom:12px}
+.cat-barra>*{flex-basis:0;min-width:5px;border:0;padding:0;border-radius:0;display:block}
+.cat-barra button{cursor:pointer}.cat-barra button:hover,.cat-barra button:focus-visible{filter:brightness(1.12);outline-offset:-2px}
+.cat-lin{width:100%;border:0;background:none;color:inherit;font:inherit;font-size:13.5px;text-align:left;padding:5px 0;cursor:pointer;border-radius:8px}
+.cat-lin:hover{background:var(--accent-soft)}
+.cat-lin .lab{display:flex}.cat-lin .track{display:block}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.cat-var{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}.cat-var>:last-child{flex:none}
+.cat-nums{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cat-nums>div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0;display:grid;gap:1px}
+.cat-nums small{color:var(--muted);font-size:12px;overflow-wrap:anywhere}.cat-nums b{font-size:16px}
+.cat-rows{max-height:44vh;overflow:auto}

@@ -1022,6 +1022,32 @@ function cardCartoes(m){
         h('div',{class:'track',role:'img','aria-label':'Usado '+Math.round(x.usado/x.limite*100)+'% do limite'},h('i',{class:p>=90?'over':'',style:'width:'+p+'%'})),
         h('span',{class:'note num'},'Usado '+brl(x.usado)+' de '+brl(x.limite)))})),
     h('p',{class:'note',style:'margin-top:8px'},'Conta de hoje, pelas compras lançadas: as já feitas e ainda não pagas, com as parcelas que vão vencer. '+(u.estimado?'Cada fatura conta como paga quando o vencimento passa. ':'A fatura libera o limite quando é marcada como paga. ')+'Pode diferir do banco por juros e compras ainda não lançadas.'))}
+/* ---------- gastos por categoria: cores, barra do mês e detalhe de uma categoria ---------- */
+/* as 6 categorias que mais pesam no ano do mês aberto ganham uma cor, sempre na mesma ordem: a cor acompanha a categoria
+   de um mês para o outro. As demais somam em "Outras", em cinza */
+function coresCategorias(m){const ano=m.slice(0,4),tot={};for(const g of rows('gastos'))if((g.mes||'').slice(0,4)===ano){const k=g.categoria||'Outros';tot[k]=(tot[k]||0)+cents(g.valor)}
+  const o={};Object.keys(tot).sort((a,b)=>tot[b]-tot[a]||a.localeCompare(b,'pt-BR')).slice(0,6).forEach((k,i)=>{o[k]=i+1});return o}
+/* o mês inteiro numa barra: um bloco por categoria (na ordem das cores), com toque para abrir a categoria */
+function barraCategorias(catList,total,cores,abrir){if(!(total>0))return null;
+  const com=catList.filter(x=>cores[x[0]]&&x[1]>0).sort((a,b)=>cores[a[0]]-cores[b[0]]),resto=catList.filter(x=>!cores[x[0]]&&x[1]>0),vr=sum(resto,x=>x[1]);
+  const rot=(n,v)=>n+': '+brl(v)+' ('+pct(v,total)+')';
+  return h('div',{class:'cat-barra',role:'group','aria-label':'Divisão dos gastos do mês por categoria'},
+    com.map(([n,v])=>h('button',{type:'button',class:'s'+cores[n],style:'flex-grow:'+v,title:rot(n,v),'aria-label':rot(n,v),onclick:()=>abrir(n)})),
+    vr>0?h('span',{class:'s0',style:'flex-grow:'+vr,title:rot(resto.length===1?resto[0][0]:'Outras categorias ('+resto.length+')',vr),role:'img','aria-label':rot('Outras categorias',vr)}):null)}
+function abrirCategoria(nome,m){
+  const da=G=>G.filter(g=>(g.categoria||'Outros')===nome),c=calc(m),ant=addMes(m,-1),L=da(c.G).sort((a,b)=>(b.data||'').localeCompare(a.data||'')||b.criado-a.criado),
+    tot=sum(L,x=>cents(x.valor)),va=sum(da(calc(ant).G),x=>cents(x.valor)),lim=cents((cfg().orcamentos||{})[nome]),d=tot-va,maior=L.slice().sort((a,b)=>cents(b.valor)-cents(a.valor))[0];
+  const num=(r,v,sub)=>h('div',null,h('small',null,r),h('b',{class:'num'},v),sub?h('small',{class:'num'},sub):null);
+  const dlg=$('#dlg');dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},icone(nome)+' '+nome+' em '+nomeMes(m)),
+    h('div',{class:'cat-nums'},num('Total do mês',brl(tot),pct(tot,c.gastos)+' dos gastos'),
+      num(nomeMes(ant),brl(va),va?(d===0?'igual':(d>0?'▲ ':'▼ ')+brl(Math.abs(d))+(d>0?' a mais agora':' a menos agora')):'sem gastos'),
+      lim?num('Orçamento',brl(lim),tot>lim?'passou '+brl(tot-lim):'restam '+brl(lim-tot)):null,
+      maior?num('Maior gasto',brl(cents(maior.valor)),maior.descricao||''):null),
+    lim?h('div',{class:'track',role:'img','aria-label':'Usado '+Math.round(tot/lim*100)+'% do orçamento'},h('i',{class:tot>lim?'over':'',style:'width:'+Math.min(100,tot/lim*100)+'%'})):null,
+    L.length?[h('p',{class:'note'},L.length+(L.length===1?' gasto. Toque para editar.':' gastos. Toque em um para editar.')),h('div',{class:'rows cat-rows'},L.map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),onclick:()=>formGasto(x),
+      icon:icone(x.categoria),meta:[x.forma+(x.cartao?' '+x.cartao:''),diaMes(x.data),x.quem,x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.essencial?chip('Essencial','ok'):null]})))]
+      :h('p',{class:'empty'},'Nenhum gasto nesta categoria em '+nomeMes(m)+'.'),
+    h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));if(!dlg.open)dlg.showModal()}
 function formFatura(m,cartao,total,it,opc){
   if(!locais().length){toast('Cadastre os locais do dinheiro em Ajustes para marcar a fatura como paga.');return}
   /* a fatura pode ser paga em mais de uma vez: cada pagamento é um registro, com valor, local e data próprios */
@@ -1284,10 +1310,15 @@ function viewMes(){
     out.push(h('div',{class:'banner orc '+(estourou?'erro':'aviso'),role:'status'},h('div',{class:'alertas'},h('b',null,'Orçamento do mês'),
       alertas.map(a=>h('span',{class:'num'},a.g>a.lim?'⚠ '+a.k+': passou do limite em '+brl(a.g-a.lim)+' ('+brl(a.g)+' de '+brl(a.lim)+')'
         :a.k+': '+Math.round(a.g/a.lim*100)+'% do limite ('+brl(a.g)+' de '+brl(a.lim)+')')))))}
-  const pCat=card('Gastos por categoria',null,null,catList.length?[h('div',{class:'hb'},catList.map(([n,v])=>{const lim=orc[n];
-    return h('div',{class:'hb-row'},
-      h('div',{class:'lab'},h('span',null,icone(n)+' '+n),h('span',{class:'num'},lim?brl(v)+' de '+brl(lim)+' · '+Math.round(v/lim*100)+'% do limite':brl(v)+' · '+pct(v,c.gastos))),
-      h('div',{class:'track'},h('i',{class:lim&&v>lim?'over':'',style:'width:'+(lim?Math.min(100,v/lim*100):v/maxCat*100)+'%'})))})),
+  /* mês anterior, por categoria, para a variação de cada linha */
+  const catsAnt={};for(const g of p.G)catsAnt[g.categoria||'Outros']=(catsAnt[g.categoria||'Outros']||0)+cents(g.valor);
+  const coresCat=coresCategorias(m),antNome=MESES_ABR[Number(addMes(m,-1).slice(5))-1];
+  const pCat=card('Gastos por categoria',catList.length?brl(c.gastos):null,null,catList.length?[barraCategorias(catList,c.gastos,coresCat,n=>abrirCategoria(n,m)),
+    h('div',{class:'hb'},catList.map(([n,v])=>{const lim=orc[n],ant=catsAnt[n]||0,d=v-ant;
+    return h('button',{class:'hb-row cat-lin',type:'button',title:'Ver os gastos de '+n,onclick:()=>abrirCategoria(n,m)},
+      h('span',{class:'lab'},h('span',null,h('i',{class:'sw s'+(coresCat[n]||0),'aria-hidden':'true'}),icone(n)+' '+n),h('span',{class:'num'},lim?brl(v)+' de '+brl(lim)+' · '+Math.round(v/lim*100)+'% do limite':brl(v)+' · '+pct(v,c.gastos))),
+      h('span',{class:'track'},h('i',{class:lim&&v>lim?'over':'',style:'width:'+(lim?Math.min(100,v/lim*100):v/maxCat*100)+'%'})),
+      h('span',{class:'cat-var num'},h('span',null,ant?(d===0?'Igual a '+antNome:(d>0?'▲ ':'▼ ')+brl(Math.abs(d))+(d>0?' a mais':' a menos')+' que em '+antNome):'Não teve em '+antNome),h('span',{class:'so-tela'},'ver ›')))})),
     (()=>{const mg=c.G.slice().sort((a,b)=>cents(b.valor)-cents(a.valor))[0];return h('p',{class:'note num',style:'margin-top:10px'},'Maior categoria: '+catList[0][0]+' ('+brl(catList[0][1])+') · Maior gasto: '+(mg.descricao||mg.categoria)+' ('+brl(cents(mg.valor))+')')})(),
     h('p',{class:'note num',style:'margin-top:4px'},'Essenciais: '+brl(ess)+' ('+pct(ess,c.gastos)+') · Não essenciais: '+brl(c.gastos-ess))]:h('p',{class:'empty'},'Os gastos do mês aparecem aqui divididos por categoria.'));
   resumo.push(h('div',{class:'panels'},pRest,pContas,pCat));
