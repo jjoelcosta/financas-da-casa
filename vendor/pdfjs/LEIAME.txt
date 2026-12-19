@@ -1,0 +1,3 @@
+pdf.js 6.5.438 (pdfjs-dist, legacy build) - Mozilla Foundation, Apache-2.0 (ver LICENSE).
+Origem: npm pdfjs-dist@6.5.438, shasum e7f8986ec4ea04057b5d9d2f0e5b63ea94d2303f.
+Usado so para ler o texto de extratos em PDF, no proprio aparelho.

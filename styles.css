@@ -263,6 +263,9 @@ dialog .actions{position:sticky;bottom:0;z-index:1;background:var(--surface);mar
 .imp-lista{display:grid;gap:6px;max-height:52dvh;overflow:auto;margin:8px 0;padding-right:2px}
 .imp-item{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:6px}
 .imp-item.off{opacity:.55}
+.imp-item.conta{border-color:color-mix(in srgb,var(--good) 55%,transparent)}
+.banner.ok{background:color-mix(in srgb,var(--good) 14%,var(--surface));border:1px solid color-mix(in srgb,var(--good) 40%,transparent)}
+.imp-detect{margin-top:-4px}
 .imp-top{display:flex;justify-content:space-between;gap:10px;font-size:14px}
 .imp-desc{overflow-wrap:anywhere}
 .imp-top b{white-space:nowrap}
