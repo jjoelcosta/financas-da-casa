@@ -2394,7 +2394,7 @@ function revisar(r,opc){
     palavras=s=>norm(s||'').split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!GEN.test(w)&&!/^\d+$/.test(w)),
     parecida=(a,b)=>{const pb=palavras(b);return palavras(a).some(w=>pb.some(v=>w.startsWith(v)||v.startsWith(w)))},
     dif=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5,
-    gImp=rows('gastos').filter(g=>g.importado&&g.data&&!!isCredito(g.forma)===!!credImp&&(!credImp||(g.cartao||'')===(opc.cartao||''))),
+    gImp=rows('gastos').filter(g=>g.importado&&g.data&&!!isCredito(g.forma)===!!credImp&&(!credImp||!g.cartao||!opc.cartao||g.cartao===opc.cartao)),
     eImp=rows('entradas').filter(e=>e.importado&&e.data&&(!e.quem||e.quem===opc.quem));
   const ehSaida=x=>sinal==='negativo'?x.valor<0:x.valor>0,cv=x=>Math.round(Math.abs(x.valor)*100),
     /* O que já está no app: UMA correspondência só entre as linhas do arquivo e TODOS os registros já salvos que podem
@@ -2409,8 +2409,10 @@ function revisar(r,opc){
        Só valem registros da mesma espécie do arquivo: extrato da conta não casa com compra no crédito nem no vale, e vice-versa. */
     salvoAqui=i=>ids.has(i.id)||contasImp.has(i.id),
     formaBenef=f=>/vale|alimenta|refei|benef|\b(vr|va)\b|ticket|sodexo|alelo|caju|flash|pluxee|swile/.test(norm(f||'')),
+    tipoVale=f=>{const n=norm(f||'');return/alimenta|\bva\b|mercado/.test(n)?'a':/refei|\bvr\b/.test(n)?'r':''},
+    outroLocal=x=>!!(opc.local&&x.local&&x.local!==opc.local),
     /* gasto com local de outro lugar (outra conta, carteira) também não é deste arquivo */
-    mesmaEspecie=g=>(credImp?isCredito(g.forma)&&(g.cartao||'')===(opc.cartao||''):tipoDoc==='beneficio'?formaBenef(g.forma):!isCredito(g.forma)&&!formaBenef(g.forma)&&!/dinheiro|especie/.test(norm(g.forma||'')))
+    mesmaEspecie=g=>(credImp?isCredito(g.forma)&&(!g.cartao||!opc.cartao||g.cartao===opc.cartao):tipoDoc==='beneficio'?formaBenef(g.forma)&&(!tipoVale(g.forma)||!tipoVale(opc.forma)||tipoVale(g.forma)===tipoVale(opc.forma)):!isCredito(g.forma)&&!formaBenef(g.forma)&&!/dinheiro|especie/.test(norm(g.forma||'')))
       &&!(opc.local&&g.local&&g.local!==opc.local),
     explicSet=()=>{if(explic&&explicSinal===sinal)return explic;explic=new Map();explicSinal=sinal;
       const daqui=new Set(itens.map(i=>i.id)),livres=itens.filter(i=>!salvoAqui(i)&&!i.rep),k0=i=>i.data+'|'+cv(i);
@@ -2418,11 +2420,11 @@ function revisar(r,opc){
       const ar=new Map(),tipoReg=new Map(),add=(i,o,p,d,t)=>{tipoReg.set(o,t);let l=ar.get(i);if(!l)ar.set(i,l=[]);const e=l.find(e=>e.o===o);if(e){if(p<e.p||(p===e.p&&d<e.d)){e.p=p;e.d=d}}else l.push({o,p,d})};
       const casar=(cand,lista,chaveReg,chaveLin)=>{const m={};for(const o of lista){const k=chaveReg(o);(m[k]=m[k]||[]).push(o)}
         for(const i of cand){const l=m[chaveLin(i)];if(l)for(const o of l)add(i,o,parecida(o.descricao||o.nome||'',i.desc)?0:2,0,'parece')}};
-      const G=rows('gastos').filter(g=>!daqui.has(g.id)&&mesmaEspecie(g)),E=rows('entradas').filter(e=>!daqui.has(e.id)),C=rows('contas').filter(x=>!daqui.has(x.imp));
+      const G=rows('gastos').filter(g=>!daqui.has(g.id)&&mesmaEspecie(g)),E=rows('entradas').filter(e=>!daqui.has(e.id)&&!outroLocal(e)),C=rows('contas').filter(x=>!daqui.has(x.imp));
       casar(sai.filter(i=>i.parc),G.filter(numParc),g=>g.data+'|'+cents(g.valor)+'|'+numParc(g),i=>k0(i)+'|'+i.parc.parcela);
       casar(sai.filter(i=>i.parc),G.filter(g=>!numParc(g)),g=>g.data+'|'+cents(g.valor)+'|'+g.mes,i=>k0(i)+'|'+mesGasto(i));
       casar(sai.filter(i=>!i.parc),G,g=>g.data+'|'+cents(g.valor),k0);
-      if(tipoDoc==='conta')casar(sai.filter(i=>!i.parc),C.filter(x=>x.pago&&!contaCredito(x)&&x.dataPago),x=>x.dataPago+'|'+contaValor(x),k0);
+      if(!credImp)casar(sai.filter(i=>!i.parc),C.filter(x=>x.pago&&!contaCredito(x)&&x.dataPago&&!outroLocal(x)&&(tipoDoc==='beneficio'?formaBenef(x.forma):!formaBenef(x.forma)&&!/dinheiro|especie/.test(norm(x.forma||'')))),x=>x.dataPago+'|'+contaValor(x),k0);
       if(credImp)casar(sai,C.filter(x=>contaCredito(x)&&cartaoKey(x)===cartImp),x=>mesFaturaConta(x)+'|'+contaValor(x),i=>mesGasto(i)+'|'+cv(i));
       casar(ent,E.filter(e=>e.quem===opc.quem),e=>e.data+'|'+cents(e.valor),k0);
       casar(ent,E.filter(e=>!e.quem),e=>e.data+'|'+cents(e.valor),k0);
@@ -2437,13 +2439,14 @@ function revisar(r,opc){
         for(const i of sa?sai:livres.filter(i=>!ehSaida(i)))if(cv(i)===ct&&dif(t.data,i.data)<=1){const l=localFam(i);add(i,t,l&&l.id===outro?0:1,dif(t.data,i.data),'transf')}}
       /* pagamento de fatura já lançado: saída de R$ 10 ou mais do extrato da conta, até 3 dias, mesmo valor; Pix, TED e compra não são */
       if(tipoDoc==='conta')for(const t of rows('movs')){if(t.tipo!=='fatura'||daqui.has(t.id)||!t.dataPago||!numOk(t.valor)||(usaLocal&&t.local&&t.local!==opc.local))continue;const ct=cents(t.valor);
-        for(const i of sai)if(cv(i)>=1000&&cv(i)===ct&&dif(t.dataPago,i.data)<=3&&!GASTO_NATO.test(norm(i.desc)))add(i,t,PAG_FATURA.test(norm(i.desc))?0:1,dif(t.dataPago,i.data),'fatura')}
+        for(const i of sai)if(cv(i)>=1000&&cv(i)===ct&&dif(t.dataPago,i.data)<=3&&!GASTO_NATO.test(norm(i.desc))&&!localFam(i)&&!candidatas(i).some(k=>contaValor(k)===cv(i)&&nomeBate(k,i)))add(i,t,PAG_FATURA.test(norm(i.desc))?0:1,dif(t.dataPago,i.data),'fatura')}
       for(const l of ar.values())l.sort((a,b)=>a.p-b.p||a.d-b.d);
       /* primeiro um registro livre (na ordem de prioridade); só se não houver, desloca outra linha para um registro dela */
-      const dono=new Map(),tenta=(i,vis,maxP)=>{const L=ar.get(i).filter(e=>e.p<=maxP);
+      const dono=new Map(),fixo=new Set(),tenta=(i,vis,maxP)=>{const L=ar.get(i).filter(e=>e.p<=maxP);
         for(const e of L)if(!dono.has(e.o)&&!vis.has(e.o)){vis.add(e.o);dono.set(e.o,i);return true}
-        for(const e of L){if(vis.has(e.o))continue;vis.add(e.o);if(tenta(dono.get(e.o),vis,maxP)){dono.set(e.o,i);return true}}return false};
-      const casado=new Set();for(const maxP of[0,1,2])for(const i of livres)if(!casado.has(i)&&ar.has(i)&&tenta(i,new Set(),maxP))casado.add(i);
+        for(const e of L){if(vis.has(e.o)||fixo.has(dono.get(e.o)))continue;vis.add(e.o);if(tenta(dono.get(e.o),vis,maxP)){dono.set(e.o,i);return true}}return false};
+      const casado=new Set();for(const i of livres){const e=(ar.get(i)||[]).find(e=>e.p===0&&tipoReg.get(e.o)!=='parece'&&!dono.has(e.o));if(e){dono.set(e.o,i);fixo.add(i);casado.add(i)}}
+      for(const maxP of[0,1,2])for(const i of livres)if(!casado.has(i)&&ar.has(i)&&tenta(i,new Set(),maxP))casado.add(i);
       for(const[o,i]of dono)explic.set(i,tipoReg.get(o));
       return explic},
     explicada=x=>explicSet().has(x),
