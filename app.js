@@ -1736,7 +1736,7 @@ function lerOFX(t){const itens=[];
     let desc=(tag('MEMO')||tag('NAME')||'Sem descrição').replace(/\s+/g,' ').trim(),dia=data;
     /* Itaú: o nome cortado com a data da operação no fim ("PIX TRANSF ARENA B27 11"); o OFX traz a data de compensação
        (o Pix de sábado entra na segunda). Vale a data da operação, como no extrato em PDF, e a descrição fica igual todo mês */
-    const md=desc.match(/^(.*\S)\s?(\d{2}) (\d{2})$/);if(md){const dd=dataComAno(+md[2],+md[3],null,data,0);if(dd&&dd<=data&&dd>=addDias(data,-10)){desc=md[1].trim();dia=dd}}
+    const md=desc.match(/^(.*[^\d\s])\s?(\d{2}) (\d{2})$/)||desc.match(/^(.*\S)\s(\d{2}) (\d{2})$/);if(md&&!/\b(parc|parcela|prest|prestacao)$/.test(norm(md[1]))){const dd=dataComAno(+md[2],+md[3],null,data,0);if(dd&&dd<=data&&dd>=addDias(data,-7)){desc=md[1].trim();dia=dd}}
     itens.push({data:dia,valor:v,desc:desc||'Sem descrição',ref:tag('FITID')})}
   /* OFX: valor negativo é saída, tanto em conta quanto em cartão */
   const fora=itens.filter(x=>!LINHA_SALDO.test(norm(x.desc)));
@@ -1755,7 +1755,7 @@ function lerCSV(t){
   const linhas=linhasCSV(t.replace(/^\uFEFF/,'')).filter(l=>l.trim());if(linhas.length<2)throw new Error('O arquivo não tem lançamentos.');
   let hi=-1,sep=';',col=null;
   for(let i=0;i<Math.min(15,linhas.length)&&hi<0;i++)for(const sp of[';',',','\t']){const c=dividirLinha(linhas[i],sp).map(norm);if(c.length<2)continue;
-    const di=c.findIndex(x=>/^(data|date|dt)\b/.test(x)),eValor=x=>/(valor|amount|value|quantia)/.test(x)&&!/(us\$|usd|dolar|saldo)/.test(x);
+    const di=c.findIndex(x=>/^(data|date|dt)\b/.test(x)&&!/^data (de |do |da )?(vencimento|fechamento|pagamento|emissao)/.test(x)),eValor=x=>/(valor|amount|value|quantia)/.test(x)&&!/(us\$|usd|dolar|saldo)/.test(x);
     const vi=c.findIndex(x=>eValor(x)&&/(r\$|brl|real)/.test(x))>=0?c.findIndex(x=>eValor(x)&&/(r\$|brl|real)/.test(x)):c.findIndex(eValor);
     /* colunas separadas de entrada e saída (crédito/débito) */
     const ci=c.findIndex(x=>/^(credito|creditos|entrada|entradas|deposito)s?\b/.test(x)&&!/saldo/.test(x)),bi=c.findIndex(x=>/^(debito|debitos|saida|saidas|retirada)s?\b/.test(x)&&!/saldo/.test(x));
@@ -1806,19 +1806,9 @@ async function unzipArquivos(buf,quer){
     else if(met===8){if(typeof DecompressionStream==='undefined')throw new Error('semzip');
       out[nome]=await new Response(new Blob([dados]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()}}
   return out}
-const xmlTexto=s=>s.replace(/<[^>]+>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(_,d)=>String.fromCharCode(+d)).replace(/&#x([0-9a-f]+);/gi,(_,d)=>String.fromCharCode(parseInt(d,16))).replace(/&amp;/g,'&');
-async function lerXLSX(buf){
-  let z;try{z=await unzipArquivos(buf,n=>/^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|styles\.xml|worksheets\/[^/]+\.xml)$/.test(n))}
-  catch(e){throw new Error(e&&e.message==='semzip'?'Este aparelho não consegue abrir planilhas do Excel. Atualize o sistema ou salve a planilha como CSV.':'Não foi possível abrir esta planilha. Salve como CSV e tente de novo.')}
-  /* primeira aba */
-  let alvo='xl/worksheets/sheet1.xml';const wb=z['xl/workbook.xml']||'',rels=z['xl/_rels/workbook.xml.rels']||'';
-  const sh=wb.match(/<sheet\b[^>]*\br:id="([^"]+)"/);if(sh){const rl=rels.match(new RegExp('<Relationship\\b[^>]*Id="'+sh[1]+'"[^>]*Target="([^"]+)"'))||rels.match(new RegExp('<Relationship\\b[^>]*Target="([^"]+)"[^>]*Id="'+sh[1]+'"'));if(rl){const t=rl[1].replace(/^\//,'');alvo=t.startsWith('xl/')?t:'xl/'+t}}
-  const folha=z[alvo]||Object.keys(z).filter(k=>/^xl\/worksheets\//.test(k)).sort().map(k=>z[k])[0];if(!folha)throw new Error('Não encontrei nenhuma aba nesta planilha.');
-  const textos=[...(z['xl/sharedStrings.xml']||'').matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m=>[...m[1].matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(t=>xmlTexto(t[1])).join(''));
-  /* formatos de data (para os números que são datas) */
-  const st=z['xl/styles.xml']||'',fmt={};for(const m of st.matchAll(/<numFmt\b[^>]*numFmtId="(\d+)"[^>]*formatCode="([^"]*)"/g))fmt[m[1]]=xmlTexto(m[2]);
-  const xfs=((st.match(/<cellXfs\b[\s\S]*?<\/cellXfs>/)||[''])[0].match(/<xf\b[^>]*>/g)||[]).map(x=>{const m=x.match(/numFmtId="(\d+)"/);return m?+m[1]:0});
-  const ehData=s=>{const id=xfs[s];if(id==null)return false;if((id>=14&&id<=22)||(id>=45&&id<=47))return true;const c=fmt[id];return!!c&&/[dy]/i.test(c.replace(/\[[^\]]*\]|"[^"]*"/g,''))&&!/^[#0.,%\s]*$/.test(c)};
+const xmlTexto=s=>s.replace(/<[^>]+>/g,'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(_,d)=>String.fromCodePoint(+d)).replace(/&#x([0-9a-f]+);/gi,(_,d)=>String.fromCodePoint(parseInt(d,16))).replace(/&amp;/g,'&').replace(/_x([0-9A-F]{4})_/gi,(_,d)=>String.fromCharCode(parseInt(d,16)));
+/* uma aba da planilha em texto CSV (separador ;) */
+function abaCSV(folha,textos,ehData,d1904){
   const col=r=>{let n=0;for(const ch of r.replace(/\d+$/,''))n=n*26+ch.charCodeAt(0)-64;return n-1};
   const linhas=[];
   for(const m of folha.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)){const lin=[];
@@ -1827,14 +1817,39 @@ async function lerXLSX(buf){
       if(t==='s')val=v!=null?textos[+v]||'':'';else if(t==='inlineStr')val=[...corpo.matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(q=>xmlTexto(q[1])).join('');
       else if(t==='str'||t==='e')val=v!=null?xmlTexto(v):'';else if(t==='b')val=v==='1'?'VERDADEIRO':'FALSO';
       else if(v!=null&&v!==''){const num=Number(v);
-        if(isFinite(num)&&ehData(s)&&num>20000&&num<80000){const d=new Date(Math.round((num-25569)*86400000));val=pad(d.getUTCDate())+'/'+pad(d.getUTCMonth()+1)+'/'+d.getUTCFullYear()}
-        else if(isFinite(num))val=num.toFixed(2).replace('.',',');else val=v}
+        if(isFinite(num)&&ehData(s)&&num>(d1904?18000:20000)&&num<80000){const d=new Date(Math.round((num+(d1904?1462:0)-25569)*86400000));val=pad(d.getUTCDate())+'/'+pad(d.getUTCMonth()+1)+'/'+d.getUTCFullYear()}
+        else if(isFinite(num))val=Number.isInteger(num)?String(num):(Math.round(num*100+Math.sign(num)*1e-6)/100).toFixed(2).replace('.',',');else val=v}
       const k=ref?col(ref):lin.length;lin[k]=val.replace(/\s+/g,' ').trim()}
     for(let k=0;k<lin.length;k++)if(lin[k]==null)lin[k]='';
     if(lin.some(x=>x))linhas.push(lin)}
-  if(!linhas.length)throw new Error('A planilha está vazia.');
+  if(!linhas.length)return'';
   const n=Math.max(...linhas.map(l=>l.length)),q=x=>/[;"\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x;
-  const r=lerCSV(linhas.map(l=>{const a=l.slice();while(a.length<n)a.push('');return a.map(q).join(';')}).join('\n'));r.formato='Planilha';return r}
+  return linhas.map(l=>{const a=l.slice();while(a.length<n)a.push('');return a.map(q).join(';')}).join('\n')}
+async function lerXLSX(buf){
+  let z;try{z=await unzipArquivos(buf,n=>/^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|styles\.xml|worksheets\/[^/]+\.xml)$/.test(n))}
+  catch(e){throw new Error(e&&e.message==='semzip'?'Este aparelho não consegue abrir planilhas do Excel. Atualize o sistema ou salve a planilha como CSV.':'Não foi possível abrir esta planilha. Salve como CSV e tente de novo.')}
+  /* tira o prefixo de namespace das tags (<x:row> de alguns programas) */
+  for(const k in z)z[k]=z[k].replace(/<(\/?)[A-Za-z_][\w.-]*:(?=[A-Za-z_])/g,'<$1');
+  const wb=z['xl/workbook.xml']||'',rels=z['xl/_rels/workbook.xml.rels']||'',d1904=/<workbookPr\b[^>]*date1904="(1|true)"/.test(wb);
+  /* abas na ordem da planilha (as ocultas ficam de fora) */
+  const alvos=[];for(const sh of wb.matchAll(/<sheet\b[^>]*>/g)){const tag=sh[0];if(/state="(hidden|veryHidden)"/.test(tag))continue;const id=(tag.match(/\br:id="([^"]+)"/)||[])[1];if(!id)continue;
+    const rl=[...rels.matchAll(/<Relationship\b[^>]*>/g)].map(x=>x[0]).find(x=>x.includes('Id="'+id+'"'));const tg=rl&&(rl.match(/Target="([^"]+)"/)||[])[1];
+    if(tg){const t=tg.replace(/^\//,'');alvos.push(t.startsWith('xl/')?t:'xl/'+t)}}
+  const folhas=(alvos.length?alvos:Object.keys(z).filter(k=>/^xl\/worksheets\//.test(k)).sort()).map(k=>z[k]).filter(Boolean);
+  if(!folhas.length)throw new Error('Não encontrei nenhuma aba nesta planilha.');
+  const textos=[...(z['xl/sharedStrings.xml']||'').matchAll(/<si\b[^>]*?(?:\/>|>([\s\S]*?)<\/si>)/g)].map(m=>[...(m[1]||'').matchAll(/<t\b[^>]*>([\s\S]*?)<\/t>/g)].map(t=>xmlTexto(t[1])).join(''));
+  /* formatos de data (para os números que são datas) */
+  const st=z['xl/styles.xml']||'',fmt={};for(const m of st.matchAll(/<numFmt\b[^>]*numFmtId="(\d+)"[^>]*formatCode="([^"]*)"/g))fmt[m[1]]=xmlTexto(m[2]);
+  const xfs=((st.match(/<cellXfs\b[\s\S]*?<\/cellXfs>/)||[''])[0].match(/<xf\b[^>]*>/g)||[]).map(x=>{const m=x.match(/numFmtId="(\d+)"/);return m?+m[1]:0});
+  const ehData=s=>{const id=xfs[s];if(id==null)return false;if((id>=14&&id<=22)||(id>=45&&id<=47))return true;const c=fmt[id];return!!c&&/[dy]/i.test(c.replace(/\[[^\]]*\]|"[^"]*"|\\.|_.|\*./g,''))};
+  /* cada aba é lida como um CSV; as que têm lançamentos se juntam (o Excel divide um PDF convertido em várias abas, às vezes repetindo
+     páginas: o mesmo lançamento em duas abas conta uma vez, e o repetido dentro de uma aba conta as vezes que aparece) */
+  let base=null,erro=null;const itens=[],cont={};
+  for(const f of folhas){const csv=abaCSV(f,textos,ehData,d1904);if(!csv)continue;let r;try{r=lerCSV(csv)}catch(e){erro=erro||e;continue}
+    if(!r.itens.length)continue;if(!base)base=r;else if(r.tipo!==base.tipo)continue;
+    const aqui={};for(const x of r.itens){const k=x.data+'|'+cents(x.valor)+'|'+norm(x.desc);aqui[k]=(aqui[k]||0)+1;if(aqui[k]>(cont[k]||0)){cont[k]=aqui[k];itens.push(x)}}}
+  if(!base){if(erro)throw erro;throw new Error('A planilha não tem lançamentos.')}
+  base.itens=itens;base.formato=folhas.length>1?'Planilha ('+folhas.length+' abas)':'Planilha';return base}
 function lerExtrato(txt){return /<STMTTRN>/i.test(txt)?lerOFX(txt):lerCSV(txt)}
 /* ---------- PDF: o texto vem com a posição de cada pedaço; vira linhas e colunas ---------- */
 let pdfjsP=null;
@@ -2082,7 +2097,7 @@ function conferirTotal(r,itens,sinal){const t=r.totais||{};if(!t)return null;
   const assin=x=>Math.round((sinal==='negativo'?x.valor:-x.valor)*100);/* positivo = entrou dinheiro */
   if(r.tipo==='fatura'){const alvo=t.lancamentos!=null?t.lancamentos:t.fatura;if(alvo==null)return null;
     const soma=-sum(itens.filter(x=>!PAG_FATURA.test(norm(x.desc))&&!/^(pagamento|pagto|pgto)\b/.test(norm(x.desc))),assin),a=Math.round(alvo*100);
-    if(t.lancamentos==null&&soma!==a&&-sum(itens,assin)!==a)return{ok:null,texto:'Total da fatura no arquivo: '+brl(a)+'; compras lidas: '+brl(soma)+'. A diferença costuma ser saldo da fatura anterior, pagamentos ou juros: confira as compras com a fatura.'};
+    if(r.formato!=='PDF'&&t.lancamentos==null&&soma!==a&&-sum(itens,assin)!==a)return{ok:null,texto:'Total da fatura no arquivo: '+brl(a)+'; compras lidas: '+brl(soma)+'. A diferença costuma ser saldo da fatura anterior, pagamentos ou juros: confira as compras com a fatura.'};
     if(t.lancamentos==null&&soma!==a)return{ok:true,texto:'✓ Compras menos pagamentos lidos = total da fatura do arquivo ('+brl(a)+').'};
     return{ok:soma===a,texto:soma===a?'✓ A soma das compras confere com o '+(t.lancamentos!=null?'total dos lançamentos':'total da fatura')+' do arquivo ('+brl(a)+').'
       :'⚠ A soma lida ('+brl(soma)+') não bate com o '+(t.lancamentos!=null?'total dos lançamentos':'total da fatura')+' impresso ('+brl(a)+'): diferença de '+brl(Math.abs(a-soma))+'.'+(t.lancamentos==null?' O total da fatura pode incluir saldo anterior, juros ou pagamentos.':' Confira se falta algum lançamento.')}}
@@ -2101,7 +2116,7 @@ function revisar(r,opc){
   /* entradas já lançadas com a mesma descrição (o salário que chega por Pix todo mês): vêm como entrada, do mesmo tipo */
   const entAprendida={};for(const e of rows('entradas').slice().sort((a,b)=>(a.criado||0)-(b.criado||0)))if(e.descricao)entAprendida[norm(e.descricao)]=e.tipo;
   const ids=new Set([...rows('gastos'),...rows('entradas')].map(x=>x.id)),contasImp=new Set(rows('contas').map(x=>x.imp).filter(Boolean));
-  const jaTem=new Set(rows('gastos').flatMap(g=>{const k='|'+cents(g.valor);return g.importado&&g.data?[-3,-2,-1,0,1,2,3].map(d=>addDias(g.data,d)+k):[g.data+k]}).concat(rows('contas').filter(x=>x.pago&&!contaCredito(x)&&x.dataPago).map(x=>x.dataPago+'|'+contaValor(x))));
+  const jaTem=new Set(rows('gastos').map(g=>g.data+'|'+cents(g.valor)).concat(rows('contas').filter(x=>x.pago&&!contaCredito(x)&&x.dataPago).map(x=>x.dataPago+'|'+contaValor(x))));
   /* parcela ("LOJA 04/10"): a data é a da compra, igual em todas; vale a data, o valor e o mês da fatura */
   const numParc=g=>g.parcela||(parcelaNaDesc(g.descricao||'')||{}).parcela||0;
   const jaTemParc=new Set(rows('gastos').filter(numParc).map(g=>g.data+'|'+cents(g.valor)+'|'+numParc(g)));
@@ -2112,8 +2127,16 @@ function revisar(r,opc){
   const jaTemEnt=new Set(rows('entradas').map(e=>e.data+'|'+cents(e.valor)+'|'+(e.quem||'')));
   /* mês da fatura de cada compra: o escolhido na importação, ou pela data e o fechamento do cartão */
   const mesGasto=x=>{const m0=x.data.slice(0,7);if(credImp&&opc.mesFatura&&opc.mesFatura>=m0)return opc.mesFatura;return addMes(m0,deslocFatura(opc.forma,opc.cartao,x.data)||0)};
+  /* o mesmo lançamento vindo de outro formato (OFX com a data de compensação, PDF com a da operação): até 3 dias de diferença,
+     mesmo valor, já importado, da mesma espécie (cartão ou conta) e com uma palavra do nome em comum */
+  const GEN=/^(pix|qrs|transf|transferencia|enviad[oa]|recebid[oa]|pagamento|pagto|compra|debito|credito|cartao|boleto|saque|para|com)$/,
+    palavras=s=>norm(s||'').split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!GEN.test(w)&&!/^\d+$/.test(w)),
+    parecida=(a,b)=>{const pb=palavras(b);return palavras(a).some(w=>pb.some(v=>w.startsWith(v)||v.startsWith(w)))},
+    dif=(a,b)=>Math.abs(Date.parse(a)-Date.parse(b))/864e5,
+    gImp=rows('gastos').filter(g=>g.importado&&g.data&&!!isCredito(g.forma)===!!credImp),eImp=rows('entradas').filter(e=>e.importado&&e.data),
+    perto=(lista,x)=>lista.some(g=>cents(g.valor)===cv(x)&&dif(g.data,x.data)<=3&&parecida(g.descricao,x.desc));
   const ehSaida=x=>sinal==='negativo'?x.valor<0:x.valor>0,cv=x=>Math.round(Math.abs(x.valor)*100),
-    parece=x=>{const k=x.data+'|'+cv(x);return ehSaida(x)?(x.parc?jaTemParc.has(k+'|'+x.parc.parcela)||jaTemMes.has(k+'|'+mesGasto(x)):jaTem.has(k))||jaTemConta.has(mesGasto(x)+'|'+cv(x)):jaTemEnt.has(k+'|'+opc.quem)||jaTemEnt.has(k+'|')};
+    parece=x=>{const k=x.data+'|'+cv(x);return ehSaida(x)?(x.parc?jaTemParc.has(k+'|'+x.parc.parcela)||jaTemMes.has(k+'|'+mesGasto(x)):jaTem.has(k)||perto(gImp,x))||jaTemConta.has(mesGasto(x)+'|'+cv(x)):jaTemEnt.has(k+'|'+opc.quem)||jaTemEnt.has(k+'|')||perto(eImp,x)};
   let sinal=r.sinal;const vistos={};
   const itens=r.itens.map(x=>{const n=norm(x.desc),base=x.data+'|'+Math.round(x.valor*100)+'|'+n+'|'+(x.ref||'')+'|'+norm(opc.forma)+'|'+norm(opc.cartao);vistos[base]=(vistos[base]||0)+1;
     return Object.assign({},x,{id:'imp-'+hashTxt(base+'|'+vistos[base]),cat:adivinharCategoria(x.desc,aprendido),parc:credImp?parcelaNaDesc(x.desc):null})});
@@ -2129,7 +2152,7 @@ function revisar(r,opc){
       for(const x of itens){if(sugestao[x.id]||!ehSaida(x)||ids.has(x.id)||contasImp.has(x.id)||parece(x))continue;
         const ks=candidatas(x).filter(k=>!usadas.has(k.id)&&passo(k,x));if(ks.length===1){sugestao[x.id]=ks[0].id;usadas.add(ks[0].id)}}};
   /* nome de alguém cadastrado em Pessoas na descrição (Pix para o cônjuge): dinheiro que fica na família */
-  const nomesFam=c.pessoas.map(p=>norm(p).split(/\s+/)[0]).filter(w=>w.length>=4),familia=n=>tipoDoc==='conta'&&/\b(pix|ted|doc|transf|transferencia)\b/.test(n)&&n.split(/[^a-z0-9]+/).some(p=>p.length>=5&&nomesFam.some(w=>w===p||(p.length>=6&&w.startsWith(p))));
+  const nomesFam=c.pessoas.map(p=>norm(p).split(/\s+/)[0]).filter(w=>w.length>=4),familia=n=>tipoDoc==='conta'&&/\b(pix|ted|doc|transf|transferencia)\b/.test(n)&&n.split(/[^a-z0-9]+/).some(p=>p.length>=4&&nomesFam.some(w=>w===p||(p.length>=6&&w.startsWith(p))));
   const tipoInicial=x=>{const saida=ehSaida(x),n=norm(x.desc);
     if(ids.has(x.id)||contasImp.has(x.id))return'ignorar';
     if(saida){if(sugestao[x.id])return'c:'+sugestao[x.id];return familia(n)||PAG_FATURA.test(n)||/estorno|aplicacao|resgate|\baplic\b|\bres aplic|transferencia entre contas|\bmesma titularidade|\b(pix|pagamento|transferencia)( enviado| enviada)? (com|no|pelo) (cartao|credito)|^pix (cartao|credito)\b/.test(n)?'ignorar':'gasto'}
