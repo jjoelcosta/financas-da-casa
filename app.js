@@ -531,9 +531,15 @@ function deslocFatura(forma,cartao,data){
 const mesDaData=(d,padrao)=>/^\d{4}-\d\d-\d\d$/.test(d||'')?d.slice(0,7):padrao;
 function avisoMes(mes,fatura){if(mes!==S.mes){ensureYear(anoDe(mes));toast(fatura?'Lançado na fatura de '+nomeMes(mes)+'.':'Lançado em '+nomeMes(mes)+', o mês da data informada.')}}
 
+/* entrada de auxílio-alimentação ou refeição (o crédito que cai no cartão, como o Caju) vai para o local desse cartão; as outras, para uma conta */
+const entradaVale=t=>/alimenta|refei|\bvale\b/.test(norm(t||''));
+const localDaEntrada=(tipo,quem,atual,mes)=>localDaForma(entradaVale(tipo)?'Vale-alimentação':'Pix',quem,atual,mes)||atual;
 function formEntrada(it){
+  const t0=cfg().tiposEntrada[0],q0=quemDefault();let mexeuLocal=false;
   openForm({title:it?'Editar entrada':'Nova entrada de '+nomeMes(S.mes),
-    values:it?Object.assign({},it,{local:localValido(it.local)}):{tipo:cfg().tiposEntrada[0],data:dataDefault(),quem:quemDefault(),local:localDefault()},
+    values:it?Object.assign({},it,{local:localValido(it.local)}):{tipo:t0,data:dataDefault(),quem:q0,local:locais().length?localDaEntrada(t0,q0,localDefault(),S.mes):localDefault()},
+    aoMudar(nome,ctl,vals){if(nome==='local'){mexeuLocal=true;return}
+      if(nome==='tipo'&&!it&&!mexeuLocal&&ctl.local){const v=vals(),mes=mesDaData(v.data,S.mes);ctl.local.el.value=localDaEntrada(v.tipo,v.quem,entradaVale(v.tipo)?'':ctl.local.el.value,mes)}},
     fields:[{name:'tipo',label:'Tipo',type:'select',options:cfg().tiposEntrada,half:true},{name:'valor',label:'Valor',type:'money',required:true,half:true},
       {name:'descricao',label:'Descrição (opcional)'},{name:'data',label:'Data',type:'date',required:true,half:true},quemField()].concat(localCampo('Onde o valor entrou')),
     async onSave(v){const mes=mesDaData(v.data,it?it.mes:S.mes);exigirLocalAtivo(v.local,mes,!!it&&(it.local||'')===(v.local||'')&&it.data===v.data);lsSet(quemKey(),v.quem);localLembrar(v.local);
@@ -898,7 +904,7 @@ function cardAcerto(c){
       'Conta gastos e contas pagas ou no cartão, não reservas.'+(semPessoa?' '+brl(semPessoa)+' sem pessoa definida ficou de fora.':'')+(doCasal?' '+brl(doCasal)+' lançado para '+Object.keys(pago).filter(p=>!pessoas.includes(p)&&pago[p]).join(' e ')+' ficou de fora.':'')+' Para mudar a divisão, vá em Ajustes.'));
 }
 /* ---------- locais do dinheiro: saldo por conta, cartão de benefício e dinheiro ---------- */
-const TIPOS_LOCAL=[['conta','Conta corrente'],['poupanca','Poupança'],['beneficio','Cartão de benefício (vale)'],['dinheiro','Dinheiro em espécie'],['outro','Outro']];
+const TIPOS_LOCAL=[['conta','Conta corrente'],['poupanca','Poupança'],['beneficio','Auxílio-alimentação ou refeição (cartão)'],['dinheiro','Dinheiro em espécie'],['outro','Outro']];
 const ICO_LOCAL={conta:'🏦',poupanca:'🐷',beneficio:'🎫',dinheiro:'💵',outro:'📁'};
 const locais=()=>(cfg().locais||[]).filter(l=>l&&l.id&&l.nome);
 const localDe=id=>(id&&locais().find(l=>l.id===id))||null;
