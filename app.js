@@ -14,14 +14,15 @@ function h(tag,attrs,...kids){
 const MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 const cents=v=>Math.round((Number(v)||0)*100);
 /* o sinal de menos fica preso ao valor (no celular "-" sozinho no fim da linha confundia) */
-const brl=c=>(c/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}).replace(/^-/,'-\u2060');
+const NF_BRL=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}),NF_PCT=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1});
+const brl=c=>NF_BRL.format(c/100).replace(/^-/,'-\u2060');
 /* data que existe no calendário, com ano entre 2000 e 2100 (31/02 e mês 13 não passam) */
 const dataReal=d=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(String(d||''));if(!m)return false;const y=+m[1],mo=+m[2],di=+m[3];
   if(y<2000||y>2100)return false;const dt=new Date(y,mo-1,di);return dt.getFullYear()===y&&dt.getMonth()===mo-1&&dt.getDate()===di};
 const mesReal=m=>/^(\d{4})-(0[1-9]|1[0-2])$/.test(String(m||''))&&+String(m).slice(0,4)>=2000&&+String(m).slice(0,4)<=2100;
 /* corta texto sem partir um emoji ao meio */
 const cortar=(t,n)=>{const a=Array.from(String(t||''));return a.length>n?a.slice(0,n).join(''):String(t||'')};
-const pct=(a,b)=>b>0?(a/b*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%':'0%';
+const pct=(a,b)=>b>0?NF_PCT.format(a/b*100)+'%':'0%';
 const sum=(arr,f)=>arr.reduce((s,x)=>s+f(x),0);
 const pad=n=>String(n).padStart(2,'0');
 function hoje(){const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
@@ -141,13 +142,14 @@ async function load(col,ano){
     let res;try{res=await q}catch(e){res={error:e}}
     if(gen!==S.gen[k]||S.mode!=='cloud')return;
     if(res.error){falhou(k,col,ano);return}
-    out=out.concat(res.data);if(res.data.length<1000)break;
+    const d=res.data||[];out=out.concat(d);if(d.length<1000)break;
   }
-  if(w!==S.wseq)return load(col,ano);
-  if(col==='config'){S.config=out[0]?out[0].dados:null;S.cfgConfirmed=true}
-  else S.store[k]=out.map(r=>Object.assign({},r.dados,{id:r.id}));
+  if(w!==S.wseq){await new Promise(r=>setTimeout(r,300));if(gen!==S.gen[k]||S.mode!=='cloud')return;return load(col,ano)}
+  const novo=col==='config'?(out[0]?out[0].dados:null):out.map(r=>Object.assign({},r.dados,{id:r.id}));
+  const igual=S.loaded.has(k)&&!S.falhas.has(k)&&!S.slow&&JSON.stringify(novo)===JSON.stringify(col==='config'?S.config:S.store[k]);
+  if(col==='config'){S.config=novo;S.cfgConfirmed=true}else S.store[k]=novo;
   S.falhas.delete(k);S.tent[k]=0;clearTimeout(S.timers[k]);
-  S.loaded.add(k);S.slow=false;schedule();
+  S.loaded.add(k);S.slow=false;if(!igual)schedule();
 }
 /* consulta que falhou tenta de novo sozinha: 2 s, 4 s, 8 s… até 30 s */
 function falhou(k,col,ano){
@@ -161,6 +163,7 @@ function reloadAll(force){
   if(!force&&!S.falhas.size&&t-S.ultimaCarga<30000)return;
   S.ultimaCarga=t;recarregar(S.subs);carregarAnos();
 }
+let rtT=0;
 function ensureYear(y){for(const c of YEARLY)sub(c,y)}
 /* anos que têm lançamentos no banco. Conta e fatura saem do saldo no mês do pagamento, que pode ser de
    outro ano que o do lançamento; por isso os saldos por local só são calculados com TODOS os anos carregados.
@@ -168,14 +171,22 @@ function ensureYear(y){for(const c of YEARLY)sub(c,y)}
 async function carregarAnos(){
   if(S.mode!=='cloud')return;const vez=S.anosVez=(S.anosVez||0)+1,achados=new Set();
   try{
-    for(let y=-1,i=0;i<200;i++){
+    let g=null;try{g=JSON.parse(lsGet('fin.anos:'+S.email)||'null')}catch(_){}
+    if(Array.isArray(g)&&g.length&&g.every(Number.isInteger)){const min=Math.min.apply(null,g),max=Math.max.apply(null,g);
+      /* anos guardados no aparelho na última visita: já começam a carregar, e duas consultas conferem se não há ano fora dessa faixa.
+         Qualquer falha aqui cai na busca completa, ano a ano, logo abaixo */
+      if(max-min<=12){for(let y=min;y<=max;y++)ensureYear(y);
+        let r=null;try{r=await Promise.all([sb.from('registros').select('ano').lt('ano',min).limit(1),sb.from('registros').select('ano').gt('ano',max).limit(1)])}catch(_){r=null}
+        if(vez!==S.anosVez||S.mode!=='cloud')return;
+        if(r&&!r[0].error&&!r[1].error&&!(r[0].data||[]).length&&!(r[1].data||[]).length)for(let y=min;y<=max;y++)achados.add(y)}}
+    if(!achados.size)for(let y=-1,i=0;i<200;i++){
       const{data,error}=await sb.from('registros').select('ano').gt('ano',y).order('ano',{ascending:true}).limit(1);
       if(vez!==S.anosVez||S.mode!=='cloud')return;
       if(error)throw error;
       if(!data||!data.length||typeof data[0].ano!=='number')break;
       y=data[0].ano;achados.add(y)}
     for(const a of(S.anos||[]))achados.add(a);/* anos gravados enquanto a consulta corria */
-    S.anos=achados;S.anosOk=true;S.anosErro=false;
+    S.anos=achados;S.anosOk=true;S.anosErro=false;lsSet('fin.anos:'+S.email,JSON.stringify([...achados]));
   }catch(_){if(vez!==S.anosVez)return;S.anosOk=false;S.anosErro=true;setTimeout(()=>{if(S.mode==='cloud'&&!S.anosOk&&vez===S.anosVez)carregarAnos()},4000)}
   schedule();
 }
@@ -313,8 +324,10 @@ function entrar(){
     S.wseq++;
     if(p.eventType==='DELETE'){if(p.old&&p.old.id)removeAny(p.old.id)}
     else{const r=p.new;if(r.col==='config'){S.config=r.dados}
-      else{removeAny(r.id);notarAno(r.ano);const k=keyOf(r.col,r.ano);if(S.loaded.has(k))S.store[k].push(Object.assign({},r.dados,{id:r.id}))}}
-    schedule()}).subscribe(st=>{
+      else{const k=keyOf(r.col,r.ano),cur=S.loaded.has(k)&&S.store[k].find(x=>x.id===r.id);
+        if(cur&&cur.atualizado&&r.dados&&cur.atualizado===r.dados.atualizado)return;/* eco do que este aparelho já tem */
+        removeAny(r.id);notarAno(r.ano);if(S.loaded.has(k))S.store[k].push(Object.assign({},r.dados,{id:r.id}))}}
+    clearTimeout(rtT);rtT=setTimeout(schedule,120)}).subscribe(st=>{
       /* canal ao vivo caiu: mostra "Reconectando…" e, quando voltar, recarrega o que pode ter mudado nesse meio-tempo */
       if(canal!==ch)return;
       if(st==='SUBSCRIBED'){if(S.rt===false)reloadAll(true);S.rt=true}
@@ -323,7 +336,7 @@ function entrar(){
   setTimeout(()=>{if(!S.loaded.size){S.slow=true;schedule()}},10000);
   render(true);
 }
-function sair(){pilhaDesfazer={grupos:[],toast:-1,falhou:false};{const t=$('#toast');if(t)t.hidden=true}
+function sair(){backupPend=null;pilhaDesfazer={grupos:[],toast:-1,falhou:false};{const t=$('#toast');if(t)t.hidden=true}
   if(canal){sb.removeChannel(canal);canal=null}
   const d=$('#dlg');if(d.open)d.close();
   for(const k in S.timers)clearTimeout(S.timers[k]);
@@ -464,11 +477,11 @@ function openForm(o){
   const packed=pack(idxP).concat(mais?[mais]:[]);
   let busy=false;
   const salvar=h('button',{type:'submit',class:'btn primary'},'Salvar');
-  const run=async fn=>{if(busy)return;busy=true;salvar.disabled=true;err.hidden=true;
+  const run=async(fn,salvando)=>{if(busy)return;busy=true;salvar.disabled=true;err.hidden=true;if(salvando)salvar.textContent='Salvando…';
     try{const r=await fn();if(r!==false)dlg.close()}
     catch(e){if(e&&e.field){err.textContent=e.message;err.hidden=false}
       else if(!(e&&e.shown)){err.textContent='Não foi possível concluir. Tente de novo.';err.hidden=false}}
-    busy=false;salvar.disabled=false};
+    busy=false;salvar.disabled=false;salvar.textContent='Salvar'};
   /* excluir age na hora e o aviso oferece "Desfazer"; só o que não dá para desfazer (local do dinheiro) pede confirmação */
   const delBtn=o.onDelete&&h('button',{type:'button',class:'btn danger',onclick(){if(!o.confirmarExclusao||delBtn.dataset.sure){run(o.onDelete)}else{delBtn.dataset.sure='1';delBtn.textContent='Confirmar exclusão'}}},'Excluir');
   const extra=(o.extra||[]).map(x=>{const b=h('button',{type:'button',class:'btn danger',onclick(){if(!x.confirmar||b.dataset.sure){run(x.run)}else{b.dataset.sure='1';b.textContent='Confirmar: '+x.label.toLowerCase()}}},x.label);return b});
@@ -482,7 +495,7 @@ function openForm(o){
         if(f.type==='money'&&f.required&&v[f.name]===0){foco(ctl[f.name].el);throw{field:1,message:'Informe em "'+f.label+'" um valor maior que zero.'}}
         if(f.type==='number'&&v[f.name]!=null){const mn=f.min||1,mx=f.max||48;if(isNaN(v[f.name])||v[f.name]<mn||v[f.name]>mx){foco(ctl[f.name].el);throw{field:1,message:'"'+f.label+'" vai de '+mn+' a '+mx+'.'}}}
         if(f.type==='date'&&v[f.name]){const d=v[f.name];if(!dataReal(d)){foco(ctl[f.name].el);throw{field:1,message:'Data inválida em "'+f.label+'". Confira o dia, o mês e o ano.'}}}}
-      await o.onSave(v)})}},
+      await o.onSave(v)},true)}},
     h('h2',{id:'dlg-title'},o.title),o.top||null,packed,err,
     extra.length?h('div',{class:'acoes-del'},delBtn,extra):null,
     h('div',{class:'actions'},h('div',{class:'left'},extra.length?null:delBtn),
@@ -922,7 +935,9 @@ function valoresPagamentos(lista,totalCompras){const comValor=sum(lista.filter(x
 /* saldo de cada local no mês m: o que veio do mês anterior, o que entrou, o que saiu e o que fica.
    Crédito só sai do local quando a fatura é paga; conta fixa e fatura saem no mês da data do pagamento;
    reserva sai da conta e resgate volta. Também devolve o que ainda falta pagar (inclusive de meses anteriores). */
-function saldosLocais(m){
+let memoSaldos=null;
+function saldosLocais(m){if(!memoSaldos)return saldosLocais0(m);if(!memoSaldos.has(m))memoSaldos.set(m,saldosLocais0(m));return memoSaldos.get(m)}
+function saldosLocais0(m){
   const L=locais();if(!L.length)return null;
   const primeiro=L.reduce((a,l)=>(l.desde||m)<a?(l.desde||m):a,m);
   /* todos os anos que existem no banco (ver carregarAnos), mais o do mês aberto */
@@ -1672,10 +1687,11 @@ async function colsExistentes(){
   return m;
 }
 const NOMES_COL={entradas:['entrada','entradas'],gastos:['gasto','gastos'],contas:['conta fixa','contas fixas'],reservas:['reserva','reservas'],metas:['meta','metas'],movs:['movimentação entre locais','movimentações entre locais']};
+let backupPend=null;/* cópia lida e ainda não restaurada: {lido,texto} */
 function cardBackup(){
-  const msg=h('div',{class:'note restaurar-info','aria-live':'polite'});
-  let lido=null;
-  const confirmar=h('button',{class:'btn primary',type:'button',hidden:true,async onclick(){
+  const msg=h('div',{class:'note restaurar-info','aria-live':'polite'},backupPend?backupPend.texto:null);
+  let lido=backupPend?backupPend.lido:null;
+  const confirmar=h('button',{class:'btn primary',type:'button',hidden:!lido,async onclick(){
     if(!lido)return;confirmar.disabled=true;
     try{let n=0,pulados=0,mesmoLocal=0,maisNovos=0;const existe=await colsExistentes();
       /* local da cópia com o mesmo nome e dono de um local que já existe aqui (com outro código): os lançamentos passam a usar o daqui */
@@ -1720,15 +1736,15 @@ function cardBackup(){
             if(novos.length)o.locais=(f.locais||[]).concat(novos)}
           if(!divSalva&&['metade','proporcional','nao'].includes(b.divisao)&&b.divisaoEscolhida===true){o.divisao=b.divisao;o.divisaoEscolhida=true}return o})}
       toast('Cópia restaurada: '+n+(n===1?' lançamento.':' lançamentos.')+(maisNovos?' '+maisNovos+(maisNovos===1?' ficou como estava aqui porque foi alterado depois da cópia.':' ficaram como estavam aqui porque foram alterados depois da cópia.'):'')+(pulados?' '+pulados+(pulados===1?' ignorado porque o código já é':' ignorados porque o código já é')+' de outro tipo de lançamento.':'')+(mesmoLocal?' '+mesmoLocal+(mesmoLocal===1?' transferência ignorada: os dois locais dela':' transferências ignoradas: os dois locais delas')+' são o mesmo local daqui.':'')+(cfgOk?'':' As listas de Ajustes não foram salvas; restaure de novo para tentar.'));
-      lido=null;confirmar.hidden=true;msg.textContent='';arq.value='';
+      lido=null;backupPend=null;confirmar.hidden=true;msg.textContent='';arq.value='';
     }catch(e){if(!(e&&e.shown))toast('A restauração parou no meio. Pode repetir: nada fica duplicado.')}
     finally{confirmar.disabled=false}}},'Restaurar agora');
-  const preparar=txt=>{lido=null;confirmar.hidden=true;
+  const preparar=txt=>{lido=null;backupPend=null;confirmar.hidden=true;
     try{lido=lerBackup(txt);
       const partes=COLS.filter(c=>lido.grupos[c]).map(c=>lido.grupos[c].length+' '+NOMES_COL[c][lido.grupos[c].length===1?0:1]);
       msg.textContent='Encontrado: '+(partes.length?partes.join(', ')+(lido.config?' e as listas de Ajustes':''):lido.config?'só as listas de Ajustes':'nada para restaurar')+'.'+(lido.ignorados?' '+lido.ignorados+(lido.ignorados===1?' registro inválido ou repetido será ignorado.':' registros inválidos ou repetidos serão ignorados.'):'')+
         ' Lançamentos que já existem são atualizados com a versão da cópia, a não ser que tenham sido alterados aqui depois dela; nada é duplicado nem apagado.';
-      confirmar.hidden=false}catch(e){msg.textContent=e.message}};
+      confirmar.hidden=false;backupPend={lido,texto:msg.textContent}}catch(e){msg.textContent=e.message}};
   const arq=h('input',{type:'file',accept:'.json,.txt,application/json,text/plain','aria-label':'Arquivo da cópia de segurança',onchange(){const f=arq.files[0];if(!f)return;
     if(f.size>20e6){msg.textContent='Arquivo grande demais.';return}f.text().then(preparar,()=>msg.textContent='Não foi possível ler o arquivo.')}});
   return card('Cópia de segurança',null,null,
@@ -1769,7 +1785,7 @@ function viewAjustes(){
 function lerDataExtrato(t){t=String(t||'').trim();let m=t.match(/^(\d{4})-(\d\d)-(\d\d)/);if(m){const d=m[1]+'-'+m[2]+'-'+m[3];return dataReal(d)?d:null}
   m=t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);if(!m)return null;const y=m[3].length===2?'20'+m[3]:m[3];
   const d=y+'-'+pad(m[2])+'-'+pad(m[1]);return dataReal(d)?d:null}
-function lerValorExtrato(t){t=String(t||'').replace(/[R$\s]/g,'');let neg=false;
+function lerValorExtrato(t){t=String(t||'').replace(/[R$\s]/g,'').replace(/[\u2212\u2013]/g,'-');let neg=false;
   const dc=t.match(/([DC])$/i);if(dc){t=t.slice(0,-1);if(dc[1].toUpperCase()==='D')neg=true}
   t=t.replace(/^\+/,'');
   if(/^\(.*\)$/.test(t)){neg=true;t=t.slice(1,-1)}if(/^-/.test(t)){neg=!neg;t=t.slice(1)}if(/-$/.test(t)){neg=!neg;t=t.slice(0,-1)}
@@ -1781,7 +1797,7 @@ function dividirLinha(l,sep){const out=[];let cur='',q=false;
 /* ---------- leitura comum a OFX, CSV e PDF ---------- */
 const MESES_ABR=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 /* linha que não é lançamento: saldos, totais, limites, cabeçalhos */
-const LINHA_RESUMO=/^(saldo\b|sdo cta|total (desta|da|de|do|dos|das|geral|a pagar|para|parcial|nacional|internacional)\b|subtotal|sub-total|limite (de|do|disponivel|total)\b|lancamentos (nacionais|internacionais|atuais|futuros)$|pagamento minimo|valor minimo|melhor dia|vencimento\b|fechamento\b|(data|descricao|historico|lancamentos?|valor|total)$|limite\b)|\bsaldo (anterior|do dia|final)\b|total (desta|da) fatura/;
+const LINHA_RESUMO=/^(saldo\b|s a l d o\b|sdo cta|total (desta|da|de|do|dos|das|geral|a pagar|para|parcial|nacional|internacional)\b|subtotal|sub-total|limite (de|do|disponivel|total)\b|lancamentos (nacionais|internacionais|atuais|futuros)$|pagamento minimo|valor minimo|melhor dia|vencimento\b|fechamento\b|(data|descricao|historico|lancamentos?|valor|total)$|limite\b)|\bsaldo (anterior|do dia|final)\b|total (desta|da) fatura/;
 /* CSV e OFX: só as linhas de saldo que alguns bancos põem no meio dos lançamentos */
 const LINHA_SALDO=/^(saldo (anterior|do dia|final|atual|total|disponivel|em conta)|sdo cta|saldo|s a l d o)\b/;
 /* data sem ano ("05/12", "05 dez"): o ano vem da data de referência do arquivo (vencimento ou a data mais recente);
@@ -1815,7 +1831,7 @@ function lerOFX(t){const itens=[];
   for(const b of t.split(/<STMTTRN>/i).slice(1)){const tag=n=>{const m=b.match(new RegExp('<'+n+'>\\s*([^<\\r\\n]*)','i'));return m?m[1].trim():''};
     const dt=tag('DTPOSTED'),bruto=tag('TRNAMT'),v=/^[-+]?\d+([.,]\d+)?$/.test(bruto)?Number(bruto.replace(',','.')):(lerValorExtrato(bruto)||NaN);if(!/^\d{8}/.test(dt)||!isFinite(v)||!v)continue;
     const data=dt.slice(0,4)+'-'+dt.slice(4,6)+'-'+dt.slice(6,8);if(!dataReal(data))continue;
-    let desc=(tag('MEMO')||tag('NAME')||'Sem descrição').replace(/\s+/g,' ').trim(),dia=data;
+    let desc=(tag('MEMO')||tag('NAME')||'Sem descrição').replace(/&amp;/gi,'&').replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&quot;/gi,'"').replace(/&apos;|&#39;/gi,"'").replace(/\s+/g,' ').trim(),dia=data;
     /* Itaú: o nome cortado com a data da operação no fim ("PIX TRANSF ARENA B27 11"); o OFX traz a data de compensação
        (o Pix de sábado entra na segunda). Vale a data da operação, como no extrato em PDF, e a descrição fica igual todo mês */
     const md=desc.match(/^(.*[^\d\s])\s?(\d{2}) (\d{2})$/)||desc.match(/^(.*\S)\s(\d{2}) (\d{2})$/);if(md&&/^(pix|ted|doc|pay|compra|rshop|sispag|int pag|pag)\b/.test(norm(desc))&&!/\b(parc|parcela|prest|prestacao)$/.test(norm(md[1]))){const dd=dataComAno(+md[2],+md[3],null,data,0);if(dd&&dd<=data&&dd>=addDias(data,-7)){desc=md[1].trim();dia=dd}}
@@ -1847,21 +1863,26 @@ function lerCSV(t){
       const t2=ti<0?-1:c.findIndex((x,j)=>j!==ti&&j!==di&&j!==vi&&j!==ci&&j!==bi&&/^(lancamentos?|historico|detalhes?)$/.test(x.trim()));
       const t3=c.findIndex((x,j)=>j!==ti&&j!==t2&&/^(parcelas?|parcelamento)$/.test(x.trim())),
         pi=c.findIndex((x,j)=>j!==ti&&j!==t2&&j!==di&&/^(nome|portador|nome do (portador|titular)|nome (no|do) cartao|titular do cartao)$/.test(x.trim()));
-      hi=i;sep=sp;col={d:di,v:vi,t:ti,t2,t3,p:pi,c:vi<0?ci:-1,b:vi<0?bi:-1};break}}
+      /* coluna que diz se a linha é débito ou crédito ("D/C", "Tipo"), com o valor sempre positivo */
+      const dci=vi>=0?c.findIndex((x,j)=>j!==di&&j!==vi&&j!==ti&&/^(d\/c|c\/d|dc|deb_cred|deb\/cred|debito\/credito|credito\/debito|natureza|tipo|tipo (de |da |do )?(lancamento|transacao|movimentacao|operacao))$/.test(x.trim())):-1;
+      hi=i;sep=sp;col={d:di,v:vi,t:ti,t2,t3,p:pi,c:vi<0?ci:-1,b:vi<0?bi:-1,dc:dci};break}}
   /* sem cabeçalho (ex.: data;descrição;valor): acha as colunas pelo conteúdo */
   if(hi<0)for(const sp of[';',',','\t']){const amostra=linhas.slice(0,20).map(l=>dividirLinha(l,sp));const n=amostra[0].length;if(n<3)continue;
     const di=[...Array(n).keys()].find(j=>amostra.every(c=>dataNoInicio(c[j])));if(di==null)continue;
     const vi=[...Array(n).keys()].reverse().find(j=>j!==di&&amostra.every(c=>c[j]===''||lerValorExtrato(c[j])!=null)&&amostra.some(c=>/\d/.test(c[j]||'')));if(vi==null)continue;
     const ti=[...Array(n).keys()].filter(j=>j!==di&&j!==vi).sort((a,b)=>sum(amostra,c=>(c[b]||'').length)-sum(amostra,c=>(c[a]||'').length))[0];
-    hi=-1;sep=sp;col={d:di,v:vi,t:ti==null?-1:ti,t2:-1,t3:-1,p:-1,c:-1,b:-1};break}
+    hi=-1;sep=sp;col={d:di,v:vi,t:ti==null?-1:ti,t2:-1,t3:-1,p:-1,c:-1,b:-1,dc:-1};break}
   if(!col)throw new Error('Não encontrei as colunas de data e de valor. O arquivo precisa ter um cabeçalho com "Data" e "Valor".');
   const corpo=linhas.slice(hi+1).map(l=>dividirLinha(l,sep));
   /* datas sem ano: o ano vem da data completa mais recente do arquivo (ou de hoje) */
   const completas=corpo.map(c=>lerDataExtrato(c[col.d])).filter(Boolean).sort(),ref=completas.length?completas[completas.length-1]:hoje();
   const itens=[];
+  /* a coluna D/C só vale se quase todas as linhas dizem débito ou crédito */
+  const eDeb=q=>/^(d|deb|debito|saida|despesa)$/.test(norm(q||'').replace(/[^a-z]/g,'')),eCre=q=>/^(c|cred|credito|entrada|receita)$/.test(norm(q||'').replace(/[^a-z]/g,''));
+  if(col.dc>=0){const com=corpo.filter(c=>dataNoInicio(c[col.d])),n=com.filter(c=>eDeb(c[col.dc])||eCre(c[col.dc])).length;if(!com.length||n<com.length*0.8)col.dc=-1}
   for(const c of corpo){const dn=dataNoInicio(c[col.d]),data=dn&&dataComAno(dn.d,dn.m,dn.y,ref);
-    let valor;if(col.v>=0)valor=lerValorExtrato(c[col.v]);else{const cr=lerValorExtrato(c[col.c])||0,db=lerValorExtrato(c[col.b])||0;valor=Math.abs(cr)-Math.abs(db)}
-    const desc=(col.t2>=0&&col.t2>col.t?[c[col.t],c[col.t2]]:[col.t2>=0?c[col.t2]:'',col.t>=0?c[col.t]:'']).concat(col.t3>=0?[c[col.t3]]:[]).map(q=>(q||'').replace(/\s+/g,' ').trim()).filter(Boolean).join(' ')||'Sem descrição';
+    let valor;if(col.v>=0){valor=lerValorExtrato(c[col.v]);if(valor!=null&&col.dc>=0)valor=eDeb(c[col.dc])?-Math.abs(valor):eCre(c[col.dc])?Math.abs(valor):valor}else{const cr=lerValorExtrato(c[col.c])||0,db=lerValorExtrato(c[col.b])||0;valor=Math.abs(cr)-Math.abs(db)}
+    const desc=(col.t2>=0&&col.t2>col.t?[c[col.t],c[col.t2]]:[col.t2>=0?c[col.t2]:'',col.t>=0?c[col.t]:'']).concat(col.t3>=0&&!/^(unica|a vista|avista|-+|1\/1|01\/01)$/.test(norm(c[col.t3]||'').trim())?[c[col.t3]]:[]).map(q=>(q||'').replace(/\s+/g,' ').trim()).filter(Boolean).join(' ')||'Sem descrição';
     if(!data||valor==null||!valor||[col.t2>=0?c[col.t2]:'',desc].some(q=>LINHA_SALDO.test(norm(q||'').trim())))continue;itens.push(Object.assign({data,valor,desc,ref:''},col.p>=0&&(c[col.p]||'').trim()?{pessoa:c[col.p].trim()}:{}))}
   if(!itens.length)throw new Error('Não encontrei lançamentos com data e valor neste arquivo.');
   /* fatura de cartão costuma trazer as compras positivas; extrato de conta traz as saídas negativas */
@@ -1872,13 +1893,20 @@ function lerCSV(t){
   for(let i=0;i+1<cab.length;i++)cab[i].forEach((x,j)=>{const nx=norm(x).trim(),y=cab[i+1][j]||'';
     if(/^(data de )?vencimento$/.test(nx)&&!vencCab){const d=lerDataExtrato(y);if(d)vencCab=d}
     if(/^(valor|total)( (total|da fatura|desta fatura))?$/.test(nx)&&totCab==null){const v=lerValorExtrato(y);if(v!=null&&v)totCab=Math.abs(v)}});
-  return Object.assign(fecharCSV(itens,todo,{venc:vencCab,tot:totCab,cd:col.c>=0}),{formato:'CSV'})}
+  return Object.assign(fecharCSV(itens,todo,{venc:vencCab,tot:totCab,cd:col.c>=0||col.dc>=0,fat:col.t3>=0||col.p>=0}),{formato:'CSV'})}
+/* sinal das compras numa fatura: pagamentos, estornos e créditos não votam (uma fatura com 1 compra e 2 pagamentos continua com a compra
+   do lado certo); se o arquivo traz o total, vale o sinal que faz a soma bater com ele. No empate, compra positiva */
+const LINHA_PAG=/\b(pagamento|pagto|pgto|credito|desconto|cashback)\b|estorno|devoluc/;
+function sinalFatura(itens,alvo){const comp=itens.filter(x=>!LINHA_PAG.test(norm(x.desc)));
+  if(alvo){const a=Math.round(Math.abs(alvo)*100);for(const L of[comp,itens]){const t=Math.round(sum(L,x=>x.valor)*100);if(t===a)return'positivo';if(-t===a)return'negativo'}}
+  const L=comp.length?comp:itens,pos=L.filter(x=>x.valor>0).length;return pos>=L.length-pos?'positivo':'negativo'}
 /* tipo e sinal do CSV (ou das abas juntas de uma planilha) */
-function fecharCSV(itens,todo,cab){const pos=itens.filter(x=>x.valor>0).length;
+function fecharCSV(itens,todo,cab){
   const tt=tipoPeloTexto(todo),semPag=itens.filter(x=>!/^(pagamento|pagto|pgto)\b|pagamento recebido|estorno/.test(norm(x.desc))),posSP=semPag.filter(x=>x.valor>0).length,
     deConta=itens.some(x=>/\bpix (recebido|enviado|transf|qrs)|\bted\b|\btransferencia (recebida|enviada)|\bsaque\b|\brend(imento)? pago/.test(norm(x.desc))),
-    tipo=tt!=='conta'?tt:cab.cd||deConta?'conta':semPag.length&&posSP>=semPag.length*0.8?'fatura':'conta';
-  return{itens,sinal:cab.cd?'negativo':tipo==='fatura'?(pos>=itens.length-pos?'positivo':'negativo'):'negativo',tipo,venc:tipo==='fatura'?cab.venc:null,totais:tipo==='fatura'&&cab.tot!=null?{fatura:cab.tot}:{},textoCartao:todo,cab}}
+    /* quadro com o vencimento, ou coluna de parcela ou de portador: é fatura mesmo com poucas compras */
+    tipo=tt!=='conta'?tt:cab.cd||deConta?'conta':cab.venc||cab.fat||(semPag.length&&posSP>=semPag.length*0.8)?'fatura':'conta';
+  return{itens,sinal:cab.cd?'negativo':tipo==='fatura'?sinalFatura(itens,cab.tot):'negativo',tipo,venc:tipo==='fatura'?cab.venc:null,totais:tipo==='fatura'&&cab.tot!=null?{fatura:cab.tot}:{},textoCartao:todo,cab}}
 /* ---------- planilha Excel (.xlsx): lida aqui mesmo (um .xlsx é um zip de XML), vira CSV e segue o caminho do CSV ---------- */
 async function unzipArquivos(buf,quer){
   const u=new Uint8Array(buf),dv=new DataView(buf);let e=-1;
@@ -1978,20 +2006,30 @@ function montarLinhas(its,p){
     for(const c of cel)c.s=c.s.replace(/\s+/g,' ').trim();
     return{p,y:g.y,h:g.h,t:cel.map(c=>c.s).join('   '),cel:cel.filter(c=>c.s)}})}
 /* lançamentos a partir das linhas do PDF (função pura: testável sem o leitor de PDF) */
-/* fatura em duas colunas: a linha que tem outra data depois de um valor vira duas */
-function separarColunas(linhas){const out=[];
-  for(const l of linhas){let seg=[],temValor=false;
-    for(const c of l.cel){if(temValor&&seg.length&&dataNoInicio(c.s)){out.push({p:l.p,y:l.y,h:l.h,t:seg.map(q=>q.s).join('   '),cel:seg});seg=[];temValor=false}
-      seg.push(c);if(valoresNoTexto(c.s).length)temValor=true}
-    if(seg.length)out.push({p:l.p,y:l.y,h:l.h,t:seg.map(q=>q.s).join('   '),cel:seg})}
+/* fatura em duas colunas. Página com o cabeçalho da tabela repetido lado a lado ("DATA ... VALOR   DATA ... VALOR"): do cabeçalho
+   para baixo a página é lida em duas faixas, a esquerda inteira e depois a direita (um título ou um total numa coluna não se mistura
+   com a compra que está na mesma altura na outra). Nas outras páginas, a linha que tem outra data depois de um valor vira duas */
+function separarColunas(linhas){const out=[],seg=(l,cel,col2)=>{const o={p:l.p,y:l.y,h:l.h,t:cel.map(q=>q.s).join('   '),cel};if(col2)o.col2=true;return o};
+  const eData=c=>/^data$/.test(norm(c.s).trim()),porLinha=l=>{let sg=[],temValor=false;
+    for(const c of l.cel){if(temValor&&sg.length&&dataNoInicio(c.s)){out.push(seg(l,sg));sg=[];temValor=false}
+      sg.push(c);if(valoresNoTexto(c.s).length)temValor=true}
+    if(sg.length)out.push(seg(l,sg))};
+  const pags=[];for(const l of linhas){const u=pags[pags.length-1];if(u&&u[0].p===l.p)u.push(l);else pags.push([l])}
+  for(const L of pags){let hi=-1,sx=0;
+    for(let i=0;i<L.length&&hi<0;i++){const ds=L[i].cel.filter(eData);
+      if(ds.length>=2&&!valoresNoTexto(L[i].t).length&&L[i].cel.some(c=>c.x>ds[1].x&&/valor|r\$/.test(norm(c.s)))){hi=i;sx=ds[1].x-6}}
+    if(hi<0){for(const l of L)porLinha(l);continue}
+    for(let i=0;i<hi;i++)porLinha(L[i]);
+    const dir=[];for(let i=hi;i<L.length;i++){const e=L[i].cel.filter(c=>c.x<sx),d=L[i].cel.filter(c=>c.x>=sx);if(e.length)out.push(seg(L[i],e));if(d.length)dir.push(seg(L[i],d,true))}
+    out.push(...dir)}
   return out}
 /* seções que não são lançamentos desta fatura (parcelas das próximas) e as que voltam a ser */
 const SECAO_FUTURA=/^((compras parceladas|parcelas|lancamentos)\s*-?\s*(das |para as |nas )?proximas faturas|lancamentos futuros|proximas faturas|parcelas futuras|demais faturas)/;
 const SECAO_ATUAL=/^(lancamentos:?\s*(compras|produtos|nacionais|internacionais|no cartao)|compras e saques|produtos e servicos|outros lancamentos|lancamentos (nacionais|internacionais)|despesas do mes)/;
 function lerLinhasExtrato(linhas0,tipoEscolhido){
-  const linhas=separarColunas(linhas0);let futura=false;
+  const linhas=separarColunas(linhas0);let futura=false,futTit=null;
   /* cabeçalho: o texto antes do primeiro lançamento (data + valor) ou do título da tabela */
-  let fimCab=linhas.findIndex(l=>{const n=norm(l.t);return(/^data\b/.test(n)&&/\b(valor|saldo|debito|credito|r\$)/.test(n)&&!valoresNoTexto(l.t).length)||(dataNoInicio(l.cel[0]?l.cel[0].s:'')&&valoresNoTexto(l.t).length)});
+  let fimCab=linhas.findIndex(l=>{const n=norm(l.t);return(/^(data|dt)\b/.test(n)&&/\b(valor|saldo|debito|credito|r\$)/.test(n)&&!valoresNoTexto(l.t).length)||(dataNoInicio(l.cel[0]?l.cel[0].s:'')&&valoresNoTexto(l.t).length)});
   if(fimCab<0)fimCab=Math.min(linhas.length,40);
   const cab0=norm(linhas.slice(0,Math.min(fimCab,60)).map(l=>l.t).join('\n')),detectado=tipoPeloTexto(cab0),tipo=tipoEscolhido||detectado;
   const dataBR=/\b(\d{2})\/(\d{2})\/(\d{4})\b/g,isoDe=m=>m[3]+'-'+m[2]+'-'+m[1];
@@ -2016,17 +2054,19 @@ function lerLinhasExtrato(linhas0,tipoEscolhido){
   const papel=s=>{const n=norm(s);return /saldo/.test(n)?'saldo':/(us\$|dolar|usd|u\$)/.test(n)?'usd':/^(debito|debitos|saida|saidas|retirada)s?\b/.test(n)?'debito':/^(credito|creditos|entrada|entradas|deposito)s?\b/.test(n)?'credito':/(valor|r\$|^em reais)/.test(n)?'valor':null};
   /* tab: faixa horizontal da tabela de lançamentos (pelo cabeçalho); o que fica fora dela é outro quadro da página
      (na fatura do Itaú, à direita: encargos, limites e parcelas das próximas faturas) */
-  let tab=null,curCab=false,secSinal=0,pendTot=null,ultLinha=null;const diarios=[];
+  let tab=null,curCab=false,secSinal=0,pendTot=null,ultLinha=null,ultItem=null;const diarios=[];
+  const TIT_RESUMO=/^(resumo|totais|total|saldos?|limites?|encargos|juros|taxas|informacoes|demonstrativo|posicao|aplicacoes|investimentos|cheque especial|entradas|saidas|creditos|debitos)\b/;
   for(const l0 of linhas){const n0=norm(l0.t);
     const cab=l0.cel.map(c=>({c,papel:papel(c.s)})).filter(x=>x.papel);
     /* cabeçalho da tabela: define as colunas e volta a contar depois de uma seção de próximas faturas */
-    if(/\bdata\b/.test(n0)&&cab.length&&!valoresNoTexto(l0.t).length){const x0=Math.min(...l0.cel.map(c=>c.x)),x1=Math.max(...l0.cel.map(c=>c.x2));
-      if(tab&&x0>tab.x1)continue;/* cabeçalho de outro quadro, todo à direita da tabela */
-      tab={x0,x1};ultLinha=l0;cols=cab.map(x=>({papel:x.papel,cx:(x.c.x+x.c.x2)/2,x2:x.c.x2}));futura=false;continue}
+    if(/\b(data|dt)\b/.test(n0)&&cab.length&&!valoresNoTexto(l0.t).length){const x0=Math.min(...l0.cel.map(c=>c.x)),x1=Math.max(...l0.cel.map(c=>c.x2));
+      if(tab&&x0>tab.x1&&!l0.col2)continue;/* cabeçalho de outro quadro, todo à direita da tabela */
+      /* a segunda coluna da página continua "próximas faturas" se o título dessa seção está nela, acima deste cabeçalho */
+      tab={x0,x1};ultLinha=l0;cols=cab.map(x=>({papel:x.papel,cx:(x.c.x+x.c.x2)/2,x2:x.c.x2}));futura=!!(l0.col2&&futTit&&futTit.p===l0.p&&futTit.x>=x0-30);continue}
     const cel=tab?l0.cel.filter(c=>c.x>=tab.x0-30&&c.x<tab.x1+6):l0.cel;if(!cel.length)continue;
     const l=cel===l0.cel?l0:{p:l0.p,y:l0.y,h:l0.h,t:cel.map(c=>c.s).join('   '),cel},n=norm(l.t);
     const semValor=!valoresNoTexto(l.t).length;
-    if(semValor&&SECAO_FUTURA.test(n)){futura=true;continue}if(semValor&&SECAO_ATUAL.test(n))futura=false;
+    if(semValor&&SECAO_FUTURA.test(n)){futura=true;futTit={p:l.p,x:l.cel[0].x};continue}if(semValor&&SECAO_ATUAL.test(n)){futura=false;futTit=null}
     if(futura)continue;
     /* extrato que separa as entradas das saídas (Nubank: "Total de entradas", "Total de saídas") */
     if(curData||dataNoInicio(l.cel[0]?l.cel[0].s:'')){if(/\btotal de entradas\b|^entradas$/.test(n))secSinal=1;else if(/\btotal de saidas\b|^saidas$/.test(n))secSinal=-1}
@@ -2045,12 +2085,18 @@ function lerLinhasExtrato(linhas0,tipoEscolhido){
     let resto=l.cel.slice();if(dn){const s=resto[0].s.slice(dn.len).trim();resto=s?[Object.assign({},resto[0],{s})].concat(resto.slice(1)):resto.slice(1)}
     const data=dn?dataComAno(dn.d,dn.m,dn.y,ref,folga):null;
     /* só a data na linha: cabeçalho do dia ("05 DEZ") para as linhas seguintes */
-    if(dn&&!vals.length){if(data&&resto.map(c=>c.s).join(' ').trim().length<3){curData=data;curCab=true}continue}
-    if(!vals.length){if(ultLinha&&ultLinha.p===l.p&&Math.abs(ultLinha.y-l.y)<=2.5*(l.h||10))ultLinha=l;continue}
+    if(dn&&!vals.length){const rs=resto.map(c=>c.s).join(' ').trim(),hm=rs.match(/^\d{2}:\d{2}\s+(\S.{2,})$/);
+      /* "01/12 10:22 Padaria do Zé" logo abaixo do lançamento (Banco do Brasil): é o nome de quem recebeu o Pix */
+      if(hm&&ultItem&&ultLinha&&ultLinha.p===l.p&&ultLinha.item===ultItem&&Math.abs(ultLinha.y-l.y)<=2.5*(l.h||10)&&!ultItem.det){ultItem.desc+=' '+hm[1];ultItem.det=1}
+      else if(data&&rs.length<3){curData=data;curCab=true}continue}
+    /* título de quadro de resumo ("Resumo do período", "Totais"): o que vem abaixo não é lançamento */
+    if(!vals.length){if(TIT_RESUMO.test(n))ultLinha=null;else if(ultLinha&&ultLinha.p===l.p&&Math.abs(ultLinha.y-l.y)<=2.5*(l.h||10))ultLinha=l;continue}
     /* linha sem data só é lançamento no formato com a data como título do dia ("05 DEZ" sozinho na linha) */
     /* extrato da conta: sem data, só a linha logo abaixo de um lançamento do mesmo dia (rodapé e quadros de limite ficam de fora) */
     const colada=!!ultLinha&&ultLinha.p===l.p&&Math.abs(ultLinha.y-l.y)<=2.5*(l.h||10);
-    if(data){curData=data;curCab=false}else if(tipo==='fatura'?!curCab&&!(tab&&/^(repasse (de )?)?iof\b/.test(n)):!curCab&&!colada)continue;const d=data||curData;if(!d)continue;ultLinha=l;
+    if(data){curData=data;curCab=false}else if(tipo==='fatura'?!curCab&&!(tab&&/^(repasse (de )?)?iof\b/.test(n)):!curCab&&!colada)continue;
+    else if(tipo!=='fatura'&&!curCab&&TIT_RESUMO.test(n)&&!/^total de (entradas|saidas)\b/.test(n)){ultLinha=null;continue}
+    const d=data||curData;if(!d)continue;ultLinha=l;
     /* valores de cada célula, com o papel da coluna mais próxima */
     const vs=[],desc=[];
     for(const c of resto){const vc=valoresNoTexto(c.s);if(!vc.length){desc.push(c.s);continue}
@@ -2063,12 +2109,13 @@ function lerLinhasExtrato(linhas0,tipoEscolhido){
     if(LINHA_RESUMO.test(nd.replace(/^[^a-z0-9]+/,''))||!/[a-z].*[a-z]/.test(nd))continue;
     let valor=null;
     const deCol=vs.filter(x=>x.pap==='valor'||x.pap==='debito'||x.pap==='credito');
-    if(deCol.length){valor=0;for(const x of deCol)valor+=x.pap==='debito'?-Math.abs(x.v):x.pap==='credito'?Math.abs(x.v):x.v;if(deCol.some(x=>x.pap!=='valor'))semSinal=false}
+    /* coluna "valor": um valor por linha (o segundo é de outro quadro na mesma altura) */
+    if(deCol.length){valor=0;let jaV=false;for(const x of deCol){if(x.pap==='valor'){if(jaV)continue;jaV=true}valor+=x.pap==='debito'?-Math.abs(x.v):x.pap==='credito'?Math.abs(x.v):x.v}if(deCol.some(x=>x.pap!=='valor'))semSinal=false}
     else{const util=vs.filter(x=>x.pap!=='saldo'&&x.pap!=='usd');if(util.length)valor=util[0].v}
     if(!valor)continue;
     if(vs.some(x=>x.dc))temDC=true;if(valor<0)semSinal=false;
     const sl=vs.find(x=>x.pap==='saldo')||(!cols&&vs.length>=2?vs[vs.length-1]:null);
-    itens.push({data:d,valor,desc:descTxt,ref:'',saldo:sl&&sl!==vs[0]?sl.v:null,sec:secSinal})}
+    ultItem={data:d,valor,desc:descTxt,ref:'',saldo:sl&&sl!==vs[0]?sl.v:null,sec:secSinal};ultLinha.item=ultItem;itens.push(ultItem)}
   if(!itens.length)throw new Error('Não encontrei lançamentos neste PDF. Ele pode ser uma imagem (escaneado) ou ter um formato diferente: tente o OFX ou o CSV do banco.');
   /* valores sem sinal no extrato da conta: o sinal vem da diferença entre o saldo de uma linha e o da anterior */
   let sem=tipo!=='fatura'&&semSinal&&!temDC;
@@ -2076,10 +2123,9 @@ function lerLinhasExtrato(linhas0,tipoEscolhido){
     for(const x of itens){if(x.saldo!=null&&ant!=null){const d=Math.round((x.saldo-ant)*100);if(Math.abs(d)===Math.round(Math.abs(x.valor)*100)){x.valor=d<0?-Math.abs(x.valor):Math.abs(x.valor);x.ok=1;acertos++}}if(x.saldo!=null)ant=x.saldo}
     /* o que o saldo não explicou: o sinal da seção (entradas/saídas) ou saída (o mais comum), com o aviso para conferir */
     if(itens.every(x=>x.ok||x.sec))sem=false;for(const x of itens)if(!x.ok)x.valor=x.sec===1?Math.abs(x.valor):-Math.abs(x.valor)}
-  for(const x of itens){delete x.saldo;delete x.ok;delete x.sec}
-  const pos=itens.filter(x=>x.valor>0).length;
+  for(const x of itens){delete x.saldo;delete x.ok;delete x.sec;delete x.det}
   /* fatura: compras sem sinal (ou com sinal de menos, em alguns bancos) */
-  const sinal=tipo==='fatura'?(pos>=itens.length-pos?'positivo':'negativo'):'negativo';
+  const sinal=tipo==='fatura'?sinalFatura(itens,totais.lancamentos!=null?totais.lancamentos:totais.fatura):'negativo';
   /* saldos do fim de cada dia: do primeiro ao último dia, sem depender de "saldo anterior" impresso */
   if(diarios.length>=2){diarios.sort((a,b)=>a.data<b.data?-1:a.data>b.data?1:0);totais.diaIni=diarios[0];totais.diaFim=diarios[diarios.length-1]}
   return{itens,sinal,tipo,detectado,venc,totais,formato:'PDF',semSinal:sem,textoCartao:cab0,linhas:linhas0}}
@@ -2093,8 +2139,10 @@ const PALAVRAS_CAT=[[/mercado ?livre|mercadolivre|mercado ?pago|amazon|shopee|ma
   [/amazon|mercado ?livre|mercadolivre|shopee|magalu|magazine|aliexpress|shein|americanas/,'Compras online'],[/universida|faculdade|centro universitario|\bestacio\b|anhanguera|\bunip\b|uniceub|mensalidade escolar/,'Faculdade'],[/igreja|paroquia|dizimo|\boferta\b|congregacao/,'Doações e dízimo'],[/consigaz|ultragaz|liquigas|supergasbras|copagaz|nacional gas|\bgas (glp|de cozinha)/,'Casa e manutenção'],[/academia|smart ?fit|bluefit|crossfit|wellhub|gympass|totalpass|natacao/,'Academia e esportes'],
   [/estacion|sem parar|conectcar|veloe|pedagio/,'Estacionamento e pedágio'],[/cinema|ingresso|cinemark|teatro|show/,'Lazer'],[/pet ?shop|petz|cobasi|veterin/,'Pets'],
   [/hotel|airbnb|booking|latam|gol linhas|azul linhas|decolar/,'Viagens'],[/tarifa|\btar\b|pacote (de )?serv|cesta (de )?serv|anuidade|juros|iof\b|encargos/,'Tarifas bancárias e juros']];
-function adivinharCategoria(desc,aprendido){const c=cfg().categorias,n=norm(desc);
+const semDataFim=n=>n.replace(/\s?\d{2}[\/ ]\d{2}$/,'').trim();
+function adivinharCategoria(desc,aprendido){const c=cfg().categorias,n=norm(desc),n2='\u0001'+semDataFim(n);
   if(aprendido[n]&&c.includes(aprendido[n]))return aprendido[n];
+  if(aprendido[n2]&&c.includes(aprendido[n2]))return aprendido[n2];
   for(const[re,cat]of PALAVRAS_CAT)if(re.test(n)&&c.includes(cat))return cat;
   return c.includes('Outros')?'Outros':c[0]}
 /* espera os anos das datas do arquivo carregarem, para reconhecer o que já foi lançado */
@@ -2126,15 +2174,24 @@ function abrirImportar(){
   const arq=h('input',{type:'file',id:'imp-arq',accept:'.csv,.ofx,.txt,.pdf,.xlsx,text/csv,application/pdf,application/x-ofx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   const btnLer=h('button',{type:'submit',class:'btn primary'},'Conferir lançamentos');
   let lido=null,lendo=null;const mexeu={};
-  const atual=()=>{const t=tipo.value,fs=formasDo(t),ant=formaSel.value,pad0=formaDoTipo(t);formaSel.replaceChildren(...fs.map(x=>h('option',{value:x},x)));if(fs.length)formaSel.value=fs.includes(ant)?ant:fs.includes(pad0)?pad0:fs[0];wForma.hidden=fs.length<2;
+  const atual=deQuem=>{const t=tipo.value,fs=formasDo(t),ant=formaSel.value,pad0=formaDoTipo(t);formaSel.replaceChildren(...fs.map(x=>h('option',{value:x},x)));if(fs.length)formaSel.value=fs.includes(ant)?ant:fs.includes(pad0)?pad0:fs[0];wForma.hidden=fs.length<2;
     wCart.hidden=t!=='fatura'||!c.cartoes.length;wMes.hidden=t!=='fatura';wLocal.hidden=t==='fatura'||!locais().length;
     /* extrato do vale vai para o local do vale; extrato da conta não vai para o vale */
-    if(!mexeu.local&&locais().length&&t!=='fatura'){const bom=l=>t==='beneficio'?l.tipo==='beneficio':l.tipo!=='beneficio',atu=localDe(local.value);
-      if(!atu||!bom(atu)){const cand=locais().filter(bom),l=cand.find(x=>x.dono===quem.value)||cand[0];if(l)local.value=l.id;else if(t==='beneficio')local.value=''}}};
+    if(!mexeu.local&&locais().length&&t!=='fatura'){const bom=l=>t==='beneficio'?l.tipo==='beneficio':l.tipo!=='beneficio',atu=localDe(local.value),ok=atu&&bom(atu);
+      /* ao trocar "De quem", o local passa a ser o da pessoa (a conta corrente antes da poupança e da carteira) */
+      if(!ok||deQuem){const cand=locais().filter(bom).sort((a,b)=>(a.tipo==='conta'?0:1)-(b.tipo==='conta'?0:1)),l=cand.find(x=>x.dono===quem.value)||(ok?atu:cand[0]);if(l)local.value=l.id;else if(t==='beneficio')local.value=''}}};
   /* o que o usuário escolheu à mão não é trocado pelo que o arquivo sugere */
   for(const[k,el]of[['tipo',tipo],['cartao',cartao],['mes',mesFat],['local',local]])el.addEventListener('change',()=>{mexeu[k]=1});
-  quem.addEventListener('change',()=>atual());
-  tipo.addEventListener('change',atual);
+  quem.addEventListener('change',()=>atual(true));
+  /* mês da fatura e cartão tirados do arquivo, sem trocar o que foi escolhido à mão */
+  const preencherFatura=(venc,texto)=>{if(venc&&!mexeu.mes)mesFat.value=venc.slice(0,7);
+    if(texto&&!mexeu.cartao){const tx=' '+norm(texto).replace(/[^a-z0-9]+/g,' ')+' ';
+      let ks=c.cartoes.filter(x=>{const w=norm(x).replace(/[^a-z0-9]+/g,' ').trim();return w&&(tx.includes(' '+w+' ')||tx.includes(' '+w+'card '))});
+      ks=ks.filter(x=>!ks.some(y=>y!==x&&norm(y).includes(norm(x))));if(ks.length===1)cartao.value=ks[0]}};
+  /* tipo trocado à mão para fatura num arquivo que o app leu como extrato: relê o vencimento e o cartão na hora */
+  tipo.addEventListener('change',()=>{if(lido&&tipo.value==='fatura'&&lido.tipo!=='fatura'){let v=lido.cab?lido.cab.venc:null,tx=lido.textoCartao;
+      if(lido.linhas)try{const r2=lerLinhasExtrato(lido.linhas,'fatura');v=r2.venc;tx=r2.textoCartao}catch(_){}
+      preencherFatura(v,tx)}atual()});
   const lerArquivo=async()=>{err.hidden=true;avisoSenha.hidden=true;lido=null;const f=arq.files[0];if(!f){info.hidden=true;return}
     const ehPdf=/\.pdf$/i.test(f.name)||f.type==='application/pdf',ehXls=/\.xlsx$/i.test(f.name);
     if(/\.xls$/i.test(f.name)){err.textContent='Planilha no formato antigo do Excel (.xls): abra no Excel e salve como .xlsx ou CSV.';err.hidden=false;info.hidden=true;return}
@@ -2148,11 +2205,8 @@ function abrirImportar(){
       if(!dlg.open||!dlg.contains(arq)||arq.files[0]!==f)return;
       lido=r;wSenha.hidden=true;
       if(r.tipo&&!mexeu.tipo)tipo.value=r.tipo;
-      if(r.tipo==='fatura'&&r.venc&&!mexeu.mes)mesFat.value=r.venc.slice(0,7);
       /* cartão citado no cabeçalho do arquivo: o nome cadastrado em Ajustes como palavra inteira; na dúvida, nenhum */
-      if(r.tipo==='fatura'&&r.textoCartao&&!mexeu.cartao){const tx=' '+norm(r.textoCartao).replace(/[^a-z0-9]+/g,' ')+' ';
-        let ks=c.cartoes.filter(x=>{const w=norm(x).replace(/[^a-z0-9]+/g,' ').trim();return w&&(tx.includes(' '+w+' ')||tx.includes(' '+w+'card '))});
-        ks=ks.filter(x=>!ks.some(y=>y!==x&&norm(y).includes(norm(x))));if(ks.length===1)cartao.value=ks[0]}
+      if(r.tipo==='fatura')preencherFatura(r.venc,r.textoCartao);
       const nomes={conta:'extrato da conta',fatura:'fatura do cartão',beneficio:'extrato do cartão alimentação/refeição'};
       info.textContent=r.formato+': '+r.itens.length+(r.itens.length===1?' lançamento':' lançamentos')+', parece '+nomes[r.tipo||'conta']+(r.venc?' com vencimento em '+dataBR(r.venc):'')+'. Confira o tipo abaixo.';
       atual()}
@@ -2171,12 +2225,14 @@ function abrirImportar(){
     /* PDF: o tipo escolhido muda a leitura (sinal dos valores, vencimento) */
     if(r.linhas&&t!==r.tipo){try{r=lerLinhasExtrato(r.linhas,t)}catch(e){err.textContent=e.message;err.hidden=false;return}}
     /* CSV e planilha: o sinal foi escolhido pelo tipo que o app adivinhou; com outro tipo ele é refeito (extrato: saída é o valor negativo) */
-    else if(r.cab&&t!==r.tipo){const pos=r.itens.filter(x=>x.valor>0).length;
-      r=Object.assign({},r,{tipo:t,sinal:r.cab.cd||t!=='fatura'?'negativo':pos>=r.itens.length-pos?'positivo':'negativo',venc:t==='fatura'?r.cab.venc||null:null,totais:t==='fatura'&&r.cab.tot!=null?{fatura:r.cab.tot}:{}})}
-    btnLer.disabled=true;
-    try{await esperarAnos([...new Set(r.itens.flatMap(x=>{const m=x.data.slice(0,7);return[anoDe(m),anoDe(addMes(m,2)),anoDe(addMes(m,-1))]}).concat(mf?[anoDe(mf)]:[]))])}
+    else if(r.cab&&t!==r.tipo){
+      r=Object.assign({},r,{tipo:t,sinal:r.cab.cd||t!=='fatura'?'negativo':sinalFatura(r.itens,r.cab.tot),venc:t==='fatura'?r.cab.venc||null:null,totais:t==='fatura'&&r.cab.tot!=null?{fatura:r.cab.tot}:{}})}
+    btnLer.disabled=true;let completo=true;
+    try{completo=await esperarAnos([...new Set(r.itens.flatMap(x=>{const m=x.data.slice(0,7);return[anoDe(m),anoDe(addMes(m,2)),anoDe(addMes(m,-1))]}).concat(mf?[anoDe(mf)]:[]))])}
     finally{btnLer.disabled=false}
     if(!dlg.open||!dlg.contains(arq)||arq.files[0]!==f)return;
+    /* sem os lançamentos antigos na tela, o app não sabe o que já foi lançado: não segue, para não lançar em dobro */
+    if(completo===false){err.textContent='Ainda não foi possível carregar todos os lançamentos (conexão lenta). Espere um pouco e toque de novo em "Conferir lançamentos".';err.hidden=false;return}
     revisar(r,{tipo:t,forma:formasDo(t).includes(formaSel.value)?formaSel.value:formaDoTipo(t),cartao:t==='fatura'?cartao.value:'',mesFatura:mf,quem:quem.value,local:t==='fatura'?'':localValido(local.value)})};
   dlg.replaceChildren(h('form',{novalidate:true,onsubmit:ir},h('h2',{id:'dlg-title'},'Importar extrato ou fatura'),
     h('p',{class:'note'},'Baixe no app ou no site do banco o extrato da conta, a fatura do cartão ou o extrato do cartão alimentação, em OFX, CSV, PDF ou planilha do Excel (.xlsx). O arquivo é lido aqui no aparelho; você confere tudo antes de lançar, e importar o mesmo arquivo de novo não duplica nada.'),
@@ -2202,7 +2258,7 @@ const PAG_FATURA={test(n){
 function conferirTotal(r,itens,sinal){const t=r.totais||{};if(!t)return null;
   const assin=x=>Math.round((sinal==='negativo'?x.valor:-x.valor)*100);/* positivo = entrou dinheiro */
   if(r.tipo==='fatura'){const alvo=t.lancamentos!=null?t.lancamentos:t.fatura;if(alvo==null)return null;
-    const soma=-sum(itens.filter(x=>!PAG_FATURA.test(norm(x.desc))&&!/^(pagamento|pagto|pgto)\b/.test(norm(x.desc))),assin),a=Math.round(alvo*100);
+    const soma=-sum(itens.filter(x=>!PAG_FATURA.test(norm(x.desc))&&!/^(pagamento|pagto|pgto)\b/.test(norm(x.desc))&&!(assin(x)>0&&/\b(pagamento|pagto|pgto)\b/.test(norm(x.desc)))),assin),a=Math.round(alvo*100);
     if(r.formato!=='PDF'&&t.lancamentos==null&&soma!==a&&-sum(itens,assin)!==a)return{ok:null,texto:'Total da fatura no arquivo: '+brl(a)+'; compras lidas: '+brl(soma)+'. A diferença costuma ser saldo da fatura anterior, pagamentos ou juros: confira as compras com a fatura.'};
     if(t.lancamentos==null&&soma!==a&&-sum(itens,assin)===a)return{ok:true,texto:'✓ Compras menos pagamentos lidos = total da fatura do arquivo ('+brl(a)+').'};
     return{ok:soma===a,texto:soma===a?'✓ A soma das compras confere com o '+(t.lancamentos!=null?'total dos lançamentos':'total da fatura')+' do arquivo ('+brl(a)+').'
@@ -2218,11 +2274,18 @@ function conferirTotal(r,itens,sinal){const t=r.totais||{};if(!t)return null;
 function revisar(r,opc){
   const dlg=$('#dlg'),c=cfg(),err=h('p',{class:'err',hidden:true,role:'alert'}),resumo=h('p',{class:'note num imp-resumo','aria-live':'polite'}),avisoFora=h('p',{class:'banner aviso',role:'status',hidden:true});
   const tipoDoc=opc.tipo||(isCredito(opc.forma)?'fatura':'conta');
-  const aprendido={};for(const g of rows('gastos').slice().sort((a,b)=>(a.criado||0)-(b.criado||0)))if(g.descricao)aprendido[norm(g.descricao)]=g.categoria;
+  const aprendido={};for(const g of rows('gastos').slice().sort((a,b)=>(a.criado||0)-(b.criado||0)))if(g.descricao){const n=norm(g.descricao);aprendido[n]=g.categoria;aprendido['\u0001'+semDataFim(n)]=g.categoria}
   /* entradas já lançadas com a mesma descrição (o salário que chega por Pix todo mês): vêm como entrada, do mesmo tipo */
   const entAprendida={};for(const e of rows('entradas').slice().sort((a,b)=>(a.criado||0)-(b.criado||0)))if(e.descricao)entAprendida[norm(e.descricao)]=e.tipo;
   const ids=new Set([...rows('gastos'),...rows('entradas'),...rows('movs')].map(x=>x.id)),contasImp=new Set(rows('contas').map(x=>x.imp).filter(Boolean));
-  const jaTem=new Set(rows('gastos').map(g=>g.data+'|'+cents(g.valor)).concat(rows('contas').filter(x=>x.pago&&!contaCredito(x)&&x.dataPago).map(x=>x.dataPago+'|'+contaValor(x))));
+  /* quantos lançamentos já existem com a mesma data e valor: dois bilhetes iguais no mesmo dia são dois, e um já salvo não esconde o outro */
+  const jaTemN={},idsGC=new Set(rows('gastos').map(x=>x.id));
+  for(const k of rows('gastos').map(g=>g.data+'|'+cents(g.valor)).concat(rows('contas').filter(x=>x.pago&&!contaCredito(x)&&x.dataPago).map(x=>x.dataPago+'|'+contaValor(x))))jaTemN[k]=(jaTemN[k]||0)+1;
+  let jaMarc=null,jaSinal=null;
+  const jaTem=x=>{if(!jaMarc||jaSinal!==sinal){jaMarc=new Set();jaSinal=sinal;const gr={};
+      for(const i of itens)if(ehSaida(i)&&!i.parc){const k=i.data+'|'+cv(i);(gr[k]=gr[k]||[]).push(i)}
+      for(const k in gr){const novos=gr[k].filter(i=>!idsGC.has(i.id)&&!contasImp.has(i.id));let n=(jaTemN[k]||0)-(gr[k].length-novos.length);for(const i of novos){if(n<=0)break;jaMarc.add(i);n--}}}
+    return jaMarc.has(x)};
   /* parcela ("LOJA 04/10"): a data é a da compra, igual em todas; vale a data, o valor e o mês da fatura */
   const numParc=g=>g.parcela||(parcelaNaDesc(g.descricao||'')||{}).parcela||0;
   const jaTemParc=new Set(rows('gastos').filter(numParc).map(g=>g.data+'|'+cents(g.valor)+'|'+numParc(g)));
@@ -2252,7 +2315,7 @@ function revisar(r,opc){
       for(const[g,cand]of resto){const livre=cand.filter(i=>!pertoMarc.has(i)).sort((a,b)=>dif(g.data,a.data)-dif(g.data,b.data))[0];if(livre)pertoMarc.add(livre)}}
     return pertoMarc.has(x)};
   const ehSaida=x=>sinal==='negativo'?x.valor<0:x.valor>0,cv=x=>Math.round(Math.abs(x.valor)*100),
-    parece=x=>{const k=x.data+'|'+cv(x);return ehSaida(x)?(x.parc?jaTemParc.has(k+'|'+x.parc.parcela)||jaTemMes.has(k+'|'+mesGasto(x)):jaTem.has(k)||perto(x))||jaTemConta.has(mesGasto(x)+'|'+cv(x)):jaTemEnt.has(k+'|'+opc.quem)||jaTemEnt.has(k+'|')||perto(x)};
+    parece=x=>{const k=x.data+'|'+cv(x);return ehSaida(x)?(x.parc?jaTemParc.has(k+'|'+x.parc.parcela)||jaTemMes.has(k+'|'+mesGasto(x)):jaTem(x)||perto(x))||jaTemConta.has(mesGasto(x)+'|'+cv(x)):jaTemEnt.has(k+'|'+opc.quem)||jaTemEnt.has(k+'|')||perto(x)};
   /* planilha da fatura com o nome do portador: a compra do cartão adicional vai para a pessoa dele */
   const pal=t=>norm(t).split(/[^a-z0-9]+/).filter(Boolean);
   const quemDe=x=>{if(!x.pessoa||tipoDoc!=='fatura')return opc.quem;const ws=pal(x.pessoa);let melhor=[],top=0;
@@ -2275,22 +2338,26 @@ function revisar(r,opc){
       for(const x of itens){if(sugestao[x.id]||!ehSaida(x)||ids.has(x.id)||contasImp.has(x.id)||parece(x))continue;
         const ks=candidatas(x).filter(k=>!usadas.has(k.id)&&passo(k,x));if(ks.length===1){sugestao[x.id]=ks[0].id;usadas.add(ks[0].id)}}};
   /* nome de alguém cadastrado em Pessoas na descrição (Pix para o cônjuge): dinheiro que fica na família */
-  const nomesFam=c.pessoas.map(p=>norm(p).split(/\s+/)[0]).filter(w=>w.length>=3),familia=n=>tipoDoc==='conta'&&/\b(pix|ted|doc|transf|transferencia)\b/.test(n)&&n.split(/[^a-z0-9]+/).some(p=>p.length>=3&&nomesFam.some(w=>w===p||(p.length>=6&&w.startsWith(p))));
+  const nomesFam=c.pessoas.map(p=>norm(p).split(/\s+/)[0]).filter(w=>w.length>=3),familia=n=>tipoDoc==='conta'&&/\b(pix|ted|doc|transf|transferencia)\b/.test(n)&&n.split(/[^a-z]+/).some(p=>p.length>=3&&nomesFam.some(w=>w===p||(p.length>=6&&w.startsWith(p))));
   /* com locais cadastrados, o Pix entre as contas da casa é transferência: sai de um local e entra no outro, sem virar gasto nem entrada */
   const outrosLocais=x=>{const mes=x.data.slice(0,7);return usaLocal&&localAtivo(opc.local,mes)?locais().filter(l=>l.id!==opc.local&&localAtivo(l.id,mes)):[]};
-  const pessoasNaDesc=n=>{const ps=n.split(/[^a-z0-9]+/);return c.pessoas.filter(p=>{const w=norm(p).split(/\s+/)[0];return w.length>=3&&ps.some(q=>q.length>=3&&(w===q||(q.length>=6&&w.startsWith(q))))})};
+  const pessoasNaDesc=n=>{const ps=n.split(/[^a-z]+/);return c.pessoas.filter(p=>{const w=norm(p).split(/\s+/)[0];return w.length>=3&&ps.some(q=>q.length>=3&&(w===q||(q.length>=6&&w.startsWith(q))))})};
   const localFam=x=>{const n=norm(x.desc);if(tipoDoc!=='conta'||!familia(n))return null;const ps=pessoasNaDesc(n),ls=outrosLocais(x).filter(l=>(l.tipo==='conta'||l.tipo==='poupanca')&&ps.includes(l.dono));return ls.length===1?ls[0]:null};
   /* a mesma transferência aparece nos dois extratos: se já foi lançada (pelo outro extrato ou à mão), a linha não lança de novo. Cada transferência explica uma linha */
   let transfMarc=null,transfSinal=null;
   const transfJa=x=>{if(!usaLocal)return false;if(!transfMarc||transfSinal!==sinal){transfMarc=new Set();transfSinal=sinal;
-      for(const t of rows('movs')){if(t.tipo!=='transf'||!t.data||(t.de!==opc.local&&t.para!==opc.local)||t.de===t.para)continue;const sai=t.de===opc.local,ct=Math.abs(cents(t.valor));
+      const daqui=new Set(itens.map(i=>i.id));
+      for(const t of rows('movs')){if(t.tipo!=='transf'||!t.data||(t.de!==opc.local&&t.para!==opc.local)||t.de===t.para||daqui.has(t.id))continue;const sai=t.de===opc.local,ct=Math.abs(cents(t.valor));
         const outro=sai?t.para:t.de,cita=i=>{const l=localFam(i);return l&&l.id===outro?0:1};
-        const livre=itens.filter(i=>!transfMarc.has(i)&&i.id!==t.id&&ehSaida(i)===sai&&cv(i)===ct&&dif(t.data,i.data)<=1).sort((a,b)=>cita(a)-cita(b)||dif(t.data,a.data)-dif(t.data,b.data))[0];if(livre)transfMarc.add(livre)}}
+        const livre=itens.filter(i=>!transfMarc.has(i)&&!ids.has(i.id)&&ehSaida(i)===sai&&cv(i)===ct&&dif(t.data,i.data)<=1).sort((a,b)=>cita(a)-cita(b)||dif(t.data,a.data)-dif(t.data,b.data))[0];if(livre)transfMarc.add(livre)}}
     return transfMarc.has(x)};
+  const fatCache={},fatTot={},pagaFat=x=>{if(tipoDoc!=='conta'||!ehSaida(x)||cv(x)<1000)return'';const m0=x.data.slice(0,7),k=m0+'|'+cv(x);
+    if(!(k in fatCache)){fatCache[k]='';for(const m of[m0,addMes(m0,1),addMes(m0,-1)])for(const ct of c.cartoes.concat(['Crédito'])){const q=m+'|'+ct;if(!(q in fatTot))fatTot[q]=totalFatura(m,ct);if(!fatCache[k]&&fatTot[q]===cv(x))fatCache[k]=(ct==='Crédito'?'crédito':ct)+' de '+nomeMes(m)}}
+    return fatCache[k]};
   const tipoInicial=x=>{const saida=ehSaida(x),n=norm(x.desc);
     if(ids.has(x.id)||contasImp.has(x.id)||x.rep||transfJa(x))return'ignorar';
     const lf=localFam(x);
-    if(saida){if(sugestao[x.id])return'c:'+sugestao[x.id];if(lf)return parece(x)?'ignorar':'t:'+lf.id;return familia(n)||PAG_FATURA.test(n)||/estorno|aplicacao|resgate|\baplic\b|\bres aplic|transferencia entre contas|\bmesma titularidade|\b(pix|pagamento|transferencia)( enviado| enviada)? (com|no|pelo) (cartao|credito)|^pix (cartao|credito)\b/.test(n)?'ignorar':'gasto'}
+    if(saida){if(sugestao[x.id])return'c:'+sugestao[x.id];if(lf)return parece(x)?'ignorar':'t:'+lf.id;return familia(n)||PAG_FATURA.test(n)||pagaFat(x)||/estorno|aplicacao|resgate|\baplic\b|\bres aplic|transferencia entre contas|\bmesma titularidade|\b(pix|pagamento|transferencia)( enviado| enviada)? (com|no|pelo) (cartao|credito)|^pix (cartao|credito)\b/.test(n)?'ignorar':'gasto'}
     if(parece(x))return'ignorar';
     if(lf)return't:'+lf.id;
     if(tipoDoc!=='fatura'&&entAprendida[n]&&tiposEnt.includes(entAprendida[n])){x.tent=x.tent||entAprendida[n];return'entrada'}
@@ -2307,11 +2374,11 @@ function revisar(r,opc){
     const ks=ehSaida(x)?candidatas(x):[];
     const tipo=h('select',{'aria-label':'O que fazer com '+x.desc},[['gasto','Gasto'],['entrada','Entrada'],['ignorar','Não lançar']].concat(ks.map(k=>['c:'+k.id,'Pagar: '+k.nome+(k.mes!==x.data.slice(0,7)?' ('+nomeMes(k.mes)+')':'')]),outrosLocais(x).map(l=>['t:'+l.id,(ehSaida(x)?'Transf. para ':'Transf. de ')+localRot(l)])).map(([v,l])=>h('option',{value:v},l)));
     tipo.value=tipoInicial(x);
-    const cat=h('select',{'aria-label':'Categoria de '+x.desc,onchange(){x.cat=cat.value}},c.categorias.map(k=>h('option',{value:k,selected:k===x.cat},k)));
-    const tent=h('select',{'aria-label':'Tipo de entrada de '+x.desc,onchange(){x.tent=tent.value}},tiposEnt.map(k=>h('option',{value:k,selected:k===(x.tent||entPadrao)},k)));
+    const cat=h('select',{'aria-label':'Categoria de '+x.desc,onchange(){x.cat=cat.value}}),tent=h('select',{'aria-label':'Tipo de entrada de '+x.desc,onchange(){x.tent=tent.value}});
+    const encher=(sel,lista,val)=>{if(sel.options.length)return;sel.append(...lista.map(k=>h('option',{value:k},k)));sel.value=lista.includes(val)?val:lista[0]};
     const aviso=ids.has(x.id)||contasImp.has(x.id)?'Já importado antes':transfJa(x)?'Transferência já lançada':parece(x)?'Parece já lançado':x.rep?'Repetido em outra aba da planilha':'';
     if(aviso&&!ids.has(x.id)&&tipo.value==='gasto')tipo.value='ignorar';
-    const extra=[quemDe(x)!==opc.quem?quemDe(x):'',x.parc?'parcela '+x.parc.parcela+' de '+x.parc.parcelas:'',tipoDoc==='conta'&&ehSaida(x)?formaDaLinha(x.desc,tipoDoc):'',credImp&&mesGasto(x)!==x.data.slice(0,7)?'fatura de '+nomeMes(mesGasto(x)):'',ehSaida(x)&&familia(norm(x.desc))?'parece transferência na família':''].filter(Boolean).join(' · ');
+    const extra=[quemDe(x)!==opc.quem?quemDe(x):'',x.parc?'parcela '+x.parc.parcela+' de '+x.parc.parcelas:'',tipoDoc==='conta'&&ehSaida(x)?formaDaLinha(x.desc,tipoDoc):'',credImp&&mesGasto(x)!==x.data.slice(0,7)?'fatura de '+nomeMes(mesGasto(x)):'',ehSaida(x)&&familia(norm(x.desc))?'parece transferência na família':'',pagaFat(x)&&!PAG_FATURA.test(norm(x.desc))?'mesmo valor da fatura '+pagaFat(x)+': parece o pagamento dela':''].filter(Boolean).join(' · ');
     /* o select corta nomes compridos no celular: a escolha aparece por extenso embaixo */
     const dest=h('small',{class:'note imp-dest',hidden:true}),porExtenso=()=>{const v=tipo.value;
       if(v.startsWith('c:')){const k=ks.find(q=>q.id===v.slice(2));return k?'Marca como paga a conta fixa "'+k.nome+'" de '+nomeMes(k.mes)+'.':''}
@@ -2319,7 +2386,8 @@ function revisar(r,opc){
     const el=h('div',{class:'imp-item'},
       h('div',{class:'imp-top'},h('span',{class:'imp-desc'},x.desc),h('b',{class:'num '+(x.valor<0?'neg':'')},brl(Math.round(x.valor*100)))),
       h('div',{class:'imp-sub'},h('span',{class:'note'},dataBR(x.data)+(extra?' · '+extra:'')+(aviso?' · '+aviso:'')),tipo,cat,tent),dest);
-    const vis=()=>{const tx=porExtenso();dest.textContent=tx;dest.hidden=!tx;cat.hidden=tipo.value!=='gasto';tent.hidden=tipo.value!=='entrada';el.classList.toggle('off',tipo.value==='ignorar');el.classList.toggle('conta',tipo.value.startsWith('c:')||tipo.value.startsWith('t:'))};
+    const vis=()=>{const tx=porExtenso();dest.textContent=tx;dest.hidden=!tx;cat.hidden=tipo.value!=='gasto';tent.hidden=tipo.value!=='entrada';
+      if(!cat.hidden)encher(cat,c.categorias,x.cat);if(!tent.hidden)encher(tent,tiposEnt,x.tent||entPadrao);el.classList.toggle('off',tipo.value==='ignorar');el.classList.toggle('conta',tipo.value.startsWith('c:')||tipo.value.startsWith('t:'))};
     tipo.addEventListener('change',()=>{vis();conta()});linhas.push({x,tipo,cat,tent,vis});return el}));for(const l of linhas)l.vis();conta()};
   const conta=()=>{let ng=0,vg=0,ne=0,ve=0,nc=0,vc=0,nt=0,vt=0;for(const l of linhas){const v=cv(l.x);if(l.tipo.value==='gasto'){ng++;vg+=v}else if(l.tipo.value==='entrada'){ne++;ve+=v}else if(l.tipo.value.startsWith('c:')){nc++;vc+=v}else if(l.tipo.value.startsWith('t:')){nt++;vt+=v}}
     if(usaLocal){const n=linhas.filter(l=>l.tipo.value!=='ignorar'&&!localAtivo(opc.local,l.x.data.slice(0,7))).length;avisoLocal.hidden=!n;
@@ -2327,7 +2395,7 @@ function revisar(r,opc){
     resumo.textContent=ng+(ng===1?' gasto':' gastos')+' ('+brl(vg)+') e '+ne+(ne===1?' entrada':' entradas')+' ('+brl(ve)+') serão lançados'+(nc?'; '+nc+(nc===1?' conta fixa será marcada como paga':' contas fixas serão marcadas como pagas')+' ('+brl(vc)+')':'')+(nt?'; '+nt+(nt===1?' transferência entre locais':' transferências entre locais')+' ('+brl(vt)+')':'')+'.';btnOk.disabled=!(ng+ne+nc+nt);
     /* o que fica em "Não lançar" e faz diferença: estorno na fatura (a fatura do app fica maior) e linhas do extrato de um local (o saldo do local não acompanha o banco) */
     const fora=linhas.filter(l=>l.tipo.value==='ignorar'&&!ids.has(l.x.id)&&!contasImp.has(l.x.id)&&!l.x.rep&&!transfJa(l.x)&&!parece(l.x)),av=[];
-    if(tipoDoc==='fatura'){const es=fora.filter(l=>!ehSaida(l.x)&&!PAG_FATURA.test(norm(l.x.desc))&&!/^(pagamento|pagto|pgto)\b|pagamento recebido/.test(norm(l.x.desc))),v=sum(es,l=>cv(l.x));
+    if(tipoDoc==='fatura'){const es=fora.filter(l=>!ehSaida(l.x)&&!PAG_FATURA.test(norm(l.x.desc))&&!/\b(pagamento|pagto|pgto)\b/.test(norm(l.x.desc))),v=sum(es,l=>cv(l.x));
       if(es.length)av.push('⚠ '+es.length+(es.length===1?' estorno ou crédito':' estornos ou créditos')+' de '+brl(v)+' não '+(es.length===1?'entra':'entram')+': a fatura no app fica '+brl(v)+' maior que a do banco. Para acertar, deixe em "Não lançar" a compra estornada ou diminua o valor dela.')}
     if(usaLocal&&fora.length){const sd=sum(fora.filter(l=>ehSaida(l.x)),l=>cv(l.x)),en=sum(fora.filter(l=>!ehSaida(l.x)),l=>cv(l.x));
       av.push(fora.length+(fora.length===1?' linha em "Não lançar" não mexe':' linhas em "Não lançar" não mexem')+' no saldo de "'+localDe(opc.local).nome+'" (saídas '+brl(sd)+', entradas '+brl(en)+'). Se o dinheiro saiu ou entrou mesmo, escolha Gasto, Entrada ou Transferir.')}
@@ -2436,8 +2504,8 @@ function render(force){
   const y=window.scrollY;
   /* dia de fechamento, vencimento e limite digitados e ainda não salvos: uma atualização vinda do outro celular não apaga */
   const digitado=[...app.querySelectorAll('form.fech input[data-sujo]')].map(e=>[e.getAttribute('aria-label'),e.value]);
-  S.mesPronto=false;
-  app.replaceChildren(...[S.mode==='connecting'?h('p',{class:'empty'},'Conectando…'):S.mode==='falha'?viewFalha():S.mode==='login'?viewLogin():S.naoMembro?viewNaoMembro():S.view==='periodos'?viewPeriodos():S.view==='ajustes'?viewAjustes():viewMes()].flat(9).filter(Boolean));
+  S.mesPronto=false;memoSaldos=new Map();let nos;try{nos=[S.mode==='connecting'?h('p',{class:'empty'},'Conectando…'):S.mode==='falha'?viewFalha():S.mode==='login'?viewLogin():S.naoMembro?viewNaoMembro():S.view==='periodos'?viewPeriodos():S.view==='ajustes'?viewAjustes():viewMes()].flat(9).filter(Boolean)}finally{memoSaldos=null}
+  app.replaceChildren(...nos);
   if(digitado.length)for(const e of app.querySelectorAll('form.fech input'))for(const[k,v]of digitado)if(e.getAttribute('aria-label')===k){e.value=v;e.dataset.sujo='1'}
   $('#sair').hidden=S.mode!=='cloud';
   const us=$('#usuario');us.hidden=S.mode!=='cloud'||!S.email;if(!us.hidden){us.replaceChildren(h('span',{class:'ola'},'Olá, '),h('b',null,euNome()));us.title='Conectado como '+S.email}document.querySelector('.tabs').hidden=S.mode==='login'||S.mode==='connecting'||S.mode==='falha';

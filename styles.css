@@ -489,3 +489,7 @@ details.mais{min-width:0}.mais-t{flex:none;white-space:nowrap}
 .cat-nums>div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0;display:grid;gap:1px}
 .cat-nums small{color:var(--muted);font-size:12px;overflow-wrap:anywhere}.cat-nums b{font-size:16px}
 .cat-rows{max-height:44vh;overflow:auto}
+/* retorno imediato ao toque: o botão encolhe um pouco enquanto o dedo está nele */
+.btn,.hit,.kpi,.fab-mais,.tabs a,.seg button,.chip-btn,.menu-op,.cat-btn,.fat-item,.cat-lin{transition:transform .08s,opacity .08s}
+.fab{transition:padding .18s,width .18s,transform .08s,opacity .08s}
+.btn:active,.hit:active,.kpi:active,.fab:active,.fab-mais:active,.tabs a:active,.seg button:active,.chip-btn:active,.menu-op:active,.cat-btn:active,.fat-item:active,.cat-lin:active{transform:scale(.97);opacity:.8}
