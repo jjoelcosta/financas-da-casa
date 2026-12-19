@@ -123,7 +123,7 @@ dialog h2{font-size:19px}
 .actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:4px}
 .actions .left{margin-right:auto;display:flex;gap:8px;flex-wrap:wrap}
 .err{color:var(--bad);font-size:13.5px;margin:0}
-#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;max-width:calc(100vw - 32px);z-index:20}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;width:max-content;max-width:calc(100vw - 32px);z-index:20}
 .login{max-width:380px;margin:6vh auto 0;display:grid;gap:12px}
 .login form{display:grid;gap:12px}
 input[type=email],input[type=password]{border:1px solid var(--field);background:var(--surface);border-radius:9px;padding:9px 10px;width:100%;font-size:16px;min-height:42px}
@@ -263,7 +263,8 @@ dialog .actions{position:sticky;bottom:0;z-index:1;background:var(--surface);mar
 .year-chart.uma .bars i{width:60%;max-width:26px;background:var(--accent)}
 .imp-lista{display:grid;gap:6px;max-height:52dvh;overflow:auto;margin:8px 0;padding-right:2px}
 .imp-item{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:6px}
-.imp-item.off{opacity:.55}
+.imp-item.off .imp-top,.imp-item.off select{opacity:.6}
+.imp-dest{display:block}
 .imp-item.conta{border-color:color-mix(in srgb,var(--good) 55%,transparent)}
 .banner.ok{background:color-mix(in srgb,var(--good) 14%,var(--surface));border:1px solid color-mix(in srgb,var(--good) 40%,transparent)}
 .imp-detect{margin-top:-4px}
@@ -409,7 +410,7 @@ details.mais>summary::after{content:'▾';margin-left:auto;color:var(--muted)}de
 /* compras de uma fatura e resultados da busca */
 .fat-det{border:1px solid var(--line);border-radius:10px;padding:0 12px}
 .fat-det>summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--accent)}
-.fat-lista{display:grid;padding-bottom:8px;max-height:46vh;overflow:auto}
+.fat-lista{display:grid;grid-auto-rows:max-content;padding-bottom:8px;max-height:46vh;overflow:auto}
 .fat-item{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;text-align:left;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;padding:9px 2px;min-height:44px;cursor:pointer;width:100%}
 .fat-item .fd{color:var(--muted);font-size:13px}.fat-item .ft{min-width:0;overflow-wrap:anywhere;display:grid}.fat-item .ft small{color:var(--muted);font-size:12px}
 .fat-item b{white-space:nowrap}.fat-item b.pos{color:var(--good)}
@@ -461,3 +462,12 @@ body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-ri
 .fat-item.atual{border-color:var(--accent);background:var(--accent-soft)}
 /* filtros da lista no celular estreito: categoria ocupa a linha toda, pessoa e forma dividem a de baixo (nada cortado) */
 @media (max-width:400px){.filtro-sel{grid-template-columns:repeat(2,minmax(0,1fr))}.filtro-sel select:first-child{grid-column:1/-1}}
+
+/* busca geral de 19/12: ajustes de layout */
+.hb-row .lab>:last-child{margin-left:auto;text-align:right}
+dialog .banner{margin:0}
+details.mais{min-width:0}.mais-t{flex:none;white-space:nowrap}
+.acoes-del{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0}.acoes-del .btn{max-width:100%;white-space:normal;text-align:left}
+.hero :focus-visible{outline-color:#fff}
+@media (max-width:360px){.seg-per button{font-size:12.5px;padding:8px 2px;overflow-wrap:normal}.addline.orc{flex-wrap:wrap}.addline.orc select{flex:1 1 100%}}
+@media print{.so-tela{display:none}}
