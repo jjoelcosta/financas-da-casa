@@ -741,17 +741,17 @@ function stepper(label,prev,next,extra,onTitle){
 /* faixa de destaque: quanto resta para gastar no mês */
 /* mês atual: quanto dá para gastar por dia até o fim do mês e como o mês fecha no ritmo atual */
 /* base: com locais cadastrados, o valor livre vem dos saldos (o dinheiro nos locais; o que falta pagar só sai quando é pago) */
-function porDia(c,m,base,nadaAPagar){
+function porDia(c,m,base,nadaAPagar,nota){
   const hj=hoje();if(m!==hj.slice(0,7)||c.sobra===null||(base==null&&!c.entradas&&!(c.sobra>0)))return null;
   const[y,mo,d]=hj.split('-').map(Number),ult=new Date(y,mo,0).getDate(),dias=ult-d+1,livre=base!=null?base:c.restante-c.contasPend;
-  /* ritmo: gastos com data deste mês até hoje (sem parcelas de compras antigas). Com locais, o crédito fica de fora: ele só sai do saldo
-     quando a fatura é paga; sem locais o mês é o da fatura */
-  const ritmo=sum((base!=null?rows('gastos').filter(g=>!isCredito(g.forma)):c.G).filter(g=>g.data&&g.data.slice(0,7)===m&&g.data<=hj&&!(g.parcela>1)),g=>cents(g.valor))/d;
+  /* ritmo: gastos com data deste mês até hoje (sem parcelas de compras antigas). Com locais, inclui o crédito: a base do "por dia" já desconta
+     as compras no cartão, então as próximas também contam; sem locais o mês é o da fatura */
+  const ritmo=sum((base!=null?rows('gastos'):c.G).filter(g=>g.data&&g.data.slice(0,7)===m&&g.data<=hj&&!(g.parcela>1)),g=>cents(g.valor))/d;
   let proj=null;if(d>=5&&ritmo>0&&dias>1){const fim=livre-Math.round(ritmo*(ult-d));
     proj=h('small',{title:'Gasto médio até hoje: '+brl(Math.round(ritmo))+' por dia'},'No ritmo atual, o mês fecha '+(fim>=0?'com '+brl(fim)+' de sobra':'faltando '+brl(-fim))+'.')}
   return h('p',{class:'hero-dia num'},
     livre>0?[h('b',null,brl(Math.floor(livre/dias))+' por dia'),' até '+pad(ult)+'/'+pad(mo)+' ('+dias+(dias===1?' dia)':' dias)')]:h('b',null,base!=null?(nadaAPagar?'Sem saldo disponível para gastar neste mês.':'Sem folga: o que falta pagar já usa todo o saldo.'):c.contasPend?'Sem folga: as contas a pagar já usam o que resta.':'Sem saldo para gastar neste mês.'),
-    proj);
+    nota?h('small',null,nota):null,proj);
 }
 hero.semRede=()=>S.mode==='cloud'&&!!S.anosErro||!navigator.onLine||[...S.falhas].some(k=>/^(entradas|gastos|contas):|^reservas$/.test(k));
 function hero(c,m){
@@ -839,7 +839,8 @@ function heroSaldo(c,m,s){
     pc?h('p',{class:'hero-info num'},'📋 Contas fixas a pagar: '+brl(pc)+(P.contasAnt?' (inclui meses anteriores)':'')+'. Sai do saldo quando você pagar.'):null,
     cartao.length?h('p',{class:'hero-info num'},'💳 No cartão: '+cartao.join(' e ')+'. Sai do saldo quando você pagar a fatura.'):null,
     locaisTopo(s),
-    porDia(c,m,livre,true),
+    /* por dia: o dinheiro de todos os locais (o Caju entra: é usado primeiro) menos o que já está comprometido — compras no cartão e contas a pagar */
+    porDia(c,m,livre-pc-pf-P.cartao,!(pc||pf||P.cartao),pc||pf||P.cartao?'Já descontado o que está no cartão'+(pc?' e as contas a pagar':'')+'.':''),
     h('p',{class:'hero-info hero-orc num'},'Orçamento do mês (entradas − saídas): '+brl(c.restante)));
 }
 function donut(c){
@@ -2393,6 +2394,10 @@ function revisar(r,opc){
   const ids=new Set([...rows('gastos'),...rows('entradas'),...rows('movs')].map(x=>x.id)),contasImp=new Set(rows('contas').map(x=>x.imp).filter(Boolean));
   /* parcela ("LOJA 04/10"): a data é a da compra, igual em todas; vale a data, o valor e o mês da fatura */
   const numParc=g=>g.parcela||(parcelaNaDesc(g.descricao||'')||{}).parcela||0;
+  /* descrição sem o "Parcela 2 de 3" do fim; parcela q da mesma compra já no app (mesmo cartão, data, valor) ou em outra linha deste arquivo */
+  const descSemParc=d=>d.replace(/\s*(?:parc(?:ela)?\.?\s*)?\d{1,2}\s*(?:\/|de)\s*\d{1,2}\s*$/i,'').trim()||d;
+  const parcJa=(x,q)=>rows('gastos').some(g=>isCredito(g.forma)&&(g.cartao||'')===(opc.cartao||'')&&g.data===x.data&&cents(g.valor)===cv(x)&&numParc(g)===q)
+    ||itens.some(y=>y!==x&&y.parc&&y.parc.parcela===q&&y.data===x.data&&cv(y)===cv(x));
   /* conta fixa no cartão não tem data exata: vale o mês e o valor */
   const credImp=isCredito(opc.forma),cartImp=opc.cartao||'Crédito';
   /* mês da fatura de cada compra: o escolhido na importação, ou pela data e o fechamento do cartão */
@@ -2598,11 +2603,17 @@ function revisar(r,opc){
     const esc={};for(const l of linhas){const v=l.tipo.value,ks2=v.startsWith('c:')?[v.slice(2)]:v.startsWith('cs:')?v.slice(3).split(','):[];
       for(const k of ks2){if(esc[k]){err.textContent='A conta "'+((rows('contas').find(q=>q.id===k)||{}).nome||'')+'" foi escolhida em duas linhas. Escolha uma só.';err.hidden=false;return}esc[k]=1}}
     btnOk.disabled=true;
-    try{const agora=Date.now(),G=[],E=[],C=[],T=[],F=[];let i=0,semLocal=0,jaPagas=0;
+    try{const agora=Date.now(),G=[],E=[],C=[],T=[],F=[];let i=0,semLocal=0,jaPagas=0,fut=0;
       for(const l of linhas){const x=l.x,v=Math.round(Math.abs(x.valor)*100)/100;i++;
         if(l.tipo.value==='gasto'){const mes=mesGasto(x),off=Math.max(0,mesesEntre(x.data.slice(0,7),mes));
           const o={id:x.id,descricao:cortar(x.desc,80),categoria:l.cat.value,forma:tipoDoc==='conta'?formaDaLinha(x.desc,tipoDoc):opc.forma,cartao:opc.cartao,data:x.data,essencial:false,quem:quemDe(x),valor:v,mes,ano:anoDe(mes),criado:agora+i,importado:true};if(usaLocal&&localAtivo(opc.local,mes))o.local=opc.local;else if(usaLocal)semLocal++;
-          if(off)o.desloc=off;G.push(o)}
+          if(off)o.desloc=off;G.push(o);
+          /* compra parcelada da fatura: a parcela fica marcada como parcela (como no lançamento à mão) e as seguintes entram nas próximas faturas;
+             código fixo por compra e parcela, então importar de novo ou importar a fatura seguinte não repete */
+          if(credImp&&x.parc){const p=x.parc,base=descSemParc(x.desc),gk='imp-'+hashTxt(norm(base)+'|'+x.data+'|'+cv(x)+'|'+p.parcelas+'|'+norm(opc.cartao));
+            o.parcela=p.parcela;o.parcelas=p.parcelas;o.grupo=gk;
+            for(let q=p.parcela+1;q<=p.parcelas;q++){if(parcJa(x,q))continue;const mq=addMes(mes,q-p.parcela);
+              G.push(Object.assign({},o,{id:gk+'-'+q,descricao:cortar(base+' Parcela '+q+' de '+p.parcelas,80),parcela:q,mes:mq,ano:anoDe(mq),criado:agora+i}));fut++}}}
         else if(l.tipo.value==='entrada'){const mes=x.data.slice(0,7);E.push(Object.assign({id:x.id,tipo:l.tent.value,descricao:cortar(x.desc,80),valor:v,data:x.data,quem:opc.quem,mes,ano:anoDe(mes),criado:agora+i,importado:true},usaLocal&&localAtivo(opc.local,mes)?{local:opc.local}:(usaLocal&&semLocal++,{})))}
         else if(l.tipo.value.startsWith('c:')){const k=rows('contas').find(q=>q.id===l.tipo.value.slice(2));if(!k||k.pago){jaPagas++;continue}
           const o=Object.assign({},k,{pago:true,dataPago:x.data,valor:v,quem:opc.quem,imp:x.id});if(!o.forma)o.forma=formaDaLinha(x.desc,tipoDoc);
@@ -2629,7 +2640,7 @@ function revisar(r,opc){
       for(let k=0;k<T.length;k+=500)await putMany('movs',T.slice(k,k+500),{novo:true,ignorar:true});
       if(F.length){await putMany('movs',F,{novo:true,ignorar:true});for(const o of F)ensureYear(anoDe(o.mes))}
       for(const y of new Set(G.concat(E).map(o=>o.ano)))ensureYear(y);
-      dlg.close();toast(G.length+(G.length===1?' gasto':' gastos')+' e '+E.length+(E.length===1?' entrada lançada':' entradas lançadas')+(C.length?'; '+C.length+(C.length===1?' conta fixa paga':' contas fixas pagas'):'')+(T.length?'; '+T.length+(T.length===1?' transferência':' transferências'):'')+(F.length?'; '+F.length+(F.length===1?' fatura paga':' pagamentos de fatura'):'')+'.'+(semLocal?' '+semLocal+(semLocal===1?' ficou':' ficaram')+' sem local por ser de antes do início do local.':'')+(jaPagas?' '+jaPagas+(jaPagas===1?' conta já estava paga e ficou':' contas já estavam pagas e ficaram')+' de fora.':''));
+      dlg.close();toast((G.length-fut)+(G.length-fut===1?' gasto':' gastos')+(fut?' (mais '+fut+(fut===1?' parcela seguinte':' parcelas seguintes')+' nas próximas faturas)':'')+' e '+E.length+(E.length===1?' entrada lançada':' entradas lançadas')+(C.length?'; '+C.length+(C.length===1?' conta fixa paga':' contas fixas pagas'):'')+(T.length?'; '+T.length+(T.length===1?' transferência':' transferências'):'')+(F.length?'; '+F.length+(F.length===1?' fatura paga':' pagamentos de fatura'):'')+'.'+(semLocal?' '+semLocal+(semLocal===1?' ficou':' ficaram')+' sem local por ser de antes do início do local.':'')+(jaPagas?' '+jaPagas+(jaPagas===1?' conta já estava paga e ficou':' contas já estavam pagas e ficaram')+' de fora.':''));
     }catch(e){if(!(e&&e.shown)){err.textContent='Não foi possível lançar. Tente de novo.';err.hidden=false}btnOk.disabled=false}};
   const nomes={conta:'Extrato da conta',fatura:'Fatura'+(opc.cartao?' do '+opc.cartao:' do cartão')+(opc.mesFatura?' de '+nomeMes(opc.mesFatura):''),beneficio:'Cartão alimentação/refeição'};
   dlg.replaceChildren(h('form',{novalidate:true,onsubmit:lancar,class:'imp'},h('h2',{id:'dlg-title'},'Conferir lançamentos'),
