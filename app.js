@@ -740,13 +740,13 @@ function stepper(label,prev,next,extra,onTitle){
 }
 /* faixa de destaque: quanto resta para gastar no mês */
 /* mês atual: quanto dá para gastar por dia até o fim do mês e como o mês fecha no ritmo atual */
-/* base: com locais cadastrados, o valor livre vem dos saldos (total nos locais menos o que falta pagar) */
+/* base: com locais cadastrados, o valor livre vem dos saldos (o dinheiro nos locais; o que falta pagar só sai quando é pago) */
 function porDia(c,m,base,nadaAPagar){
   const hj=hoje();if(m!==hj.slice(0,7)||c.sobra===null||(base==null&&!c.entradas&&!(c.sobra>0)))return null;
   const[y,mo,d]=hj.split('-').map(Number),ult=new Date(y,mo,0).getDate(),dias=ult-d+1,livre=base!=null?base:c.restante-c.contasPend;
-  /* ritmo: gastos com data deste mês até hoje (sem parcelas de compras antigas). Com locais, inclui o crédito que vai para a fatura seguinte,
-     porque o saldo disponível também já desconta essas compras; sem locais o mês é o da fatura */
-  const ritmo=sum((base!=null?rows('gastos'):c.G).filter(g=>g.data&&g.data.slice(0,7)===m&&g.data<=hj&&!(g.parcela>1)),g=>cents(g.valor))/d;
+  /* ritmo: gastos com data deste mês até hoje (sem parcelas de compras antigas). Com locais, o crédito fica de fora: ele só sai do saldo
+     quando a fatura é paga; sem locais o mês é o da fatura */
+  const ritmo=sum((base!=null?rows('gastos').filter(g=>!isCredito(g.forma)):c.G).filter(g=>g.data&&g.data.slice(0,7)===m&&g.data<=hj&&!(g.parcela>1)),g=>cents(g.valor))/d;
   let proj=null;if(d>=5&&ritmo>0&&dias>1){const fim=livre-Math.round(ritmo*(ult-d));
     proj=h('small',{title:'Gasto médio até hoje: '+brl(Math.round(ritmo))+' por dia'},'No ritmo atual, o mês fecha '+(fim>=0?'com '+brl(fim)+' de sobra':'faltando '+brl(-fim))+'.')}
   return h('p',{class:'hero-dia num'},
@@ -830,16 +830,16 @@ function locaisTopo(s){
   return[bt,grade];
 }
 function heroSaldo(c,m,s){
-  /* o cartão só sai do saldo quando a fatura é paga: as faturas a pagar e as compras para as próximas aparecem como aviso, sem descontar */
-  const P=s.aPagar,pc=P.contas+P.contasAnt,pf=P.fat+P.fatAnt,livre=s.total.fim-pc;
-  const falta=[pc?brl(pc)+' em contas fixas':null].filter(Boolean);
+  /* o topo é o dinheiro dos locais: conta fixa e cartão só saem do saldo quando são pagos; o que falta pagar aparece embaixo, para controle */
+  const P=s.aPagar,pc=P.contas+P.contasAnt,pf=P.fat+P.fatAnt,livre=s.total.fim;
   const cartao=[pf?brl(pf)+' em faturas a pagar'+(P.fatAnt?' (inclui meses anteriores)':''):null,P.cartao?brl(P.cartao)+' em compras para as próximas faturas':null].filter(Boolean);
   return h('section',{class:'hero'+(livre<0?' neg':''),'aria-label':'Saldo disponível'},
-    h('div',{class:'hero-top'},h('span',null,livre<0?(falta.length?'Falta para pagar tudo':'Saldo negativo'):'Saldo disponível'),h('strong',{class:'num'},brl(livre<0?-livre:livre))),
-    h('p',{class:'hero-info num'},falta.length?'Já descontado o que falta pagar: '+falta[0]+(P.contasAnt?' (inclui meses anteriores)':'')+'.':livre<0?'Nada a pagar, mas os locais somam um valor negativo.':'É todo o dinheiro dos locais.'),
+    h('div',{class:'hero-top'},h('span',null,livre<0?'Saldo negativo':'Saldo disponível'),h('strong',{class:'num'},brl(livre<0?-livre:livre))),
+    h('p',{class:'hero-info num'},livre<0?'Os locais somam um valor negativo.':'É todo o dinheiro dos locais.'),
+    pc?h('p',{class:'hero-info num'},'📋 Contas fixas a pagar: '+brl(pc)+(P.contasAnt?' (inclui meses anteriores)':'')+'. Sai do saldo quando você pagar.'):null,
     cartao.length?h('p',{class:'hero-info num'},'💳 No cartão: '+cartao.join(' e ')+'. Sai do saldo quando você pagar a fatura.'):null,
     locaisTopo(s),
-    porDia(c,m,livre,!falta.length),
+    porDia(c,m,livre,true),
     h('p',{class:'hero-info hero-orc num'},'Orçamento do mês (entradas − saídas): '+brl(c.restante)));
 }
 function donut(c){
