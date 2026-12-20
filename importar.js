@@ -613,7 +613,7 @@ function revisar(r,opc){
   const itens=r.itens.map(x=>{const n=norm(x.desc),base=x.data+'|'+Math.round(x.valor*100)+'|'+n+'|'+(x.ref||'')+'|'+norm(opc.forma)+'|'+norm(opc.cartao);vistos[base]=(vistos[base]||0)+1;
     return Object.assign({},x,{id:'imp-'+hashTxt(base+'|'+vistos[base]),cat:adivinharCategoria(x.desc,aprendido),parc:credImp?parcelaNaDesc(x.desc):null})});
   /* contas fixas a pagar que a saída do extrato pode estar pagando (mesmo mês ou o anterior) */
-  const abertas=tipoDoc==='conta'?rows('contas').filter(k=>!k.pago&&!contaCredito(k)):[];
+  const abertas=tipoDoc==='conta'?rows('contas').filter(k=>!contaQuitada(k)):[];
   const candidatas=x=>{const m=x.data.slice(0,7),ant=addMes(m,-1);return abertas.filter(k=>k.mes===m||k.mes===ant)};
   const GENERICAS=/^(conta|contas|pagamento|pagto|pgto|mensalidade|mensal|boleto|plano|fatura|servico|servicos|taxa|tarifa|debito|credito|compra|transf|transferencia|enviado|enviada|recebido|minha|nossa|casa|cartao|valor|parcela|fixa|fixo|mais)$/;
   const nomeBate=(k,x)=>{const d=' '+norm(x.desc).replace(/[^a-z0-9]+/g,' ')+' ';return norm(k.nome).split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!GENERICAS.test(w)).some(w=>d.includes(' '+w+' '))};
@@ -741,14 +741,14 @@ function revisar(r,opc){
             for(let q=p.parcela+1;q<=p.parcelas;q++){if(parcJa(x,q))continue;const mq=addMes(mes,q-p.parcela);
               G.push(Object.assign({},o,{id:gk+'-'+q,descricao:cortar(base+' Parcela '+q+' de '+p.parcelas,80),parcela:q,mes:mq,ano:anoDe(mq),criado:agora+i,prevista:true}));fut++}}}
         else if(l.tipo.value==='entrada'){const mes=x.data.slice(0,7);E.push(Object.assign({id:x.id,tipo:l.tent.value,descricao:cortar(x.desc,80),valor:v,data:x.data,quem:opc.quem,mes,ano:anoDe(mes),criado:agora+i,importado:true},usaLocal&&localAtivo(opc.local,mes)?{local:opc.local}:(usaLocal&&semLocal++,{})))}
-        else if(l.tipo.value.startsWith('c:')){const k=rows('contas').find(q=>q.id===l.tipo.value.slice(2));if(!k||k.pago){jaPagas++;continue}
+        else if(l.tipo.value.startsWith('c:')){const k=rows('contas').find(q=>q.id===l.tipo.value.slice(2));if(!k||contaQuitada(k)){jaPagas++;continue}
           const o=Object.assign({},k,{pago:true,dataPago:x.data,valor:v,quem:opc.quem,imp:x.id});if(!o.forma)o.forma=formaDaLinha(x.desc,tipoDoc);
           /* local: o do extrato, se vale nessa data; senão fica o que a conta já tinha */
           if(usaLocal&&localAtivo(opc.local,x.data.slice(0,7)))o.local=opc.local;else if(usaLocal&&!o.local)semLocal++;
           C.push(o)}
         else if(l.tipo.value.startsWith('cs:')){
           /* várias contas pagas por uma linha: cada uma fica paga com o próprio valor, a data e o código da linha (importar de novo não repete) */
-          for(const id of l.tipo.value.slice(3).split(',')){const k=rows('contas').find(q=>q.id===id);if(!k||k.pago){jaPagas++;continue}
+          for(const id of l.tipo.value.slice(3).split(',')){const k=rows('contas').find(q=>q.id===id);if(!k||contaQuitada(k)){jaPagas++;continue}
             const o=Object.assign({},k,{pago:true,dataPago:x.data,valor:contaValor(k)/100,quem:opc.quem,imp:x.id});if(!o.forma)o.forma=formaDaLinha(x.desc,tipoDoc);
             if(usaLocal&&localAtivo(opc.local,x.data.slice(0,7)))o.local=opc.local;else if(usaLocal&&!o.local)semLocal++;
             C.push(o)}}
