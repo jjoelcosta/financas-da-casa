@@ -633,3 +633,33 @@ dialog .actions .btn{min-height:44px}
   .cats{grid-template-columns:repeat(3,minmax(0,1fr))}.cat-btn{font-size:12px}
 }
 @media print{.bar-top{position:static!important;margin:0!important;padding:0!important}.abas-mes{position:static!important}}
+
+/* ================= redesenho de 19/12 (referência: 4 telas de 390 px) ================= */
+/* etapa 1: cores, tipografia, cartões, botões e etiquetas */
+:root{--bg:#f4f5f9;--bad:#a52a1b;--warn:#7a4a00;--muted2:#454b63;--line-in:#eceef5;--on-accent2:#e3e7ff;--good-bg:#e2f3ea;--bad-bg:#fde7e3;--warn-bg:#fdf1dc;--acc-bg:#e5e8fb}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--muted2:#c3c8dc;--line-in:#23273a;--on-accent2:#dfe3ff;--good-bg:#173528;--bad-bg:#3d2226;--warn-bg:#3a2e17;--acc-bg:#262c52}}
+:root[data-theme="dark"]{--muted2:#c3c8dc;--line-in:#23273a;--on-accent2:#dfe3ff;--good-bg:#173528;--bad-bg:#3d2226;--warn-bg:#3a2e17;--acc-bg:#262c52}
+main{gap:14px}
+@media (max-width:699px){main{padding-left:16px;padding-right:16px}}
+.card{border-radius:18px;padding:14px;box-shadow:none}
+.card h2{font:700 15px/1.3 var(--body)}
+.hero{border-radius:22px}
+.row{border-top-color:var(--line-in)}
+.rows>.row:first-child{border-top:0}
+.row .t{font-size:15px;font-weight:600}
+.row .v{font-size:15px;font-weight:700}
+.row .m{font-size:12px}
+/* etiqueta de estado: fundo suave e texto forte */
+.chip{border-radius:10px;padding:2px 8px;font-size:11px;font-weight:600;background:var(--line-in);color:var(--muted2);line-height:1.5}
+.chip.vencida{background:var(--bad-bg);color:var(--bad)}
+.chip.late{background:var(--warn-bg);color:var(--warn)}
+.chip.ok{background:var(--good-bg);color:var(--good)}
+.chip.acc{background:var(--acc-bg);color:var(--accent)}
+.chip.por{background:none;border:1px dashed var(--line)}
+/* botões */
+.btn{border-radius:12px}
+.btn.contorno{background:var(--surface);border:1px solid var(--accent);color:var(--accent);font-weight:700;min-height:44px;padding:0 14px}
+.btn.tonal{background:var(--acc-bg)}
+/* rótulo de seção */
+.rot-secao{margin:6px 2px 0;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.rot-secao .lk,.lk{border:0;background:none;color:var(--accent);font:inherit;font-weight:600;text-transform:none;letter-spacing:0;font-size:13px;padding:0 4px;min-height:44px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;text-decoration:none}
