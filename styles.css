@@ -892,3 +892,6 @@ details.mais>summary .mais-t{color:var(--accent)}
 @media (max-width:360px){dialog input.valor-in{font-size:38px;height:58px}.cats{gap:6px}.cat-btn{min-height:68px;font-size:11.5px}}
 @media print{.alca,.fechar{display:none!important}}
 details.mais>summary .mais-res{white-space:normal;line-height:1.3;padding:6px 0}
+/* saldo grande cabe em uma linha até 320 px (diminui com a largura da tela) */
+.hero2 .hero-top strong{font-size:clamp(28px,11vw,42px);white-space:nowrap}
+@media print{.hero2 .hero-top>span:first-child{color:#444!important}.at-top .lk{display:none!important}.hero2 .hero-top strong{font-size:28px}}
