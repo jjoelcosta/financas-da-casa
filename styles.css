@@ -663,3 +663,21 @@ main{gap:14px}
 /* rótulo de seção */
 .rot-secao{margin:6px 2px 0;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:8px}
 .rot-secao .lk,.lk{border:0;background:none;color:var(--accent);font:inherit;font-weight:600;text-transform:none;letter-spacing:0;font-size:13px;padding:0 4px;min-height:44px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;text-decoration:none}
+/* etapa 2: ícones de traço */
+.svi{flex:none;vertical-align:-.22em}
+.icq{flex:0 0 40px;width:40px;height:40px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;background:var(--acc-bg);color:var(--accent)}
+.icq.ok{background:var(--good-bg);color:var(--good)}.icq.warn{background:var(--warn-bg);color:var(--warn)}.icq.bad{background:var(--bad-bg);color:var(--bad)}
+.icq.s0{background:color-mix(in srgb,var(--s0) 16%,var(--surface));color:var(--s0)}.icq.s1{background:color-mix(in srgb,var(--s1) 16%,var(--surface));color:var(--s1)}
+.icq.s2{background:color-mix(in srgb,var(--s2) 16%,var(--surface));color:var(--s2)}.icq.s3{background:color-mix(in srgb,var(--s3) 16%,var(--surface));color:var(--s3)}
+.icq.s4{background:color-mix(in srgb,var(--s4) 16%,var(--surface));color:var(--s4)}.icq.s5{background:color-mix(in srgb,var(--s5) 16%,var(--surface));color:var(--s5)}
+.icq.s6{background:color-mix(in srgb,var(--s6) 16%,var(--surface));color:var(--s6)}
+.ico.icq{width:40px;height:40px;font-size:inherit;text-align:initial}
+.row .t{gap:12px}.row .t .tt{min-width:0;overflow-wrap:anywhere}
+.chip-ic{display:inline-flex;align-items:center;gap:3px}
+.btn .svi,.lk .svi{margin-right:2px}
+.card h2 .svi{margin-right:6px}
+.menu-op .mi{width:40px;font-size:inherit}
+.loc-top .t .svi{color:var(--muted)}
+.cat-btn .ci{display:flex;align-items:center;justify-content:center;height:22px}
+.fat-item .fd .svi{color:var(--muted)}
+@media print{.icq{background:none!important}}
