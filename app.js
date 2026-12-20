@@ -490,6 +490,7 @@ function openForm(o){
   const show=()=>{for(const f of o.fields){
     if(f.showIf){const vis=!!f.showIf(vals());ctl[f.name].wrap.hidden=!vis}
     if(f.type==='info'){const t=f.text(vals())||'';ctl[f.name].el.textContent=t;ctl[f.name].wrap.hidden=!t}}
+    for(const f of o.fields)if(ctl[f.name]&&ctl[f.name].sync)ctl[f.name].sync();
     if(o.maisResumo&&ctl.__mais)ctl.__mais.textContent=o.maisResumo(vals())};
   const vals=()=>{const v={};for(const f of o.fields){if(f.type==='info')continue;const el=ctl[f.name].el;
     if(!el)continue;v[f.name]=f.type==='check'?el.checked:f.type==='money'?parseMoney(el.value):f.type==='number'?(el.validity&&el.validity.badInput)?NaN:(t=>t===''?null:/^\d+$/.test(t)?parseInt(t,10):NaN)(el.value.trim()):el.value.trim()}return v};
@@ -513,16 +514,23 @@ function openForm(o){
     if(f.type==='cats'){const bts=f.destaques.map(k=>h('button',{type:'button',class:'cat-btn','data-k':k,onclick(){el.value=k;el.dispatchEvent(new Event('change'))}},h('span',{class:'ci','aria-hidden':'true'},icone(k)),h('span',{class:'cn',title:k},nomeCurto(k))));
       const marcar=()=>{for(const b of bts)b.setAttribute('aria-pressed',String(b.getAttribute('data-k')===el.value))};
       el.addEventListener('change',marcar);el.classList.add('cats-sel');el.setAttribute('aria-label',f.label+' (lista completa)');marcar();el.addEventListener('change',show);
-      const wrap=h('div',{class:'fld'},h('span',{class:'lbl'},f.label),h('div',{class:'cats',role:'group','aria-label':f.label},bts),el);
+      el.id=id;const wrap=h('div',{class:'fld'},h('span',{class:'lbl'},f.label),h('div',{class:'cats',role:'group','aria-label':f.label},bts),h('label',{class:'cats-todas',for:id},'Todas as categorias'),el);
       ctl[f.name]={el,wrap};return wrap}
+    if(f.type==='select'&&f.seg&&el.options.length>=2&&el.options.length<=4){const sel=el;
+      const bts=[...sel.options].map(op=>h('button',{type:'button',class:'seg-op','aria-pressed':'false',onclick(){if(sel.value===op.value)return;sel.value=op.value;sel.dispatchEvent(new Event('change'))}},op.textContent));
+      const sync=()=>bts.forEach((b,i)=>b.setAttribute('aria-pressed',String(sel.options[i].value===sel.value)));
+      sel.classList.add('seg-sel');sel.tabIndex=-1;sel.setAttribute('aria-hidden','true');sync();
+      sel.addEventListener('change',()=>{if(o.aoMudar)o.aoMudar(f.name,ctl,vals);show()});
+      const wrap=h('div',{class:'fld'},h('span',{class:'lbl',id:id+'-l'},f.label),h('div',{class:'seg seg-form',role:'group','aria-labelledby':id+'-l'},bts),sel);
+      ctl[f.name]={el:sel,wrap,sync};return wrap}
     if(f.type==='select'){/* a lista já foi montada acima */}
     else if(f.type==='check')el=h('input',{id,type:'checkbox',checked:!!val});
-    else if(f.type==='money')el=mascaraMoeda(h('input',{id,type:'text',inputMode:'numeric',placeholder:'R$ 0,00',autocomplete:'off',value:fmtInput(val)}));
+    else if(f.type==='money')el=mascaraMoeda(h('input',{id,type:'text',inputMode:'numeric',placeholder:'R$ 0,00',autocomplete:'off',value:fmtInput(val),class:f.grande?'valor-in num':null}));
     else if(f.type==='number')el=h('input',{id,type:'number',min:f.min||1,max:f.max||48,step:1,value:val==null?'':val});
     else el=h('input',{id,type:f.type||'text',value:val==null?'':val,autocomplete:'off',maxLength:f.type==='date'||f.type==='month'?null:(f.max||80),placeholder:f.type==='month'?'AAAA-MM':null,list:f.lista&&f.lista.length?id+'-lst':null});
     el.addEventListener('change',()=>{if(o.aoMudar)o.aoMudar(f.name,ctl,vals);show()});
     const wrap=f.type==='check'?h('div',{class:'fld check'},el,h('label',{for:id},f.label))
-      :h('div',{class:'fld'},h('label',{for:id},f.label),el,f.lista&&f.lista.length?h('datalist',{id:id+'-lst'},f.lista.map(x=>h('option',{value:x}))):null,f.hint&&h('small',null,f.hint));
+      :h('div',{class:'fld'+(f.grande?' valor-grande':'')},h('label',{for:id},f.label),el,f.lista&&f.lista.length?h('datalist',{id:id+'-lst'},f.lista.map(x=>h('option',{value:x}))):null,f.hint&&h('small',null,f.hint));
     ctl[f.name]={el,wrap};return wrap;
   });
   /* campos com "mais" ficam recolhidos em "Mais opções", com um resumo do que está escolhido */
@@ -533,15 +541,15 @@ function openForm(o){
   const mais=idxM.length?h('details',{class:'mais',open:!!o.maisAberto},h('summary',null,h('span',{class:'mais-t'},'Mais opções'),resumoMais),h('div',{class:'mais-corpo'},pack(idxM))):null;
   const packed=pack(idxP).concat(mais?[mais]:[]);
   let busy=false;
-  const salvar=h('button',{type:'submit',class:'btn primary'},'Salvar');
+  const txtSalvar=o.salvarTexto||'Salvar',salvar=h('button',{type:'submit',class:'btn primary salvar'},txtSalvar);
   const run=async(fn,salvando)=>{if(busy)return;busy=true;salvar.disabled=true;err.hidden=true;if(salvando)salvar.textContent='Salvando…';
     try{const r=await fn();if(r!==false)dlg.close()}
     catch(e){if(e&&e.field){err.textContent=e.message;err.hidden=false}
       else if(!(e&&e.shown)){err.textContent='Não foi possível concluir. Tente de novo.';err.hidden=false}}
-    busy=false;salvar.disabled=false;salvar.textContent='Salvar'};
+    busy=false;salvar.disabled=false;salvar.textContent=txtSalvar};
   /* excluir age na hora e o aviso oferece "Desfazer"; só o que não dá para desfazer (local do dinheiro) pede confirmação */
-  const delBtn=o.onDelete&&h('button',{type:'button',class:'btn danger',onclick(){if(!o.confirmarExclusao||delBtn.dataset.sure){run(o.onDelete)}else{delBtn.dataset.sure='1';delBtn.textContent='Confirmar exclusão'}}},'Excluir');
-  const extra=(o.extra||[]).map(x=>{const b=h('button',{type:'button',class:'btn danger',onclick(){if(!x.confirmar||b.dataset.sure){run(x.run)}else{b.dataset.sure='1';b.textContent='Confirmar: '+x.label.toLowerCase()}}},x.label);return b});
+  const delBtn=o.onDelete&&h('button',{type:'button',class:'btn danger txt-del',onclick(){if(!o.confirmarExclusao||delBtn.dataset.sure){run(o.onDelete)}else{delBtn.dataset.sure='1';delBtn.textContent='Confirmar exclusão'}}},'Excluir');
+  const extra=(o.extra||[]).map(x=>{const b=h('button',{type:'button',class:'btn danger txt-del',onclick(){if(!x.confirmar||b.dataset.sure){run(x.run)}else{b.dataset.sure='1';b.textContent='Confirmar: '+x.label.toLowerCase()}}},x.label);return b});
   const foco=el=>{const d=el.closest('details');if(d)d.open=true;el.focus()};
   const form=h('form',{method:'dialog',novalidate:true,onsubmit(ev){ev.preventDefault();run(async()=>{const v=vals();
       for(const f of o.fields){if(f.type==='info'||ctl[f.name].wrap.hidden)continue;
@@ -553,11 +561,9 @@ function openForm(o){
         if(f.type==='number'&&v[f.name]!=null){const mn=f.min||1,mx=f.max||48;if(isNaN(v[f.name])||v[f.name]<mn||v[f.name]>mx){foco(ctl[f.name].el);throw{field:1,message:'"'+f.label+'" vai de '+mn+' a '+mx+'.'}}}
         if(f.type==='date'&&v[f.name]){const d=v[f.name];if(!dataReal(d)){foco(ctl[f.name].el);throw{field:1,message:'Data inválida em "'+f.label+'". Confira o dia, o mês e o ano.'}}}}
       await o.onSave(v)},true)}},
-    h('h2',{id:'dlg-title'},o.title),o.top||null,packed,err,
-    extra.length?h('div',{class:'acoes-del'},delBtn,extra):null,
-    h('div',{class:'actions'},h('div',{class:'left'},extra.length?null:delBtn),
-      h('button',{type:'button',class:'btn ghost',onclick:()=>dlg.close()},'Cancelar'),
-      salvar));
+    h('div',{class:'form-top'},h('span',{class:'alca','aria-hidden':'true'}),h('h2',{id:'dlg-title'},o.title),h('button',{type:'button',class:'fechar','aria-label':'Fechar sem salvar',onclick:()=>dlg.close()},svgIco('fechar',20))),
+    o.top||null,packed,err,
+    h('div',{class:'actions acoes-form'},delBtn||extra.length?h('div',{class:'acoes-del'},delBtn,extra):null,salvar));
   ctl.__mais=resumoMais;dlg.replaceChildren(form);show();if(!dlg.open)dlg.showModal();
   /* lançamento rápido: cursor já no valor, selecionado para digitar por cima */
   if(o.focus&&ctl[o.focus]){const e=ctl[o.focus].el;e.focus();try{e.select()}catch(_){}}
@@ -600,7 +606,8 @@ function formEntrada(it){
     values:it?Object.assign({},it,{local:localValido(it.local)}):{tipo:t0,data:dataDefault(),quem:q0,local:locais().length?localDaEntrada(t0,q0,localDefault(),S.mes):localDefault()},
     aoMudar(nome,ctl,vals){if(nome==='local'){mexeuLocal=true;return}
       if(nome==='tipo'&&!it&&!mexeuLocal&&ctl.local){const v=vals(),mes=mesDaData(v.data,S.mes);ctl.local.el.value=localDaEntrada(v.tipo,v.quem,entradaVale(v.tipo)?'':ctl.local.el.value,mes)}},
-    fields:[{name:'tipo',label:'Tipo',type:'select',options:cfg().tiposEntrada,half:true},{name:'valor',label:'Valor',type:'money',required:true,half:true},
+    salvarTexto:it?'Salvar alterações':'Salvar entrada',
+    fields:[{name:'valor',label:'Valor',type:'money',required:true,grande:true},{name:'tipo',label:'Tipo',type:'select',options:cfg().tiposEntrada},
       {name:'descricao',label:'Descrição (opcional)'},{name:'data',label:'Data',type:'date',required:true,half:true},quemField()].concat(localCampo('Onde o valor entrou')),
     async onSave(v){const mes=mesDaData(v.data,it?it.mes:S.mes);exigirLocalAtivo(v.local,mes,!!it&&(it.local||'')===(v.local||'')&&it.data===v.data);lsSet(quemKey(),v.quem);localLembrar(v.local);
       await put('entradas',Object.assign({},it,v,{mes,ano:anoDe(mes),criado:it?it.criado:Date.now()}));avisoMes(mes)},
@@ -610,7 +617,7 @@ function formGasto(it,modelo){
   const c=cfg(),cred=v=>isCredito(v.forma),regra=v=>deslocFatura(v.forma,v.cartao,v.data);
   /* categorias mais usadas nos últimos 4 meses viram botões (completa com a ordem dos Ajustes) */
   const destaques=(()=>{const lim=addDias(hoje(),-120),n={};for(const x of rows('gastos'))if(x.data>=lim&&c.categorias.includes(x.categoria)&&!(nParc(x)>1))n[x.categoria]=(n[x.categoria]||0)+1;
-    const top=Object.keys(n).sort((a,b)=>n[b]-n[a]);for(const k of c.categorias)if(top.length<8&&!top.includes(k))top.push(k);return top.slice(0,8)})();
+    const top=Object.keys(n).sort((a,b)=>n[b]-n[a]);for(const k of c.categorias)if(top.length<4&&!top.includes(k))top.push(k);return top.slice(0,4)})();
   const base0={categoria:destaques[0]||c.categorias[0],forma:c.formas[0],data:dataDefault(),quem:quemDefault(),parcelas:1,essencial:false,local:localDefault()};
   /* forma e cartão: os últimos que essa pessoa usou neste aparelho */
   {const u=ultGasto(base0.quem);if(u&&c.formas.includes(u.forma)){base0.forma=u.forma;if(c.cartoes.includes(u.cartao))base0.cartao=u.cartao}}
@@ -630,15 +637,16 @@ function formGasto(it,modelo){
   openForm({title:it?'Editar gasto':'Novo gasto de '+nomeMes(S.mes),focus:it?null:'valor',maisAberto:!!it,
     /* gasto novo: trocar a forma leva o local junto (vale, dinheiro), a não ser que a pessoa já tenha escolhido o local à mão */
     aoMudar(nome,ctl,vals){if(nome==='local')mexeuLocal=true;else if(nome==='forma'&&!it&&!mexeuLocal&&ctl.local){const v=vals();if(!isCredito(v.forma))ctl.local.el.value=localDaForma(v.forma,v.quem,ctl.local.el.value,S.mes)}},
-    maisResumo:v=>[v.data===hoje()?'hoje':v.data?dataBR(v.data):'',v.quem,cred(v)&&!it&&(v.parcelas||1)>1?v.parcelas+' parcelas':'',v.essencial?'essencial':''].filter(Boolean).join(' · '),
+    maisResumo:v=>[dataResumo(v.data),v.quem?'lançado por '+v.quem:'',cred(v)&&!it&&(v.parcelas||1)>1?v.parcelas+' parcelas':'',v.essencial?'essencial':''].filter(Boolean).join(' · '),
+    salvarTexto:it?'Salvar alterações':'Salvar gasto',
     top:rap.length?h('div',{class:'rapidos no-form'},h('span',{class:'note'},'Repetir:'),rap.map(x=>h('button',{class:'chip-btn',type:'button',onclick:()=>formGasto(null,x)},x.descricao))):null,
     values:it?Object.assign({},it,{local:localValido(it.local)||(isCredito(it.forma)?localDefault():'')}):base0,
-    fields:[{name:'valor',label:it?'Valor':'Valor total',type:'money',required:true},
-      {name:'descricao',label:'Descrição (opcional)'},
+    fields:[{name:'valor',label:it?'Valor':'Valor total',type:'money',required:true,grande:true},
       {name:'categoria',label:'Categoria',type:'cats',options:c.categorias,destaques},
-      {name:'forma',label:'Forma de pagamento',type:'select',options:c.formas},
+      {name:'forma',label:'Forma de pagamento',type:'select',options:c.formas,seg:true},
       {name:'cartao',label:'Cartão',type:'select',options:[['','Sem cartão definido']].concat(c.cartoes.map(x=>[x,x])),showIf:v=>cred(v)&&c.cartoes.length>0}]
-      .concat(localCampo('De onde saiu o dinheiro',{showIf:v=>!cred(v)}),[
+      .concat(localCampo('De onde saiu o dinheiro',{showIf:v=>!cred(v),seg:true}),[
+      {name:'descricao',label:'Descrição (opcional)'},
       {name:'fatura',type:'info',text:textoFatura},
       {name:'data',label:'Data da compra',type:'date',required:true,half:true,mais:true},Object.assign(quemField(),{mais:true}),
       {name:'parcelas',label:'Número de parcelas',type:'number',hint:'Cada parcela entra em um mês, a partir do mês escolhido.',showIf:v=>cred(v)&&!it,mais:true},
@@ -832,6 +840,9 @@ function row(o){
       h('span',{class:'m'},txt.length?h('span',{class:'mt'},txt.map((q,i)=>/^toque para/.test(q)?h('span',{class:'so-tela'},(i?' · ':'')+q):(i?' · ':'')+q)):null,els),h('span',{class:'ed','aria-hidden':'true'},o.acao||'✎ editar')));
 }
 const diaMes=d=>dataBR(d).slice(0,5);
+/* "Hoje, 19 dez", "Ontem, 18 dez" ou "12 dez" (com o ano se for outro) */
+const dataResumo=d=>{if(!dataReal(d))return'';const hj=hoje(),t=Number(d.slice(8))+' '+MESES_ABR[Number(d.slice(5,7))-1]+(d.slice(0,4)!==hj.slice(0,4)?' '+d.slice(0,4):'');
+  return d===hj?'Hoje, '+t:d===addDias(hj,-1)?'Ontem, '+t:t};
 const mesAbr=m=>MESES_ABR[Number(m.slice(5))-1]+'/'+m.slice(2,4);
 /* situação da conta fixa pelo dia de vencimento */
 function situacaoConta(x){
