@@ -937,40 +937,53 @@ function cardAtencao(c,m,s){
   /* o mais urgente (vencido) primeiro; "Ver todos" abre o resto */
   itens.sort((a,b)=>(a.cls==='vencida'?0:1)-(b.cls==='vencida'?0:1));
   const MAX=6,todos=!!S.atencaoTodos,vis=todos?itens:itens.slice(0,MAX);
-  return h('section',{class:'card atencao','aria-label':'Precisa de atenção'},h('header',null,h('h2',null,svgIco('alerta',18),'Precisa de atenção'),h('span',{class:'tot num'},itens.length)),
-    h('div',{class:'rows'},vis.map(o=>h('div',{class:'row nocheck at-row'},
-      h('button',{class:'hit',type:'button',onclick:o.abrir,title:'Abrir'},h('span',{class:'t'},h('span',{class:'ico','aria-hidden':'true'},o.ico),o.t),
-        h('span',{class:'m'},h('b',{class:'num at-v'},brl(o.v)),chip(o.d,o.cls))),
-      o.pagar?h('button',{class:'btn small '+(o.cls==='vencida'?'primary':'tonal')+' at-pagar',type:'button','aria-label':'Pagar '+o.t,onclick:()=>o.pagar()},'Pagar'):null))),
+  return h('section',{class:'card atencao','aria-label':'Precisa de atenção'},h('div',{class:'at-top'},h('h2',null,svgIco('alerta',18),'Precisa de atenção',h('span',{class:'at-n num'},itens.length)),
+      S.view==='contas'?null:h('a',{class:'lk',href:'#contas'},'Ver contas')),
+    h('div',{class:'at-lista'},vis.map(o=>h('div',{class:'at-row'},
+      h('span',{class:'icq '+(o.cls==='vencida'?'bad':'warn'),'aria-hidden':'true'},o.ico),
+      h('button',{class:'at-hit',type:'button',onclick:o.abrir,title:'Abrir'},h('span',{class:'at-t'},o.t),chip(o.d,o.cls)),
+      h('b',{class:'num at-v'},brl(o.v)),
+      o.pagar?h('button',{class:'btn contorno at-pagar',type:'button','aria-label':'Pagar '+o.t,onclick:()=>o.pagar()},'Pagar'):null))),
     itens.length>MAX?h('button',{type:'button',class:'btn small ghost at-todos',onclick(){S.atencaoTodos=!todos;render(true)}},todos?'Mostrar menos':'Ver todos ('+itens.length+')'):null);
 }
 /* topo do mês com locais cadastrados: saldo disponível de verdade, o saldo de cada local e o total */
 /* saldo de cada local no topo: com 3 ou mais, fica recolhido numa linha e abre ao tocar (a escolha fica lembrada) */
-function locaisTopo(s){
-  const at=s.linhas.filter(x=>x.ativo),grade=h('div',{class:'hero-locais num'},at.map(x=>h('span',null,h('small',null,localRot(x.l)),h('b',{class:x.fim<0?'neg':''},brl(x.fim)))));
-  if(at.length<3)return grade;
-  const aberto=lsGet('fin.heroLocais')==='1';grade.classList.toggle('fechado',!aberto);grade.id='hero-locais';
-  const bt=h('button',{type:'button',class:'hero-loc-btn num','aria-expanded':String(aberto),'aria-controls':'hero-locais',onclick(){const a=bt.getAttribute('aria-expanded')!=='true';
-      bt.setAttribute('aria-expanded',String(a));grade.classList.toggle('fechado',!a);lsSet('fin.heroLocais',a?'1':'0')}},
-    h('span',null,'Saldo de cada local ('+at.length+')'),h('span',{class:'seta','aria-hidden':'true'},'▾'));
-  return[bt,grade];
-}
+/* locais lado a lado no topo (até 3 por linha; mais que isso quebra a linha) */
+function locaisTopo(s){const at=s.linhas.filter(x=>x.ativo);
+  return h('div',{class:'hero-locais num'},at.map(x=>h('div',{class:'hl-item'},h('span',{class:'hl-nome'},svgIco(ICO_LOCAL[x.l.tipo]||'generico',14),h('span',null,localRot(x.l))),h('b',{class:x.fim<0?'neg':''},brl(x.fim)))))}
+/* o que falta pagar, linha a linha (Detalhes e PDF) */
+function listaAPagar(s){const P=s.aPagar,pc=P.contas+P.contasAnt,pf=P.fat+P.fatAnt;
+  const lin=(a,b,cls)=>h('div',{class:cls||null},h('span',null,a),h('span',{class:'num'},b));
+  return h('div',{class:'hero-lista'},pc?lin('Contas fixas a pagar',brl(pc)):null,pf?lin('Faturas a pagar',brl(pf)):null,P.cartao?lin('Nas próximas faturas',brl(P.cartao)):null,
+    lin('Livre depois de pagar tudo',brl(s.livre),'hl'))}
+function textoComo(c,s){const P=s.aPagar,pc=P.contas+P.contasAnt,pf=P.fat+P.fatAnt,tem=!!(pc||pf||P.cartao),livre=s.total.fim;
+  return[h('p',null,livre<0?'Os locais somam um valor negativo.':'O saldo disponível é todo o dinheiro dos locais.'),
+    tem?h('p',null,'Conta fixa'+(P.contasAnt?' (inclusive de meses anteriores)':'')+' sai do saldo quando você paga. Compra no cartão sai quando você paga a fatura'+(P.fatAnt?' (as faturas a pagar incluem meses anteriores)':'')+'.'):null,
+    tem?h('p',null,'O "por dia" já desconta o que está no cartão'+(pc?' e as contas a pagar':'')+'.'):null,
+    h('p',{class:'num'},'Orçamento do mês (entradas − saídas): '+brl(c.restante))]}
+/* Detalhes do topo: o que falta pagar, o por dia com o ritmo, como é calculado e o saldo de cada local (com entradas, saídas e avisos) */
+function abrirDetalhesSaldo(c,m){const s=saldosLocais(m),P=s.aPagar,pc=P.contas+P.contasAnt,pf=P.fat+P.fatAnt,tem=!!(pc||pf||P.cartao),dlg=$('#dlg');
+  const loc=cardLocais(c,m);loc.classList.remove('fechado');const b=loc.querySelector('.dobra-bt');if(b){b.replaceWith(h('span',null,'Saldo em cada local'))}
+  dlg.replaceChildren(h('div',{class:'folha detalhes-saldo'},h('div',{class:'folha-top'},h('h2',{id:'dlg-title'},'Detalhes do saldo'),h('button',{type:'button',class:'fechar','aria-label':'Fechar',onclick:()=>dlg.close()},svgIco('fechar',20))),
+    h('section',{class:'hero det-hero'},h('div',{class:'hero-top'},h('span',null,s.total.fim<0?'Saldo negativo':'Saldo disponível'),h('strong',{class:'num'},brl(Math.abs(s.total.fim)))),
+      tem?listaAPagar(s):null,porDia(c,m,s.total.fim-pc-pf-P.cartao,!tem,'')),
+    h('div',{class:'det-como'},h('h3',{class:'rot-secao'},'Como é calculado'),textoComo(c,s)),loc,
+    h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));
+  if(!dlg.open)dlg.showModal()}
 function heroSaldo(c,m,s){
   /* o topo é o dinheiro dos locais: conta fixa e cartão só saem do saldo quando são pagos; o que falta pagar aparece embaixo, para controle */
-  const P=s.aPagar,pc=P.contas+P.contasAnt,pf=P.fat+P.fatAnt,livre=s.total.fim,tem=!!(pc||pf||P.cartao);
-  const lin=(a,b,cls)=>h('div',{class:cls||null},h('span',null,a),h('span',{class:'num'},b));
-  return h('section',{class:'hero'+(livre<0?' neg':''),'aria-label':'Saldo disponível'},
-    h('div',{class:'hero-top'},h('span',null,livre<0?'Saldo negativo':'Saldo disponível'),h('strong',{class:'num'},brl(livre<0?-livre:livre))),
-    tem?h('div',{class:'hero-lista'},pc?lin('Contas fixas a pagar',brl(pc)):null,pf?lin('Faturas a pagar',brl(pf)):null,P.cartao?lin('Nas próximas faturas',brl(P.cartao)):null,
-      lin('Livre depois de pagar tudo',brl(s.livre),'hl')):null,
+  const P=s.aPagar,pc=P.contas+P.contasAnt,pf=P.fat+P.fatAnt,livre=s.total.fim,tem=!!(pc||pf||P.cartao),aPagar=pc+pf+P.cartao;
+  /* por dia: o dinheiro de todos os locais (o Caju entra: é usado primeiro) menos o que já está comprometido — compras no cartão e contas a pagar */
+  const dia=porDia(c,m,livre-pc-pf-P.cartao,!tem,'');
+  return h('section',{class:'hero hero2'+(livre<0?' neg':''),'aria-label':'Saldo disponível'},
+    h('div',{class:'hero-top'},h('span',null,livre<0?'Saldo negativo':'Saldo disponível'),h('strong',{class:'num'},brl(livre<0?-livre:livre)),
+      h('span',{class:'hero-apagar num'},tem?['Ainda a pagar: ',h('b',null,brl(aPagar)),' em contas e faturas']:'Nada a pagar em contas e faturas')),
     locaisTopo(s),
-    /* por dia: o dinheiro de todos os locais (o Caju entra: é usado primeiro) menos o que já está comprometido — compras no cartão e contas a pagar */
-    porDia(c,m,livre-pc-pf-P.cartao,!tem,''),
-    h('details',{class:'hero-como'},h('summary',null,'Como é calculado'),
-      h('p',null,livre<0?'Os locais somam um valor negativo.':'O saldo disponível é todo o dinheiro dos locais.'),
-      tem?h('p',null,'Conta fixa'+(P.contasAnt?' (inclusive de meses anteriores)':'')+' sai do saldo quando você paga. Compra no cartão sai quando você paga a fatura'+(P.fatAnt?' (as faturas a pagar incluem meses anteriores)':'')+'.'):null,
-      tem?h('p',null,'O "por dia" já desconta o que está no cartão'+(pc?' e as contas a pagar':'')+'.'):null,
-      h('p',{class:'num'},'Orçamento do mês (entradas − saídas): '+brl(c.restante))));
+    s.sem.n?h('button',{type:'button',class:'hero-fora',onclick:()=>abrirDetalhesSaldo(c,m)},svgIco('alerta',16),s.sem.n+(s.sem.n===1?' lançamento fora dos saldos':' lançamentos fora dos saldos')):null,
+    /* no PDF sai como antes: o que falta pagar e a explicação */
+    tem?h('div',{class:'so-print'},listaAPagar(s)):null,
+    h('div',{class:'hero-pe'},dia||h('span',null),h('button',{type:'button',class:'hero-det',onclick:()=>abrirDetalhesSaldo(c,m),'aria-haspopup':'dialog'},'Detalhes',svgIco('dir',16))),
+    h('div',{class:'so-print hero-como-p'},textoComo(c,s)));
 }
 /* para onde foi o dinheiro: uma barra dividida (contas pagas, gastos, reservas e o que sobra); sem entradas, nada de vermelho */
 function barraDinheiro(cS,c){
@@ -1502,7 +1515,7 @@ function viewMes(){
   /* contas do último mês com contas que ainda não estão neste (pelo nome): o "Ano todo" já preenche umas, o copiar traz as outras */
   const antC=mesComContas(m),jaC=new Set(c.C.map(x=>norm(x.nome))),faltaCp=antC?rows('contas').filter(x=>x.mes===antC&&(!x.ate||x.ate>=m)&&!jaC.has(norm(x.nome))).length:0,prevTem=faltaCp>0;
   const resumo=[],vazioMes=!c.E.length&&!c.G.length&&!c.C.length&&!c.R.length;
-  if(!vazioMes)resumo.push(h('div',{class:'kpis'},kpi('in','Entradas',c.entradas,p.entradas,true),kpi('out','Saídas',c.saidas,p.saidas,false),kpi('res','Reservas e investimentos',c.reservas,p.reservas,true),kpi('pay','Uso do débito',c.debito,p.debito,false),kpi('pay','Uso do crédito',c.credito,p.credito,false)));
+  if(!vazioMes)resumo.push(h('div',{class:'kpis'},kpi('in','Entradas',c.entradas,p.entradas,true),kpi('out','Saídas',c.saidas,p.saidas,false)));
 
   /* painéis */
   const leg=(a,b,cls)=>h('div',{class:cls},h('span',null,a),h('span',{class:'num'},b));
@@ -1511,7 +1524,10 @@ function viewMes(){
     cS.sobra?leg(cS.sobra>0?'Veio dos meses anteriores':'Faltou nos meses anteriores',brl(cS.sobra)):null,
     legS('s1','Contas pagas'+(c.C.some(contaCredito)?' (e no cartão)':''),brl(c.contasPagas)),legS('s2','Gastos',brl(c.gastos)),legS('s3','Reservas e investimentos',brl(c.reservas)),
     cS.entradas+Math.max(cS.sobra||0,0)>0?legS('sobra','Sobra',brl(Math.max(cS.restante,0))):null,
-    leg('Contas ainda a pagar',brl(c.contasPend),'hl'),leg('Sobra depois das contas a pagar',brl(cS.restante-c.contasPend))));
+    leg('Contas ainda a pagar',brl(c.contasPend),'hl'),leg('Sobra depois das contas a pagar',brl(cS.restante-c.contasPend))),
+    /* reservas e uso do débito e do crédito: cada linha leva à lista, com a comparação com o mês anterior */
+    h('div',{class:'pd-mais'},[['Reservas e investimentos',c.reservas,p.reservas,true],['Uso do débito',c.debito,p.debito,false],['Uso do crédito',c.credito,p.credito,false]].map(([l,v,pv,bom])=>
+      h('button',{type:'button',class:'pd-item',onclick:()=>irLista(LISTA[l]),title:'Ver e editar os lançamentos'},h('span',{class:'pd-l'},l,variacao(v,pv,bom)),h('b',{class:'num'},brl(v)),svgIco('dir',16)))));
   const maxC=Math.max(1,...c.C.map(x=>Math.max(cents(x.planejado),contaValor(x))));
   const pContas=cardDobra('planreal',false,'Contas: planejado e real',null,null,c.C.length?h('div',{class:'hb'},c.C.slice().sort(ordemContas).map(x=>{const pl=cents(x.planejado),re=contaValor(x),q=contaQuitada(x);
     return h('div',{class:'hb-row'},h('div',{class:'lab'},h('span',null,x.nome),h('span',{class:'num'},!q?brl(pl)+' · a pagar':pl!==re&&pl?brl(pl)+' → '+brl(re):brl(re))),
@@ -1548,7 +1564,7 @@ function viewMes(){
       h('button',{class:'btn tonal',type:'button',onclick:()=>formGasto()},svgIco('saida',18),' Lançar gasto'))));
   else resumo.push(h('div',{class:'panels'},pRest,pContas,pCat));
   resumo.push(cardAcerto(c));
-  resumo.push(cardLocais(c,m));
+  {const cl=cardLocais(c,m);if(cl){cl.classList.add('so-print');resumo.push(cl)}}
   resumo.push(cardCartoes(m));
 
   /* metas */
