@@ -515,7 +515,7 @@ details.mais{min-width:0}.mais-t{flex:none;white-space:nowrap}
 .dobra-seta{display:inline-block;font-size:13px;color:var(--muted);transition:transform .15s}
 .card.fechado>header{margin-bottom:0}.card.fechado>:not(header){display:none!important}.card.fechado .dobra-seta,.filtro-bt[aria-expanded="false"] .dobra-seta{transform:rotate(-90deg)}
 @media (pointer:coarse){.dobra-bt{min-height:44px}}
-@media print{.card.fechado>:not(header){display:revert!important}.card.fechado>header{margin-bottom:10px}.dobra-seta{display:none}}
+@media print{.card.fechado>:not(header):not(.filtro):not(.rapidos):not(.card-pe){display:revert!important}.card.fechado>header{margin-bottom:10px}.dobra-seta{display:none}}
 /* contas: vencidas de meses anteriores e faturas */
 .sub-lista{margin:12px 0 6px;font-size:13px;font-weight:700;color:var(--muted)}.card .sub-lista:first-of-type{margin-top:0}.sub-lista.vencidas{color:var(--bad)}
 /* escolha dos meses da conta nova */
