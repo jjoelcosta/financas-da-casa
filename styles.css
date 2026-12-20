@@ -681,3 +681,49 @@ main{gap:14px}
 .cat-btn .ci{display:flex;align-items:center;justify-content:center;height:22px}
 .fat-item .fd .svi{color:var(--muted)}
 @media print{.icq{background:none!important}}
+/* etapa 3: cabeçalho ("Olá", título da tela, seletor de mês, Ajustes) e rodapé com o "+" no centro */
+.top{background:var(--bg);border-bottom:0}
+.top-in{flex-wrap:nowrap;gap:8px;padding:14px 16px 10px}
+.top-tit{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1 1 auto}
+.usuario{font-size:12px;color:var(--muted);max-width:none}.usuario b{font-weight:500}
+.tela-tit{font:700 20px/1.2 var(--display);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top-mes{flex:none}.top-mes:empty{display:none}
+.pilula{display:flex;align-items:center;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:0 4px;height:44px}
+.pilula button{border:0;background:none;color:var(--ink);height:40px;min-width:36px;display:flex;align-items:center;justify-content:center;border-radius:18px;font:600 14px/1 var(--body);padding:0;cursor:pointer}
+.pilula .pil-mes{padding:0 4px;white-space:nowrap;position:relative}
+.pil-fora{position:absolute;top:6px;right:-2px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.top-aj{flex:none;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:12px;color:var(--muted2)}
+.top-aj .ti{display:block;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.top-aj[aria-current="page"]{color:var(--accent);background:var(--acc-bg)}
+.status{margin-left:0;flex:none}
+.nav-mais{border:0;cursor:pointer;background:var(--accent);color:var(--on-accent);display:inline-flex;align-items:center;justify-content:center;border-radius:50%;padding:0}
+.nav-mais .ti{display:block;width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+/* telas do mês: cada aba mostra a sua parte; no PDF sai tudo */
+.vista-mes .so-contas,.vista-mes .so-lanc,.vista-lancamentos .so-resumo,.vista-lancamentos .so-contas,.vista-contas .so-resumo,.vista-contas .so-lanc{display:none}
+.mes-corpo>div{display:flex;flex-direction:column;gap:14px;min-width:0}
+@media print{.mes-corpo>div{display:flex!important}.top-mes,.top-aj,.nav-mais{display:none!important}}
+.bar-top:has(.stepper){position:static;margin:0;padding:0;background:none}
+@media (min-width:700px){
+  .top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+  .top-in{max-width:1180px}
+  .tabs{order:3;align-items:center}.status{order:4}.top-aj{order:5}#sair{order:6}
+  .tabs a{gap:6px}.tabs .ti{display:block;width:18px;height:18px}
+  .nav-mais{width:40px;height:40px;margin:0 4px;box-shadow:0 3px 10px rgba(51,70,201,.3)}
+}
+@media (max-width:699px){
+  :root{--nav-h:78px}
+  .top{position:static}
+  .tabs{grid-template-columns:1fr 1fr 72px 1fr 1fr;align-items:center;gap:0;padding:6px 8px calc(10px + env(safe-area-inset-bottom));box-shadow:none}
+  .tabs a{font-size:11px;font-weight:500;color:var(--muted);min-height:52px;padding:6px 0;border-radius:12px;gap:3px}
+  .tabs a[aria-current="page"]{background:none;color:var(--accent);font-weight:700}
+  .tabs .ti{width:22px;height:22px}
+  .nav-mais{justify-self:center;width:56px;height:56px;margin-top:-24px;box-shadow:0 6px 16px rgba(51,70,201,.35)}
+  main{padding-bottom:calc(var(--nav-h) + 24px + env(safe-area-inset-bottom))}
+  #toast{bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom))}
+  .status span{max-width:7em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
+@media (max-width:360px){
+  .top-in{padding:12px 12px 8px;gap:6px}.tela-tit{font-size:18px}
+  .pilula button{min-width:32px}.pilula .pil-mes{font-size:13px}.top-aj{width:40px}
+  main{padding-left:12px;padding-right:12px}
+}

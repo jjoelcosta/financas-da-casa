@@ -22,20 +22,21 @@
 <body>
 
 <header class="top"><div class="top-in">
-  <div class="brand">Finanças <b>da casa</b></div>
-  <nav class="tabs" aria-label="Telas">
-    <a href="#mes" data-view="mes"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/></svg><span>Mês</span></a>
-    <a href="#periodos" data-view="periodos"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20h16M7 16V10M12 16V5M17 16v-4"/></svg><span>Períodos</span></a>
-    <a href="#ajustes" data-view="ajustes"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4"/></svg><span>Ajustes</span></a>
-  </nav>
+  <div class="top-tit"><span class="usuario" id="usuario" hidden></span><h1 class="tela-tit" id="tela-tit">Finanças da casa</h1></div>
+  <div class="top-mes" id="top-mes"></div>
   <div class="status" id="status" role="status"><i></i><span>Conectando…</span></div>
-  <span class="usuario" id="usuario" hidden></span>
+  <a class="top-aj" id="top-aj" href="#ajustes" aria-label="Ajustes" hidden><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M14 5v4M8 15v4"/></svg></a>
   <button class="btn small" type="button" id="sair" hidden>Sair</button>
+  <nav class="tabs" aria-label="Telas">
+    <a href="#mes" data-view="mes"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span>Mês</span></a>
+    <a href="#lancamentos" data-view="lancamentos"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg><span>Lançamentos</span></a>
+    <button class="nav-mais" type="button" id="nav-mais" aria-label="Novo lançamento: gasto, entrada, conta e mais" aria-haspopup="dialog" style="visibility:hidden"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg></button>
+    <a href="#contas" data-view="contas"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="7" width="18" height="11" rx="2"/><circle cx="12" cy="12.5" r="2.2"/></svg><span>Contas</span></a>
+    <a href="#periodos" data-view="periodos"><svg class="ti" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>Períodos</span></a>
+  </nav>
 </div></header>
 
 <main id="app"><p class="empty">Carregando…</p></main>
-
-<div class="fab-grupo" id="fab-grupo" hidden><button class="fab-mais" type="button" id="fab-mais" aria-label="Outros lançamentos: entrada, conta, transferência, fatura" aria-haspopup="dialog">⋯</button><button class="fab" type="button" id="fab" aria-label="Lançar novo gasto (toque longo: outros lançamentos)"><span class="fab-ico" aria-hidden="true">+</span><span class="fab-txt"> Gasto</span></button></div>
 
 <dialog id="dlg" aria-labelledby="dlg-title"></dialog>
 <div id="toast" role="alert" hidden></div>

@@ -154,6 +154,8 @@ const CFG_LABELS={pessoas:['Pessoas','Quem lança e de quem é a entrada ou o ga
 const YEARLY=['entradas','gastos','contas'];
 const S={mode:'connecting',store:{},subs:new Set(),loaded:new Set(),slow:false,config:null,cfgConfirmed:false,readonly:false,mes:hoje().slice(0,7),mesHoje:hoje().slice(0,7),view:'mes',per:'mes',semana:null,
   falhas:new Set(),tent:{},timers:{},gen:{},wseq:0,ultimaCarga:0,mesPronto:false,email:null,mesAba:'resumo',rt:null,naoMembro:false};
+/* telas: as três primeiras são do mês (mesma montagem, cada uma mostra a sua parte) */
+const VISTAS=['mes','lancamentos','contas','periodos','ajustes'],vistaMes=()=>S.view==='mes'||S.view==='lancamentos'||S.view==='contas';
 const marcado=e=>{if(e&&typeof e==='object')e.shown=true;return e};
 const cfg=()=>Object.assign({},DEF,S.config||{});
 /* quem está logado: e-mail da sessão e o nome que a pessoa escolheu em Ajustes */
@@ -849,7 +851,7 @@ function escolherMes(){
     return h('button',{type:'button',class:'btn'+(m===S.mes?' primary':'')+(m===hoje().slice(0,7)?' atual':''),'aria-current':m===S.mes?'date':null,onclick:()=>{dlg.close();go(m)}},n.slice(0,3))}))};
   dlg.replaceChildren(h('div',{class:'picker'},
     h('div',{class:'picker-top'},h('button',{class:'btn',type:'button','aria-label':'Ano anterior',onclick:()=>{ano--;desenha()}},'‹'),tit,h('button',{class:'btn',type:'button','aria-label':'Próximo ano',onclick:()=>{ano++;desenha()}},'›')),
-    grade,h('div',{class:'actions'},h('button',{class:'btn ghost',type:'button',onclick:()=>{dlg.close();go(hoje().slice(0,7))}},'Mês atual'),h('button',{class:'btn',type:'button',onclick:()=>dlg.close()},'Fechar'))));
+    grade,h('div',{class:'actions'},h('button',{class:'btn ghost',type:'button',onclick:()=>{dlg.close();exportarPDF()}},'Exportar PDF'),h('button',{class:'btn ghost',type:'button',onclick:()=>{dlg.close();go(hoje().slice(0,7))}},'Mês atual'),h('button',{class:'btn',type:'button',onclick:()=>dlg.close()},'Fechar'))));
   desenha();if(!dlg.open)dlg.showModal();
 }
 const chip=(t,cls)=>t?h('span',{class:'chip'+(cls?' '+cls:'')},t):null;
@@ -1471,16 +1473,10 @@ function viewMes(){
     return h('em',{class:'var num '+(m===S.mesHoje?'':(d>0)===bomSubir?'pos':'neg'),title:t+'% '+(d>0?'a mais':'a menos')+' que o mês anterior'},(d>0?'▲ ':'▼ ')+t+'% vs. '+antAbr);
   };
   /* tocar num total abre a lista dos lançamentos que o formam, onde cada linha pode ser editada */
-  const irLista=titulo=>{S.mesAba='lancamentos';try{sessionStorage.setItem('fin.aba','lancamentos')}catch(_){}render(true);
-    const alvo=[...document.querySelectorAll('.so-lanc section.card')].find(x=>x.getAttribute('data-titulo')===titulo);
-    if(alvo&&alvo.classList.contains('fechado')){const b=alvo.querySelector('.dobra-bt');if(b)b.click()}
-    if(alvo)try{alvo.scrollIntoView({block:'start'});window.scrollBy(0,-alturaFixa()-8)}catch(_){}};
+  const irLista=titulo=>{S.irCard=titulo;if(S.view==='lancamentos')render(true);else location.hash='lancamentos';};
   const LISTA={'Entradas':'Entradas','Saídas':'Histórico de compras','Reservas e investimentos':'Reservas e investimentos','Uso do débito':'Histórico de compras','Uso do crédito':'Histórico de compras'};
   const kpi=(cls,label,val,prev,bomSubir)=>h('button',{class:'kpi '+cls,type:'button',title:'Ver e editar os lançamentos',onclick:()=>irLista(LISTA[label])},h('small',null,label),h('strong',{class:'num'},brl(val)),h('span',{class:'num'},'Mês anterior: '+brl(prev)),variacao(val,prev,bomSubir));
   const out=[];
-  out.push(stepper(h('span',null,h('span',{class:'mes-longo'},nomeMes(m)),h('span',{class:'mes-curto'},MESES[Number(m.slice(5))-1].slice(0,3)+' '+m.slice(0,4))),()=>go(addMes(m,-1)),()=>go(addMes(m,1)),
-    h('div',{style:'display:flex;gap:8px;flex-wrap:wrap'},hoje().slice(0,7)!==m&&h('button',{class:'btn small ir-hoje',type:'button',onclick:()=>go(hoje().slice(0,7)),'aria-label':'Ir para o mês atual'},h('span',{class:'so-largo'},'Ir para o mês atual'),h('span',{class:'so-curto'},'Hoje')),
-      h('button',{class:'btn small',type:'button',onclick:exportarPDF,'aria-label':'Exportar PDF'},h('span',{class:'so-largo'},'Exportar '),'PDF')),escolherMes));
   const falta=faltando([...new Set([anoDe(m),anoDe(addMes(m,-1)),anoDe(addMes(m,2))])].flatMap(y=>YEARLY.map(col=>keyOf(col,y))).concat(['reservas','metas','movs','config']));
   S.mesPronto=!falta.length;
   if(falta.length){out.push(aguardando(falta,'os lançamentos de '+nomeMes(m)));return out}
@@ -1492,19 +1488,14 @@ function viewMes(){
   const usaSobra=!(sTopo&&(sTopo.falta||sTopo.temAtivo)),sob=usaSobra?sobraAnterior(m):0;
   const cS=usaSobra?Object.assign({},c,{sobra:sob,restante:c.restante+(sob||0)}):c;
   /* enquanto os anos carregam, não mostra o topo antigo para depois trocar: avisa que está calculando */
-  out.push(sTopo&&sTopo.falta?h('section',{class:'hero','aria-label':'Saldo disponível'},h('div',{class:'hero-top'},h('span',null,'Saldo disponível'),h('strong',null,'…')),
+  const heroEl=(sTopo&&sTopo.falta?h('section',{class:'hero','aria-label':'Saldo disponível'},h('div',{class:'hero-top'},h('span',null,'Saldo disponível'),h('strong',null,'…')),
       h('p',{class:'hero-info'},(sTopo.falta.some(k=>S.falhas.has(k))||!navigator.onLine||(S.mode==='cloud'&&S.anosOk===false&&S.anosErro))?'Sem conexão para calcular os saldos. O app tenta de novo sozinho.':'Carregando os lançamentos para calcular os saldos…'))
     :sTopo&&sTopo.temAtivo?heroSaldo(c,m,sTopo)
     :cS.sobra===null?h('section',{class:'hero','aria-label':'Resumo do mês'},h('div',{class:'hero-top'},h('span',null,'Resta para gastar'),h('strong',null,'…')),
       h('p',{class:'hero-info'},hero.semRede()?'Sem conexão para somar os meses anteriores. O app tenta de novo sozinho.':'Somando os meses anteriores…'))
     :hero(cS,m));
-  /* no celular: abas "Resumo" e "Lançamentos" logo abaixo do topo (ficam presas no alto ao rolar); no computador e no PDF aparece tudo */
-  const abas=[['resumo','Resumo'],['lancamentos','Lançamentos']];
-  out.push(h('div',{class:'seg abas-mes',role:'tablist','aria-label':'Parte do mês'},abas.map(([k,l])=>h('button',{type:'button',role:'tab','aria-selected':String(S.mesAba===k),'aria-pressed':String(S.mesAba===k),
-    onclick(){if(S.mesAba===k)return;S.mesAba=k;S.trocaAba=true;try{sessionStorage.setItem('fin.aba',k)}catch(_){}render(true);
-      /* rolado para baixo: vai para o começo da parte escolhida */
-      const cp=document.querySelector('.mes-corpo');if(cp){const y=cp.getBoundingClientRect().top+window.scrollY-alturaFixa()-8;if(window.scrollY>y)window.scrollTo(0,Math.max(0,y))}}},l))));
-  out.push(cardAtencao(c,m,sTopo));
+  const avisos=[];
+  const atEl=cardAtencao(c,m,sTopo);
   /* contas do último mês com contas que ainda não estão neste (pelo nome): o "Ano todo" já preenche umas, o copiar traz as outras */
   const antC=mesComContas(m),jaC=new Set(c.C.map(x=>norm(x.nome))),faltaCp=antC?rows('contas').filter(x=>x.mes===antC&&(!x.ate||x.ate>=m)&&!jaC.has(norm(x.nome))).length:0,prevTem=faltaCp>0;
   const resumo=[],vazioMes=!c.E.length&&!c.G.length&&!c.C.length&&!c.R.length;
@@ -1530,7 +1521,7 @@ function viewMes(){
   const orc={};for(const[k,v]of Object.entries(conf.orcamentos||{}))if(cents(v)>0)orc[k]=cents(v);
   const alertas=Object.entries(orc).map(([k,lim])=>({k,lim,g:cats[k]||0})).filter(a=>a.g>=a.lim*0.8).sort((a,b)=>b.g/b.lim-a.g/a.lim);
   if(alertas.length){const estourou=alertas.some(a=>a.g>a.lim);
-    out.push(h('div',{class:'banner orc '+(estourou?'erro':'aviso'),role:'status'},h('div',{class:'alertas'},h('b',null,'Orçamento do mês'),
+    avisos.push(h('div',{class:'banner orc '+(estourou?'erro':'aviso'),role:'status'},h('div',{class:'alertas'},h('b',null,'Orçamento do mês'),
       alertas.map(a=>h('span',{class:'num'},a.g>a.lim?'⚠ '+a.k+': passou do limite em '+brl(a.g-a.lim)+' ('+brl(a.g)+' de '+brl(a.lim)+')'
         :a.k+': '+Math.round(a.g/a.lim*100)+'% do limite ('+brl(a.g)+' de '+brl(a.lim)+')')))))}
   /* mês anterior, por categoria, para a variação de cada linha */
@@ -1611,8 +1602,11 @@ function viewMes(){
     c.R.length?h('div',{class:'rows'},c.R.slice().sort(byData).map(x=>row({title:x.nome,icon:icone(x.tipo),value:brl(cents(x.valor)),cls:x.valor<0?'neg':'',onclick:()=>formReserva(x),
       meta:[x.tipo,x.metaId&&metaNome(x.metaId)?'meta '+metaNome(x.metaId):'',diaMes(x.data),x.quem,localNome(x.local),x.valor<0?chip('Resgate'):null,porChip(x)]}))):
     h('p',{class:'empty'},'Nada guardado neste mês. Lance reserva de emergência, renda fixa, renda variável ou valores para uma meta.'));
-  out.push(h('div',{class:'mes-corpo aba-'+S.mesAba+(S.trocaAba?' troca':'')},h('div',{class:'so-resumo'},resumo),h('div',{class:'so-lanc'},h('div',{class:'lists'},lContas,lEnt,lRes,lGastos))));
-  S.trocaAba=false;
+  /* as três abas do mês (Mês, Lançamentos, Contas) saem da mesma montagem: cada aba mostra a sua parte e o PDF mostra tudo */
+  out.push(h('div',{class:'mes-corpo vista-'+S.view},h('div',{class:'so-resumo'},heroEl,atEl,avisos,resumo),h('div',{class:'so-contas'},lContas),h('div',{class:'so-lanc'},h('div',{class:'lists'},lEnt,lRes,lGastos))));
+  /* veio de um total do Resumo: abre o card certo e rola até ele */
+  if(S.irCard&&S.view==='lancamentos'){const t=S.irCard;S.irCard=null;setTimeout(()=>{const alvo=[...document.querySelectorAll('.so-lanc section.card')].find(x=>x.getAttribute('data-titulo')===t);
+    if(alvo&&alvo.classList.contains('fechado')){const b=alvo.querySelector('.dobra-bt');if(b)b.click()}if(alvo)try{alvo.scrollIntoView({block:'start'});window.scrollBy(0,-alturaFixa()-8)}catch(_){}},0)}
   return out;
 }
 /* busca e filtros da lista de gastos: esconde linhas sem redesenhar a tela, para não perder o foco ao digitar */
@@ -2020,7 +2014,7 @@ function cardBackup(){
 }
 
 function viewAjustes(){
-  const c=cfg(),out=[h('div',{class:'bar-top'},h('h1',{style:'font-size:26px'},'Ajustes'))];
+  const c=cfg(),out=[];
   /* sem os ajustes do banco, não mostrar as listas de fábrica como se fossem as reais */
   const falta=faltando(['config']);
   if(falta.length){out.push(aguardando(falta,'os ajustes'),cardTema());return out}
@@ -2885,9 +2879,13 @@ function abrirBusca(){
 /* ---------- render ---------- */
 let raf=0,pending=false;
 function schedule(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;render()})}
-/* altura do que fica preso no alto da tela (linha do mês e abas no celular; cabeçalho no computador), para rolar sem esconder o começo */
-function alturaFixa(){if(!matchMedia('(max-width:699px)').matches){const t=document.querySelector('.top');return t?t.offsetHeight:0}
-  const b=document.querySelector('#app .bar-top'),a=document.querySelector('.abas-mes');return(b?b.offsetHeight:0)+(a&&a.offsetParent?a.offsetHeight:0)}
+/* altura do que fica preso no alto da tela (o cabeçalho, no computador), para rolar sem esconder o começo */
+function alturaFixa(){if(matchMedia('(max-width:699px)').matches)return 0;const t=document.querySelector('.top');return t?t.offsetHeight:0}
+/* seletor de mês do cabeçalho: setas e o mês, que abre a escolha (com "Mês atual" e PDF) */
+function pilulaMes(){const m=S.mes,n=MESES[Number(m.slice(5))-1];
+  return h('div',{class:'pilula',role:'group','aria-label':'Mês'},h('button',{type:'button','aria-label':'Mês anterior',onclick:()=>go(addMes(S.mes,-1))},svgIco('esq',18)),
+    h('button',{type:'button',class:'pil-mes num',onclick:escolherMes,title:'Escolher o mês','aria-label':nomeMes(m)+': escolher o mês'},n.slice(0,3)+' '+m.slice(0,4),m!==hoje().slice(0,7)?h('i',{class:'pil-fora','aria-hidden':'true'}):null),
+    h('button',{type:'button','aria-label':'Próximo mês',onclick:()=>go(addMes(S.mes,1))},svgIco('dir',18)))}
 /* as abas do mês ficam presas logo abaixo da linha do mês, que pode ocupar uma ou duas linhas */
 function medeFixos(){const b=document.querySelector('#app .bar-top');document.documentElement.style.setProperty('--bar-h',(b?b.offsetHeight:0)+'px')}
 addEventListener('resize',medeFixos);
@@ -2903,7 +2901,11 @@ function render(force){
   if(digitado.length)for(const e of app.querySelectorAll('form.fech input'))for(const[k,v]of digitado)if(e.getAttribute('aria-label')===k){e.value=v;e.dataset.sujo='1'}
   $('#sair').hidden=S.mode!=='cloud';
   const us=$('#usuario');us.hidden=S.mode!=='cloud'||!S.email;if(!us.hidden){us.replaceChildren(h('span',{class:'ola'},'Olá, '),h('b',null,euNome()));us.title='Conectado como '+S.email}document.querySelector('.tabs').hidden=S.mode==='login'||S.mode==='connecting'||S.mode==='falha';
-  $('#fab-grupo').hidden=!(S.view==='mes'&&S.mesPronto&&!S.naoMembro&&(S.mode==='cloud'||S.mode==='local'));
+  {const dentro=S.mode==='cloud'||S.mode==='local',vm=vistaMes()&&dentro&&!S.naoMembro;
+    $('#nav-mais').style.visibility=vm&&S.mesPronto?'':'hidden';$('#nav-mais').disabled=!(vm&&S.mesPronto);
+    $('#tela-tit').textContent=!dentro||S.naoMembro?'Finanças da casa':S.view==='mes'?MESES[Number(S.mes.slice(5))-1]:S.view==='lancamentos'?'Lançamentos':S.view==='contas'?'Contas':S.view==='periodos'?'Períodos':'Ajustes';
+    $('#top-mes').replaceChildren(vm?pilulaMes():'');$('#top-aj').hidden=!dentro||S.naoMembro;
+    if(S.view==='ajustes')$('#top-aj').setAttribute('aria-current','page');else $('#top-aj').removeAttribute('aria-current')}
   window.scrollTo(0,y);
   document.querySelectorAll('.tabs a').forEach(a=>{if(a.dataset.view===S.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   const st=$('#status'),sp=st.querySelector('span');
@@ -2927,27 +2929,17 @@ document.addEventListener('submit',ev=>{const f=ev.target;if(f&&f.matches&&f.mat
   new MutationObserver(()=>{if(d.open&&t&&!t.hidden&&pilhaDesfazer.toast===toastN&&pilhaDesfazer.grupos.length)pilhaDesfazer.escondido=true}).observe(d,{attributes:true,attributeFilter:['open']})}}
 /* a navegação fica entre 10 anos antes e 10 depois de hoje (cada ano aberto é carregado do banco) */
 function go(m){S.atencaoTodos=false;const a=anoDe(S.mesHoje),min=(a-10)+'-01',max=(a+10)+'-12';S.mes=m<min?min:m>max?max:m;render(true)}
-function route(){let v=location.hash.slice(1);if(v==='ano'){v='periodos';S.per='ano'}S.view=['mes','periodos','ajustes'].includes(v)?v:'mes';render(true)}
+function route(){let v=location.hash.slice(1);if(v==='ano'){v='periodos';S.per='ano'}S.view=VISTAS.includes(v)?v:'mes';render(true)}
 addEventListener('hashchange',route);
 (()=>{let x0=null,y0=0,t0=0;const app=$('#app');
   app.addEventListener('touchstart',e=>{const t=e.target;if(e.touches.length!==1||t.closest('input,select,textarea,.scroll,.year-chart,dialog')){x0=null;return}x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now()},{passive:true});
-  app.addEventListener('touchend',e=>{if(x0==null||$('#dlg').open||!(S.view==='mes'&&S.mesPronto||S.view==='periodos'))return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
+  app.addEventListener('touchend',e=>{if(x0==null||$('#dlg').open||!(vistaMes()&&S.mesPronto||S.view==='periodos'))return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
     if(!(Math.abs(dx)>80&&Math.abs(dy)<45&&Date.now()-t0<600))return;const n=dx<0?1:-1;
-    if(S.view==='mes')go(addMes(S.mes,n));else{const P=periodoAtual();if(P.semana){S.semana=addDias(P.ini,7*n);render(true)}else go(addMes(S.mes,P.passo*n))}},{passive:true});
+    if(vistaMes())go(addMes(S.mes,n));else{const P=periodoAtual();if(P.semana){S.semana=addDias(P.ini,7*n);render(true)}else go(addMes(S.mes,P.passo*n))}},{passive:true});
 })();
 /* aba do mês lembrada durante a sessão */
-try{const a=sessionStorage.getItem('fin.aba');if(a==='lancamentos'||a==='resumo')S.mesAba=a}catch(_){}
-/* botão "+ Gasto": toque lança gasto; toque longo (ou o "⋯" ao lado) abre os outros lançamentos */
-(()=>{const fab=$('#fab');let lp=null;
-  const parar=()=>{if(lp&&lp!=='feito')clearTimeout(lp);if(lp!=='feito')lp=null};
-  fab.addEventListener('pointerdown',()=>{parar();lp=setTimeout(()=>{lp='feito';try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}menuLancar()},550)});
-  for(const ev of['pointerup','pointerleave','pointercancel'])fab.addEventListener(ev,parar);
-  fab.addEventListener('contextmenu',e=>e.preventDefault());
-  fab.addEventListener('click',()=>{if(lp==='feito'){lp=null;return}lp=null;formGasto()});
-  $('#fab-mais').addEventListener('click',()=>menuLancar());
-  /* rolando para baixo o botão vira só "+", para não cobrir o texto; rolando para cima volta */
-  let y0=window.scrollY;addEventListener('scroll',()=>{const y=window.scrollY;if(Math.abs(y-y0)<10)return;fab.classList.toggle('mini',y>y0&&y>120);y0=y},{passive:true});
-})();
+/* "+" do rodapé: abre o menu de lançar (Gasto é a primeira opção) */
+$('#nav-mais').addEventListener('click',()=>menuLancar());
 aplicarTema();
 try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',aplicarTema)}catch(_){}
 /* iPhone: o teclado cobre a parte de baixo da tela sem o layout saber, e o Safari ainda desloca a página.
