@@ -292,7 +292,7 @@ dialog .actions{position:sticky;bottom:0;z-index:1;background:var(--surface);mar
 /* impressão / PDF: fica no fim do arquivo para valer sobre as regras de tela */
 @page{size:A4;margin:14mm 12mm 16mm;@bottom-left{content:"Finanças da casa";font:9pt sans-serif;color:#666}@bottom-right{content:"Página " counter(page) " de " counter(pages);font:9pt sans-serif;color:#666}}
 @media print{
-:root,:root:not([data-theme="light"]){color-scheme:light;--bg:#fff;--surface:#fff;--ink:#111;--muted:#444;--line:#bbb;--accent:#3346c9;--accent-soft:#e5e8fb;--on-accent:#fff;--good:#17734a;--bad:#c53d2c;--warn:#8a5600;--reserve:#0b8585}
+:root,:root:not([data-theme="light"]){color-scheme:light;--bg:#fff;--surface:#fff;--ink:#111;--muted:#444;--line:#bbb;--accent:#3346c9;--accent-soft:#e5e8fb;--on-accent:#fff;--good:#17734a;--bad:#c53d2c;--warn:#8a5600;--reserve:#0b8585;--muted2:#454b63;--line-in:#eceef5;--good-bg:#e2f3ea;--bad-bg:#fde7e3;--warn-bg:#fdf1dc;--acc-bg:#e5e8fb;--track:#eceef5;--on-accent2:#454b63;--field:#8e94aa}
 *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .top,.btn,.fab,.fab-grupo,.filtro,#toast,.atencao .at-pagar,.hero-loc-btn,.stepper button,.banner,.seg,dialog{display:none!important}
 .print-only{display:block;font-size:12px;color:#444;margin:0}
@@ -759,7 +759,7 @@ main{gap:14px}
 .lan-fil-bt[aria-expanded="true"]{background:var(--acc-bg);color:var(--accent)}
 @media print{.lan-fil{display:none!important}}
 @media (max-width:699px){.pilula{gap:0;padding:0 2px}.pilula button{min-width:32px}.top-aj{width:40px}.top-in{gap:6px}}
-@media (max-width:340px){.pil-ano{display:none}.tela-tit{font-size:18px}}
+@media (max-width:340px){.pil-sec{display:none}.tela-tit{font-size:18px}}
 @media (max-width:360px){.pills{margin:0 -12px;padding:0 12px}}
 /* etapa 5: aba Contas (resumo, lista de tarefas, faturas) */
 .ct-resumo{display:flex;flex-direction:column;gap:10px}
@@ -843,7 +843,7 @@ main{gap:14px}
 @media print{.at-row .icq{display:none}}
 .at-top h2{white-space:nowrap;min-width:0}.lk{white-space:nowrap}
 .at-row .chip{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kpis{grid-template-columns:1fr 1fr}
+.so-resumo .kpis{grid-template-columns:1fr 1fr}
 .pd-mais{display:flex;flex-direction:column;margin-top:10px;border-top:1px solid var(--line-in)}
 .pd-item{display:flex;align-items:center;gap:8px;min-height:52px;border:0;background:none;color:inherit;font:inherit;text-align:left;padding:6px 0;cursor:pointer}
 .pd-item+.pd-item{border-top:1px solid var(--line-in)}
@@ -852,7 +852,7 @@ main{gap:14px}
 .pd-item b{font-size:15px;white-space:nowrap}.pd-item .svi{color:var(--field)}
 .pd-item:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
 @media print{.pd-item .svi{display:none}}
-@media print{.kpis{grid-template-columns:1fr 1fr!important}}
+@media print{.so-resumo .kpis{grid-template-columns:1fr 1fr!important}}
 .pd-item em{font-style:normal;color:var(--muted)}.pd-item em.pos{color:var(--good)}.pd-item em.neg{color:var(--bad)}
 @media (max-width:360px){.at-top .lk{display:none}}
 /* etapa 7: formulário como painel que sobe de baixo (no celular), valor grande, categorias com ícone, segmentos e "Salvar" largo */
@@ -895,3 +895,9 @@ details.mais>summary .mais-res{white-space:normal;line-height:1.3;padding:6px 0}
 /* saldo grande cabe em uma linha até 320 px (diminui com a largura da tela) */
 .hero2 .hero-top strong{font-size:clamp(28px,11vw,42px);white-space:nowrap}
 @media print{.hero2 .hero-top>span:first-child{color:#444!important}.at-top .lk{display:none!important}.hero2 .hero-top strong{font-size:28px}}
+/* revisão fria: correções */
+@media print{.acc-res[hidden]{display:block!important}.hero2 .hl-item span{border:0!important}.hero-pe .hero-dia small{display:block!important}.como-p p{margin:2px 0;font-size:12px;color:#444}}
+@media (min-width:700px) and (max-width:1099px){.top-in{flex-wrap:wrap}.tabs{order:10;width:100%;justify-content:center}}
+.seg.seg-form .seg-op[aria-pressed="true"]{background:var(--acc-bg);color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.tf-chk input:checked::after{border-color:var(--surface)}
+.tabs .nav-mais .ti{width:26px;height:26px}
