@@ -761,3 +761,40 @@ main{gap:14px}
 @media (max-width:699px){.pilula{gap:0;padding:0 2px}.pilula button{min-width:32px}.top-aj{width:40px}.top-in{gap:6px}}
 @media (max-width:340px){.pil-ano{display:none}.tela-tit{font-size:18px}}
 @media (max-width:360px){.pills{margin:0 -12px;padding:0 12px}}
+/* etapa 5: aba Contas (resumo, lista de tarefas, faturas) */
+.ct-resumo{display:flex;flex-direction:column;gap:10px}
+.ct-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.card h2.ct-n,.ct-n{margin:0;font:700 22px/1.2 var(--display)}
+.ct-falta{font-size:13.5px;color:var(--muted)}.ct-falta b{color:var(--ink)}
+.ct-barra{height:10px;border-radius:5px;background:var(--line-in);overflow:hidden}.ct-barra i{display:block;height:100%;background:var(--good);border-radius:5px}
+.ct-pe{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted)}
+.ct-acoes{display:flex;gap:8px;flex-wrap:wrap}.ct-acoes:empty{display:none}
+.ct-secao{display:flex;flex-direction:column;gap:6px}
+.rot-linha{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px;min-height:32px}
+.rot-linha .rot-secao{margin:0}
+.lk{display:inline-flex;align-items:center;gap:2px;border:0;background:none;color:var(--accent);font:600 13.5px/1 var(--body);min-height:44px;padding:0 4px;cursor:pointer}
+.tarefas{padding:0;overflow:hidden}
+.tarefa{display:flex;align-items:center;gap:8px;padding:8px 12px 8px 6px;min-height:64px}
+.tarefa+.tarefa{border-top:1px solid var(--line-in)}
+.tarefa.fat{gap:12px;padding:10px 12px 10px 14px}
+.tf-chk{flex:0 0 44px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.tf-chk input{appearance:none;-webkit-appearance:none;margin:0;width:26px;height:26px;border-radius:13px;border:2px solid var(--field);background:var(--surface);cursor:pointer;display:grid;place-content:center}
+.tf-chk input:checked{background:var(--good);border-color:var(--good)}
+.tf-chk input:checked::after{content:"";width:12px;height:7px;border:solid #fff;border-width:0 0 2.4px 2.4px;transform:translateY(-2px) rotate(-45deg)}
+.tf-chk input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.tf-chk input:disabled{opacity:.5}
+.tf-cr{flex:0 0 44px;width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.tf-hit{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;border:0;background:none;color:inherit;text-align:left;font:inherit;padding:6px 0;cursor:pointer;min-height:44px;justify-content:center}
+.tf-hit:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:8px}
+.tf-t{font-size:15px;font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.tf-d{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.tf-ver{color:var(--accent);font-weight:600}
+.tf-v{font-size:15px;font-weight:700;white-space:nowrap}
+.tarefa.feita .tf-t{color:var(--muted);text-decoration:line-through}.tarefa.feita .tf-v{color:var(--muted)}
+.tarefa.vencida .tf-t{color:var(--bad)}
+.tf-pagar{flex:none;padding:0 14px}
+@media (max-width:360px){.tarefa.fat{flex-wrap:wrap;padding-left:12px}.tarefa.fat .tf-hit{flex:1 1 140px}.tf-pagar{margin-left:52px}.tf-ver{display:none}}
+@media print{.ct-acoes,.rot-linha .lk,.tf-pagar,.tf-ver{display:none!important}.tf-chk input{border-width:1.5px;width:16px;height:16px}.tarefa{min-height:0;break-inside:avoid}}
+.pil-ano{margin-left:4px}
+.tf-dir{display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none}
+@media (max-width:360px){.tarefa.fat{flex-wrap:nowrap;padding-left:12px}.tarefa.fat .tf-hit{flex:1}.tf-pagar{margin-left:0}}
