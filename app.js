@@ -706,12 +706,35 @@ function formGasto(it,modelo){
       oferecerDesfazer('gastos',grupo,grupo.length+' parcelas excluídas.','Parcelas restauradas.')}}]:[]});
 }
 /* marcando: veio da caixa "paga" da lista; aí sugere o local pelo mês de hoje */
+/* a mesma conta (mesmo nome) nos meses seguintes que ainda podem mudar: não paga; no cartão, nem já cobrada pelo "Pagar" (data da cobrança ou valor próprio)
+   nem dentro de fatura que já tem pagamento; até o "Repete até", se houver */
+function faturaComPagamento(c){const mf=mesFaturaConta(c),k=cartaoKey(c);return rows('movs').some(x=>x.tipo==='fatura'&&x.mes===mf&&x.cartao===k)}
+const contaTravada=c=>!!c.pago||contaCredito(c)&&(!!c.dataCartao||c.valor!=null&&c.valor!==''||faturaComPagamento(c));
+function contasSeguintes(x,ate){const n0=norm(x.nome);return rows('contas').filter(c=>c.id!==x.id&&c.mes>x.mes&&(!ate||c.mes<=ate)&&norm(c.nome)===n0&&!contaTravada(c)).sort((a,b)=>a.mes.localeCompare(b.mes))}
+const faixaMeses=l=>l.length===1?mesAbr(l[0].mes):mesAbr(l[0].mes)+' a '+mesAbr(l[l.length-1].mes);
+/* anos que a mudança nos meses seguintes precisa ter carregados: contas até o ano seguinte e os pagamentos de fatura até dois anos depois */
+const faltaSeguintes=mes=>{const y=anoDe(mes);for(const a of[y,y+1,y+2])ensureYear(a);return faltando([keyOf('contas',y),keyOf('contas',y+1),keyOf('movs',y),keyOf('movs',y+1),keyOf('movs',y+2)]).length>0};
+/* leva o valor (e, na edição, nome, forma, cartão, quem e dia) para as contas seguintes. Vai anotando em r.feitos (para o Desfazer, mesmo se parar no meio)
+   e em r.pulados o mês que, com a mudança, cairia em fatura já paga ou repetiria um nome já lançado nele */
+async function aplicarSeguintes(lista,mod,r){
+  for(const c of lista){const o=Object.assign({},c,{planejado:mod.planejado,valor:null});
+    if('forma' in mod){o.forma=mod.forma;if(isCredito(mod.forma)&&mod.cartao)o.cartao=mod.cartao;else delete o.cartao;delete o.dataCartao;
+      o.quem=isCredito(mod.forma)||contaFolha({forma:mod.forma})?mod.quem||'':'';o.pago=false;o.dataPago='';if('local' in o)o.local=''}
+    if('dia' in mod){if(mod.dia)o.dia=mod.dia;else delete o.dia}
+    if(mod.nome)o.nome=mod.nome;
+    if(contaCredito(o)&&faturaComPagamento(o)||norm(o.nome)!==norm(c.nome)&&rows('contas').some(z=>z.mes===c.mes&&z.id!==c.id&&norm(z.nome)===norm(o.nome))){r.pulados.push(c);continue}
+    await put('contas',o);const at=rows('contas').find(z=>z.id===c.id);r.feitos.push({c,at:at?at.atualizado:null})}
+  return r}
+/* desfaz só o que ainda está como ficou (se outro aparelho mexeu depois, aquele mês fica como está) */
+async function desfazerSeguintes(feitos){let n=0;for(const f of feitos){const cur=rows('contas').find(r=>r.id===f.c.id);if(cur&&cur.atualizado===f.at){await put('contas',Object.assign({},f.c,{atualizado:cur.atualizado}));n++}}return n}
+const msgSeguintes=r=>(r.feitos.length?' Também em '+faixaMeses(r.feitos.map(f=>f.c))+'.':'')+(r.pulados.length?' Fora: '+r.pulados.map(c=>mesAbr(c.mes)).join(', ')+' (fatura já paga ou nome repetido).':'');
 function formConta(it,marcando){
   const mesF=it?it.mes:S.mes,conf=cfg(),cred=v=>isCredito(v.forma),fol=v=>contaFolha(v),novo=!it;
   const formas=(it&&!it.forma?[['','Não informada']]:[]).concat(conf.formas.filter(f=>!contaFolha({forma:f})&&(!formaVale(f)||!!it&&it.forma===f)).map(f=>[f,f]),[[FOLHA,'Desconto em folha (contracheque)']]),formaPadrao=conf.formas.includes('Pix')?'Pix':conf.formas.filter(f=>!isCredito(f)&&!formaVale(f)&&!contaFolha({forma:f}))[0]||'';
   /* conta nova: nome, valor, dia e os meses (pode ser mais de um); forma, quem e de onde saiu ficam para o "Pagar".
      Na edição, o que é do pagamento aparece se a conta está paga; o resto fica em "Mais opções" */
-  if(novo)ensureYear(anoDe(addMes(mesF,11)));
+  if(novo)ensureYear(anoDe(addMes(mesF,11)));else ensureYear(anoDe(mesF)+1);
+  const segAbrir=novo?[]:contasSeguintes(it,it.ate);
   const vAtual=it?contaValor(it)/100:null;
   openForm({title:it?'Editar conta':'Nova conta fixa',
     aoMudar(nome,ctl){if(nome==='pago'&&ctl.pago&&ctl.pago.el.checked&&ctl.dataPago&&!ctl.dataPago.el.value)ctl.dataPago.el.value=hoje()},
@@ -719,6 +742,8 @@ function formConta(it,marcando){
     fields:[{name:'nome',label:'Nome',required:true,lista:novo?[...new Set(rows('contas').map(c=>c.nome))].sort((a,b)=>a.localeCompare(b,'pt-BR')):null},
       {name:'valorC',label:it&&it.pago?'Valor pago':'Valor',type:'money',required:true,half:true,hint:novo?'Muda todo mês (água, luz, gás)? Use uma estimativa: ao pagar você informa o valor real.':null},
       {name:'dia',label:'Dia do vencimento',type:'number',min:1,max:31,half:true,hint:'Opcional.'},
+      segAbrir.length?{name:'proximos',label:'Aplicar também aos próximos meses',type:'check'}:null,
+      segAbrir.length?{name:'avisoProx',type:'info',text:v=>v.proximos?'Também em '+segAbrir.length+(segAbrir.length===1?' mês':' meses')+' ('+faixaMeses(segAbrir)+'): nome, valor, forma de pagamento, cartão e dia. Os meses já pagos ficam como estão.':''}:null,
       novo?{name:'forma',label:'Como paga',type:'select',options:formas}:null,
       novo?{name:'cartao',label:'Cartão',type:'select',options:[['','Sem cartão definido']].concat(conf.cartoes.map(x=>[x,x])),showIf:v=>cred(v)&&conf.cartoes.length>0,half:true}:null,
       novo?{name:'quem',label:'Quem paga',type:'select',options:conf.pessoas,showIf:v=>cred(v)||fol(v),half:true}:null,
@@ -733,7 +758,8 @@ function formConta(it,marcando){
       {name:'cartao',label:'Cartão',type:'select',options:[['','Sem cartão definido']].concat(conf.cartoes.concat(it&&it.cartao&&!conf.cartoes.includes(it.cartao)?[it.cartao]:[]).map(x=>[x,x])),showIf:v=>cred(v)&&(conf.cartoes.length>0||!!(it&&it.cartao)),mais:true},
       {name:'avisoCartao',type:'info',text:v=>fol(v)?'Descontada no contracheque: já vem fora do salário líquido, não sai de nenhum local e não entra nas saídas.':!cred(v)?'':'Entra na fatura '+(v.cartao?'do cartão '+v.cartao:'do crédito')+' de '+nomeMes(mesFaturaConta({mes:mesF,dia:v.dia,cartao:v.cartao,dataCartao:it&&it.dataCartao}))+' e é paga junto com ela: não fica "a pagar" separada.',mais:true},
       {name:'ate',label:'Repete até (opcional)',type:'month',hint:'Último mês desta conta para o "Copiar do mês anterior".',mais:true}])).filter(Boolean),
-    async onSave(v){delete v.avisoCartao;delete v.avisoForma;const val=v.valorC;delete v.valorC;
+    async onSave(v){delete v.avisoCartao;delete v.avisoForma;delete v.avisoProx;const prox=!novo&&!!v.proximos;delete v.proximos;const val=v.valorC;delete v.valorC;
+      if(prox&&faltaSeguintes(mesF))throw{field:1,message:'Ainda carregando os próximos meses. Tente de novo em instantes.'};
       if(v.dia!=null&&(v.dia<1||v.dia>31))throw{field:1,message:'O dia do vencimento vai de 1 a 31.'};
       if(novo){
         const meses=String(v.meses||mesF).split(',').filter(mesReal).sort();if(!meses.length)throw{field:1,message:'Escolha pelo menos um mês.'};
@@ -765,7 +791,12 @@ function formConta(it,marcando){
       if(v.dia!=null&&(v.dia<1||v.dia>31))throw{field:1,message:'O dia do vencimento vai de 1 a 31.'};
       if(!v.ate)delete v.ate;if(!v.cartao)delete v.cartao;
       const o=Object.assign({},it,v,{mes:mesF,ano:anoDe(mesF),criado:it?it.criado:Date.now()});if(!v.ate)delete o.ate;if(!v.cartao)delete o.cartao;if(!cred(v))delete o.dataCartao;
-      await put('contas',o);if(mesF!==S.mes)toast(o.nome+' de '+nomeMes(mesF)+' salva.')},
+      await put('contas',o);
+      if(prox){const seg=contasSeguintes(it,o.ate),r={feitos:[],pulados:[]};let erro=false;
+        try{await aplicarSeguintes(seg,{nome:o.nome,planejado:contaValor(o)/100,forma:o.forma||'',cartao:o.cartao||'',quem:o.quem||'',dia:o.dia||null},r)}catch(e){erro=true}
+        toastAcao(o.nome+': salva em '+nomeMes(mesF)+'.'+msgSeguintes(r)+(erro?' Parei antes do fim (alteração em outro aparelho?): confira os meses seguintes.':''),
+          r.feitos.length?[['Desfazer nos seguintes',()=>desfazerSeguintes(r.feitos).then(n=>toast(n===r.feitos.length?'Meses seguintes voltaram ao que eram.':n+' de '+r.feitos.length+' meses voltaram; os outros foram alterados depois.')).catch(()=>{})]]:[]);return}
+      if(mesF!==S.mes)toast(o.nome+' de '+nomeMes(mesF)+' salva.')},
     onDelete:it&&(()=>apagarComDesfazer('contas',[it],'Conta excluída.'))});
 }
 function formReserva(it){
@@ -1415,7 +1446,7 @@ function verFatura(m,cartao){
 /* conta paga com um toque: data de hoje e o local de costume; o aviso deixa desfazer ou trocar */
 function pagarConta(x,cb){if(cb)cb.checked=false;formPagarConta(x)}
 /* pagar conta fixa: valor (o planejado já vem preenchido), data e de onde saiu; o aviso deixa desfazer */
-function formPagarConta(x){const hj=hoje(),mp0=mesDaData(x.dataPago||hj,x.mes),comLocal=locais().length>0,conf=cfg(),pl=cents(x.planejado);
+function formPagarConta(x){const hj=hoje(),mp0=mesDaData(x.dataPago||hj,x.mes),comLocal=locais().length>0,conf=cfg(),pl=cents(x.planejado);faltaSeguintes(x.mes);const segAbrir=contasSeguintes(x,x.ate);
   /* formas para pagar uma conta: as dos Ajustes menos o auxílio-alimentação e o desconto em folha; no crédito ela vai para a fatura */
   const formas=conf.formas.filter(f=>!formaVale(f)&&!contaFolha({forma:f})),fz0=formas.includes(x.forma)&&!isCredito(x.forma)?x.forma:formas.includes('Pix')?'Pix':formas.filter(f=>!isCredito(f))[0]||'';
   const cred=v=>isCredito(v.forma),ini0=localValido(x.local)&&localDe(x.local).tipo!=='beneficio'&&localAtivo(x.local,mp0)?x.local:localDefault(mp0);
@@ -1423,12 +1454,15 @@ function formPagarConta(x){const hj=hoje(),mp0=mesDaData(x.dataPago||hj,x.mes),c
     values:{valorP:contaValor(x)/100,forma:fz0,cartao:x.cartao||conf.cartoes[0]||'',dataPago:x.dataPago||hj,local:comLocal?localConta(fz0,quemDefault(),ini0,mp0):''},
     aoMudar(nome,ctl,vals){if(nome==='forma'&&ctl.local){const v=vals();if(!cred(v))ctl.local.el.value=localConta(v.forma,quemDefault(),ctl.local.el.value,mesDaData(v.dataPago||hj,x.mes))}},
     fields:[{name:'previsto',type:'info',text:v=>{const d=cents(v.valorP)-pl;return 'Previsto: '+brl(pl)+(v.valorP==null||v.valorP===''||!d?'':d>0?' · pagando '+brl(d)+' a mais':' · pagando '+brl(-d)+' a menos')}},
-      {name:'valorP',label:'Valor pago',type:'money',required:true,half:true,hint:'Mudou este mês? Troque aqui.'},{name:'dataPago',label:'Data do pagamento',type:'date',required:true,half:true,hint:'No cartão: o dia da cobrança.'},
+      {name:'valorP',label:'Valor pago',type:'money',required:true,half:true,hint:'Mudou este mês? Troque aqui.'},
+      {name:'proximos',label:'Usar este valor também nos próximos meses',type:'check',showIf:v=>segAbrir.length>0&&v.valorP!=null&&cents(v.valorP)!==pl},
+      {name:'avisoProx',type:'info',text:v=>v.proximos&&segAbrir.length&&v.valorP!=null&&cents(v.valorP)!==pl?'O previsto de '+segAbrir.length+(segAbrir.length===1?' mês':' meses')+' ('+faixaMeses(segAbrir)+') passa a '+brl(cents(v.valorP))+'. Os meses já pagos ficam como estão.':''},{name:'dataPago',label:'Data do pagamento',type:'date',required:true,half:true},
       {name:'forma',label:'Forma de pagamento',type:'select',options:formas.map(f=>[f,f]),half:true},
       {name:'cartao',label:'Cartão',type:'select',options:[['','Sem cartão definido']].concat(conf.cartoes.map(k=>[k,k])),showIf:v=>cred(v)&&conf.cartoes.length>0,half:true},
-      {name:'avisoCartao',type:'info',text:v=>cred(v)?'Vai para a fatura '+(v.cartao?'do cartão '+v.cartao:'do crédito')+' de '+nomeMes(mesFaturaConta({mes:x.mes,cartao:v.cartao,dataCartao:v.dataPago||hj}))+' e sai do saldo quando a fatura for paga.':''}]
+      {name:'avisoCartao',type:'info',text:v=>cred(v)?'Cobrada no cartão na data acima: vai para a fatura '+(v.cartao?'do cartão '+v.cartao:'do crédito')+' de '+nomeMes(mesFaturaConta({mes:x.mes,cartao:v.cartao,dataCartao:v.dataPago||hj}))+' e sai do saldo quando a fatura for paga.':''}]
       .concat(localCampoConta('De onde saiu o dinheiro',{showIf:v=>!cred(v)},null)),
-    async onSave(v){const antes=Object.assign({},x),val=cents(v.valorP)===pl?null:v.valorP;let o;
+    async onSave(v){const antes=Object.assign({},x),val=cents(v.valorP)===pl?null:v.valorP,prox=!!v.proximos&&val!=null;let o;
+      if(prox&&faltaSeguintes(x.mes))throw{field:1,message:'Ainda carregando os próximos meses. Tente de novo em instantes.'};
       if(cred(v)){if(!/^\d{4}-\d\d-\d\d$/.test(v.dataPago||''))throw{field:1,message:'Informe o dia da cobrança no cartão.'};
         o=Object.assign({},x,{forma:v.forma,pago:false,dataPago:'',dataCartao:v.dataPago,quem:quemDefault(),valor:val},comLocal?{local:''}:{});if(v.cartao)o.cartao=v.cartao;else delete o.cartao}
       else{const mp=mesDaData(v.dataPago,x.mes),ini=inicioLocais();
@@ -1437,10 +1471,11 @@ function formPagarConta(x){const hj=hoje(),mp0=mesDaData(x.dataPago||hj,x.mes),c
           exigirLocalAtivo(v.local,mp,antesDosLocais(mp,x.mes))}
         o=Object.assign({},x,{forma:v.forma,pago:true,dataPago:v.dataPago,quem:quemDefault(),valor:val},comLocal?{local:v.local||''}:{});delete o.cartao;delete o.dataCartao}
       await put('contas',o);if(!cred(v)&&v.local)localLembrar(v.local);
-      const msg=cred(v)?x.nome+': vai na fatura '+(v.cartao||'do crédito')+'.':x.nome+': paga'+(v.local?' com '+localNome(v.local):'')+(v.dataPago!==hoje()?' em '+dataBR(v.dataPago):'')+'.';
+      const rs={feitos:[],pulados:[]};let erroS=false;if(prox){try{await aplicarSeguintes(contasSeguintes(x,x.ate),{planejado:v.valorP},rs)}catch(e){erroS=true}}
+      const msg=(cred(v)?x.nome+': vai na fatura '+(v.cartao||'do crédito')+'.':x.nome+': paga'+(v.local?' com '+localNome(v.local):'')+(v.dataPago!==hoje()?' em '+dataBR(v.dataPago):'')+'.')+msgSeguintes(rs)+(erroS?' Parei antes do fim (alteração em outro aparelho?): confira os meses seguintes.':'');
       toastAcao(msg,[['Desfazer',async()=>{const cur=rows('contas').find(r=>r.id===x.id);if(!cur)return;
         const vol=Object.assign({},cur,{forma:antes.forma,pago:!!antes.pago,dataPago:antes.dataPago||'',quem:antes.quem||'',local:antes.local||'',valor:antes.valor!=null?antes.valor:null});if(antes.cartao)vol.cartao=antes.cartao;else delete vol.cartao;if(antes.dataCartao)vol.dataCartao=antes.dataCartao;else delete vol.dataCartao;
-        try{await put('contas',vol);toast('Pagamento desfeito.')}catch(_){}}]])}})}
+        try{await put('contas',vol);if(rs.feitos.length)await desfazerSeguintes(rs.feitos);toast('Pagamento desfeito.')}catch(_){}}]])}})}
 function formTransf(it){
   const op=locais().map(l=>[l.id,localRot(l)]);
   if(op.length<2){toast('Cadastre pelo menos dois locais em Ajustes para transferir ou sacar.');return}
@@ -1998,7 +2033,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='21',MODULOS={};
+const VERSAO='22',MODULOS={};
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});
