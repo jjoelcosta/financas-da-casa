@@ -498,13 +498,13 @@ function openForm(o){
     if(f.type==='info'){const t=f.text(vals())||'';ctl[f.name].el.textContent=t;ctl[f.name].wrap.hidden=!t}}
     for(const f of o.fields)if(ctl[f.name]&&ctl[f.name].sync)ctl[f.name].sync();
     if(o.maisResumo&&ctl.__mais)ctl.__mais.textContent=o.maisResumo(vals())};
-  const vals=()=>{const v={};for(const f of o.fields){if(f.type==='info')continue;if(f.type==='custom'){if(ctl[f.name])v[f.name]=ctl[f.name].get();continue}const el=ctl[f.name].el;
+  const vals=()=>{const v={};for(const f of o.fields){if(f.type==='info')continue;/* campo ainda não montado (um campo do meio pode pedir os valores enquanto o formulário é montado) */if(!ctl[f.name])continue;if(f.type==='custom'){v[f.name]=ctl[f.name].get();continue}const el=ctl[f.name].el;
     if(!el)continue;v[f.name]=f.type==='check'?el.checked:f.type==='money'?parseMoney(el.value):f.type==='number'?(el.validity&&el.validity.badInput)?NaN:(t=>t===''?null:/^\d+$/.test(t)?parseInt(t,10):NaN)(el.value.trim()):el.value.trim()}return v};
   const fields=o.fields.map(f=>{
     const id='f-'+f.name;let el;const val=o.values&&o.values[f.name];
     if(f.type==='info'){el=h('p',{class:'note info-campo',id,'aria-live':'polite'});const wrap=h('div',{class:'fld'},el);ctl[f.name]={el,wrap};return wrap}
     /* campo montado por quem chama (itens da compra): devolve {wrap, get, atualizar} */
-    if(f.type==='custom'){const r=f.render(val,{ctl,vals:()=>vals(),it:f.it||null,dataInicial:f.dataInicial});ctl[f.name]={el:r.el,wrap:r.wrap,get:r.get,sync:r.atualizar};return r.wrap}
+    if(f.type==='custom'){const r=f.render(val,{ctl,vals:()=>vals(),it:f.it||null,dataInicial:f.dataInicial,soLer:f.soLer||null});ctl[f.name]={el:r.el,wrap:r.wrap,get:r.get,sync:r.atualizar};return r.wrap}
     /* meses de uma conta nova: só este, alguns escolhidos ou os 12 a partir deste; o valor é a lista "AAAA-MM,AAAA-MM" */
     if(f.type==='meses'){const ms=Array.from({length:12},(_,i)=>addMes(f.inicio,i)),sel=new Set([f.inicio]),K=['um','escolher','ano'];let modo='um';
       el=h('input',{id,type:'hidden',value:f.inicio});const info=h('small',{class:'num meses-info','aria-live':'polite'});
@@ -636,7 +636,8 @@ function formGasto(it,modelo){
     const top=Object.keys(n).sort((a,b)=>n[b]-n[a]);for(const k of c.categorias)if(top.length<4&&!top.includes(k))top.push(k);return top.slice(0,4)})();
   const base0={categoria:destaques[0]||c.categorias[0],forma:c.formas[0],data:dataDefault(),quem:quemDefault(),parcelas:1,essencial:false,local:localDefault(),naViagem:true};
   /* viagem em curso na data do gasto novo: vem marcado com o nome dela (dá para desmarcar); itens da compra no gasto avulso ou na 1ª parcela */
-  const comExtras=typeof campoItens==='function',viagemNa=v=>!it&&comExtras&&!v.marcador?viagemDaDataApp(v.data):null,comItens=comExtras&&(!it||!it.grupo||it.parcela===1);
+  const comExtras=typeof campoItens==='function',viagemNa=v=>!it&&comExtras&&!v.marcador?viagemDaDataApp(v.data):null,comItens=comExtras&&(!it||!it.grupo||it.parcela===1),
+    p1=comExtras&&it&&it.grupo&&it.parcela>1?rows('gastos').find(x=>x.grupo===it.grupo&&x.parcela===1&&Array.isArray(x.itens)&&x.itens.length):null;
   /* forma e cartão: os últimos que essa pessoa usou neste aparelho */
   {const u=ultGasto(base0.quem);if(u&&c.formas.includes(u.forma)){base0.forma=u.forma;if(c.cartoes.includes(u.cartao))base0.cartao=u.cartao}}
   /* modelo: um gasto frequente; repete tudo menos a data (hoje) e as parcelas */
@@ -655,7 +656,7 @@ function formGasto(it,modelo){
   openForm({title:it?'Editar gasto':'Novo gasto de '+nomeMes(S.mes),focus:it?null:'valor',maisAberto:!!it,
     /* gasto novo: trocar a forma leva o local junto (vale, dinheiro), a não ser que a pessoa já tenha escolhido o local à mão */
     aoMudar(nome,ctl,vals){if(nome==='local')mexeuLocal=true;else if(nome==='forma'&&!it&&!mexeuLocal&&ctl.local){const v=vals();if(!isCredito(v.forma))ctl.local.el.value=localDaForma(v.forma,v.quem,ctl.local.el.value,S.mes)}},
-    maisResumo:v=>[dataResumo(v.data),v.quem?'lançado por '+v.quem:'',cred(v)&&!it&&(v.parcelas||1)>1?v.parcelas+' parcelas':'',v.essencial?'essencial':'',v.marcador?v.marcador:'',v.itens&&v.itens.n?v.itens.n+(v.itens.n===1?' item':' itens'):''].filter(Boolean).join(' · '),
+    maisResumo:v=>[dataResumo(v.data),v.quem?'lançado por '+v.quem:'',cred(v)&&!it&&(v.parcelas||1)>1?v.parcelas+' parcelas':'',v.essencial?'essencial':'',v.marcador?v.marcador:''].filter(Boolean).join(' · '),
     salvarTexto:it?'Salvar alterações':'Salvar gasto',
     top:rap.length?h('div',{class:'rapidos no-form'},h('span',{class:'note'},'Repetir:'),rap.map(x=>h('button',{class:'chip-btn',type:'button',title:x.categoria+' · '+x.forma+(x.cartao?' '+x.cartao:''),onclick:()=>formGasto(null,x)},rotFreq(x,rap)))):null,
     values:it?Object.assign({},it,{local:localValido(it.local)||(isCredito(it.forma)?localDefault():'')}):base0,
@@ -665,6 +666,8 @@ function formGasto(it,modelo){
       {name:'cartao',label:'Cartão',type:'select',options:[['','Sem cartão definido']].concat(c.cartoes.map(x=>[x,x])),showIf:v=>cred(v)&&c.cartoes.length>0}]
       .concat(localCampo('De onde saiu o dinheiro',{showIf:v=>!cred(v),seg:true}),[
       {name:'descricao',label:'Descrição (opcional)'},
+      /* itens da compra à vista, logo abaixo da descrição: gasto novo, gasto já lançado e, só para ler, as outras parcelas */
+      ...(comItens?[{name:'itens',type:'custom',it:it||null,dataInicial:base0.data,render:campoItens}]:p1?[{name:'itens',type:'custom',it:p1,soLer:p1.itens,render:campoItens}]:[]),
       {name:'viagemTxt',type:'info',text:v=>{const t=viagemNa(v);return t?'Viagem: '+t.nome+' ('+periodoViagem(t)+')':''}},
       {name:'naViagem',label:'Faz parte da viagem',type:'check',showIf:v=>!!viagemNa(v)},
       {name:'fatura',type:'info',text:textoFatura},
@@ -673,7 +676,7 @@ function formGasto(it,modelo){
       {name:'proximo',label:'Primeira parcela na fatura do mês seguinte',type:'check',showIf:v=>cred(v)&&!it&&regra(v)==null,mais:true},
       {name:'essencial',label:'Gasto essencial',type:'check',mais:true},
       {name:'marcador',label:'Marcador (opcional)',max:30,lista:marcadores().map(x=>x.nome),hint:'Junta gastos de categorias e meses diferentes: "Viagem a Natal", "Reforma".',mais:true}]
-      .concat(comItens?[{name:'itens',type:'custom',mais:true,it:it||null,dataInicial:base0.data,render:campoItens}]:[])),
+),
     async onSave(v){{const t=v.naViagem?viagemNa(v):null;delete v.naViagem;if(t)v.marcador=t.nome}
       const iv=comItens?prepararItens(v,it):null;delete v.itens;
       lsSet(quemKey(),v.quem);v.descricao=v.descricao||'';v.marcador=(v.marcador||'').replace(/\s+/g,' ').trim();if(v.marcador){const igual=marcadores().find(x=>norm(x.nome)===norm(v.marcador));if(igual)v.marcador=igual.nome}if(!it)lsSet(ultKey(v.quem),JSON.stringify({forma:v.forma,cartao:isCredito(v.forma)?v.cartao||'':''}));

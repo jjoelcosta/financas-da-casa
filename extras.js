@@ -286,7 +286,11 @@ function itemLimpo(x){const n=v=>typeof v==='number'&&isFinite(v)?Math.round(v*1
 /* o campo "Itens da compra" do formulário de gasto */
 function campoItens(val,api){
   /* começa com os itens e a nota do gasto que está sendo editado (o valor do campo no formulário é só a lista) */
-  const g0=api.it||{},st={itens:(Array.isArray(g0.itens)?g0.itens:[]).filter(x=>x&&typeof x==='object').map(x=>Object.assign({},x)),nota:g0.nota&&typeof g0.nota==='object'?Object.assign({},g0.nota):null,apelidos:{},qr:null,repetidaOk:'',mexeu:false,tocados:new Set(),trocar:false};
+  const g0=api.it||{},st={itens:(Array.isArray(g0.itens)?g0.itens:[]).filter(x=>x&&typeof x==='object').map(x=>Object.assign({},x)),nota:g0.nota&&typeof g0.nota==='object'?Object.assign({},g0.nota):null,apelidos:{},qr:null,repetidaOk:'',mexeu:false,tocados:new Set(),trocar:false,editando:false};
+  /* parcela 2 em diante: mostra os itens da compra (guardados na 1ª parcela), só para ler */
+  const soLer=Array.isArray(api.soLer)?api.soLer:null;if(soLer)st.itens=soLer.map(x=>Object.assign({},x));
+  /* gasto que já tem itens abre com a lista para ler; editar é um toque em "Editar itens" */
+  st.editando=!st.itens.length;
   const wrap=h('div',{class:'fld itens-fld'}),corpo=h('div',{class:'itens-corpo'}),msg=h('p',{class:'note','aria-live':'polite'});
   let carregado=typeof Nota!=='undefined';
   const carregar=async qr=>{if(!carregado){await modulo('nota');carregado=true}if(qr&&typeof jsQR==='undefined')await modulo('jsQR')};
@@ -302,7 +306,7 @@ function campoItens(val,api){
     if(!r.itens.length){msg.textContent='Não reconheci itens nesse texto. Confira se copiou a lista de produtos.';return}
     /* já há itens na lista (lidos antes ou digitados): só troca no segundo toque */
     if(st.itens.length&&!st.trocar){st.trocar=true;msg.textContent='Isso troca os '+st.itens.length+(st.itens.length===1?' item que já está':' itens que já estão')+' na lista. Toque em "Ler itens" de novo para trocar.';return}
-    st.trocar=false;txt.value='';/* o texto colado pode ter CPF: não fica guardado */
+    st.trocar=false;txt.value='';st.editando=true;/* o texto colado pode ter CPF: não fica guardado */
     const lidos=r.itens.slice(0,MAX_ITENS).map(x=>{const o=itemLimpo(x);if(x.conferir)o.conferir=true;return o});st.itens=lidos;st.mexeu=true;st.tocados=new Set();
     const ch=r.chave||(st.qr&&(!r.cnpj||r.cnpj===st.qr.cnpj)?st.qr.chave:'');
     st.nota={};if(ch)st.nota.chave=ch;if(r.cnpj)st.nota.cnpj=r.cnpj;if(r.loja)st.nota.loja=cortar(r.loja,80);if(!Object.keys(st.nota).length)st.nota=null;
@@ -365,10 +369,18 @@ function campoItens(val,api){
     return cents(v)+sum(rows('gastos').filter(x=>x.grupo===g.grupo&&x.id!==g.id),x=>cents(x.valor))};
   /* Enter (Ir no iPhone) num campo de item não salva o gasto inteiro */
   const semEnter=e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}};
-  const atualizarResumo=()=>{const n=st.itens.length,s=somaC(),vc=totalCompra(api.vals().valor),parc=!!(api.it&&api.it.grupo);
+  const atualizarResumo=()=>{const n=st.itens.length,s=somaC(),vc=soLer?null:totalCompra(api.vals().valor),parc=!!(api.it&&api.it.grupo);
     resumo.textContent=n?n+(n===1?' item':' itens')+' · soma '+brl(s)+(vc!=null&&vc!==s?' · diferente do '+(parc?'total da compra (todas as parcelas)':'valor do gasto')+' em '+brl(Math.abs(vc-s))+' (desconto ou item que faltou? confira)':''):'Nenhum item. Cole o texto da nota ou leia o QR code.';
     sumario.textContent=n?n+(n===1?' item':' itens'):''};
-  const desenhar=()=>{lista.replaceChildren();duvidas.replaceChildren();alertas.replaceChildren();
+  const brlR=v=>brl(cents(v)),qtdTxt=it=>fmtN(it.qtd,3)+' '+String(it.un||'UN').toLowerCase()+(it.qtd!==1&&it.unit?' × '+brlR(it.unit):'');
+  const desenhar=()=>{lista.replaceChildren();duvidas.replaceChildren();alertas.replaceChildren();leitura.replaceChildren();
+    const lendo=!st.editando&&st.itens.length>0;leitura.hidden=!lendo;lista.hidden=lendo;btEditar.hidden=!lendo||!!soLer;
+    if(lendo){/* a compra como foi: produto, quantidade e valor de cada item */
+      if(st.nota&&st.nota.loja)leitura.append(h('p',{class:'note'},'Nota de '+st.nota.loja));
+      leitura.append(h('div',{class:'itens-ler',role:'list'},st.itens.map(it=>h('div',{class:'item-ler',role:'listitem'},
+        h('span',{class:'il-n'},h('span',null,it.nome||'(sem nome)'),h('small',{class:'num'},(it.produto&&it.produto!==it.nome?it.produto+' · ':'')+qtdTxt(it))),
+        h('b',{class:'num'},brlR(it.total))))));
+      limpar.hidden=true;atualizarResumo();return}
     st.itens.forEach((it,i)=>{
       const inp=(k,cls,lab,numero)=>h('input',{type:'text',class:cls,value:numero?fmtN(it[k],k==='qtd'?3:2):(it[k]||''),inputMode:numero?'decimal':null,'aria-label':lab+' do item '+(i+1),placeholder:lab,autocomplete:'off',maxLength:k==='nome'?MAX_NOME:60,onkeydown:semEnter,
         oninput(e){st.mexeu=true;if(numero){if(it.conferir){it.conferir=false;const l=e.target.closest('.item-lin');if(l)l.classList.remove('conf')}const n=num(e.target.value);if(k==='qtd')it.qtd=n>0?n:1;else it.total=isFinite(n)&&n>=0?Math.round(n*100)/100:0;it.unit=Math.round(it.total/(it.qtd||1)*100)/100;atualizarResumo()}
@@ -390,19 +402,23 @@ function campoItens(val,api){
         const base=b=>b==='un'?' a unidade':b==='kg'?' o quilo':' o litro';
         if(al.length)alertas.append(h('div',{class:'itens-al'},h('p',null,h('b',null,'Preço em relação às suas compras')),al.map(a=>h('p',{class:a.tipo==='mais_caro'?'neg':'pos'},a.produto+': '+brl(cents(a.unit))+base(a.base)+', '+NF_PCT.format(Math.abs(a.pct))+'% '+(a.tipo==='mais_caro'?'acima do menor preço dos últimos 90 dias (':'abaixo da última compra (')+brl(cents(a.ref.unit))+base(a.base)+(a.ref.loja?' em '+a.ref.loja:'')+').'))))}}
     limpar.hidden=!st.itens.length;atualizarResumo()};
-  const limpar=h('button',{type:'button',class:'btn small ghost',onclick(){st.itens=[];st.nota=null;st.qr=null;st.mexeu=true;msg.textContent='';desenhar()}},'Limpar itens');
-  const sumario=h('span',{class:'mais-res num'});
-  wrap.append(h('details',{class:'itens-det',open:!!st.itens.length},h('summary',null,h('span',null,'Itens da compra'),sumario),corpo));
-  corpo.append(h('div',{class:'addline'},
-      h('button',{type:'button',class:'btn small',async onclick(){areaQr.hidden=true;pararCam();areaColar.hidden=!areaColar.hidden;if(!areaColar.hidden){txt.focus();carregar().then(desenhar,()=>{})}}},'Colar nota'),
+  const limpar=h('button',{type:'button',class:'btn small ghost',onclick(){st.itens=[];st.nota=null;st.qr=null;st.mexeu=true;st.editando=true;msg.textContent='';desenhar()}},'Limpar itens');
+  const btEditar=h('button',{type:'button',class:'btn small',onclick(){st.editando=true;desenhar();carregar().then(desenhar,()=>{})}},'Editar itens');
+  const leitura=h('div',{hidden:true}),sumario=h('span',{class:'mais-res num'});
+  /* à vista no formulário (não em "Mais opções"): ler a nota é o jeito de não digitar item por item */
+  wrap.append(h('div',{class:'itens-det'},h('div',{class:'itens-cab'},h('span',{class:'lbl'},'Itens da compra'),sumario),corpo));
+  if(soLer)corpo.append(leitura,h('p',{class:'note'},'Itens da compra inteira, lançados na 1ª parcela. Para mudar, abra a 1ª parcela.'),resumo);
+  else corpo.append(h('div',{class:'addline'},
+      h('button',{type:'button',class:'btn small',async onclick(){areaQr.hidden=true;pararCam();areaColar.hidden=!areaColar.hidden;if(!areaColar.hidden){txt.focus();carregar().then(desenhar,()=>{})}}},st.itens.length?'Colar outra nota':'Colar nota'),
       h('button',{type:'button',class:'btn small',onclick(){areaColar.hidden=true;areaQr.hidden=!areaQr.hidden;if(areaQr.hidden)pararCam()}},'Ler QR code'),
-      h('button',{type:'button',class:'btn small',onclick(){if(st.itens.length>=MAX_ITENS)return;st.itens.push({nome:'',qtd:1,un:'UN',unit:0,total:0});st.mexeu=true;desenhar();const l=lista.querySelectorAll('.it-nome');if(l.length)l[l.length-1].focus()}},'Adicionar item'),limpar),
-    areaColar,areaQr,msg,lista,resumo,duvidas,alertas);
-  if(st.itens.length)carregar().then(desenhar,()=>{});
+      btEditar,
+      h('button',{type:'button',class:'btn small',onclick(){if(st.itens.length>=MAX_ITENS)return;st.editando=true;st.itens.push({nome:'',qtd:1,un:'UN',unit:0,total:0});st.mexeu=true;desenhar();const l=lista.querySelectorAll('.it-nome');if(l.length)l[l.length-1].focus()}},'Adicionar item'),limpar),
+    areaColar,areaQr,msg,leitura,lista,resumo,duvidas,alertas);
+  if(st.itens.length&&st.editando)carregar().then(desenhar,()=>{});
   desenhar();
   return{wrap,el:wrap,atualizar:atualizarResumo,
     /* leve: o formulário pede os valores a cada tecla; limpar os itens fica para a hora de salvar */
-    get(){return{st,n:st.itens.length}}}}
+    get(){return soLer?null:{st,n:st.itens.length}}}}
 /* ao salvar o gasto: nota repetida pergunta antes; os itens vão só no gasto (ou na 1ª parcela) */
 function prepararItens(v,it){
   const c=v.itens,st=c&&c.st;delete v.itens;

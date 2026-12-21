@@ -1126,7 +1126,14 @@ h2[tabindex="-1"]:focus,h3[tabindex="-1"]:focus{outline:none}
 .sel-lin{display:flex;align-items:center;gap:10px;padding:10px 4px}
 .sel-lin input{width:22px;height:22px;flex:none}
 .sel-lin .t{flex:1;min-width:0}
-.itens-det>summary{display:flex;justify-content:space-between;gap:8px;font-weight:600;cursor:pointer;padding:6px 0}
+.itens-det{border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.itens-cab{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+.itens-ler{display:grid}
+.item-ler{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.item-ler:first-child{border-top:0}
+.il-n{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.il-n small{color:var(--muted);font-size:12.5px}
+.item-ler b{white-space:nowrap}
 .itens-corpo{display:grid;gap:8px}
 .itens-corpo .addline{flex-wrap:wrap}
 .itens-area{display:grid;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px}
