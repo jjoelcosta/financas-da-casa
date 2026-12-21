@@ -201,3 +201,5 @@ Ao digitar um item, o app avisa quando usou o tamanho presumido ou quando faltou
 - Tocar num gasto (em Lançamentos, na categoria, na fatura, na busca ou na viagem) abre primeiro a compra para ver: valor, dados e os itens que formam esse valor, com a soma e quanto falta ou sobra. "Editar gasto", "Editar itens" e "Lançar de novo" são botões dessa tela (`verGasto` em `app.js`).
 - No formulário do gasto os itens ficam logo abaixo do valor. Em gasto novo, o valor é a soma dos itens sempre que um item entra, sai ou muda; ao ler uma nota, é o total da nota. Em gasto já lançado, o valor guardado só acompanha se já era a soma; senão o resumo mostra a diferença e o botão "Usar a soma como valor do gasto".
 - Editar um gasto não abre o teclado sozinho; o título e o X ficam à vista ao rolar; cada campo do item aberto tem nome e a medida (unidade, quilo, litro) pode ser escolhida; "Limpar itens" pede um segundo toque.
+
+- Versão 31: entrada, conta fixa, reserva e transferência também abrem primeiro para ver (`verRegistro` em `app.js`), com o botão de editar; a conta ainda não paga traz também "Pagar esta conta".

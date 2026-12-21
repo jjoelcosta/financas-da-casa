@@ -26,7 +26,7 @@ const lancViagem=()=>{const out=rows('gastos').map(g=>({valor:Number(g.valor)||0
   /* entrada com marcador (reembolso, ajuda de custo) abate do total da viagem */
   for(const e of rows('entradas'))if(e.marcador)out.push({valor:-(Number(e.valor)||0),data:e.data||'',categoria:'Reembolso ou entrada',descricao:e.descricao||e.tipo||'',quem:e.quem||'',forma:'',marcador:e.marcador,grupo:'',ref:e,col:'entradas'});
   return out};
-const abrirLancViagem=x=>x.col==='contas'?formConta(x.ref):x.col==='entradas'?formEntrada(x.ref):verGasto(x.ref);
+const abrirLancViagem=x=>verRegistro(x.col==='contas'||x.col==='entradas'?x.col:'gastos',x.ref);
 /* todo lançamento (gasto, conta fixa ou entrada) que carrega um marcador: para renomear ou tirar o marcador de todos */
 const comMarcadorDe=nome=>{const k=norm(nomeLimpo(nome)),out=[];for(const col of['gastos','contas','entradas'])for(const r of rows(col))if(r.marcador&&norm(nomeLimpo(r.marcador))===k)out.push({col,r});return out};
 /* PDF de uma folha aberta (resumo da viagem): copia o conteúdo para fora do diálogo, imprime e desfaz */
