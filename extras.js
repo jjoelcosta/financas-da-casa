@@ -319,7 +319,7 @@ function itemLimpo(x){const n=v=>typeof v==='number'&&isFinite(v)?Math.round(v*1
 /* o campo "Itens da compra" do formulário de gasto */
 function campoItens(val,api){
   /* começa com os itens e a nota do gasto que está sendo editado (o valor do campo no formulário é só a lista) */
-  const g0=api.it||{},st={itens:(Array.isArray(g0.itens)?g0.itens:[]).filter(x=>x&&typeof x==='object').map(x=>Object.assign({},x)),nota:g0.nota&&typeof g0.nota==='object'?Object.assign({},g0.nota):null,apelidos:{},qr:null,repetidaOk:'',mexeu:false,tocados:new Set(),trocar:false,editando:false};
+  const g0=api.it||{},st={itens:(Array.isArray(g0.itens)?g0.itens:[]).filter(x=>x&&typeof x==='object').map(x=>Object.assign({},x)),nota:g0.nota&&typeof g0.nota==='object'?Object.assign({},g0.nota):null,apelidos:{},qr:null,repetidaOk:'',mexeu:false,tocados:new Set(),abertos:new Set(),trocar:false,editando:false};
   /* parcela 2 em diante: mostra os itens da compra (guardados na 1ª parcela), só para ler */
   const soLer=Array.isArray(api.soLer)?api.soLer:null;if(soLer)st.itens=soLer.map(x=>Object.assign({},x));
   /* gasto que já tem itens abre com a lista para ler; editar é um toque em "Editar itens" */
@@ -423,7 +423,7 @@ function campoItens(val,api){
     sumario.textContent=n?n+(n===1?' item':' itens'):''};
   const brlR=v=>brl(cents(v)),qtdTxt=it=>fmtN(it.qtd,3)+' '+String(it.un||'UN').toLowerCase()+(it.qtd!==1&&it.unit?' × '+brlR(it.unit):'');
   const desenhar=()=>{lista.replaceChildren();duvidas.replaceChildren();alertas.replaceChildren();leitura.replaceChildren();
-    const lendo=!st.editando&&st.itens.length>0;leitura.hidden=!lendo;lista.hidden=lendo;btEditar.hidden=!lendo||!!soLer;
+    const lendo=!st.editando&&st.itens.length>0;leitura.hidden=!lendo;lista.hidden=lendo;btEditar.hidden=!lendo||!!soLer;rapidoBox.hidden=lendo;
     if(lendo){/* a compra como foi: produto, quantidade e valor de cada item */
       if(st.nota&&st.nota.loja)leitura.append(h('p',{class:'note'},'Nota de '+st.nota.loja));
       leitura.append(h('div',{class:'itens-ler',role:'list'},st.itens.map(it=>h('div',{class:'item-ler',role:'listitem'},
@@ -431,13 +431,19 @@ function campoItens(val,api){
         h('b',{class:'num'},brlR(it.total))))));
       limpar.hidden=true;atualizarResumo();return}
     st.itens.forEach((it,i)=>{
+      /* cada item ocupa uma linha (nome, quantidade e valor); tocar abre os campos para corrigir. Item a conferir ou sem nome já vem aberto */
+      if(!st.abertos.has(it)&&!it.conferir&&it.nome){const pd=it.produto||produtoDe(it);
+        lista.append(h('div',{class:'item-cmp'},h('button',{type:'button',class:'ic-ab','aria-label':'Corrigir o item '+(i+1)+': '+it.nome,onclick(){st.abertos.add(it);desenhar();const c=lista.querySelectorAll('.item-lin .it-nome');for(const e of c)if(e.value===it.nome){e.focus();break}}},
+            h('span',{class:'ic-n'},h('span',null,it.nome),h('small',{class:'num'},(pd&&norm(pd)!==norm(it.nome)?pd+' · ':'')+qtdTxt(it))),h('b',{class:'num'},brlR(it.total))),
+          h('button',{type:'button',class:'it-del','aria-label':'Tirar item '+(i+1),onclick(){st.itens.splice(i,1);st.mexeu=true;desenhar();seguirValor()}},'×')));return}
       const inp=(k,cls,lab,numero)=>h('input',{type:'text',class:cls,value:numero?fmtN(it[k],k==='qtd'?3:2):(it[k]||''),inputMode:numero?'decimal':null,'aria-label':lab+' do item '+(i+1),placeholder:lab,autocomplete:'off',maxLength:k==='nome'?MAX_NOME:60,onkeydown:semEnter,
-        oninput(e){st.mexeu=true;if(numero){if(it.conferir){it.conferir=false;const l=e.target.closest('.item-lin');if(l)l.classList.remove('conf')}const n=num(e.target.value);if(k==='qtd')it.qtd=n>0?n:1;else it.total=isFinite(n)&&n>=0?Math.round(n*100)/100:0;it.unit=Math.round(it.total/(it.qtd||1)*100)/100;atualizarResumo()}
+        oninput(e){st.mexeu=true;if(numero){if(it.conferir){it.conferir=false;const l=e.target.closest('.item-lin');if(l)l.classList.remove('conf')}const n=num(e.target.value);if(k==='qtd')it.qtd=n>0?n:1;else it.total=isFinite(n)&&n>=0?Math.round(n*100)/100:0;it.unit=Math.round(it.total/(it.qtd||1)*100)/100;atualizarResumo();seguirValor()}
           else if(k==='produto')it.produto=nomeLimpo(e.target.value)||undefined;else it.nome=e.target.value}});
       lista.append(h('div',{class:'item-lin'+(it.conferir?' conf':'')},inp('nome','it-nome','Nome'),
         h('div',{class:'item-sub'},h('input',{type:'text',class:'it-prod',value:it.produto||'',placeholder:produtoDe(it)||'Produto','aria-label':'Produto do item '+(i+1),maxLength:60,autocomplete:'off',onkeydown:semEnter,oninput(e){st.mexeu=true;it.produto=nomeLimpo(e.target.value)||undefined;st.tocados.add(it)}}),
           inp('qtd','it-qtd','Qtd',true),h('span',{class:'it-un'},it.un||'UN'),h('span',{class:'it-rs','aria-hidden':'true'},'R$'),inp('total','it-tot','Total',true),
-          h('button',{type:'button',class:'it-del','aria-label':'Tirar item '+(i+1),onclick(){st.itens.splice(i,1);st.mexeu=true;desenhar()}},'×'))))});
+          h('button',{type:'button',class:'it-del','aria-label':'Tirar item '+(i+1),onclick(){st.itens.splice(i,1);st.mexeu=true;desenhar();seguirValor()}},'×')),
+        it.nome&&!it.conferir?h('button',{type:'button',class:'btn small ghost ic-ok',onclick(){st.abertos.delete(it);desenhar()}},'Pronto'):null))});
     const conf=st.itens.map((x,i)=>x.conferir?i+1:0).filter(Boolean);
     if(conf.length)lista.append(h('p',{class:'note neg'},(conf.length===1?'Confira o item ':'Confira os itens ')+conf.join(', ')+': quantidade, preço e total podem ter sido lidos na coluna errada.'));
     if(carregado&&st.itens.length){
@@ -451,13 +457,42 @@ function campoItens(val,api){
         const base=b=>b==='un'?' a unidade':b==='kg'?' o quilo':' o litro';
         if(al.length)alertas.append(h('div',{class:'itens-al'},h('p',null,h('b',null,'Preço em relação às suas compras')),al.map(a=>h('p',{class:a.tipo==='mais_caro'?'neg':'pos'},a.produto+': '+brl(cents(a.unit))+base(a.base)+', '+NF_PCT.format(Math.abs(a.pct))+'% '+(a.tipo==='mais_caro'?'acima do menor preço dos últimos 90 dias (':'abaixo da última compra (')+brl(cents(a.ref.unit))+base(a.base)+(a.ref.loja?' em '+a.ref.loja:'')+').'))))}}
     limpar.hidden=!st.itens.length;atualizarResumo()};
-  const limpar=h('button',{type:'button',class:'btn small ghost',onclick(){st.itens=[];st.nota=null;st.qr=null;st.mexeu=true;st.editando=true;msg.textContent='';desenhar()}},'Limpar itens');
+  const limpar=h('button',{type:'button',class:'btn small ghost',onclick(){st.itens=[];st.nota=null;st.qr=null;st.mexeu=true;st.editando=true;msg.textContent='';msgR.textContent='';desenhar();seguirValor()}},'Limpar itens');
+  /* ---- digitação rápida (compra sem nota fiscal): produto e valor numa linha só; Enter ou "Adicionar" põe na lista e o campo
+     fica pronto para o próximo. Vários de uma vez: separados por ponto e vírgula, ou colando uma lista (um por linha). */
+  const msgR=h('p',{class:'note it-rap-msg','aria-live':'polite'});
+  const idSug='it-sug-'+Math.random().toString(36).slice(2,8);
+  /* sugestões: nomes de itens que já foram lançados, os mais comprados primeiro */
+  const sugestoes=()=>{const n={};for(const g of rows('gastos'))for(const x of Array.isArray(g.itens)?g.itens:[])if(x&&x.nome){const k=nomeLimpo(x.nome);if(k)n[k]=(n[k]||0)+1}
+    return Object.keys(n).sort((a,b)=>n[b]-n[a]||a.localeCompare(b,'pt-BR')).slice(0,150)};
+  /* gasto novo: o valor do gasto acompanha a soma dos itens digitados enquanto a pessoa não escrever outro valor */
+  const seguirValor=()=>{if(api.it||!api.ctl||!api.ctl.valor)return;const el=api.ctl.valor.el,atual=cents(numBR(String(el.value||'').replace(/[^\d.,-]/g,''))||0),soma=somaC();
+    if(!st.seguindo&&atual!==0)return;if(st.seguindo&&atual!==st.somaAuto&&atual!==0){st.seguindo=false;return}
+    if(atual===soma){st.seguindo=true;st.somaAuto=soma;return}
+    st.seguindo=true;st.somaAuto=soma;el.value=soma?fmtCampo(soma):'';el.dispatchEvent(new Event('change'))};
+  const adicionar=async()=>{const bruto=rapido.value;if(!bruto.trim()){rapido.focus();return}
+    try{await carregar()}catch(e){msgR.textContent=e.message;return}
+    const r=Nota.lerItensRapidos(bruto),cabem=Math.max(0,MAX_ITENS-st.itens.length),novos=r.itens.slice(0,cabem).map(itemLimpo);
+    if(!novos.length){msgR.textContent=r.itens.length?'A lista já tem '+MAX_ITENS+' itens.':'Escreva o produto e o valor. Exemplo: arroz 12,90';rapido.focus();return}
+    st.itens.push(...novos);st.mexeu=true;st.editando=true;
+    /* o que não deu para entender volta para o campo, para a pessoa completar */
+    rapido.value=r.recusados.join('; ');desenhar();seguirValor();
+    const u=novos[novos.length-1];
+    msgR.textContent=(novos.length===1?'Adicionado: '+u.nome+(u.qtd!==1?' ('+fmtN(u.qtd,3)+' × '+brlR(u.unit)+')':'')+' · '+brlR(u.total):novos.length+' itens adicionados')+' · '+st.itens.length+(st.itens.length===1?' item, ':' itens, ')+brl(somaC())+(r.recusados.length?'. Faltou o valor em: '+r.recusados.join('; '):'');
+    rapido.focus()};
+  const rapido=h('input',{type:'text',class:'it-rapido',list:idSug,placeholder:'Produto e valor: arroz 12,90',enterkeyhint:'done',autocomplete:'off',autocapitalize:'sentences',maxLength:2000,'aria-label':'Adicionar item: produto e valor',
+    onkeydown(e){if(e.key==='Enter'){e.preventDefault();e.stopPropagation();adicionar()}},
+    /* lista colada (várias linhas) entra inteira de uma vez */
+    onpaste(e){const t=(e.clipboardData&&e.clipboardData.getData('text'))||'';if(/\n/.test(t.trim())){e.preventDefault();rapido.value=t.trim().split(/\n+/).join('; ').slice(0,2000);adicionar()}}});
+  const rapidoBox=h('div',{class:'it-rap'},h('div',{class:'it-rap-lin'},rapido,h('button',{type:'button',class:'btn primary it-rap-bt',onclick:adicionar},'Adicionar')),
+    h('datalist',{id:idSug},sugestoes().map(n=>h('option',{value:n+' '}))),
+    h('p',{class:'note it-rap-dica'},'Um por vez e Enter, ou vários separados por ponto e vírgula. 2 leite 9,00 = duas unidades por 9,00 no total · queijo 3x7,50 = três a 7,50 cada.'),msgR);
   const btEditar=h('button',{type:'button',class:'btn small',onclick(){st.editando=true;desenhar();carregar().then(desenhar,()=>{})}},'Editar itens');
   const leitura=h('div',{hidden:true}),sumario=h('span',{class:'mais-res num'});
   /* à vista no formulário (não em "Mais opções"): ler a nota é o jeito de não digitar item por item */
   wrap.append(h('div',{class:'itens-det'},h('div',{class:'itens-cab'},h('span',{class:'lbl'},'Itens da compra'),sumario),corpo));
   if(soLer)corpo.append(leitura,h('p',{class:'note'},'Itens da compra inteira, lançados na 1ª parcela. Para mudar, abra a 1ª parcela.'),resumo);
-  else corpo.append(h('div',{class:'addline'},
+  else corpo.append(rapidoBox,leitura,lista,resumo,duvidas,alertas,h('p',{class:'note it-nota-rot'},'Tem nota fiscal? Ela traz todos os itens de uma vez:'),h('div',{class:'addline'},
       h('button',{type:'button',class:'btn small',async onclick(){areaQr.hidden=true;pararCam();
         /* um toque: pega o que foi copiado (o aparelho pede para confirmar) e já lê os itens. Sem permissão, sem suporte ou sem nada copiado: abre a caixa para colar à mão */
         if(areaColar.hidden&&navigator.clipboard&&typeof navigator.clipboard.readText==='function'){let t='';
@@ -466,9 +501,8 @@ function campoItens(val,api){
           if(t&&t.trim().length>=8){areaColar.hidden=false;txt.value=t.slice(0,200000);doCopiado=true;carregar().then(desenhar,()=>{});btLer.click();return}}
         areaColar.hidden=!areaColar.hidden;if(!areaColar.hidden){txt.focus();carregar().then(desenhar,()=>{})}}},st.itens.length?'Colar outra nota':'Colar nota'),
       h('button',{type:'button',class:'btn small',onclick(){areaColar.hidden=true;areaQr.hidden=!areaQr.hidden;if(areaQr.hidden)pararCam()}},'Ler QR code'),
-      btEditar,
-      h('button',{type:'button',class:'btn small',onclick(){if(st.itens.length>=MAX_ITENS)return;st.editando=true;st.itens.push({nome:'',qtd:1,un:'UN',unit:0,total:0});st.mexeu=true;desenhar();const l=lista.querySelectorAll('.it-nome');if(l.length)l[l.length-1].focus()}},'Adicionar item'),limpar),
-    areaColar,areaQr,msg,leitura,lista,resumo,duvidas,alertas);
+      btEditar,limpar),
+    areaColar,areaQr,msg);
   if(st.itens.length&&st.editando)carregar().then(desenhar,()=>{});
   desenhar();
   return{wrap,el:wrap,atualizar:atualizarResumo,

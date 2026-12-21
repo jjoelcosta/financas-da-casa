@@ -1178,3 +1178,24 @@ dialog.cam-tela::backdrop{background:#000}
 .qr-ok{display:flex;flex-direction:column;gap:8px}
 .qr-ok .qr-abrir{align-self:stretch;text-align:center;justify-content:center}
 @media print{dialog.cam-tela{display:none!important}}
+
+/* itens da compra: digitação rápida */
+.it-rap{display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.it-rap[hidden]{display:none}
+.it-rap-lin{display:flex;gap:8px;align-items:stretch}
+.it-rapido{flex:1;min-width:0;min-height:48px;font:inherit;font-size:16px;padding:0 12px;border:1px solid var(--field,#8e94aa);border-radius:12px;background:var(--surface,#fff);color:var(--ink,#171a2b)}
+.it-rap-bt{flex:none;min-height:48px;padding:0 16px}
+.it-rap-dica{margin:0;font-size:12.5px}
+.it-rap-msg{margin:0;font-weight:600}
+.it-rap-msg:empty{display:none}
+.it-nota-rot{margin:10px 0 4px}
+
+/* item em uma linha: nome e quantidade à esquerda, valor à direita, × para tirar */
+.item-cmp{display:flex;align-items:stretch;gap:4px;border-bottom:1px solid var(--line2,#eceef5)}
+.item-cmp .ic-ab{flex:1;min-width:0;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 2px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.item-cmp .ic-n{min-width:0;display:flex;flex-direction:column;gap:1px}
+.item-cmp .ic-n>span{font-weight:600;overflow-wrap:anywhere}
+.item-cmp .ic-n small{color:var(--muted,#5b617a);font-size:12.5px}
+.item-cmp b{white-space:nowrap}
+.item-cmp .it-del{flex:none;min-width:44px;min-height:44px}
+.item-lin .ic-ok{align-self:flex-end;margin-top:4px}

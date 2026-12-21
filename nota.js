@@ -442,7 +442,38 @@
     return out.sort(function (a, b) { return b.pct - a.pct || a.produto.localeCompare(b.produto); });
   }
 
-  var api = { numero: numero, lerChave: lerChave, lerQr: lerQr, eanValido: eanValido, lerNotaTexto: lerNotaTexto,
+  /* ---------- digitação rápida de itens (compra sem nota fiscal) ----------
+     Uma linha vira um item: "arroz 12,90" · "2 leite 9,00" (2 unidades, 9,00 no total) · "queijo 3x7,50" (3 a 7,50 cada)
+     · "arroz 5kg 24,90" (o tamanho fica no nome). Sem valor não é item. */
+  function lerItemRapido(texto) {
+    var t = String(texto || '').replace(/[\u00a0\t]/g, ' ').replace(/R\$\s*/gi, '').replace(/\s+/g, ' ').trim();
+    if (!t || !/[A-Za-zÀ-ú]/.test(t)) return null;
+    var DIN = '(\\d{1,3}(?:\\.\\d{3})+,\\d{1,2}|\\d+[.,]\\d{1,2}|\\d+)';
+    var qtd = 1, total = NaN, unit = NaN, nome = t, m;
+    /* quantidade x preço de cada um, em qualquer ponto da linha: "queijo 3x7,50", "3 x 7,50 queijo" */
+    if ((m = new RegExp('(?:^|\\s)(\\d+(?:[.,]\\d{1,3})?)\\s*[xX*\u00d7]\\s*' + DIN + '(?=\\s|$)').exec(t)) && numero(m[1]) > 0 && /[A-Za-zÀ-ú]/.test(t.replace(m[0], ' '))) {
+      qtd = numero(m[1]); unit = numero(m[2]); total = Math.round(qtd * unit * 100) / 100; nome = t.replace(m[0], ' ');
+    } else {
+      /* o valor é o último número da linha; se a linha começa pelo valor ("12,90 arroz"), vale o do começo */
+      if ((m = new RegExp('(?:^|\\s)' + DIN + '$').exec(t))) { total = numero(m[1]); nome = t.slice(0, m.index); }
+      else if ((m = /^(\d{1,3}(?:\.\d{3})+,\d{1,2}|\d+,\d{1,2})\s+(?=\D)/.exec(t))) { total = numero(m[1]); nome = t.slice(m[0].length); }
+      else return null;
+      /* quantidade na frente do nome: "2 leite", "2x leite", "2 un leite" (o valor é o total da linha) */
+      if ((m = /^(\d{1,3})\s*(?:x\s*|un\w{0,6}\s+|\s+)(?=[A-Za-zÀ-ú])/i.exec(nome.trim())) && Number(m[1]) > 0) { qtd = Number(m[1]); nome = nome.trim().slice(m[0].length); }
+    }
+    nome = limparNome(nome);
+    if (!nome || !/[A-Za-zÀ-ú]/.test(nome) || !(total > 0) || total > 9999999) return null;
+    nome = nome.charAt(0).toUpperCase() + nome.slice(1);
+    return item(nome.slice(0, 120), '', qtd, 'UN', isFinite(unit) ? unit : NaN, total);
+  }
+  /* vários de uma vez: um por linha, ou separados por ponto e vírgula -> { itens, recusados } */
+  function lerItensRapidos(texto) {
+    var itens = [], recusados = [];
+    String(texto || '').split(/[\n;]+/).forEach(function (p) { p = p.trim(); if (!p) return; var it = lerItemRapido(p); if (it) itens.push(it); else recusados.push(p); });
+    return { itens: itens, recusados: recusados };
+  }
+
+  var api = { lerItemRapido: lerItemRapido, lerItensRapidos: lerItensRapidos, numero: numero, lerChave: lerChave, lerQr: lerQr, eanValido: eanValido, lerNotaTexto: lerNotaTexto,
     normalizar: normalizar, padronizar: padronizar, conferir: conferir, tamanho: tamanho, resumoProdutos: resumoProdutos, consumoMensal: consumoMensal, alertasPreco: alertasPreco, compararMercados: compararMercados };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Nota = api;
 })(typeof window !== 'undefined' ? window : this);

@@ -171,3 +171,14 @@ Cada um termina dizendo quantas verificações passaram. Ao mudar um desses trê
 ## Evolução: o mês em andamento
 
 Os quadros de evolução (contas, cartão, entradas, salários, dízimos) mostram o mês de hoje com o valor lançado até agora, marcado como "em andamento". Ele fica fora da média, da tendência, da variação e dos alertas, que usam só meses fechados.
+
+## Itens da compra: digitar sem nota fiscal
+
+No gasto, o campo "Produto e valor" adiciona um item por linha digitada: `arroz 12,90` e Enter. O campo fica pronto para o próximo.
+
+- `2 leite 9,00`: duas unidades, 9,00 no total da linha.
+- `queijo 3x7,50`: três unidades a 7,50 cada.
+- `arroz 5kg 24,90`: o tamanho fica no nome e serve para comparar o preço por quilo.
+- Vários de uma vez: separados por ponto e vírgula, ou colando uma lista com um item por linha.
+
+Em gasto novo, o valor do gasto acompanha a soma dos itens até a pessoa digitar outro valor. Cada item aparece em uma linha; tocar nele abre os campos para corrigir.
