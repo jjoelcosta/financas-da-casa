@@ -219,5 +219,22 @@ eq('avisos: leite mais caro que o menor dos 90 dias; carne mais barata que a úl
   [['Carne bovina', 'kg', 30, 'mais_barato', -14.3, 'Mercado A', 35], ['Leite', 'L', 4.1, 'mais_caro', 11.4, 'Mercado A', 3.68]]);
 eq('avisos: sem histórico não avisa', [N.alertasPreco({ data: '2026-12-21', loja: 'X', itens: [{ nome: 'LEITE 1L', qtd: 1, un: 'UN', total: 9 }] }, []), N.alertasPreco(null, null)], [[], []]);
 
+/* ---- digitação rápida (compra sem nota fiscal) ---- */
+const R = x => { const i = N.lerItemRapido(x); return i ? [i.nome, i.qtd, i.unit, i.total] : null; };
+eq('rápido: produto e valor', ['arroz 12,90', 'Feijão carioca 8,5', 'pão 6', 'leite R$ 4,99', 'café 1.234,50', 'sabão 12.9'].map(R),
+  [['Arroz', 1, 12.9, 12.9], ['Feijão carioca', 1, 8.5, 8.5], ['Pão', 1, 6, 6], ['Leite', 1, 4.99, 4.99], ['Café', 1, 1234.5, 1234.5], ['Sabão', 1, 12.9, 12.9]]);
+eq('rápido: quantidade na frente (o valor é o total da linha)', ['2 leite 9,00', '3x refrigerante 21', '6 un ovos 5,40', '12 pão francês 9'].map(R),
+  [['Leite', 2, 4.5, 9], ['Refrigerante', 3, 7, 21], ['Ovos', 6, 0.9, 5.4], ['Pão francês', 12, 0.75, 9]]);
+eq('rápido: quantidade x preço de cada um', ['queijo 3x7,50', '3 x 7,50 queijo', 'banana 0,850 x 6,99', 'iogurte 4*2,25'].map(R),
+  [['Queijo', 3, 7.5, 22.5], ['Queijo', 3, 7.5, 22.5], ['Banana', 0.85, 6.99, 5.94], ['Iogurte', 4, 2.25, 9]]);
+eq('rápido: tamanho fica no nome', ['arroz 5kg 24,90', 'coca 2l 9', 'leite integral 1L 4,10', '2 óleo 900ml 17,00', 'ovos c/30 22'].map(R),
+  [['Arroz 5kg', 1, 24.9, 24.9], ['Coca 2l', 1, 9, 9], ['Leite integral 1L', 1, 4.1, 4.1], ['Óleo 900ml', 2, 8.5, 17], ['Ovos c/30', 1, 22, 22]]);
+eq('rápido: valor na frente', ['12,90 arroz', '1.250,00 geladeira'].map(R), [['Arroz', 1, 12.9, 12.9], ['Geladeira', 1, 1250, 1250]]);
+eq('rápido: sem valor, sem nome ou zerado não é item', ['arroz', 'leite 1l', '12,90', '', '   ', 'arroz 0', 'arroz 0,00', '3x'].map(R), [null, null, null, null, null, null, null, null]);
+eq('rápido: tamanho padroniza e compara como os outros', (i => [N.padronizar(i.nome).produto, N.tamanho(i.nome)])(N.lerItemRapido('leite integral 1L 4,10')), ['Leite', { valor: 1, base: 'L' }]);
+const varios = N.lerItensRapidos('arroz 12,90; 2 leite 9,00\nqueijo 3x7,50;;  \nsó o nome\n pão 6 ');
+eq('rápido: vários de uma vez, por linha ou ponto e vírgula', [varios.itens.map(i => [i.nome, i.qtd, i.total]), varios.recusados], [[['Arroz', 1, 12.9], ['Leite', 2, 9], ['Queijo', 3, 22.5], ['Pão', 1, 6]], ['só o nome']]);
+eq('rápido: vazio', N.lerItensRapidos(null), { itens: [], recusados: [] });
+
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
 process.exit(falhas.length ? 1 : 0);
