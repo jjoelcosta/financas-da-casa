@@ -2050,7 +2050,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='24',MODULOS={};
+const VERSAO='25',MODULOS={};
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});
@@ -2106,6 +2106,8 @@ function viewAjustes(){
   out.push(cardOrcamento(c));out.push(cardRegras(c));if(typeof cardPadroes==='function')out.push(cardPadroes());
   out.push(cardBackup());
   out.push(h('p',{class:'note'},'Remover um item de uma lista não altera os lançamentos já feitos com ele.'));
+  /* número da versão: para conferir se o aparelho já pegou a atualização */
+  out.push(h('p',{class:'note versao-app'},'Versão '+VERSAO+(typeof campoItens==='function'?'':' (carregando as funções novas…)')));
   return out;
 }
 
@@ -2234,6 +2236,10 @@ addEventListener('hashchange',route);
 if($('#nav-mais')){$('#nav-mais').addEventListener('click',()=>menuLancar());try{sessionStorage.removeItem('fin.recarga')}catch(_){}}
 else{/* index.html antigo (guardado) com o app.js novo: busca a página de novo uma vez */
   try{if(!sessionStorage.getItem('fin.recarga')){sessionStorage.setItem('fin.recarga','1');location.reload()}}catch(_){}}
+/* página (index.html) guardada de antes da versão 23: o navegador guarda a página por até 10 min e ela não pede viagem.js,
+   evolucao.js e extras.js. Sem eles as opções novas sumiam sem aviso; este app.js carrega o que faltar e redesenha a tela */
+if(typeof campoItens==='undefined')(typeof Viagem==='undefined'?modulo('viagem'):Promise.resolve())
+  .then(()=>typeof Evolucao==='undefined'?modulo('evolucao'):null).then(()=>modulo('extras')).then(()=>render(true),()=>{});
 /* o app tem só o tema claro: apaga a escolha de tema de versões antigas guardada no aparelho */
 try{localStorage.removeItem('fin.tema')}catch(_){}
 /* iPhone: o teclado cobre a parte de baixo da tela sem o layout saber, e o Safari ainda desloca a página.
