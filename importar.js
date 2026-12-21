@@ -713,6 +713,10 @@ function revisar(r,opc){
     avisoFora.textContent=av.join(' ');avisoFora.hidden=!av.length};
   const selSinal=h('select',{id:'imp-sinal',onchange(e){sinal=e.target.value;desenhar()}},h('option',{value:'negativo',selected:sinal==='negativo'},'com sinal de menos (conta)'),h('option',{value:'positivo',selected:sinal==='positivo'},'sem sinal (fatura do cartão)'));
   const btnOk=h('button',{type:'submit',class:'btn primary'},'Lançar');
+  /* viagens cadastradas que cobrem alguma linha do arquivo: oferece marcar os gastos dessas datas */
+  const vgNomes=typeof viagemDaDataApp==='function'?[...new Set(r.itens.map(x=>{const tv=viagemDaDataApp(x.data);return tv?tv.nome:''}).filter(Boolean))]:[];
+  const chkVg=vgNomes.length?h('input',{type:'checkbox',id:'imp-viagem'}):null;if(chkVg)chkVg.checked=true;
+  const boxVg=chkVg?h('label',{class:'row sel-lin',for:'imp-viagem'},chkVg,h('span',{class:'t'},'Marcar com a viagem os gastos lançados nas datas dela ('+vgNomes.join(', ')+')')):null;
   const usaLocal=!!opc.local&&!!localDe(opc.local)&&!credImp;
   const avisoLocal=h('p',{class:'banner aviso',role:'status',hidden:true});
   const lancar=async ev=>{ev.preventDefault();if(btnOk.disabled)return;err.hidden=true;
@@ -733,6 +737,8 @@ function revisar(r,opc){
         if(l.tipo.value==='ignorar'&&parece(x)){const r=regCasado.get(x);if(r&&r.prevista&&rows('gastos').some(g=>g.id===r.id)){const n=Object.assign({},r,{valor:v});delete n.prevista;AJ.push(n)}}
         if(l.tipo.value==='gasto'){const mes=mesGasto(x),off=Math.max(0,mesesEntre(x.data.slice(0,7),mes));
           const o={id:x.id,descricao:cortar(x.desc,80),categoria:l.cat.value,forma:tipoDoc==='conta'?formaDaLinha(x.desc,tipoDoc):opc.forma,cartao:opc.cartao,data:x.data,essencial:false,quem:quemDe(x),valor:v,mes,ano:anoDe(mes),criado:agora+i,importado:true};if(usaLocal&&localAtivo(opc.local,mes))o.local=opc.local;else if(usaLocal)semLocal++;
+          /* gasto nas datas de uma viagem cadastrada: vem com o marcador dela (as parcelas seguintes também) */
+          if(chkVg&&chkVg.checked){const tv=viagemDaDataApp(x.data);if(tv)o.marcador=tv.nome}
           if(off)o.desloc=off;G.push(o);
           /* compra parcelada da fatura: a parcela fica marcada como parcela (como no lançamento à mão) e as seguintes entram nas próximas faturas;
              código fixo por compra e parcela, então importar de novo ou importar a fatura seguinte não repete */
@@ -774,7 +780,7 @@ function revisar(r,opc){
     h('p',{class:'note'},r.itens.length+(r.itens.length===1?' lançamento encontrado':' lançamentos encontrados')+' · '+nomes[tipoDoc]+' · '+opc.quem+'. Ajuste a categoria e escolha "Não lançar" no que não for gasto (pagamento de fatura, transferência entre contas).'+(abertas.length?' Quando uma saída paga uma conta fixa, escolha "Pagar conta".':'')+(usaLocal&&locais().length>1?' Dinheiro que só mudou de um local seu para outro (Pix para a conta do cônjuge, poupança): escolha "Transferir".':'')+(usaLocal&&c.cartoes.length?' O débito da fatura do cartão: escolha "Pagar fatura".':'')),
     totalBox,r.semSinal?h('p',{class:'banner aviso'},'⚠ Este arquivo não mostra se cada valor é entrada ou saída. Confira o que fazer em cada linha.'):null,avisoLocal,
     h('div',{class:'fld'},h('label',{for:'imp-sinal'},'Neste arquivo, as saídas aparecem'),selSinal),
-    lista,resumo,avisoFora,err,
+    boxVg,lista,resumo,avisoFora,err,
     h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn ghost',onclick:()=>dlg.close()},'Cancelar'),btnOk)));
   desenhar();mostraDlg(dlg);
 }

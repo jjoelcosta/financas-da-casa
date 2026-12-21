@@ -142,7 +142,8 @@
     var qtdLinha = new RegExp('^' + meio, 'i');
     var nomeLinha = new RegExp(cab + '(.+)$');
     var livre = /^(.+?)\s+(?:R\$\s*)?(-?\d{1,3}(?:\.\d{3})*,\d{2})\s*\S?$/;
-    var pareceQtd = new RegExp('\\d\\s*' + U + '\\b.*\\d,\\d{2}', 'i');
+    /* "ARROZ 2 UN 6,45 12,90": depois da unidade vêm dois valores (unitário e total). "ARROZ 5KG 12,90" é só o tamanho no nome: não pede conferência */
+    var pareceQtd = new RegExp('\\d\\s*' + U + '\\b\\s*[xX*\u00d7]?\\s*(?:R\\$\\s*)?\\d+[.,]\\d{2}\\b.*\\d,\\d{2}', 'i');
     /* com o número do item na frente ("004 111 NOME"), o número seguinte é o código do produto, mesmo curto */
     function sep(num, cod, nome) { if (num && !cod) { var x = /^(\d{1,3})\s+(?=\D)(.+)$/.exec(nome); if (x) return [x[1], x[2]]; } return [cod, nome]; }
     /* sem o "X" entre quantidade e preço só aceita quando a conta fecha (qtd x unitário = total), para não ler coluna errada */

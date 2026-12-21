@@ -17,8 +17,35 @@ const viagensCfg=()=>{const v=cfg().viagens;return Array.isArray(v)?v.filter(x=>
 const viagemDoNome=nome=>!temViagem()?null:viagensCfg().find(v=>norm(nomeLimpo(v.nome))===norm(nomeLimpo(nome)))||null;
 const viagemDaDataApp=d=>temViagem()&&dataReal(d)?Viagem.viagemDaData(viagensCfg(),d):null;
 /* gastos no formato do viagem.js; ref é o gasto do app (para abrir e editar) */
-const lancViagem=()=>rows('gastos').map(g=>({valor:Number(g.valor)||0,data:g.data||'',categoria:g.categoria||'',descricao:g.descricao||'',quem:g.quem||'',
+const lancViagem=()=>{const out=rows('gastos').map(g=>({valor:Number(g.valor)||0,data:g.data||'',categoria:g.categoria||'',descricao:g.descricao||'',quem:g.quem||'',
   forma:(g.forma||'')+(g.cartao?' '+g.cartao:''),marcador:g.marcador||'',grupo:g.grupo||'',ref:g}));
+  /* conta fixa com marcador entra pelo valor dela (data do pagamento; sem pagamento, o dia do vencimento) */
+  for(const c of rows('contas'))if(c.marcador){const[y,mo]=c.mes.split('-').map(Number),ult=new Date(y,mo,0).getDate();
+    out.push({valor:contaValor(c)/100,data:c.pago&&dataReal(c.dataPago)?c.dataPago:c.dia?c.mes+'-'+String(Math.min(c.dia,ult)).padStart(2,'0'):'',categoria:'Conta fixa',descricao:c.nome||'',quem:c.quem||'',
+      forma:(c.forma||'')+(c.cartao?' '+c.cartao:''),marcador:c.marcador,grupo:'',ref:c,col:'contas'})}
+  /* entrada com marcador (reembolso, ajuda de custo) abate do total da viagem */
+  for(const e of rows('entradas'))if(e.marcador)out.push({valor:-(Number(e.valor)||0),data:e.data||'',categoria:'Reembolso ou entrada',descricao:e.descricao||e.tipo||'',quem:e.quem||'',forma:'',marcador:e.marcador,grupo:'',ref:e,col:'entradas'});
+  return out};
+const abrirLancViagem=x=>x.col==='contas'?formConta(x.ref):x.col==='entradas'?formEntrada(x.ref):formGasto(x.ref);
+/* todo lançamento (gasto, conta fixa ou entrada) que carrega um marcador: para renomear ou tirar o marcador de todos */
+const comMarcadorDe=nome=>{const k=norm(nomeLimpo(nome)),out=[];for(const col of['gastos','contas','entradas'])for(const r of rows(col))if(r.marcador&&norm(nomeLimpo(r.marcador))===k)out.push({col,r});return out};
+/* PDF de uma folha aberta (resumo da viagem): copia o conteúdo para fora do diálogo, imprime e desfaz */
+function imprimirFolha(folha,titulo){
+  const antiga=document.querySelector('.impressao');if(antiga)antiga.remove();
+  const copia=folha.cloneNode(true);copia.querySelectorAll('.actions,button,.so-tela').forEach(e=>e.remove());
+  const caixa=h('div',{class:'impressao'},h('p',{class:'print-only'},'Finanças da casa · '+titulo+' · gerado em '+dataBR(hoje())),copia);
+  document.body.appendChild(caixa);document.documentElement.classList.add('imprime-folha');
+  const limpar=()=>{document.documentElement.classList.remove('imprime-folha');caixa.remove();window.removeEventListener('afterprint',limpar)};
+  window.addEventListener('afterprint',limpar);
+  try{window.print()}catch(_){limpar();toast('Este navegador não abriu a impressão.')}
+  /* navegador que não avisa o fim da impressão: desfaz ao voltar para a página */
+  setTimeout(()=>window.addEventListener('focus',limpar,{once:true}),800)}
+/* no PDF do mês: uma linha por viagem com lançamento marcado naquele mês */
+function linhaViagensMes(m){if(!temViagem())return null;
+  const por={};for(const l of lancViagem()){if(!l.marcador||!viagemDoNome(l.marcador))continue;const mes=l.col?l.ref.mes:mesVisto(l.ref);if(mes!==m)continue;
+    const k=norm(l.marcador),o=por[k]=por[k]||{nome:viagemDoNome(l.marcador).nome,t:0};o.t+=cents(l.valor)}
+  const L=Object.values(por).filter(x=>x.t);if(!L.length)return null;
+  return h('p',{class:'print-only viagens-mes'},'Viagens e passeios em '+nomeMes(m)+': '+L.map(x=>x.nome+' '+brl(x.t)).join(' · ')+' (já incluído nos totais do mês).')}
 const periodoViagem=v=>v.inicio===v.fim?dataBR(v.inicio):dataBR(v.inicio).slice(0,5)+(v.inicio.slice(0,4)===v.fim.slice(0,4)?'':'/'+v.inicio.slice(0,4))+' a '+dataBR(v.fim);
 
 /* renomear que parou no meio (rede): ao tentar de novo, o novo nome já está nos gastos desta viagem e não é "outro marcador" */
@@ -37,13 +64,13 @@ function formViagem(v,nomeSugerido){
       /* renomear: o marcador dos gastos muda junto (todos os anos); se falhar no meio, o nome da viagem não muda */
       if(antes&&nomeLimpo(antes.nome)!==nome){
         /* nome de um marcador que já está em outros gastos: renomear juntaria os dois grupos sem como separar depois */
-        if(norm(nome)!==norm(nomeLimpo(antes.nome))&&!(renomeando&&renomeando.id===antes.id&&norm(renomeando.para)===norm(nome))){const outros=rows('gastos').filter(g=>g.marcador&&norm(nomeLimpo(g.marcador))===norm(nome)).length;
-          if(outros)throw{field:1,message:'Já existe o marcador "'+nome+'" em '+outros+(outros===1?' gasto':' gastos')+'. Escolha outro nome para não misturar com a viagem.'}}
+        if(norm(nome)!==norm(nomeLimpo(antes.nome))&&!(renomeando&&renomeando.id===antes.id&&norm(renomeando.para)===norm(nome))){const outros=comMarcadorDe(nome).length;
+          if(outros)throw{field:1,message:'Já existe o marcador "'+nome+'" em '+outros+(outros===1?' lançamento':' lançamentos')+'. Escolha outro nome para não misturar com a viagem.'}}
         if(anosTodos().length)throw{field:1,message:'Ainda carregando os lançamentos de todos os anos. Tente de novo em instantes.'};
-        const alvo=rows('gastos').filter(g=>g.marcador&&norm(nomeLimpo(g.marcador))===norm(nomeLimpo(antes.nome)));let feitos=0;
+        const alvo=comMarcadorDe(antes.nome);let feitos=0;
         renomeando={id:antes.id,para:nome};
-        try{for(const g of alvo){await put('gastos',Object.assign({},g,{marcador:nome}));feitos++}}
-        catch(e){throw{field:1,message:'Renomeei '+feitos+' de '+alvo.length+' gastos e parei. O nome da viagem não mudou; tente de novo para terminar.'}}
+        try{for(const a of alvo){await put(a.col,Object.assign({},a.r,{marcador:nome}));feitos++}}
+        catch(e){throw{field:1,message:'Renomeei '+feitos+' de '+alvo.length+' lançamentos e parei. O nome da viagem não mudou; tente de novo para terminar.'}}
       }
       const ok=await saveConfig(f=>{const l=(Array.isArray(f.viagens)?f.viagens:[]).filter(z=>z&&z.id!==nova.id);if(l.length>=200&&!antes)return null;return Object.assign({},f,{viagens:l.concat(nova)})});
       if(!ok)throw marcado(new Error('config'));
@@ -53,14 +80,14 @@ function formViagem(v,nomeSugerido){
       setTimeout(()=>{if(!$('#dlg').open)abrirViagem(nome)},0)},
     extra:antes?[{label:'Excluir viagem',confirmar:true,async run(){
         const ok=await saveConfig(f=>Object.assign({},f,{viagens:(Array.isArray(f.viagens)?f.viagens:[]).filter(z=>z&&z.id!==antes.id)}));
-        if(!ok)throw marcado(new Error('config'));toast('Viagem excluída. Os gastos continuam com o marcador "'+antes.nome+'" (em Marcadores).')}},
+        if(!ok)throw marcado(new Error('config'));toast('Viagem excluída. Os lançamentos continuam com o marcador "'+antes.nome+'" (em Marcadores).')}},
       {label:'Excluir e tirar o marcador dos gastos',confirmar:true,async run(){
         if(anosTodos().length)throw{field:1,message:'Ainda carregando os lançamentos de todos os anos. Tente de novo em instantes.'};
-        const alvo=rows('gastos').filter(g=>g.marcador&&norm(nomeLimpo(g.marcador))===norm(nomeLimpo(antes.nome)));let feitos=0;
-        try{for(const g of alvo){const o=Object.assign({},g);delete o.marcador;await put('gastos',o);feitos++}}
-        catch(e){throw{field:1,message:'Tirei o marcador de '+feitos+' de '+alvo.length+' gastos e parei. A viagem não foi excluída; tente de novo.'}}
+        const alvo=comMarcadorDe(antes.nome);let feitos=0;
+        try{for(const a of alvo){const o=Object.assign({},a.r);delete o.marcador;await put(a.col,o);feitos++}}
+        catch(e){throw{field:1,message:'Tirei o marcador de '+feitos+' de '+alvo.length+' lançamentos e parei. A viagem não foi excluída; tente de novo.'}}
         const ok=await saveConfig(f=>Object.assign({},f,{viagens:(Array.isArray(f.viagens)?f.viagens:[]).filter(z=>z&&z.id!==antes.id)}));
-        if(!ok)throw marcado(new Error('config'));toast('Viagem excluída e marcador tirado de '+feitos+(feitos===1?' gasto.':' gastos.'))}}]:[]});
+        if(!ok)throw marcado(new Error('config'));toast('Viagem excluída e marcador tirado de '+feitos+(feitos===1?' lançamento.':' lançamentos.'))}}]:[]});
 }
 
 /* lista: viagens cadastradas (mais recente primeiro) e marcadores sem datas */
@@ -82,9 +109,9 @@ function abrirViagem(nome){
   const barras=(lista,campo)=>{const l=lista.filter(x=>x.total>0),mx=Math.max(1,...l.map(x=>cents(x.total)));
     return l.length?h('div',{class:'hb'},l.map(x=>h('div',{class:'hb-row'},h('div',{class:'lab'},h('span',null,x[campo]),h('span',{class:'num'},brl(cents(x.total))+(x.pct!=null?' · '+NF_PCT.format(x.pct)+'%':''))),
       h('div',{class:'track'},h('i',{style:'width:'+(cents(x.total)/mx*100)+'%'}))))):null};
-  const sem=comDatas?Viagem.semMarcador(lancViagem(),v):[];
+  const sem=comDatas?Viagem.semMarcador(lancViagem().filter(x=>!x.col),v):[];
   const corpo=falta?[h('p',{class:'banner',role:'status'},'Carregando os lançamentos de todos os anos para somar a viagem…')]:[
-    h('div',{class:'cat-nums'},num('Total',brl(cents(r.total)),r.lancamentos+(r.lancamentos===1?' gasto':' gastos')),
+    h('div',{class:'cat-nums'},num('Total',brl(cents(r.total)),r.lancamentos+(r.itens.some(x=>x.col)?(r.lancamentos===1?' lançamento':' lançamentos'):(r.lancamentos===1?' gasto':' gastos'))),
       comDatas?num('Custo por dia',brl(cents(r.mediaDia)),'tudo ÷ '+r.dias+(r.dias===1?' dia':' dias')):null,
       comDatas?num('No destino, por dia',brl(cents(r.mediaDiaLocal)),'só os dias da viagem'):null,
       r.maior?num('Maior gasto',brl(cents(r.maior.valor)),r.maior.descricao):null),
@@ -95,19 +122,20 @@ function abrirViagem(nome){
     r.porPessoa.length>1?h('div',null,h('h3',{class:'sub'},'Por pessoa'),barras(r.porPessoa,'quem')):null,
     r.porForma.length>1?h('div',null,h('h3',{class:'sub'},'Por forma de pagamento'),barras(r.porForma,'forma')):null,
     sem.length?h('button',{type:'button',class:'btn',onclick:()=>abrirSemMarcador(v)},'Há '+sem.length+(sem.length===1?' gasto nestas datas sem marcador':' gastos nestas datas sem marcador')):null,
-    r.itens.length?[h('h3',{class:'sub'},'Gastos'),h('div',{class:'rows cat-rows'},r.itens.slice().reverse().map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),onclick:()=>formGasto(x.ref),
+    r.itens.length?[h('h3',{class:'sub'},'Gastos'),h('div',{class:'rows cat-rows'},r.itens.slice().reverse().map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),onclick:()=>abrirLancViagem(x),
       icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.forma,dataBR(x.data),x.quem,x.partes&&x.partes.length>1?chip(x.partes.length+' parcelas','acc'):null]})))]
       :h('p',{class:'empty'},'Nenhum gasto com o marcador "'+v.nome+'" ainda.')];
   dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},v.nome),
     h('p',{class:'note num'},comDatas?periodoViagem(v)+' · '+r.dias+(r.dias===1?' dia':' dias')+(v.ativa===false?' · marcação automática desligada':''):'Marcador sem datas: cadastre as datas para ver o custo por dia e marcar sozinho os gastos.'),
     corpo,
     h('div',{class:'actions'},h('div',{class:'left'},h('button',{type:'button',class:'btn ghost',onclick:()=>abrirViagens()},'‹ Todas'),
-      h('button',{type:'button',class:'btn ghost',onclick:()=>formViagem(comDatas?v:null,comDatas?null:v.nome)},comDatas?'Editar':'Pôr datas')),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));
+      h('button',{type:'button',class:'btn ghost',onclick:()=>formViagem(comDatas?v:null,comDatas?null:v.nome)},comDatas?'Editar':'Pôr datas'),
+      falta||!r.itens.length?null:h('button',{type:'button',class:'btn ghost',onclick:()=>imprimirFolha(dlg.querySelector('.folha'),v.nome)},'PDF')),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));
   mostraDlg(dlg)}
 
 /* gastos nas datas da viagem que ficaram sem marcador: escolher os que são da viagem */
 function abrirSemMarcador(v){
-  const dlg=$('#dlg'),L=Viagem.semMarcador(lancViagem(),v),marcados=new Set();let folha=null;
+  const dlg=$('#dlg'),L=Viagem.semMarcador(lancViagem().filter(x=>!x.col),v),marcados=new Set();let folha=null;
   const bt=h('button',{type:'button',class:'btn primary',disabled:true,async onclick(){bt.disabled=true;let n=0;
     try{for(const x of L.filter(z=>marcados.has(z))){for(const p of(x.partes||[x])){const g=rows('gastos').find(z=>z.id===p.ref.id);if(g&&!g.marcador){await put('gastos',Object.assign({},g,{marcador:v.nome}));n++}}}}
     catch(e){if(!(e&&e.shown))toast('Parei depois de marcar '+n+'. Tente de novo.');bt.disabled=false;return}
@@ -142,11 +170,15 @@ function cardViagens(){
 /* =====================================================================================
    EVOLUÇÃO E COMPARATIVOS (Períodos). Os módulos trabalham em reais; o app guarda contas e faturas em centavos.
    ===================================================================================== */
-/* meses do quadro: os do período até o último mês fechado; no período de um mês, os 12 meses até ele */
-function mesesEvo(P){const fechado=addMes(S.mesHoje,-1);
-  if(P.meses.length>1){const l=P.meses.filter(m=>m<=fechado);if(l.length>=2)return l}
-  /* um mês só, ou período ainda sem 2 meses fechados: os 12 meses até o último mês fechado dele */
-  const ult=P.meses[P.meses.length-1],fim=ult<=fechado?ult:fechado;return Array.from({length:12},(_,i)=>addMes(fim,i-11))}
+/* meses do quadro: os do período até o mês de hoje; no período de um mês, os 12 meses até ele.
+   O mês de hoje entra como "em andamento": aparece com o valor até agora, mas não conta em variação, tendência nem alerta */
+function mesesEvo(P){const hojeM=S.mesHoje,fechado=addMes(hojeM,-1);
+  if(P.meses.length>1){const l=P.meses.filter(m=>m<=hojeM);if(l.filter(m=>m<=fechado).length>=2)return l}
+  /* um mês só, ou período ainda sem 2 meses fechados: os 12 meses até ele (no máximo até o mês de hoje) */
+  const ult=P.meses[P.meses.length-1],fim=ult<=hojeM?ult:hojeM;return Array.from({length:12},(_,i)=>addMes(fim,i-11))}
+/* marca o último ponto como "em andamento" e refaz os números só com os meses fechados */
+const emAndamento=m=>m===S.mesHoje;
+function fecharSerie(e){const u=e.serie[e.serie.length-1];if(!u||!emAndamento(u.mes))return e;u.andamento=true;e.resumo=Evolucao.resumoSerie(e.serie.slice(0,-1));return e}
 const DIZ=['doações e dízimo','dízimo','dizimo','ofertas','oferta'];
 const mesMin=m=>nomeMes(m).toLowerCase();
 const ehDizimo=t=>{const n=norm(t||'');return DIZ.some(k=>norm(k)===n)||/\bdizimo|\boferta/.test(n)};
@@ -174,40 +206,41 @@ function miniBarras(serie){const mx=Math.max(1,...serie.map(x=>Math.abs(cents(x.
   return h('span',{class:'mini','aria-hidden':'true'},serie.map(x=>h('i',{style:'height:'+Math.max(4,Math.abs(cents(x.valor))/mx*100)+'%',class:cents(x.valor)?'':'zero'})))}
 /* detalhe de uma série: gráfico, números e a tabela mês a mês */
 function dlgSerie(titulo,grupo,serie,tipo,anoAnt){
-  const R=Evolucao.resumoSerie(serie),dlg=$('#dlg'),mx=Math.max(1,...serie.map(x=>cents(x.valor))),nm=m=>MESES_ABR[Number(m.slice(5))-1]+'/'+m.slice(2,4);
+  const corrente=serie.length&&serie[serie.length-1].andamento?serie[serie.length-1]:null,fech=corrente?serie.slice(0,-1):serie;
+  const R=Evolucao.resumoSerie(fech),dlg=$('#dlg'),mx=Math.max(1,...serie.map(x=>cents(x.valor))),nm=m=>MESES_ABR[Number(m.slice(5))-1]+'/'+m.slice(2,4);
   const num=(rot,val,sub,cls)=>h('div',null,h('small',null,rot),h('b',{class:'num'},val),sub?h('small',{class:'num'+(cls?' '+cls:'')},sub):null);
-  const ult=serie[serie.length-1];
-  dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},grupo),h('p',{class:'note'},titulo+' · de '+mesMin(serie[0].mes)+' a '+mesMin(ult.mes)),
+  const ult=fech[fech.length-1]||serie[serie.length-1];
+  dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},grupo),h('p',{class:'note'},titulo+' · de '+mesMin(serie[0].mes)+' a '+mesMin(serie[serie.length-1].mes)+(corrente?' ('+mesMin(corrente.mes)+' em andamento: fica fora do total, da média e da tendência)':'')),
     h('div',{class:'year-chart uma',role:'img','aria-label':grupo+' mês a mês: '+serie.map(x=>nm(x.mes)+' '+brl(cents(x.valor))).join(', ')},serie.map(x=>h('div',{class:'col'},h('div',{class:'bars'},h('i',{style:'height:'+(cents(x.valor)/mx*100)+'%'})),h('small',null,MESES_ABR[Number(x.mes.slice(5))-1])))),
-    h('div',{class:'cat-nums'},num('Total',brl(cents(R.total)),R.comValor+(R.comValor===1?' mês com valor':' meses com valor')),num('Média por mês',brl(cents(R.media))),
+    h('div',{class:'cat-nums'},corrente?num(nomeMes(corrente.mes),brl(cents(corrente.valor)),'até agora'):null,num('Total',brl(cents(R.total)),R.comValor+(R.comValor===1?' mês com valor':' meses com valor')+(corrente?' (meses fechados)':'')),num('Média por mês',brl(cents(R.media))),
       R.menor?num('Menor',brl(cents(R.menor.valor)),nomeMes(R.menor.mes)):null,R.maior?num('Maior',brl(cents(R.maior.valor)),nomeMes(R.maior.mes)):null,
       R.variacaoPeriodo!=null?num('No período',pctTxt(R.variacaoPeriodo),'de '+nm(R.primeiro.mes)+' a '+nm(R.ultimo.mes),corVar(R.variacaoPeriodo,tipo)):null,
       anoAnt!=null?num('Mesmo mês do ano anterior',brl(anoAnt),(()=>{const d=cents(ult.valor)-anoAnt;return!d?'igual':(anoAnt>0?pctTxt(d/anoAnt*100):(d>0?'+':'−')+brl(Math.abs(d)))+' em '+nm(ult.mes)})(),corVar(cents(ult.valor)-anoAnt,tipo)):null,
       num('Tendência',R.tendencia,R.tendencia==='sem dados'?'precisa de 6 meses':'últimos 3 meses contra os 3 anteriores')),
     h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,['Mês','Valor','Variação'].map(x=>h('th',null,x)))),
-      h('tbody',null,serie.map(x=>h('tr',null,h('td',null,nomeMes(x.mes)),h('td',{class:'num'},brl(cents(x.valor))),h('td',{class:'num '+corVar(x.diferenca,tipo,x)},txtVar(x,tipo))))))),
+      h('tbody',null,serie.map(x=>h('tr',null,h('td',null,nomeMes(x.mes)+(x.andamento?' (em andamento)':'')),h('td',{class:'num'},brl(cents(x.valor))),x.andamento?h('td',{class:'num'},'até agora'):h('td',{class:'num '+corVar(x.diferenca,tipo,x)},txtVar(x,tipo))))))),
     h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));
   mostraDlg(dlg)}
 /* um quadro de evolução: uma linha por grupo (conta, cartão, tipo de entrada...) */
 function quadroEvo(chave,titulo,tipo,ms,opts){
-  const o=opts||{},de=ms[0],ate=ms[ms.length-1],L=lancEvo(tipo,[addMes(de,-1)].concat(ms));
-  let ev=Evolucao.evolucaoPorGrupo(L,de,ate);
+  const o=opts||{},de=ms[0],ate=ms[ms.length-1],L=lancEvo(tipo,[addMes(de,-1)].concat(ms)),and=emAndamento(ate),ateF=and?addMes(ate,-1):ate;
+  let ev=Evolucao.evolucaoPorGrupo(L,de,ate).map(fecharSerie);
   if(!ev.length)return cardDobra('evo-'+chave,false,titulo,null,null,h('p',{class:'empty'},o.vazio||'Nada lançado nesses meses.'));
-  if(o.todos&&ev.length>1){const s=Evolucao.serieMensal(L.map(x=>({grupo:'Todos',mes:x.mes,valor:x.valor})),de,ate);ev=[{grupo:o.todos,serie:s,resumo:Evolucao.resumoSerie(s),soma:true}].concat(ev)}
-  const anoAnt=g=>{const a=addMes(ate,-12),k=norm(g);if(!S.loaded.has(keyOf('contas',anoDe(a)))&&S.mode==='cloud')return null;
+  if(o.todos&&ev.length>1){const s=Evolucao.serieMensal(L.map(x=>({grupo:'Todos',mes:x.mes,valor:x.valor})),de,ate);ev=[fecharSerie({grupo:o.todos,serie:s,resumo:Evolucao.resumoSerie(s),soma:true})].concat(ev)}
+  const anoAnt=g=>{const a=addMes(ateF,-12),k=norm(g);if(!S.loaded.has(keyOf('contas',anoDe(a)))&&S.mode==='cloud')return null;
     const l=lancEvo(tipo,[a]).filter(x=>g===o.todos||norm(x.grupo)===k);return l.length?sum(l,x=>cents(x.valor)):null};
   /* dízimo e oferta não entram nos alertas de "acima da média" dos outros quadros */
-  const dest=Evolucao.destaques(ev.filter(e=>!e.soma&&tipoDe(tipo,e.grupo)!=='dizimo'),ate,tipo==='entradas'||tipo==='salarios'?10:15).slice(0,4);
+  const dest=Evolucao.destaques(ev.filter(e=>!e.soma&&tipoDe(tipo,e.grupo)!=='dizimo'),ateF,tipo==='entradas'||tipo==='salarios'?10:15).slice(0,4);
   const linhas=ev.map(e=>{const u=e.serie[e.serie.length-1];
     return h('button',{type:'button',class:'evo-lin',title:'Ver '+e.grupo+' mês a mês',onclick:()=>dlgSerie(titulo,e.grupo,e.serie,tipoDe(tipo,e.grupo),anoAnt(e.grupo))},
       h('span',{class:'evo-n'},h('b',null,e.grupo),h('small',{class:'num'},e.resumo.tendencia==='sem dados'?'média '+brl(cents(e.resumo.media)):e.resumo.tendencia+' · média '+brl(cents(e.resumo.media)))),
       miniBarras(e.serie),
-      h('span',{class:'evo-v num'},h('b',null,brl(cents(u.valor))),h('small',{class:corVar(u.diferenca,tipoDe(tipo,e.grupo),u)},txtVar(u,tipo)||'—')))});
+      h('span',{class:'evo-v num'},h('b',null,brl(cents(u.valor))),u.andamento?h('small',null,'até agora'):h('small',{class:corVar(u.diferenca,tipoDe(tipo,e.grupo),u)},txtVar(u,tipo)||'—')))});
   return cardDobra('evo-'+chave,false,titulo,null,null,
-    h('p',{class:'note num'},'De '+mesMin(de)+' a '+mesMin(ate)+'. À direita, o valor de '+mesMin(ate)+' e a variação contra o mês anterior.'),
+    h('p',{class:'note num'},'De '+mesMin(de)+' a '+mesMin(ate)+'. À direita, o valor de '+mesMin(ate)+(and?', mês em andamento: é o lançado até agora, e fica fora da média, da tendência e dos alertas.':' e a variação contra o mês anterior.')),
     dest.length?h('div',{class:'evo-dest'},dest.map(d=>h('p',{class:'note num'},'⚠ ',h('b',null,d.grupo),': '+(d.tipo==='não teve'
-      ?'nada em '+mesMin(ate)+', e a média dos meses anteriores era '+brl(cents(d.mediaAnterior))
-      :brl(cents(d.valor))+', '+NF_PCT.format(Math.abs(d.variacao))+'% '+(d.tipo==='acima'?'acima':'abaixo')+' da média dos meses anteriores ('+brl(cents(d.mediaAnterior))+')')))):null,
+      ?'nada em '+mesMin(ateF)+', e a média dos meses anteriores era '+brl(cents(d.mediaAnterior))
+      :(and?mesMin(ateF)+': ':'')+brl(cents(d.valor))+', '+NF_PCT.format(Math.abs(d.variacao))+'% '+(d.tipo==='acima'?'acima':'abaixo')+' da média dos meses anteriores ('+brl(cents(d.mediaAnterior))+')')))):null,
     h('div',{class:'evo-lista'},linhas))}
 /* dízimos e ofertas: total, mês a mês e a parte das entradas */
 function quadroDizimo(ms){
@@ -219,7 +252,7 @@ function quadroDizimo(ms){
   return cardDobra('evo-dizimo',false,'Dízimos e ofertas',brl(cents(pr.parte)),null,seg,
     h('p',{class:'note num'},'De '+mesMin(de)+' a '+mesMin(ate)+': '+brl(cents(pr.parte))+(pr.pct!=null?', '+NF_PCT.format(pr.pct)+'% '+(S.dizBase==='salarios'?'dos salários':'das entradas'):'')+'. '+grupos.map(g=>g.grupo+' '+brl(cents(g.resumo.total))).join(' · ')),
     h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,['Mês','Valor',S.dizBase==='salarios'?'Salários':'Entradas','%'].map(x=>h('th',null,x)))),
-      h('tbody',null,pr.meses.map(x=>h('tr',null,h('td',null,nomeMes(x.mes)),h('td',{class:'num'},brl(cents(x.parte))),h('td',{class:'num'},brl(cents(x.base))),h('td',{class:'num'},x.pct!=null?NF_PCT.format(x.pct)+'%':'—')))))))}
+      h('tbody',null,pr.meses.map(x=>h('tr',null,h('td',null,nomeMes(x.mes)+(emAndamento(x.mes)?' (em andamento)':'')),h('td',{class:'num'},brl(cents(x.parte))),h('td',{class:'num'},brl(cents(x.base))),h('td',{class:'num'},x.pct!=null?NF_PCT.format(x.pct)+'%':'—')))))))}
 /* dois meses lado a lado */
 function quadroComparar(){
   const fechado=addMes(S.mesHoje,-1),st=S.cmp||(S.cmp={tipo:'contas',b:S.mes<=fechado?S.mes:fechado,a:null});if(!st.a)st.a=addMes(st.b,-1);
@@ -314,11 +347,16 @@ function campoItens(val,api){
     msg.textContent=lidos.length+(lidos.length===1?' item lido':' itens lidos')+(r.itens.length>MAX_ITENS?' (só os '+MAX_ITENS+' primeiros)':'')+'. Confira abaixo.';desenhar()}},'Ler itens'),
     h('button',{type:'button',class:'btn ghost',onclick(){txt.value='';areaColar.hidden=true}},'Cancelar')));
   /* área do QR code: câmera ou foto */
-  const video=h('video',{playsinline:true,muted:true,hidden:true,class:'qr-video'}),qrRes=h('div',{class:'note','aria-live':'polite'}),cv=document.createElement('canvas');let stream=null,laco=0,gen=0;
+  const video=h('video',{playsinline:true,muted:true,autoplay:true,hidden:true,class:'qr-video'}),qrRes=h('div',{class:'note','aria-live':'polite'}),cv=document.createElement('canvas');let stream=null,laco=0,gen=0;
+  /* tela cheia da câmera: um diálogo por cima do formulário, com a mira no meio e o botão de fechar embaixo */
+  const camTela=h('dialog',{class:'cam-tela','aria-label':'Ler o QR code da nota'},video,h('div',{class:'cam-mira','aria-hidden':'true'}),
+    h('p',{class:'cam-dica',role:'status'},'Aponte para o QR code da nota'),h('button',{type:'button',class:'cam-fechar',onclick:()=>pararCam()},'Fechar'));
+  camTela.addEventListener('cancel',()=>pararCam());camTela.addEventListener('close',()=>{if(stream)pararCam()});
   /* cada abertura da câmera tem um número: parar invalida também a que ainda espera a permissão ou o leitor */
-  const pararCam=()=>{gen++;clearTimeout(laco);const s=stream;stream=null;if(s)s.getTracks().forEach(t=>t.stop());video.srcObject=null;video.hidden=true;btParar.hidden=true;if(camAtual===pararCam)camAtual=null};
+  const pararCam=()=>{gen++;clearTimeout(laco);const s=stream;stream=null;if(s)s.getTracks().forEach(t=>t.stop());video.srcObject=null;video.hidden=true;btParar.hidden=true;if(camAtual===pararCam)camAtual=null;
+    try{if(camTela.open)camTela.close()}catch(_){}camTela.remove()};
   /* a câmera só segue ligada com esta área à vista: formulário aberto, "Mais opções" e "Itens" abertos, app na frente */
-  const camPode=()=>{if(document.hidden||!wrap.isConnected)return false;
+  const camPode=()=>{if(document.hidden||!wrap.isConnected)return false;if(stream&&!camTela.open)return false;
     /* sobe até o documento: área escondida, "Mais opções" ou "Itens da compra" fechados ou diálogo fechado desligam */
     for(let p=areaQr;p;p=p.parentElement){if(p.hidden)return false;if((p.tagName==='DETAILS'||p.tagName==='DIALOG')&&!p.open)return false}return true};
   const ler=(fonte,w,h0,max,parte)=>{if(!(w>0&&h0>0))return'';const p=parte||[0,0,1],sx=Math.round(w*p[0]),sy=Math.round(h0*p[1]),sw=Math.round(w*p[2]),sh=Math.round(h0*p[2]);
@@ -328,32 +366,37 @@ function campoItens(val,api){
     if(!q){qrRes.textContent='Não achei o QR code de uma nota fiscal.';return false}
     if(!q.valida){qrRes.textContent='A chave desse QR não confere. Tente ler de novo.';return false}
     st.qr=q;const ja=rows('gastos').find(g=>g.nota&&g.nota.chave===q.chave&&!(api.it&&g.id===api.it.id));
-    qrRes.append(h('p',null,h('b',null,'Nota reconhecida'),' · '+(q.uf||'')+' · '+q.mes.slice(5)+'/'+q.mes.slice(0,4)+' · nº '+q.numero),
+    /* tudo dentro de um h(): ele ignora o que é nulo e abre as listas (o append do navegador escrevia "null" e "[object ...]" na tela) */
+    qrRes.append(h('div',{class:'qr-ok'},h('p',null,h('b',null,'Nota reconhecida'),' · '+(q.uf||'')+' · '+q.mes.slice(5)+'/'+q.mes.slice(0,4)+' · nº '+q.numero),
       ja?h('p',{class:'neg'},'Esta nota já foi lançada em '+dataBR(ja.data)+' ('+(ja.descricao||ja.categoria)+').'):null,
-      q.url?[h('a',{class:'btn',href:q.url,target:'_blank',rel:'noopener noreferrer'},'Abrir a nota na Fazenda'),h('p',null,'Endereço: '+(()=>{try{return new URL(q.url).hostname}catch(_){return''}})()),
-        h('p',null,'Na página da Fazenda: toque e segure num texto, Selecionar tudo, Copiar. Volte aqui e toque em "Colar nota".')]:h('p',null,'Sem o endereço da Fazenda neste QR. Use "Colar nota" com o texto da nota.'));
+      q.url?[h('a',{class:'btn primary qr-abrir',href:q.url,target:'_blank',rel:'noopener noreferrer'},'Abrir a nota na Fazenda'),h('p',null,'Endereço: '+(()=>{try{return new URL(q.url).hostname}catch(_){return''}})()),
+        h('p',null,'Na página da Fazenda: toque e segure num texto, Selecionar tudo, Copiar. Volte aqui e toque em "Colar nota".')]:h('p',null,'Sem o endereço da Fazenda neste QR. Use "Colar nota" com o texto da nota.')));
+    try{qrRes.scrollIntoView({block:'nearest'})}catch(_){}
     return true};
   const btCam=h('button',{type:'button',class:'btn',async onclick(){
     pararCamAtual();pararCam();const g=gen,vale=()=>g===gen&&camPode();camAtual=pararCam;
     try{await carregar(true)}catch(e){if(vale())qrRes.textContent=e.message;return}
     if(!vale())return;
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){qrRes.textContent='Este navegador não libera a câmera. Use "Foto da nota".';return}
-    let s;try{s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false})}catch(_){if(vale())qrRes.textContent='Não consegui abrir a câmera (permissão negada ou câmera ocupada). Use "Foto da nota".';return}
+    let s;try{s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}catch(_){if(vale())qrRes.textContent='Não consegui abrir a câmera (permissão negada ou câmera ocupada). Use "Foto da nota".';return}
     /* fechou o formulário, tocou de novo ou trocou de app enquanto esperava: desliga esta e não mostra nada */
     if(!vale()){s.getTracks().forEach(t=>t.stop());return}
-    stream=s;video.srcObject=s;video.hidden=false;btParar.hidden=false;qrRes.textContent='Aponte para o QR code da nota.';
+    qrRes.replaceChildren();document.body.appendChild(camTela);try{camTela.showModal()}catch(_){camTela.setAttribute('open','')}
+    stream=s;video.srcObject=s;video.hidden=false;
     s.getTracks().forEach(t=>t.addEventListener('ended',()=>{if(stream===s)pararCam()}));
     /* sem esperar o play(): se ele demorar ou nunca terminar, o laço abaixo já confere a cada volta se a câmera pode seguir ligada */
     try{const p=video.play();if(p&&p.catch)p.catch(()=>{})}catch(_){}
     const passo=()=>{if(stream!==s)return;if(!camPode()){pararCam();return}
-      try{if(video.readyState>=2&&video.videoWidth){const t=ler(video,video.videoWidth,video.videoHeight,900);if(t&&mostrarQr(t)){pararCam();return}}}catch(_){pararCam();qrRes.textContent='A leitura pela câmera parou. Use "Foto da nota".';return}
-      laco=setTimeout(passo,160)};passo()}},'Câmera');
+      /* alterna a imagem inteira com o miolo ampliado (onde fica a mira): o QR da nota é denso e pequeno na imagem inteira */
+      try{if(video.readyState>=2&&video.videoWidth){volta++;const w=video.videoWidth,a=video.videoHeight,t=volta%2?ler(video,w,a,1000):ler(video,w,a,1100,[0.2,0.2,0.6]);if(t&&mostrarQr(t)){pararCam();return}
+        if(t&&volta>3){const d=camTela.querySelector('.cam-dica');if(d)d.textContent='Este QR code não é de nota fiscal'}}}catch(_){pararCam();qrRes.textContent='A leitura pela câmera parou. Use "Foto da nota".';return}
+      laco=setTimeout(passo,140)};let volta=0;{const d=camTela.querySelector('.cam-dica');if(d)d.textContent='Aponte para o QR code da nota'}passo()}},'Câmera');
   const btParar=h('button',{type:'button',class:'btn ghost',hidden:true,onclick:pararCam},'Parar câmera');
   const foto=h('input',{type:'file',accept:'image/*',class:'vis-oculto',tabindex:-1,'aria-hidden':'true',async onchange(){const f=foto.files&&foto.files[0];foto.value='';if(!f)return;
     try{await carregar(true)}catch(e){qrRes.textContent=e.message;return}
     const img=new Image(),u=URL.createObjectURL(f);img.onload=()=>{let t='';try{const w=img.naturalWidth,h0=img.naturalHeight;t=ler(img,w,h0,900);if(!t&&Math.max(w,h0)>900)t=ler(img,w,h0,2000);if(!t&&Math.max(w,h0)>1200)t=ler(img,w,h0,1600,[0.25,0.25,0.5])}catch(_){t=''}
       URL.revokeObjectURL(u);mostrarQr(t)};img.onerror=()=>{URL.revokeObjectURL(u);qrRes.textContent='Não consegui abrir essa imagem.'};img.src=u}});
-  const areaQr=h('div',{class:'itens-area',hidden:true},h('div',{class:'addline'},btCam,h('button',{type:'button',class:'btn',onclick(){pararCam();foto.click()}},'Foto da nota'),btParar),foto,video,qrRes);
+  const areaQr=h('div',{class:'itens-area',hidden:true},h('div',{class:'addline'},btCam,h('button',{type:'button',class:'btn',onclick(){pararCam();foto.click()}},'Foto da nota'),btParar),foto,qrRes);
   /* fechar o diálogo desliga a câmera (um só ouvinte para todos os formulários) */
   if(!camDlgOk){camDlgOk=true;$('#dlg').addEventListener('close',pararCamAtual)}
   /* sugestões da nota num gasto novo: valor, descrição e data, sem sobrescrever o que a pessoa digitou */

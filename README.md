@@ -148,3 +148,26 @@ Para testar no computador: `npx serve .` dentro da pasta. Sem o `config.js` pree
 - Ao voltar para o app depois de mais de 30 segundos, os dados são recarregados.
 - Se a atualização ao vivo entre os celulares cair, o topo mostra "Reconectando…". Quando ela volta, o app recarrega tudo para pegar o que mudou nesse meio-tempo.
 - Instalado na tela inicial, o app abre mesmo sem internet, mostrando o aviso de conexão no lugar dos valores. Com internet, ele sempre busca a versão mais nova dos arquivos.
+
+## Testes
+
+As contas de leitura de nota, de viagem e de evolução ficam em arquivos sem tela (`nota.js`, `viagem.js`, `evolucao.js`) e têm testes em `testes/`. Rodar com Node, sem instalar nada:
+
+```
+node testes/nota.test.js
+node testes/viagem.test.js
+node testes/evolucao.test.js
+```
+
+Cada um termina dizendo quantas verificações passaram. Ao mudar um desses três arquivos, rodar o teste dele e acrescentar um caso para o que mudou. Os dados dos testes são fictícios.
+
+## Viagens: o que entra na conta
+
+- Gasto, conta fixa e entrada podem levar um marcador (em "Mais opções"). A viagem soma os gastos e as contas com o nome dela e abate as entradas (reembolso, ajuda de custo).
+- Gasto lançado ou importado de extrato nas datas da viagem já vem marcado; dá para tirar. Conta fixa e entrada só entram quando marcadas à mão, e o marcador da conta vale só para aquele mês.
+- O resumo da viagem tem botão de PDF, e o PDF do mês traz uma linha com as viagens que tiveram lançamento nele.
+- Marcador nunca muda saldo, fatura nem total do mês: é só uma etiqueta.
+
+## Evolução: o mês em andamento
+
+Os quadros de evolução (contas, cartão, entradas, salários, dízimos) mostram o mês de hoje com o valor lançado até agora, marcado como "em andamento". Ele fica fora da média, da tendência, da variação e dos alertas, que usam só meses fechados.
