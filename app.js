@@ -577,6 +577,7 @@ function openForm(o){
   /* lançamento rápido: cursor já no valor, selecionado para digitar por cima */
   if(o.focus&&ctl[o.focus]){const e=ctl[o.focus].el;e.focus();try{e.select()}catch(_){}}
   /* senão, o primeiro campo do formulário (não um botão da lista do alto, nem o X) */
+  else if(o.semFoco){const t=form.querySelector('h2');if(t){t.setAttribute('tabindex','-1');t.focus({preventScroll:true})}dlg.scrollTop=0}
   else{const vis=e=>!e.closest('.form-top')&&e.type!=='hidden'&&e.tabIndex>=0&&!e.disabled&&e.offsetParent;
     const p=[...form.querySelectorAll('input,select,textarea')].find(e=>vis(e)&&!(o.top&&o.top.contains(e)))||[...form.querySelectorAll('input,select,textarea,button')].find(vis);if(p)p.focus()}
 }
@@ -630,7 +631,42 @@ function formEntrada(it){
       await put('entradas',oE);avisoMes(mes)},
     onDelete:it&&(()=>apagarComDesfazer('entradas',[it],'Entrada excluída.'))});
 }
-function formGasto(it,modelo){
+/* tocar num gasto abre primeiro a compra para ver: valor, dados e os itens que formam esse valor. Editar é um botão aqui dentro */
+function verGasto(x){
+  const dlg=$('#dlg'),cr=isCredito(x.forma),parc=!!x.grupo&&x.parcelas>1,irm=x.grupo?rows('gastos').filter(g=>g.grupo===x.grupo):[],
+    temIt=g=>Array.isArray(g.itens)&&g.itens.length>0,dono=temIt(x)?x:irm.find(temIt)||null,
+    itens=dono?dono.itens.filter(i=>i&&typeof i==='object'):[],nota=dono&&dono.nota||null,
+    inteira=!x.grupo||irm.length===x.parcelas,total=x.grupo?sum(irm,g=>cents(g.valor)):cents(x.valor),soma=sum(itens,i=>cents(i.total)),dif=total-soma;
+  if(!dlg.open){const k=chaveFoco(document.activeElement);if(k)dlg.addEventListener('close',()=>setTimeout(()=>voltarFoco(k),80),{once:true})}
+  const fq=n=>Number(n).toLocaleString('pt-BR',{maximumFractionDigits:3,useGrouping:false});
+  const lin=(r,v)=>v?h('div',{class:'vg-lin'},h('span',null,r),h('b',null,v)):null;
+  const qtd=i=>fq(i.qtd||1)+' '+String(i.un||'UN').toLowerCase()+((i.qtd||1)!==1&&i.unit?' × '+brl(cents(i.unit)):'');
+  const editar=(alvo,foco)=>()=>formGasto(alvo,null,foco?{foco:'itens'}:null);
+  const por=x.lancadoPor?nomeDe(x.lancadoPor):'';
+  dlg.replaceChildren(h('div',{class:'folha ver-gasto'},
+    h('div',{class:'form-top'},h('span',{class:'alca','aria-hidden':'true'}),h('h2',{id:'dlg-title'},x.descricao||x.categoria||'Gasto'),h('button',{type:'button',class:'fechar','aria-label':'Fechar',onclick:()=>dlg.close()},svgIco('fechar',20))),
+    h('div',{class:'vg-valor'},h('span',null,parc?'Parcela '+x.parcela+' de '+x.parcelas:'Valor do gasto'),h('b',{class:'num'},brl(cents(x.valor))),
+      parc&&inteira?h('small',{class:'num'},'compra de '+brl(total)+' no total'):null),
+    h('div',{class:'vg-dados'},lin('Data',dataBR(x.data)),lin('Categoria',x.categoria),lin('Pagamento',(x.forma||'')+(x.cartao?' '+x.cartao:'')),
+      cr?lin('Fatura',nomeMes(x.mes)):lin('Saiu de',localNome(x.local)),lin('Quem',x.quem),lin('Marcador',x.marcador),x.essencial?lin('Tipo','Gasto essencial'):null,
+      por&&por!==x.quem?lin('Lançado por',por):null,nota&&nota.loja?lin('Nota fiscal',nota.loja):null),
+    h('section',{class:'vg-itens','aria-label':'Itens da compra'},
+      h('div',{class:'itens-cab'},h('span',{class:'lbl'},'Itens da compra'),itens.length?h('span',{class:'num vg-soma'},itens.length+(itens.length===1?' item · ':' itens · ')+brl(soma)):null),
+      itens.length?[h('div',{class:'itens-ler',role:'list'},itens.map(i=>h('div',{class:'item-ler',role:'listitem'},
+          h('span',{class:'il-n'},h('span',null,i.nome||'(sem nome)'),h('small',{class:'num'},(i.produto&&norm(i.produto)!==norm(i.nome||'')?i.produto+' · ':'')+qtd(i))),h('b',{class:'num'},brl(cents(i.total)))))),
+        inteira&&dif>0?h('p',{class:'note vg-dif'},'Os itens somam '+brl(soma)+': faltam '+brl(dif)+' para fechar o valor '+(x.grupo?'da compra':'do gasto')+' (item que não foi lançado?).')
+          :inteira&&dif<0?h('p',{class:'note vg-dif'},'Os itens somam '+brl(soma)+': '+brl(-dif)+' a mais que o valor '+(x.grupo?'da compra':'do gasto')+' (desconto?).')
+          :inteira?h('p',{class:'note vg-dif pos'},'A soma dos itens fecha com o valor '+(x.grupo?'da compra':'do gasto')+'.'):null,
+        dono!==x?h('p',{class:'note'},'Itens da compra inteira, guardados na 1ª parcela.'):null]
+        :h('p',{class:'note'},'Esta compra ainda não tem itens. Adicione para saber o que formou esse valor e comparar preços.')),
+    h('div',{class:'actions acoes-form'},
+      h('div',{class:'vg-sec'},typeof campoItens==='function'?h('button',{type:'button',class:'btn',onclick:editar(dono||(x.grupo&&irm.find(g=>g.parcela===1))||x,true)},itens.length?'Editar itens':'Adicionar itens'):null,
+        h('button',{type:'button',class:'btn',onclick:()=>formGasto(null,x)},'Lançar de novo')),
+      h('button',{type:'button',class:'btn primary salvar vg-editar',onclick:editar(x)},'Editar gasto'))));
+  mostraDlg(dlg);dlg.scrollTop=0;
+}
+
+function formGasto(it,modelo,op){
   const c=cfg(),cred=v=>isCredito(v.forma),regra=v=>deslocFatura(v.forma,v.cartao,v.data);
   /* categorias mais usadas nos últimos 4 meses viram botões (completa com a ordem dos Ajustes) */
   const destaques=(()=>{const lim=addDias(hoje(),-120),n={};for(const x of rows('gastos'))if(x.data>=lim&&c.categorias.includes(x.categoria)&&!(nParc(x)>1))n[x.categoria]=(n[x.categoria]||0)+1;
@@ -654,7 +690,7 @@ function formGasto(it,modelo){
   if(!it&&locais().length&&!isCredito(base0.forma))base0.local=localDaForma(base0.forma,base0.quem,base0.local,S.mes);
   let mexeuLocal=false;
   const rap=!it&&!modelo?frequentes():[];
-  openForm({title:it?'Editar gasto':'Novo gasto de '+nomeMes(S.mes),focus:it?null:'valor',maisAberto:!!it,
+  openForm({title:it?'Editar gasto':'Novo gasto de '+nomeMes(S.mes),focus:it?null:'valor',semFoco:!!it,maisAberto:!!it,
     /* gasto novo: trocar a forma leva o local junto (vale, dinheiro), a não ser que a pessoa já tenha escolhido o local à mão */
     aoMudar(nome,ctl,vals){if(nome==='local')mexeuLocal=true;else if(nome==='forma'&&!it&&!mexeuLocal&&ctl.local){const v=vals();if(!isCredito(v.forma))ctl.local.el.value=localDaForma(v.forma,v.quem,ctl.local.el.value,S.mes)}},
     maisResumo:v=>[dataResumo(v.data),v.quem?'lançado por '+v.quem:'',cred(v)&&!it&&(v.parcelas||1)>1?v.parcelas+' parcelas':'',v.essencial?'essencial':'',v.marcador?v.marcador:''].filter(Boolean).join(' · '),
@@ -662,13 +698,13 @@ function formGasto(it,modelo){
     top:rap.length?h('div',{class:'rapidos no-form'},h('span',{class:'note'},'Repetir:'),rap.map(x=>h('button',{class:'chip-btn',type:'button',title:x.categoria+' · '+x.forma+(x.cartao?' '+x.cartao:''),onclick:()=>formGasto(null,x)},rotFreq(x,rap)))):null,
     values:it?Object.assign({},it,{local:localValido(it.local)||(isCredito(it.forma)?localDefault():'')}):base0,
     fields:[{name:'valor',label:it?'Valor':'Valor total',type:'money',required:true,grande:true},
+      /* itens da compra logo abaixo do valor: a soma deles aparece no valor enquanto a pessoa lança; nas outras parcelas, só para ler */
+      ...(comItens?[{name:'itens',type:'custom',it:it||null,dataInicial:base0.data,render:campoItens}]:p1?[{name:'itens',type:'custom',it:p1,soLer:p1.itens,render:campoItens}]:[]),
       {name:'categoria',label:'Categoria',type:'cats',options:c.categorias,destaques},
       {name:'forma',label:'Forma de pagamento',type:'select',options:c.formas,seg:true},
       {name:'cartao',label:'Cartão',type:'select',options:[['','Sem cartão definido']].concat(c.cartoes.map(x=>[x,x])),showIf:v=>cred(v)&&c.cartoes.length>0}]
       .concat(localCampo('De onde saiu o dinheiro',{showIf:v=>!cred(v),seg:true}),[
       {name:'descricao',label:'Descrição (opcional)'},
-      /* itens da compra à vista, logo abaixo da descrição: gasto novo, gasto já lançado e, só para ler, as outras parcelas */
-      ...(comItens?[{name:'itens',type:'custom',it:it||null,dataInicial:base0.data,render:campoItens}]:p1?[{name:'itens',type:'custom',it:p1,soLer:p1.itens,render:campoItens}]:[]),
       {name:'viagemTxt',type:'info',text:v=>{const t=viagemNa(v);return t?'Viagem: '+t.nome+' ('+periodoViagem(t)+')':''}},
       {name:'naViagem',label:'Faz parte da viagem',type:'check',showIf:v=>!!viagemNa(v)},
       {name:'fatura',type:'info',text:textoFatura},
@@ -719,6 +755,7 @@ function formGasto(it,modelo){
         S.wseq++;const{error}=await sb.from('registros').delete().eq('col','gastos').eq('dados->>grupo',it.grupo);if(error){writeErr(error);throw error}S.wseq++}
       for(const g of rows('gastos').filter(g=>g.grupo===it.grupo))removeLocal('gastos',g.id);schedule();
       oferecerDesfazer('gastos',grupo,grupo.length+' parcelas excluídas.','Parcelas restauradas.')}}]:[]});
+  if(op&&op.foco==='itens'){const e=document.querySelector('#dlg .it-rapido');if(e){try{e.scrollIntoView({block:'center'})}catch(_){}e.focus()}}
 }
 /* marcando: veio da caixa "paga" da lista; aí sugere o local pelo mês de hoje */
 /* a mesma conta (mesmo nome) nos meses seguintes que ainda podem mudar: não paga; no cartão, nem já cobrada pelo "Pagar" (data da cobrança ou valor próprio)
@@ -1325,7 +1362,7 @@ function dlgCategoria(o){
       o.lim?num('Orçamento do mês',brl(o.lim),textoOrc(o.lim,tot,o.mes),tot>o.lim?'neg':''):null,
       maior?num('Maior gasto',brl(cents(maior.valor)),maior.descricao||''):null),
     o.lim?h('div',{class:'track',role:'img','aria-label':'Usado '+Math.round(tot/o.lim*100)+'% do orçamento'},h('i',{class:tot>o.lim?'over':'',style:'width:'+Math.min(100,tot/o.lim*100)+'%'})):null,
-    L.length?[h('p',{class:'note'},L.length+(L.length===1?' gasto. Toque para editar.':' gastos. Toque em um para editar.')),h('div',{class:'rows cat-rows'},L.map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),onclick:()=>formGasto(x),
+    L.length?[h('p',{class:'note'},L.length+(L.length===1?' gasto. Toque para ver os itens ou editar.':' gastos. Toque em um para ver os itens ou editar.')),h('div',{class:'rows cat-rows'},L.map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>verGasto(x),
       icon:icone(x.categoria),meta:[x.forma+(x.cartao?' '+x.cartao:''),dataBR(x.data).slice(0,o.variosAnos?10:5),x.quem,x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.marcador?chipMarc(x.marcador):null,x.essencial?chip('Essencial','ok'):null]})))]
       :h('p',{class:'empty'},'Nenhum gasto nesta categoria.'),
     h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));mostraDlg(dlg)}
@@ -1353,7 +1390,7 @@ function abrirMarcadores(qual){
     dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},um.nome),
       h('p',{class:'note num'},brl(um.total)+' em '+um.n+(um.n===1?' gasto':' gastos')+(um.ini===um.fim?' · '+nomeMes(um.ini):' · de '+mesCurto(um.ini)+' a '+mesCurto(um.fim))+(S.mode==='cloud'&&!S.anosOk?' · ainda carregando os outros anos…':'')),
       h('div',{class:'tags'},Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>h('span',{class:'tag fixa num'},k+' · '+brl(v)))),
-      h('div',{class:'rows cat-rows'},L.map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),onclick:()=>formGasto(x),icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.forma+(x.cartao?' '+x.cartao:''),dataBR(x.data),x.quem,x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null]}))),fechar))}
+      h('div',{class:'rows cat-rows'},L.map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>verGasto(x),icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.forma+(x.cartao?' '+x.cartao:''),dataBR(x.data),x.quem,x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null]}))),fechar))}
   else dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},'Marcadores'),
     h('p',{class:'note'},'O marcador é um nome livre que você põe no gasto, em "Mais opções". Aqui aparece o total de cada um, somando todos os meses.'+(S.mode==='cloud'&&!S.anosOk?' Ainda carregando os outros anos…':'')),
     M.length?h('div',{class:'rows cat-rows'},M.map(x=>row({title:x.nome,icon:'marcador',value:brl(x.total),acao:'ver ›',onclick:()=>abrirMarcadores(x.nome),meta:[x.n+(x.outros?(x.n===1?' lançamento':' lançamentos'):(x.n===1?' gasto':' gastos')),x.ini===x.fim?nomeMes(x.ini):'de '+mesCurto(x.ini)+' a '+mesCurto(x.fim)]})))
@@ -1456,7 +1493,7 @@ function abrirAntecipar(){
 }
 /* abre o formulário certo para um lançamento qualquer */
 function abrirRegistro(col,x){
-  if(col==='entradas')formEntrada(x);else if(col==='gastos')formGasto(x);else if(col==='contas')formConta(x);else if(col==='reservas')formReserva(x);
+  if(col==='entradas')formEntrada(x);else if(col==='gastos')verGasto(x);else if(col==='contas')formConta(x);else if(col==='reservas')formReserva(x);
   else if(col==='movs'){if(x.tipo==='transf')formTransf(x);else formFatura(x.mes,x.cartao,totalFatura(x.mes,x.cartao),x)}}
 /* compras de uma fatura (mês + cartão), na ordem da data */
 const dataItem=x=>{if(!('planejado' in x))return x.data||'';if(/^\d{4}-\d\d-\d\d$/.test(x.dataCartao||''))return x.dataCartao;const[y,mo]=x.mes.split('-').map(Number);return x.mes+'-'+pad(Math.min(x.dia||1,new Date(y,mo,0).getDate()))};
@@ -1468,7 +1505,7 @@ function detalheFatura(m,cartao,aberto){const L=comprasFatura(m,cartao);if(!L.le
     h('div',{class:'fat-lista'},L.map(g=>'planejado' in g
       ?h('button',{type:'button',class:'fat-item',onclick:()=>formConta(g),title:'Editar'},h('span',{class:'fd num'},g.dia?'dia '+pad(g.dia):'—'),
         h('span',{class:'ft'},g.nome,h('small',null,'conta fixa'+(g.quem?' · '+g.quem:''))),h('b',{class:'num'},brl(contaValor(g))))
-      :h('button',{type:'button',class:'fat-item',onclick:()=>formGasto(g),title:'Editar'},h('span',{class:'fd num'},diaMes(g.data)),
+      :h('button',{type:'button',class:'fat-item',onclick:()=>verGasto(g),title:'Ver a compra'},h('span',{class:'fd num'},diaMes(g.data)),
         h('span',{class:'ft'},(g.descricao||g.categoria)+(g.parcelas?' ('+g.parcela+'/'+g.parcelas+')':''),g.quem?h('small',null,g.quem):null),h('b',{class:'num'},brl(cents(g.valor)))))))}
 /* fatura tocada na lista de gastos: com locais, abre o pagamento (com as compras); sem locais, só as compras */
 function verFatura(m,cartao){
@@ -1777,7 +1814,7 @@ function listaLancamentos(c,m,metas,allR){
     det:['Entrada',pct(v,c.entradas)+' do total',x.quem,localNome(x.local)],chips:[porChip(x)],abrir:()=>formEntrada(x),txt:[x.tipo,x.descricao,x.quem,localNome(x.local)]})}
   for(const x of c.G){const v=cents(x.valor),cr=isCredito(x.forma);itens.push({tipo:'gastos',x,data:x.data||'',v,sinal:-1,t:x.descricao||x.categoria,ico:icq(x.categoria,'s'+(cores[x.categoria||'Outros']||0)),
     det:[x.descricao?x.categoria:'',x.forma+(x.cartao?' '+x.cartao:''),x.quem,cr?'':localNome(x.local),cr&&x.mes!==m?'fatura de '+mesAbr(x.mes):''],
-    chips:[x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.marcador?chipMarc(x.marcador):null,x.essencial?chip('Essencial','ok'):null,Array.isArray(x.itens)&&x.itens.length?chip(x.itens.length+(x.itens.length===1?' item':' itens')):null,porChip(x)],abrir:()=>formGasto(x),
+    chips:[x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.marcador?chipMarc(x.marcador):null,x.essencial?chip('Essencial','ok'):null,Array.isArray(x.itens)&&x.itens.length?chip(x.itens.length+(x.itens.length===1?' item':' itens')):null,porChip(x)],abrir:()=>verGasto(x),
     txt:[x.descricao,x.categoria,x.forma,x.cartao,x.quem,dataBR(x.data),x.marcador]})}
   for(const x of c.C.filter(contaQuitada)){const v=contaValor(x),cr=contaCredito(x);itens.push({tipo:'contas',x,data:cr?dataItem(x):(x.dataPago||''),v,sinal:-1,t:x.nome,ico:icq(x.nome),
     det:[cr?'Conta fixa no cartão':'Conta fixa paga',cr?(x.cartao||''):x.forma,cr?'':localNome(x.local)],chips:[porChip(x)],abrir:()=>formConta(x),txt:[x.nome,x.forma,x.cartao,localNome(x.local)]})}
@@ -2068,7 +2105,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='28',MODULOS={};
+const VERSAO='30',MODULOS={};
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});

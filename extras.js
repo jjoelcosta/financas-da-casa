@@ -26,7 +26,7 @@ const lancViagem=()=>{const out=rows('gastos').map(g=>({valor:Number(g.valor)||0
   /* entrada com marcador (reembolso, ajuda de custo) abate do total da viagem */
   for(const e of rows('entradas'))if(e.marcador)out.push({valor:-(Number(e.valor)||0),data:e.data||'',categoria:'Reembolso ou entrada',descricao:e.descricao||e.tipo||'',quem:e.quem||'',forma:'',marcador:e.marcador,grupo:'',ref:e,col:'entradas'});
   return out};
-const abrirLancViagem=x=>x.col==='contas'?formConta(x.ref):x.col==='entradas'?formEntrada(x.ref):formGasto(x.ref);
+const abrirLancViagem=x=>x.col==='contas'?formConta(x.ref):x.col==='entradas'?formEntrada(x.ref):verGasto(x.ref);
 /* todo lançamento (gasto, conta fixa ou entrada) que carrega um marcador: para renomear ou tirar o marcador de todos */
 const comMarcadorDe=nome=>{const k=norm(nomeLimpo(nome)),out=[];for(const col of['gastos','contas','entradas'])for(const r of rows(col))if(r.marcador&&norm(nomeLimpo(r.marcador))===k)out.push({col,r});return out};
 /* PDF de uma folha aberta (resumo da viagem): copia o conteúdo para fora do diálogo, imprime e desfaz */
@@ -297,7 +297,9 @@ function quadrosEvolucao(P){
 /* =====================================================================================
    ITENS DA COMPRA: leitura de nota (texto colado e QR code) e comparativo de preços
    ===================================================================================== */
-const ajustesNota=()=>({apelidos:cfg().apelidos||{},padroes:cfg().padroes||{}});
+const ajustesNota=()=>{const aj={apelidos:cfg().apelidos||{},padroes:cfg().padroes||{}};
+  /* tamanho habitual de cada produto, tirado de todas as compras com itens já carregadas (a mesma regra em todos os quadros) */
+  if(typeof Nota!=='undefined'&&Nota.habitos)aj.habitos=Nota.habitos(comprasDe(rows('gastos')),aj);return aj};
 const lojaDe=g=>nomeLimpo(g.nota&&g.nota.loja||g.descricao||g.categoria||'Sem nome');
 const comprasDe=G=>G.filter(g=>Array.isArray(g.itens)&&g.itens.length).map(g=>({data:g.data||'',loja:lojaDe(g),itens:g.itens,ref:g}));
 const MAX_ITENS=300,MAX_NOME=120;
@@ -323,7 +325,7 @@ function campoItens(val,api){
   /* parcela 2 em diante: mostra os itens da compra (guardados na 1ª parcela), só para ler */
   const soLer=Array.isArray(api.soLer)?api.soLer:null;if(soLer)st.itens=soLer.map(x=>Object.assign({},x));
   /* gasto que já tem itens abre com a lista para ler; editar é um toque em "Editar itens" */
-  st.editando=!st.itens.length;
+  st.editando=!soLer;
   const wrap=h('div',{class:'fld itens-fld'}),corpo=h('div',{class:'itens-corpo'}),msg=h('p',{class:'note','aria-live':'polite'});
   let carregado=typeof Nota!=='undefined';
   const carregar=async qr=>{if(!carregado){await modulo('nota');carregado=true}if(qr&&typeof jsQR==='undefined')await modulo('jsQR')};
@@ -406,8 +408,8 @@ function campoItens(val,api){
   /* fechar o diálogo desliga a câmera (um só ouvinte para todos os formulários) */
   if(!camDlgOk){camDlgOk=true;$('#dlg').addEventListener('close',pararCamAtual)}
   /* sugestões da nota num gasto novo: valor, descrição e data, sem sobrescrever o que a pessoa digitou */
-  const sugerir=r=>{if(api.it)return;const ctl=api.ctl,v=api.vals();
-    if(ctl.valor&&(v.valor==null||v.valor===0)){const t=isFinite(r.total)?r.total:r.soma;if(t>0){ctl.valor.el.value=fmtCampo(cents(t));ctl.valor.el.dispatchEvent(new Event('change'))}}
+  const sugerir=r=>{if(segue()){const t=isFinite(r.total)&&r.total>0?r.total:r.soma;if(t>0){st.auto=true;st.autoC=cents(t);porValor(cents(t))}}
+    if(api.it)return;const ctl=api.ctl,v=api.vals();
     if(ctl.descricao&&!v.descricao&&r.loja){ctl.descricao.el.value=cortar(r.loja,80);ctl.descricao.el.dispatchEvent(new Event('change'))}
     if(ctl.data&&r.data&&dataReal(r.data)&&v.data===api.dataInicial){ctl.data.el.value=r.data;ctl.data.el.dispatchEvent(new Event('change'))}};
   const num=numBR;
@@ -419,8 +421,12 @@ function campoItens(val,api){
   /* Enter (Ir no iPhone) num campo de item não salva o gasto inteiro */
   const semEnter=e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}};
   const atualizarResumo=()=>{const n=st.itens.length,s=somaC(),vc=soLer?null:totalCompra(api.vals().valor),parc=!!(api.it&&api.it.grupo);
-    resumo.textContent=n?n+(n===1?' item':' itens')+' · soma '+brl(s)+(vc!=null&&vc!==s?' · diferente do '+(parc?'total da compra (todas as parcelas)':'valor do gasto')+' em '+brl(Math.abs(vc-s))+' (desconto ou item que faltou? confira)':''):'Nenhum item. Cole o texto da nota ou leia o QR code.';
-    sumario.textContent=n?n+(n===1?' item':' itens'):''};
+    const alvo=parc?'total da compra (todas as parcelas)':'valor do gasto',dif=vc!=null&&vc>0?vc-s:0;
+    resumo.textContent=!n?'':dif>0?'Soma dos itens '+brl(s)+': faltam '+brl(dif)+' para chegar ao '+alvo+' ('+brl(vc)+').':dif<0?'Soma dos itens '+brl(s)+': '+brl(-dif)+' a mais que o '+alvo+' ('+brl(vc)+'). Desconto?':soLer?n+(n===1?' item':' itens')+' · soma '+brl(s):'A soma dos itens é o '+alvo+'.';
+    resumo.hidden=!n;resumo.classList.toggle('ok',!!n&&!dif&&!soLer);
+    usarSoma.hidden=!n||!dif||!!soLer||parc||!api.ctl||!api.ctl.valor;usarSoma.textContent='Usar a soma ('+brl(s)+') como valor do gasto';
+    sumario.textContent=n?n+(n===1?' item · ':' itens · ')+brl(s):'';sumario.classList.toggle('tem',!!n)};
+  const usarSoma=h('button',{type:'button',class:'btn small it-usar',hidden:true,onclick(){st.auto=true;st.sinc=true;porValor(somaC())}},'Usar a soma como valor do gasto');
   const brlR=v=>brl(cents(v)),qtdTxt=it=>fmtN(it.qtd,3)+' '+String(it.un||'UN').toLowerCase()+(it.qtd!==1&&it.unit?' × '+brlR(it.unit):'');
   const desenhar=()=>{lista.replaceChildren();duvidas.replaceChildren();alertas.replaceChildren();leitura.replaceChildren();
     const lendo=!st.editando&&st.itens.length>0;leitura.hidden=!lendo;lista.hidden=lendo;btEditar.hidden=!lendo||!!soLer;rapidoBox.hidden=lendo;
@@ -439,11 +445,14 @@ function campoItens(val,api){
       const inp=(k,cls,lab,numero)=>h('input',{type:'text',class:cls,value:numero?fmtN(it[k],k==='qtd'?3:2):(it[k]||''),inputMode:numero?'decimal':null,'aria-label':lab+' do item '+(i+1),placeholder:lab,autocomplete:'off',maxLength:k==='nome'?MAX_NOME:60,onkeydown:semEnter,
         oninput(e){st.mexeu=true;if(numero){if(it.conferir){it.conferir=false;const l=e.target.closest('.item-lin');if(l)l.classList.remove('conf')}const n=num(e.target.value);if(k==='qtd')it.qtd=n>0?n:1;else it.total=isFinite(n)&&n>=0?Math.round(n*100)/100:0;it.unit=Math.round(it.total/(it.qtd||1)*100)/100;atualizarResumo();seguirValor()}
           else if(k==='produto')it.produto=nomeLimpo(e.target.value)||undefined;else it.nome=e.target.value}});
-      lista.append(h('div',{class:'item-lin'+(it.conferir?' conf':'')},inp('nome','it-nome','Nome'),
-        h('div',{class:'item-sub'},h('input',{type:'text',class:'it-prod',value:it.produto||'',placeholder:produtoDe(it)||'Produto','aria-label':'Produto do item '+(i+1),maxLength:60,autocomplete:'off',onkeydown:semEnter,oninput(e){st.mexeu=true;it.produto=nomeLimpo(e.target.value)||undefined;st.tocados.add(it)}}),
-          inp('qtd','it-qtd','Qtd',true),h('span',{class:'it-un'},it.un||'UN'),h('span',{class:'it-rs','aria-hidden':'true'},'R$'),inp('total','it-tot','Total',true),
-          h('button',{type:'button',class:'it-del','aria-label':'Tirar item '+(i+1),onclick(){st.itens.splice(i,1);st.mexeu=true;desenhar();seguirValor()}},'×')),
-        it.nome&&!it.conferir?h('button',{type:'button',class:'btn small ghost ic-ok',onclick(){st.abertos.delete(it);desenhar()}},'Pronto'):null))});
+      const rot=(t,el,cls)=>h('label',{class:'il-c'+(cls?' '+cls:'')},h('span',null,t),el);
+      const uns=['UN','KG','L'],uAt=String(it.un||'UN').toUpperCase();if(!uns.includes(uAt))uns.push(uAt);
+      const selUn=h('select',{class:'it-uns','aria-label':'Unidade do item '+(i+1),onchange(e){it.un=e.target.value;st.mexeu=true;atualizarResumo()}},uns.map(u=>h('option',{value:u,selected:u===uAt},u==='UN'?'unidade':u==='KG'?'quilo':u==='L'?'litro':u.toLowerCase())));
+      lista.append(h('div',{class:'item-lin'+(it.conferir?' conf':'')},rot('Nome (como na nota ou como você chama)',inp('nome','it-nome','Nome')),
+        rot('Produto, para somar e comparar preços',h('input',{type:'text',class:'it-prod',value:it.produto||'',placeholder:produtoDe(it)||'Produto','aria-label':'Produto do item '+(i+1),maxLength:60,autocomplete:'off',onkeydown:semEnter,oninput(e){st.mexeu=true;it.produto=nomeLimpo(e.target.value)||undefined;st.tocados.add(it)}})),
+        h('div',{class:'item-sub2'},rot('Quantidade',inp('qtd','it-qtd','Qtd',true)),rot('Medida',selUn),rot('Total (R$)',inp('total','it-tot','Total',true))),
+        h('div',{class:'addline il-bts'},it.nome&&!it.conferir?h('button',{type:'button',class:'btn small ic-ok',onclick(){st.abertos.delete(it);desenhar()}},'Pronto'):null,
+          h('button',{type:'button',class:'btn small ghost it-del it-tirar','aria-label':'Tirar item '+(i+1),onclick(){st.itens.splice(i,1);st.mexeu=true;desenhar();seguirValor()}},'Tirar item'))))});
     const conf=st.itens.map((x,i)=>x.conferir?i+1:0).filter(Boolean);
     if(conf.length)lista.append(h('p',{class:'note neg'},(conf.length===1?'Confira o item ':'Confira os itens ')+conf.join(', ')+': quantidade, preço e total podem ter sido lidos na coluna errada.'));
     if(carregado&&st.itens.length){
@@ -456,20 +465,25 @@ function campoItens(val,api){
       if(hist.length){const al=Nota.alertasPreco({data:v.data,loja:lojaDe({nota:st.nota,descricao:v.descricao,categoria:v.categoria}),itens:st.itens.map(x=>Object.assign({},x,{produto:x.produto||undefined}))},hist,{apelidos:apelidos(),padroes:cfg().padroes||{}}).slice(0,6);
         const base=b=>b==='un'?' a unidade':b==='kg'?' o quilo':' o litro';
         if(al.length)alertas.append(h('div',{class:'itens-al'},h('p',null,h('b',null,'Preço em relação às suas compras')),al.map(a=>h('p',{class:a.tipo==='mais_caro'?'neg':'pos'},a.produto+': '+brl(cents(a.unit))+base(a.base)+', '+NF_PCT.format(Math.abs(a.pct))+'% '+(a.tipo==='mais_caro'?'acima do menor preço dos últimos 90 dias (':'abaixo da última compra (')+brl(cents(a.ref.unit))+base(a.base)+(a.ref.loja?' em '+a.ref.loja:'')+').'))))}}
-    limpar.hidden=!st.itens.length;atualizarResumo()};
-  const limpar=h('button',{type:'button',class:'btn small ghost',onclick(){st.itens=[];st.nota=null;st.qr=null;st.mexeu=true;st.editando=true;msg.textContent='';msgR.textContent='';desenhar();seguirValor()}},'Limpar itens');
+    limpar.hidden=!st.itens.length;if(limpar.dataset.sure){delete limpar.dataset.sure;limpar.textContent='Limpar itens'}atualizarResumo()};
+  const limpar=h('button',{type:'button',class:'btn small ghost it-limpar',onclick(){if(st.itens.length>1&&!limpar.dataset.sure){limpar.dataset.sure='1';limpar.textContent='Confirmar: tirar os '+st.itens.length+' itens';return}delete limpar.dataset.sure;limpar.textContent='Limpar itens';st.itens=[];st.nota=null;st.qr=null;st.mexeu=true;st.editando=true;msg.textContent='';msgR.textContent='';avisoM.textContent='';desenhar();seguirValor()}},'Limpar itens');
   /* ---- digitação rápida (compra sem nota fiscal): produto e valor numa linha só; Enter ou "Adicionar" põe na lista e o campo
      fica pronto para o próximo. Vários de uma vez: separados por ponto e vírgula, ou colando uma lista (um por linha). */
-  const msgR=h('p',{class:'note it-rap-msg','aria-live':'polite'});
+  const msgR=h('p',{class:'note it-rap-msg','aria-live':'polite'}),avisoM=h('p',{class:'note it-rap-med','aria-live':'polite'});
   const idSug='it-sug-'+Math.random().toString(36).slice(2,8);
   /* sugestões: nomes de itens que já foram lançados, os mais comprados primeiro */
   const sugestoes=()=>{const n={};for(const g of rows('gastos'))for(const x of Array.isArray(g.itens)?g.itens:[])if(x&&x.nome){const k=nomeLimpo(x.nome);if(k)n[k]=(n[k]||0)+1}
     return Object.keys(n).sort((a,b)=>n[b]-n[a]||a.localeCompare(b,'pt-BR')).slice(0,150)};
   /* gasto novo: o valor do gasto acompanha a soma dos itens digitados enquanto a pessoa não escrever outro valor */
-  const seguirValor=()=>{if(api.it||!api.ctl||!api.ctl.valor)return;const el=api.ctl.valor.el,atual=cents(numBR(String(el.value||'').replace(/[^\d.,-]/g,''))||0),soma=somaC();
-    if(!st.seguindo&&atual!==0)return;if(st.seguindo&&atual!==st.somaAuto&&atual!==0){st.seguindo=false;return}
-    if(atual===soma){st.seguindo=true;st.somaAuto=soma;return}
-    st.seguindo=true;st.somaAuto=soma;el.value=soma?fmtCampo(soma):'';el.dispatchEvent(new Event('change'))};
+  /* o valor do gasto é a soma dos itens: no gasto novo, sempre que um item entra, sai ou muda; no gasto já lançado, só se o valor
+     já era a soma dos itens (senão o valor guardado fica, e o resumo mostra quanto falta ou sobra, com um botão para usar a soma) */
+  const sincIni=!!api.it&&!api.it.grupo&&st.itens.length>0&&cents(api.it.valor)===sum(st.itens,x=>cents(x.total));
+  const segue=()=>!soLer&&!!api.ctl&&!!api.ctl.valor&&(!api.it||sincIni||!!st.sinc);
+  const porValor=c=>{const el=api.ctl.valor.el;el.value=c?fmtCampo(c):'';el.dispatchEvent(new Event('input'));el.dispatchEvent(new Event('change'))};
+  const seguirValor=()=>{if(!segue()){atualizarResumo();return}const soma=somaC();
+    /* sem itens: só apaga o valor que o próprio app tinha posto (num gasto novo) */
+    if(!soma){const at=api.vals().valor;if(!api.it&&st.auto&&at!=null&&cents(at)===st.autoC){st.auto=false;porValor(0)}else atualizarResumo();return}
+    st.auto=true;st.autoC=soma;porValor(soma)};
   const adicionar=async()=>{const bruto=rapido.value;if(!bruto.trim()){rapido.focus();return}
     try{await carregar()}catch(e){msgR.textContent=e.message;return}
     const r=Nota.lerItensRapidos(bruto),cabem=Math.max(0,MAX_ITENS-st.itens.length),novos=r.itens.slice(0,cabem).map(itemLimpo);
@@ -478,21 +492,30 @@ function campoItens(val,api){
     /* o que não deu para entender volta para o campo, para a pessoa completar */
     rapido.value=r.recusados.join('; ');desenhar();seguirValor();
     const u=novos[novos.length-1];
+    /* como cada item novo vai contar nas estatísticas: tamanho presumido pelo hábito, ou sem medida */
+    const ajM=ajustesNota(),avisosM=[];for(const x of novos){const cm=Nota.comoMede(x,ajM);
+      if(cm.presumido)avisosM.push(cm.produto+': contei '+fmtN(cm.tam.valor,3)+(cm.tam.base==='un'?' un':cm.tam.base==='kg'?' kg':' L')+' por embalagem, como nas outras compras');
+      else if(cm.semMedida)avisosM.push(cm.produto+': sem o peso não entra na comparação por '+(cm.granel==='L'?'litro':'quilo')+' (ex.: "'+x.nome.toLowerCase()+' 0,5 x 7,00" ou "'+x.nome.toLowerCase()+' 500g '+fmtN(x.total,2)+'")')}
+    avisoM.textContent=avisosM.length?avisosM.slice(0,3).join('. ')+'. Para mudar, toque no item e escreva o tamanho no nome.':'';
     msgR.textContent=(novos.length===1?'Adicionado: '+u.nome+(u.qtd!==1?' ('+fmtN(u.qtd,3)+' × '+brlR(u.unit)+')':'')+' · '+brlR(u.total):novos.length+' itens adicionados')+' · '+st.itens.length+(st.itens.length===1?' item, ':' itens, ')+brl(somaC())+(r.recusados.length?'. Faltou o valor em: '+r.recusados.join('; '):'');
     rapido.focus()};
-  const rapido=h('input',{type:'text',class:'it-rapido',list:idSug,placeholder:'Produto e valor: arroz 12,90',enterkeyhint:'done',autocomplete:'off',autocapitalize:'sentences',maxLength:2000,'aria-label':'Adicionar item: produto e valor',
+  const rapido=h('input',{type:'text',class:'it-rapido',list:idSug,placeholder:'Item e valor: arroz 12,90',enterkeyhint:'done',autocomplete:'off',autocapitalize:'sentences',maxLength:2000,'aria-label':'Adicionar item: produto e valor',
+    /* a explicação aparece quando a pessoa toca no campo e fica (se sumisse ao sair, a tela pulava debaixo do dedo) */
+    onfocus(){rapidoBox.classList.add('usou')},
     onkeydown(e){if(e.key==='Enter'){e.preventDefault();e.stopPropagation();adicionar()}},
     /* lista colada (várias linhas) entra inteira de uma vez */
     onpaste(e){const t=(e.clipboardData&&e.clipboardData.getData('text'))||'';if(/\n/.test(t.trim())){e.preventDefault();rapido.value=t.trim().split(/\n+/).join('; ').slice(0,2000);adicionar()}}});
   const rapidoBox=h('div',{class:'it-rap'},h('div',{class:'it-rap-lin'},rapido,h('button',{type:'button',class:'btn primary it-rap-bt',onclick:adicionar},'Adicionar')),
     h('datalist',{id:idSug},sugestoes().map(n=>h('option',{value:n+' '}))),
-    h('p',{class:'note it-rap-dica'},'Um por vez e Enter, ou vários separados por ponto e vírgula. 2 leite 9,00 = duas unidades por 9,00 no total · queijo 3x7,50 = três a 7,50 cada.'),msgR);
+    h('div',{class:'it-rap-dica'},h('p',null,'Escreva o item e o valor e toque em Adicionar. Exemplos:'),
+      h('ul',null,[['arroz 12,90','um item de R$ 12,90'],['leite 3 x 4,50','3 unidades a R$ 4,50 cada'],['banana 0,5 x 7,00','meio quilo a R$ 7,00 o quilo']].map(([e,q])=>h('li',null,h('b',{class:'num'},e),h('span',null,q)))),
+      h('p',null,'Para lançar vários de uma vez, separe com ponto e vírgula.')),msgR,avisoM);
   const btEditar=h('button',{type:'button',class:'btn small',onclick(){st.editando=true;desenhar();carregar().then(desenhar,()=>{})}},'Editar itens');
   const leitura=h('div',{hidden:true}),sumario=h('span',{class:'mais-res num'});
   /* à vista no formulário (não em "Mais opções"): ler a nota é o jeito de não digitar item por item */
   wrap.append(h('div',{class:'itens-det'},h('div',{class:'itens-cab'},h('span',{class:'lbl'},'Itens da compra'),sumario),corpo));
   if(soLer)corpo.append(leitura,h('p',{class:'note'},'Itens da compra inteira, lançados na 1ª parcela. Para mudar, abra a 1ª parcela.'),resumo);
-  else corpo.append(rapidoBox,leitura,lista,resumo,duvidas,alertas,h('p',{class:'note it-nota-rot'},'Tem nota fiscal? Ela traz todos os itens de uma vez:'),h('div',{class:'addline'},
+  else corpo.append(rapidoBox,leitura,lista,resumo,usarSoma,duvidas,alertas,h('p',{class:'note it-nota-rot'},'Tem nota fiscal? Ela traz os itens de uma vez:'),h('div',{class:'addline'},
       h('button',{type:'button',class:'btn small',async onclick(){areaQr.hidden=true;pararCam();
         /* um toque: pega o que foi copiado (o aparelho pede para confirmar) e já lê os itens. Sem permissão, sem suporte ou sem nada copiado: abre a caixa para colar à mão */
         if(areaColar.hidden&&navigator.clipboard&&typeof navigator.clipboard.readText==='function'){let t='';
@@ -536,8 +559,9 @@ function quadrosProdutos(P){
   const out=[cardDobra('produtos',true,'Gasto por produto',brl(cents(sum(rp,x=>x.gasto))),null,
     h('p',{class:'note'},C.length+(C.length===1?' compra com itens':' compras com itens')+' no período. Preço levado ao quilo, ao litro ou à unidade. Toque num produto para ver mês a mês.'+(C.some(c=>c.ref.grupo)?' Compra parcelada conta inteira no mês da compra, por isso este total pode passar do que o mês mostra em gastos.':'')),
     h('div',{class:'evo-lista'},rp.slice(0,40).map(p=>h('button',{type:'button',class:'evo-lin',onclick:()=>dlgProduto(p.produto)},
-      h('span',{class:'evo-n'},h('b',null,p.produto),h('small',{class:'num'},qt(p.qtd)+un(p.base)+(p.embalagens&&p.embalagens!==p.qtd?' · '+qt(p.embalagens)+(p.embalagens===1?' embalagem':' embalagens'):'')+' · menor: '+brl(cents(p.menor.unit))+base(p.base)+' em '+p.menor.loja)),
-      h('span',{class:'evo-v num'},h('b',null,brl(cents(p.gasto))),h('small',null,brl(cents(p.unitMedio))+base(p.base)))))),
+      h('span',{class:'evo-n'},h('b',null,p.produto),h('small',{class:'num'},qt(p.qtd)+un(p.base)+(p.embalagens&&p.embalagens!==p.qtd?' · '+qt(p.embalagens)+(p.embalagens===1?' embalagem':' embalagens'):'')+(p.semMedida?' · sem peso ou tamanho: fora da comparação de preço':' · menor: '+brl(cents(p.menor.unit))+base(p.base)+' em '+p.menor.loja)+(p.presumidos?' · tamanho presumido em '+p.presumidos+(p.presumidos===1?' compra':' compras'):''))),
+      h('span',{class:'evo-v num'},h('b',null,brl(cents(p.gasto))),p.semMedida?null:h('small',null,brl(cents(p.unitMedio))+base(p.base)))))),
+    rp.some(p=>p.presumidos||p.semMedida)?h('p',{class:'note'},'Item lançado sem tamanho usa o tamanho que o produto mais teve nas outras compras (presumido). Sem peso nem tamanho conhecido, entra no gasto mas fica fora da comparação de preço. Para acertar, escreva o tamanho no nome do item ("ovos c/30", "banana 0,8kg") ou defina o tamanho padrão em Ajustes.'):null,
     rp.length>40?h('p',{class:'note'},'Mostrando os 40 produtos de maior gasto.'):null)];
   out.push(cardDobra('mercados',false,'Preço entre mercados',null,null,cm.length?h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,['Produto','Último preço em cada loja','Diferença'].map(x=>h('th',null,x)))),
     h('tbody',null,cm.slice(0,40).map(p=>h('tr',null,h('td',null,p.produto),h('td',null,p.lojas.map((l,i)=>h('div',{class:i===0?'pos':''},l.loja+': '+brl(cents(l.unit))+base(p.base)))),
@@ -548,7 +572,7 @@ function dlgProduto(produto){
   const falta=anosTodos().length>0,C=comprasDe(rows('gastos')),r=Nota.consumoMensal(C,ajustesNota(),produto),dlg=$('#dlg'),base=b=>b==='un'?' a unidade':b==='kg'?' o quilo':' o litro',un=b=>b==='un'?' un':b==='kg'?' kg':' L',qt=v=>NF_PCT.format(v);
   const nm=m=>/^\d{4}-\d\d$/.test(m)?nomeMes(m):'Sem data';
   dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},produto),h('p',{class:'note'},'Todas as compras com itens'+(falta?' (ainda carregando os outros anos)':'')+'. Quantidade na mesma medida para comparar embalagens diferentes.'),
-    r.map(p=>[r.length>1?h('h3',{class:'sub'},'Medido em '+(p.base==='un'?'unidades':p.base==='kg'?'quilos':'litros')):null,
+    r.map(p=>[r.length>1?h('h3',{class:'sub'},p.semMedida?'Sem peso ou tamanho (só o gasto)':'Medido em '+(p.base==='un'?'unidades':p.base==='kg'?'quilos':'litros')):null,
       h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,['Mês','Comprado','Gasto','Preço médio'].map(x=>h('th',null,x)))),
         h('tbody',null,p.meses.map(x=>h('tr',null,h('td',null,nm(x.mes)),h('td',{class:'num'},qt(x.qtd)+un(p.base)+(x.embalagens&&x.embalagens!==x.qtd?' ('+qt(x.embalagens)+' emb.)':'')),h('td',{class:'num'},brl(cents(x.gasto))),
           h('td',{class:'num'},brl(cents(x.unitMedio))+base(p.base),x.variacao?h('small',{class:x.variacao>0?'neg':'pos'},(x.variacao>0?' subiu ':' caiu ')+NF_PCT.format(Math.abs(x.variacao))+'%'):null)))),

@@ -1199,3 +1199,45 @@ dialog.cam-tela::backdrop{background:#000}
 .item-cmp b{white-space:nowrap}
 .item-cmp .it-del{flex:none;min-width:44px;min-height:44px}
 .item-lin .ic-ok{align-self:flex-end;margin-top:4px}
+
+.it-rap-med{margin:0;font-size:12.5px}
+.it-rap-med:empty{display:none}
+
+/* v30: ver a compra antes de editar; valor acompanha a soma dos itens; título do formulário fica à vista */
+dialog .form-top{position:sticky;top:0;z-index:4;background:var(--surface);padding-bottom:6px}
+.ver-gasto{gap:14px}
+.vg-valor{display:grid;justify-items:center;gap:2px;text-align:center;padding:4px 0 2px}
+.vg-valor>span{font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.vg-valor>b{font:700 40px/1.1 var(--display);letter-spacing:-.5px}
+.vg-valor>small{color:var(--muted);font-size:13px}
+.vg-dados{display:grid;border:1px solid var(--line);border-radius:14px;padding:2px 12px}
+.vg-lin{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:14.5px}
+.vg-lin:first-child{border-top:0}
+.vg-lin>span{color:var(--muted);flex:none}
+.vg-lin>b{font-weight:600;text-align:right;overflow-wrap:anywhere;min-width:0}
+.vg-itens{border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.vg-soma{font-weight:700}
+.vg-dif{margin:8px 0 0}
+.vg-sec{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px}
+.vg-sec .btn{min-height:46px;height:46px;padding:0 8px}
+.itens-cab .mais-res.tem{font-weight:700;color:var(--ink);font-size:15px}
+.itens-res.ok{color:var(--ok,#17794a)}
+.itens-res[hidden],.it-usar[hidden]{display:none}
+.it-usar{justify-self:start;margin:2px 0 6px}
+.it-rap-dica{display:none}
+.it-rap.usou .it-rap-dica{display:block}
+.il-c{display:grid;gap:2px;min-width:0}
+.il-c>span{font-size:12px;font-weight:600;color:var(--muted)}
+.item-sub2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.2fr);gap:6px;align-items:end}
+.item-lin select.it-uns{height:auto;min-height:36px;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:6px 4px;background:var(--surface);color:inherit;min-width:0;width:100%}
+.item-lin .il-c input{width:100%}
+.il-bts{justify-content:space-between;margin-top:4px}
+.item-lin .it-tirar{min-width:0;color:var(--bad)}
+.item-lin .ic-ok{align-self:auto;margin-top:0}
+
+.it-rap-dica{font-size:13px;color:var(--muted);background:var(--line-in,#f1f2f8);border-radius:10px;padding:8px 10px}
+.it-rap-dica p{margin:0}
+.it-rap-dica ul{list-style:none;margin:6px 0;padding:0;display:grid;gap:4px}
+.it-rap-dica li{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:8px;align-items:baseline}
+.it-rap-dica li b{color:var(--ink);font-weight:700}
+.itens-corpo>:empty{display:none}

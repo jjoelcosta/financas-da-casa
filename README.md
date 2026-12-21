@@ -182,3 +182,22 @@ No gasto, o campo "Produto e valor" adiciona um item por linha digitada: `arroz 
 - Vários de uma vez: separados por ponto e vírgula, ou colando uma lista com um item por linha.
 
 Em gasto novo, o valor do gasto acompanha a soma dos itens até a pessoa digitar outro valor. Cada item aparece em uma linha; tocar nele abre os campos para corrigir.
+
+## Como cada item é medido nas estatísticas
+
+A mesma regra vale para gasto por produto, consumo por mês, preço entre mercados e aviso de preço:
+
+1. Vendido a peso ou volume (na nota, ou digitado como `banana 0,5 x 7,00` ou `banana 500g x 7,00`): vale o peso.
+2. Tamanho escrito no nome (`5kg`, `1L`, `c/30`): quantidade vezes o tamanho.
+3. Tamanho padrão do produto, definido em Ajustes.
+4. Tamanho habitual: o que o produto mais teve nas outras compras. Aparece como "tamanho presumido".
+5. Sem nada disso, conta por unidade. Se o produto costuma ser medido em quilo ou litro, o item entra no gasto mas fica fora da comparação de preço ("sem peso ou tamanho").
+
+Ao digitar um item, o app avisa quando usou o tamanho presumido ou quando faltou o peso.
+
+
+## Ver a compra antes de editar (versão 30)
+
+- Tocar num gasto (em Lançamentos, na categoria, na fatura, na busca ou na viagem) abre primeiro a compra para ver: valor, dados e os itens que formam esse valor, com a soma e quanto falta ou sobra. "Editar gasto", "Editar itens" e "Lançar de novo" são botões dessa tela (`verGasto` em `app.js`).
+- No formulário do gasto os itens ficam logo abaixo do valor. Em gasto novo, o valor é a soma dos itens sempre que um item entra, sai ou muda; ao ler uma nota, é o total da nota. Em gasto já lançado, o valor guardado só acompanha se já era a soma; senão o resumo mostra a diferença e o botão "Usar a soma como valor do gasto".
+- Editar um gasto não abre o teclado sozinho; o título e o X ficam à vista ao rolar; cada campo do item aberto tem nome e a medida (unidade, quilo, litro) pode ser escolhida; "Limpar itens" pede um segundo toque.

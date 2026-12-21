@@ -335,30 +335,77 @@
     if (a && (typeof a.apelidos === 'object' || typeof a.padroes === 'object')) return { apelidos: a.apelidos || null, padroes: a.padroes || null };
     return { apelidos: a || null, padroes: null };
   }
+  /* ---- uma regra só para medir cada item, usada em todas as estatísticas ----
+     1. vendido a peso ou volume na nota (UN: KG, L...): vale a quantidade da nota;
+     2. tamanho escrito no nome ("5KG", "1L", "C/30"): quantidade x tamanho;
+     3. tamanho padrão definido em Ajustes para o produto;
+     4. tamanho habitual: o que esse produto mais teve nas outras compras (marcado como presumido);
+     5. nada disso: conta por unidade. Se o produto costuma ser medido em quilo ou litro, o item fica "sem medida":
+        entra no gasto, mas fora das comparações de preço. */
+  function medidaDe(it, pd, padroes, produto) {
+    var qtd = it.qtd > 0 ? it.qtd : 1, un = String(it.un || 'UN').toUpperCase();
+    if (un === 'KG') return { base: 'kg', emBase: qtd, emb: 0, origem: 'peso' };
+    if (un === 'G' || un === 'GR') return { base: 'kg', emBase: qtd / 1000, emb: 0, origem: 'peso' };
+    if (un === 'L' || un === 'LT') return { base: 'L', emBase: qtd, emb: 0, origem: 'peso' };
+    if (un === 'ML') return { base: 'L', emBase: qtd / 1000, emb: 0, origem: 'peso' };
+    if (pd.tamanho) return { base: pd.tamanho.base, emBase: qtd * pd.tamanho.valor, emb: qtd, origem: 'nome', tam: pd.tamanho };
+    var pad = padroes[normalizar(produto)];
+    if (pad && pad.valor > 0 && /^(un|kg|L)$/.test(pad.base)) return { base: pad.base, emBase: qtd * pad.valor, emb: qtd, origem: 'padrao' };
+    return { base: 'un', emBase: qtd, emb: qtd, origem: null };
+  }
+  function produtoDoItem(it, apelidos) { var pd = padronizar(it.nome, apelidos); return { pd: pd, produto: it.produto ? String(it.produto) : pd.produto }; }
+  /* hábitos de cada produto no histórico: { 'PRODUTO': { tam:{valor,base}|null, granel:'kg'|'L'|null } }
+     tam = o tamanho de embalagem mais frequente (empate: o mais recente); granel = costuma vir a peso ou volume */
+  function habitos(compras, ajustes) {
+    var aj = lerAjustes(ajustes), padroes = aj.padroes || {}, cont = {}, out = {};
+    (compras || []).forEach(function (c) {
+      if (!c) return;
+      (c.itens || []).forEach(function (it) {
+        if (!it || !it.nome || !(it.total > 0)) return;
+        var x = produtoDoItem(it, aj.apelidos), m = medidaDe(it, x.pd, padroes, x.produto), k = normalizar(x.produto), o = cont[k] || (cont[k] = { tams: {}, granel: {} });
+        if (m.origem === 'nome') { var t = m.tam.valor + '|' + m.tam.base, e = o.tams[t] || (o.tams[t] = { n: 0, data: '', tam: m.tam }); e.n++; if ((c.data || '') > e.data) e.data = c.data || ''; }
+        else if (m.origem === 'peso') o.granel[m.base] = (o.granel[m.base] || 0) + 1;
+        if (m.base !== 'un') o.medido = m.base;
+      });
+    });
+    Object.keys(cont).forEach(function (k) {
+      var o = cont[k], melhor = null;
+      Object.keys(o.tams).forEach(function (t) { var e = o.tams[t]; if (!melhor || e.n > melhor.n || (e.n === melhor.n && e.data > melhor.data)) melhor = e; });
+      var g = Object.keys(o.granel).sort(function (a, b) { return o.granel[b] - o.granel[a]; })[0] || null;
+      out[k] = { tam: melhor ? { valor: melhor.tam.valor, base: melhor.tam.base } : null, granel: g, medido: o.medido || null };
+    });
+    return out;
+  }
   function indice(compras, ajustes) {
     var aj = lerAjustes(ajustes), apelidos = aj.apelidos, padroes = aj.padroes || {};
+    /* os hábitos vêm de todo o histórico quando o app os passa em ajustes.habitos; senão, das próprias compras */
+    var hab = (ajustes && typeof ajustes.habitos === 'object' && ajustes.habitos) || habitos(compras, ajustes);
     var mapa = {};
     (compras || []).forEach(function (c) {
       if (!c) return;
       (c.itens || []).forEach(function (it) {
         if (!it || !it.nome || !(it.total > 0)) return;
-        var pd = padronizar(it.nome, apelidos), produto = it.produto ? String(it.produto) : pd.produto;
-        var qtd = it.qtd > 0 ? it.qtd : 1, un = String(it.un || 'UN').toUpperCase(), base = 'un', emBase = qtd, emb = qtd;
-        if (/^(KG|G|GR|L|LT|ML)$/.test(un)) emb = 0;   /* vendido a peso ou a granel: não há embalagem para contar */
-        if (un === 'KG') base = 'kg'; else if (un === 'G' || un === 'GR') { base = 'kg'; emBase = qtd / 1000; }
-        else if (un === 'L' || un === 'LT') base = 'L'; else if (un === 'ML') { base = 'L'; emBase = qtd / 1000; }
-        else if (pd.tamanho) { base = pd.tamanho.base; emBase = qtd * pd.tamanho.valor; }
-        else { /* a nota não diz o tamanho: usa o tamanho padrão que o usuário definiu para o produto ("Ovos: 30 por cartela") */
-          var pad = padroes[normalizar(produto)];
-          if (pad && pad.valor > 0 && /^(un|kg|L)$/.test(pad.base)) { base = pad.base; emBase = qtd * pad.valor; }
-        }
-        var k = normalizar(produto) + '|' + base;
-        var p = mapa[k] || (mapa[k] = { chave: k, produto: produto, base: base, nomes: [], registros: [] });
+        var x = produtoDoItem(it, apelidos), produto = x.produto, m = medidaDe(it, x.pd, padroes, produto), presumido = false, semMedida = false;
+        if (!m.origem) { var hb = hab[normalizar(produto)], qtd = it.qtd > 0 ? it.qtd : 1;
+          if (hb && hb.tam) { m = { base: hb.tam.base, emBase: qtd * hb.tam.valor, emb: qtd }; presumido = true; }
+          else if (hb && (hb.granel || hb.medido)) semMedida = true; }
+        var k = normalizar(produto) + '|' + m.base + (semMedida ? '|sem' : '');
+        var p = mapa[k] || (mapa[k] = { chave: k, produto: produto, base: m.base, nomes: [], registros: [], semMedida: semMedida });
         if (p.nomes.indexOf(it.nome) < 0) p.nomes.push(it.nome);
-        p.registros.push({ data: c.data || '', loja: c.loja || '', nome: it.nome, emb: emb, qtd: Math.round(emBase * 10000) / 10000, total: it.total, unit: Math.round(it.total / emBase * 10000) / 10000 });
+        var r = { data: c.data || '', loja: c.loja || '', nome: it.nome, emb: m.emb, qtd: Math.round(m.emBase * 10000) / 10000, total: it.total, unit: Math.round(it.total / m.emBase * 10000) / 10000 };
+        if (presumido) r.presumido = true;
+        p.registros.push(r);
       });
     });
     return mapa;
+  }
+  /* para a tela, na hora de digitar um item: como ele vai ser medido -> { base, tam, presumido, semMedida, granel } */
+  function comoMede(it, ajustes) {
+    var aj = lerAjustes(ajustes), x = produtoDoItem(it, aj.apelidos), m = medidaDe(it, x.pd, aj.padroes || {}, x.produto), hb = ((ajustes && ajustes.habitos) || {})[normalizar(x.produto)] || null;
+    if (m.origem) return { produto: x.produto, base: m.base, presumido: false, semMedida: false };
+    if (hb && hb.tam) return { produto: x.produto, base: hb.tam.base, tam: hb.tam, presumido: true, semMedida: false };
+    if (hb && (hb.granel || hb.medido)) return { produto: x.produto, base: 'un', presumido: false, semMedida: true, granel: hb.granel || hb.medido };
+    return { produto: x.produto, base: 'un', presumido: false, semMedida: false };
   }
   function porData(a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; }
 
@@ -373,8 +420,11 @@
       var maior = rs.reduce(function (a, r) { return !a || r.unit > a.unit ? r : a; }, null);
       var emb = Math.round(rs.reduce(function (a, r) { return a + r.emb; }, 0) * 1000) / 1000;
       /* embalagens: quantas caixas, cartelas ou pacotes (0 quando o produto é vendido a peso) */
-      return { chave: k, produto: p.produto, base: p.base, nomes: p.nomes, vezes: rs.length, qtd: qtd, embalagens: emb, gasto: gasto,
+      var o = { chave: k, produto: p.produto, base: p.base, nomes: p.nomes, vezes: rs.length, qtd: qtd, embalagens: emb, gasto: gasto,
         unitMedio: Math.round(gasto / qtd * 100) / 100, ultimo: rs[rs.length - 1], menor: menor, maior: maior };
+      /* presumidos: compras em que o tamanho veio do hábito; semMedida: sem peso nem tamanho, fora das comparações */
+      var pres = rs.filter(function (r) { return r.presumido; }).length; if (pres) o.presumidos = pres; if (p.semMedida) o.semMedida = true;
+      return o;
     }).sort(function (a, b) { return b.gasto - a.gasto || a.produto.localeCompare(b.produto); });
   }
 
@@ -402,7 +452,8 @@
         t.mesesNoPeriodo = (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5)) - Number(a.slice(5)) + 1;
         var qd = datados.reduce(function (s2, x) { return s2 + x.qtd; }, 0), gd = datados.reduce(function (s2, x) { return s2 + cent(x.gasto); }, 0) / 100;
         t.mediaMensal = Math.round(qd / t.mesesNoPeriodo * 100) / 100; t.gastoMedioMensal = Math.round(gd / t.mesesNoPeriodo * 100) / 100; }
-      return { produto: p.produto, base: p.base, total: t, meses: meses };
+      var oc = { produto: p.produto, base: p.base, total: t, meses: meses }; if (p.semMedida) oc.semMedida = true;
+      return oc;
     }).sort(function (a, b) { return b.total.gasto - a.total.gasto || a.produto.localeCompare(b.produto); });
   }
 
@@ -410,10 +461,11 @@
      -> [{ nome, produto, base, unit, tipo:'mais_caro'|'mais_barato', pct, ref:{loja,unit,data} }]
      mais_caro: pagou pelo menos 5% acima do menor preço dos últimos 90 dias; mais_barato: pelo menos 5% abaixo da última compra. */
   function alertasPreco(nova, compras, ajustes) {
-    var hist = indice(compras, ajustes), agora = indice([nova], ajustes), out = [], dia = (nova && nova.data) || '';
+    var ajH = lerAjustes(ajustes); ajH.habitos = (ajustes && ajustes.habitos) || habitos(compras, ajustes);
+    var hist = indice(compras, ajH), agora = indice([nova], ajH), out = [], dia = (nova && nova.data) || '';
     var limite = ''; if (/^\d{4}-\d\d-\d\d$/.test(dia)) { var d = new Date(dia + 'T12:00:00'); d.setDate(d.getDate() - 90); limite = d.toISOString().slice(0, 10); }
     Object.keys(agora).forEach(function (k) {
-      var h = hist[k]; if (!h) return;
+      var h = hist[k]; if (!h || h.semMedida || agora[k].semMedida) return;
       var ant = h.registros.filter(function (r) { return !dia || !r.data || r.data <= dia; }).sort(porData); if (!ant.length) return;
       agora[k].registros.forEach(function (r) {
         var rec = ant.filter(function (x) { return !limite || x.data >= limite; });
@@ -432,6 +484,7 @@
     var mapa = indice(compras, ajustes), out = [];
     Object.keys(mapa).forEach(function (k) {
       var p = mapa[k], ult = {};
+      if (p.semMedida) return;   /* sem peso nem tamanho não há preço comparável */
       p.registros.slice().sort(porData).forEach(function (r) { if (r.loja) ult[normalizar(r.loja)] = r; });
       var lojas = Object.keys(ult).map(function (l) { return { loja: ult[l].loja, unit: ult[l].unit, data: ult[l].data, nome: ult[l].nome }; })
         .sort(function (a, b) { return a.unit - b.unit; });
@@ -451,8 +504,14 @@
     var DIN = '(\\d{1,3}(?:\\.\\d{3})+,\\d{1,2}|\\d+[.,]\\d{1,2}|\\d+)';
     var qtd = 1, total = NaN, unit = NaN, nome = t, m;
     /* quantidade x preço de cada um, em qualquer ponto da linha: "queijo 3x7,50", "3 x 7,50 queijo" */
-    if ((m = new RegExp('(?:^|\\s)(\\d+(?:[.,]\\d{1,3})?)\\s*[xX*\u00d7]\\s*' + DIN + '(?=\\s|$)').exec(t)) && numero(m[1]) > 0 && /[A-Za-zÀ-ú]/.test(t.replace(m[0], ' '))) {
-      qtd = numero(m[1]); unit = numero(m[2]); total = Math.round(qtd * unit * 100) / 100; nome = t.replace(m[0], ' ');
+    var un = 'UN';
+    if ((m = new RegExp('(?:^|\\s)(\\d+(?:[.,]\\d{1,3})?)\\s*(kg|gr|g|lt|l|ml)?\\s*[xX*\u00d7]\\s*' + DIN + '(?=\\s|$)', 'i').exec(t)) && numero(m[1]) > 0 && /[A-Za-zÀ-ú]/.test(t.replace(m[0], ' '))) {
+      qtd = numero(m[1]); unit = numero(m[3]); nome = t.replace(m[0], ' ');
+      /* "0,5 x 7,00" ou "500g x 7,00": é peso (ou volume), e o preço é o do quilo (ou litro) */
+      var u = (m[2] || '').toLowerCase();
+      if (u === 'g' || u === 'gr') { qtd = qtd / 1000; un = 'KG'; } else if (u === 'kg') un = 'KG'; else if (u === 'ml') { qtd = qtd / 1000; un = 'L'; } else if (u === 'l' || u === 'lt') un = 'L';
+      else if (Math.round(qtd) !== qtd) un = 'KG';
+      total = Math.round(qtd * unit * 100) / 100;
     } else {
       /* o valor é o último número da linha; se a linha começa pelo valor ("12,90 arroz"), vale o do começo */
       if ((m = new RegExp('(?:^|\\s)' + DIN + '$').exec(t))) { total = numero(m[1]); nome = t.slice(0, m.index); }
@@ -464,7 +523,7 @@
     nome = limparNome(nome);
     if (!nome || !/[A-Za-zÀ-ú]/.test(nome) || !(total > 0) || total > 9999999) return null;
     nome = nome.charAt(0).toUpperCase() + nome.slice(1);
-    return item(nome.slice(0, 120), '', qtd, 'UN', isFinite(unit) ? unit : NaN, total);
+    return item(nome.slice(0, 120), '', qtd, un, isFinite(unit) ? unit : NaN, total);
   }
   /* vários de uma vez: um por linha, ou separados por ponto e vírgula -> { itens, recusados } */
   function lerItensRapidos(texto) {
@@ -474,6 +533,6 @@
   }
 
   var api = { lerItemRapido: lerItemRapido, lerItensRapidos: lerItensRapidos, numero: numero, lerChave: lerChave, lerQr: lerQr, eanValido: eanValido, lerNotaTexto: lerNotaTexto,
-    normalizar: normalizar, padronizar: padronizar, conferir: conferir, tamanho: tamanho, resumoProdutos: resumoProdutos, consumoMensal: consumoMensal, alertasPreco: alertasPreco, compararMercados: compararMercados };
+    normalizar: normalizar, padronizar: padronizar, conferir: conferir, tamanho: tamanho, habitos: habitos, comoMede: comoMede, resumoProdutos: resumoProdutos, consumoMensal: consumoMensal, alertasPreco: alertasPreco, compararMercados: compararMercados };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Nota = api;
 })(typeof window !== 'undefined' ? window : this);
