@@ -202,11 +202,11 @@ eq('arroz: média mensal em 4 meses, variação set -> dez', [ar.base, ar.total.
 
 /* ---- tamanho padrão do produto quando a nota não diz ---- */
 const semTam = [{ data: '2026-12-01', loja: 'A', itens: [{ nome: 'OVOS BRANCOS', qtd: 2, un: 'UN', total: 44 }, { nome: 'OVOS VERMELHOS C/12', qtd: 1, un: 'UN', total: 12 }, { nome: 'LEITE INTEGRAL', qtd: 3, un: 'UN', total: 12 }] }];
-eq('sem padrão: cada embalagem conta 1', N.resumoProdutos(semTam).map(p => [p.produto, p.qtd, p.base]), [['Ovos', 14, 'un'], ['Leite', 3, 'un']]);
+eq('sem padrão: vale o tamanho habitual do produto (ovos de 12 na outra compra); leite sem hábito conta por unidade', N.resumoProdutos(semTam).map(p => [p.produto, p.qtd, p.base, p.presumidos || 0]), [['Ovos', 36, 'un', 1], ['Leite', 3, 'un', 0]]);
 const aj = { padroes: { OVOS: { valor: 30, base: 'un' }, LEITE: { valor: 1, base: 'L' } } };
 eq('com padrão: ovos 2x30 + 12, leite em litros; o tamanho da nota vale mais que o padrão', N.resumoProdutos(semTam, aj).map(p => [p.produto, p.qtd, p.base, p.embalagens, p.unitMedio]), [['Ovos', 72, 'un', 3, 0.78], ['Leite', 3, 'L', 3, 4]]);
 eq('ajustes com apelidos e padrões juntos', N.resumoProdutos([{ data: '2026-12-01', loja: 'A', itens: [{ nome: 'CARTELA GRANJA X', qtd: 1, un: 'UN', total: 21 }] }], { apelidos: { 'CARTELA GRANJA X': 'Ovos' }, padroes: aj.padroes }).map(p => [p.produto, p.qtd]), [['Ovos', 30]]);
-eq('padrão inválido é ignorado', N.resumoProdutos(semTam, { padroes: { OVOS: { valor: -3, base: 'un' }, LEITE: { valor: 1, base: 'xícara' } } }).map(p => [p.produto, p.qtd, p.base]), [['Ovos', 14, 'un'], ['Leite', 3, 'un']]);
+eq('padrão inválido é ignorado', N.resumoProdutos(semTam, { padroes: { OVOS: { valor: -3, base: 'un' }, LEITE: { valor: 1, base: 'xícara' } } }).map(p => [p.produto, p.qtd, p.base]), [['Ovos', 36, 'un'], ['Leite', 3, 'un']]);
 
 /* ---- aviso de preço ao lançar ---- */
 const hist = [
@@ -235,6 +235,31 @@ eq('rápido: tamanho padroniza e compara como os outros', (i => [N.padronizar(i.
 const varios = N.lerItensRapidos('arroz 12,90; 2 leite 9,00\nqueijo 3x7,50;;  \nsó o nome\n pão 6 ');
 eq('rápido: vários de uma vez, por linha ou ponto e vírgula', [varios.itens.map(i => [i.nome, i.qtd, i.total]), varios.recusados], [[['Arroz', 1, 12.9], ['Leite', 2, 9], ['Queijo', 3, 22.5], ['Pão', 1, 6]], ['só o nome']]);
 eq('rápido: vazio', N.lerItensRapidos(null), { itens: [], recusados: [] });
+
+/* ---- uma regra só de medida: nota + digitado dão a mesma estatística ---- */
+const notaM = N.lerNotaTexto('MERCADO GRANDE LTDA\nARROZ TIPO 1 5KG (Cód: 7891000100103) Vl. Total\nQtde.: 1.00 UN: UN Vl. Unit.: 24,90 24,90\nBANANA PRATA KG (Cód: 2045) Vl. Total\nQtde.: 0.850 UN: KG Vl. Unit.: 6,99 5,94\nLEITE INTEGRAL 1L (Cód: 7896004000015) Vl. Total\nQtde.: 2.00 UN: UN Vl. Unit.: 4,10 8,20\nOVOS BRANCOS C/30 (Cód: 99) Vl. Total\nQtde.: 1.00 UN: UN Vl. Unit.: 21,00 21,00\nValor a pagar R$: 60,04').itens;
+const digit = N.lerItensRapidos('arroz 26,00; banana 0,5 x 7,00; banana 300g x 8,00; 2 leite 9,40; ovos 23; banana 5,40; alho 3; presunto 0,2kg x 60').itens;
+eq('digitado: quantidade com vírgula ou com g/kg é peso', digit.filter(i => /Banana|Presunto/.test(i.nome)).map(i => [i.nome, i.qtd, i.un, i.unit, i.total]),
+  [['Banana', 0.5, 'KG', 7, 3.5], ['Banana', 0.3, 'KG', 8, 2.4], ['Banana', 1, 'UN', 5.4, 5.4], ['Presunto', 0.2, 'KG', 60, 12]]);
+const mist = [{ data: '2026-12-10', loja: 'Mercado Grande', itens: notaM }, { data: '2026-12-20', loja: 'Mercearia', itens: digit }];
+const rm = N.resumoProdutos(mist);
+eq('misto: item digitado sem tamanho herda o tamanho habitual e cai na mesma linha', rm.filter(p => !p.semMedida).map(p => [p.produto, p.qtd, p.base, p.embalagens, p.gasto, p.presumidos || 0]),
+  [['Arroz', 10, 'kg', 2, 50.9, 1], ['Ovos', 60, 'un', 2, 44, 1], ['Leite', 4, 'L', 4, 17.6, 1], ['Presunto', 0.2, 'kg', 0, 12, 0], ['Banana', 1.65, 'kg', 0, 11.84, 0], ['Alho', 1, 'un', 1, 3, 0]]);
+eq('misto: banana sem peso entra no gasto, numa linha "sem medida"', rm.filter(p => p.semMedida).map(p => [p.produto, p.gasto, p.base]), [['Banana', 5.4, 'un']]);
+eq('misto: o gasto total não perde nada', Math.round(rm.reduce((a, p) => a + p.gasto, 0) * 100), Math.round((60.04 + 26 + 3.5 + 2.4 + 9.4 + 23 + 5.4 + 3 + 12) * 100));
+const cmm = N.compararMercados(mist);
+eq('misto: comparação entre mercados sem número absurdo', cmm.map(p => [p.produto, p.base, p.lojas.map(l => [l.loja, Math.round(l.unit * 100) / 100])]),
+  [['Leite', 'L', [['Mercado Grande', 4.1], ['Mercearia', 4.7]]], ['Banana', 'kg', [['Mercado Grande', 6.99], ['Mercearia', 8]]], ['Ovos', 'un', [['Mercado Grande', 0.7], ['Mercearia', 0.77]]], ['Arroz', 'kg', [['Mercado Grande', 4.98], ['Mercearia', 5.2]]]]);
+eq('misto: banana sem peso não aparece na comparação', cmm.some(p => p.produto === 'Banana' && p.base === 'un'), false);
+eq('hábitos: tamanho mais frequente e produto vendido a peso', (h => [h.OVOS, h.BANANA, h.ALHO])(N.habitos(mist)), [{ tam: { valor: 30, base: 'un' }, granel: null, medido: null }, { tam: null, granel: 'kg', medido: 'kg' }, { tam: null, granel: null, medido: null }]);
+eq('hábito: empate fica com o mais recente', N.habitos([{ data: '2026-01-01', itens: [{ nome: 'OVOS C/12', qtd: 1, total: 9 }] }, { data: '2026-06-01', itens: [{ nome: 'OVOS C/30', qtd: 1, total: 21 }] }]).OVOS.tam, { valor: 30, base: 'un' });
+const habM = N.habitos(mist);
+eq('como mede: para avisar na hora de digitar', ['ovos 23', 'ovos c/12 9', 'banana 5', 'alho 3', 'banana 0,5 x 7'].map(x => { const c = N.comoMede(N.lerItemRapido(x), { habitos: habM }); return [c.produto, c.base, c.presumido, c.semMedida, c.tam ? c.tam.valor : null]; }),
+  [['Ovos', 'un', true, false, 30], ['Ovos', 'un', false, false, null], ['Banana', 'un', false, true, null], ['Alho', 'un', false, false, null], ['Banana', 'kg', false, false, null]]);
+eq('hábitos passados pelo app valem mesmo num período sem a compra de referência', N.resumoProdutos([mist[1]], { habitos: habM }).filter(p => p.produto === 'Ovos').map(p => [p.qtd, p.base, p.presumidos]), [[30, 'un', 1]]);
+const alM = N.alertasPreco({ data: '2026-12-21', loja: 'Mercearia', itens: N.lerItensRapidos('ovos 27; banana 5').itens }, [mist[0]]);
+eq('aviso de preço usa o tamanho habitual e ignora item sem medida', alM.map(a => [a.produto, a.base, a.unit, a.tipo]), [['Ovos', 'un', 0.9, 'mais_caro']]);
+eq('tamanho padrão de Ajustes vale mais que o hábito', N.resumoProdutos(mist, { padroes: { OVOS: { valor: 20, base: 'un' } } }).filter(p => p.produto === 'Ovos').map(p => [p.qtd, p.presumidos || 0]), [[50, 0]]);
 
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
 process.exit(falhas.length ? 1 : 0);
