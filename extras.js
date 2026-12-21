@@ -332,9 +332,14 @@ function campoItens(val,api){
   const somaC=()=>sum(st.itens,x=>cents(x.total));
   /* área de colar o texto da nota */
   const txt=h('textarea',{class:'nota-txt','aria-label':'Texto da nota',oninput(){st.trocar=false},placeholder:'Cole aqui o texto da nota (página da Fazenda, nota impressa copiada pela câmera ou lista "produto valor")'});
-  const areaColar=h('div',{class:'itens-area',hidden:true},txt,h('div',{class:'addline'},h('button',{type:'button',class:'btn primary',async onclick(){
+  /* doCopiado: o texto veio direto do que estava copiado no aparelho (botão "Colar nota"), sem a pessoa ver antes */
+  let doCopiado=false;
+  const btLer=h('button',{type:'button',class:'btn primary',async onclick(){
+    const direto=doCopiado;doCopiado=false;
     try{await carregar()}catch(e){msg.textContent=e.message;return}
     const r=Nota.lerNotaTexto(txt.value);
+    /* o que estava copiado não é uma nota (pode ser qualquer coisa, até uma senha): não fica na tela */
+    if(direto&&!r.itens.length){txt.value='';msg.textContent='O que está copiado não parece o texto de uma nota. Copie a nota (Selecionar tudo, Copiar) e toque em "Colar nota" de novo, ou cole na caixa abaixo.';return}
     /* sem itens: o texto fica para a pessoa conferir ou completar */
     if(!r.itens.length){msg.textContent='Não reconheci itens nesse texto. Confira se copiou a lista de produtos.';return}
     /* já há itens na lista (lidos antes ou digitados): só troca no segundo toque */
@@ -344,7 +349,8 @@ function campoItens(val,api){
     const ch=r.chave||(st.qr&&(!r.cnpj||r.cnpj===st.qr.cnpj)?st.qr.chave:'');
     st.nota={};if(ch)st.nota.chave=ch;if(r.cnpj)st.nota.cnpj=r.cnpj;if(r.loja)st.nota.loja=cortar(r.loja,80);if(!Object.keys(st.nota).length)st.nota=null;
     sugerir(r);areaColar.hidden=true;
-    msg.textContent=lidos.length+(lidos.length===1?' item lido':' itens lidos')+(r.itens.length>MAX_ITENS?' (só os '+MAX_ITENS+' primeiros)':'')+'. Confira abaixo.';desenhar()}},'Ler itens'),
+    msg.textContent=lidos.length+(lidos.length===1?' item lido':' itens lidos')+(r.itens.length>MAX_ITENS?' (só os '+MAX_ITENS+' primeiros)':'')+'. Confira abaixo.';desenhar()}},'Ler itens');
+  const areaColar=h('div',{class:'itens-area',hidden:true},txt,h('div',{class:'addline'},btLer,
     h('button',{type:'button',class:'btn ghost',onclick(){txt.value='';areaColar.hidden=true}},'Cancelar')));
   /* área do QR code: câmera ou foto */
   const video=h('video',{playsinline:true,muted:true,autoplay:true,hidden:true,class:'qr-video'}),qrRes=h('div',{class:'note','aria-live':'polite'}),cv=document.createElement('canvas');let stream=null,laco=0,gen=0;
@@ -370,7 +376,7 @@ function campoItens(val,api){
     qrRes.append(h('div',{class:'qr-ok'},h('p',null,h('b',null,'Nota reconhecida'),' · '+(q.uf||'')+' · '+q.mes.slice(5)+'/'+q.mes.slice(0,4)+' · nº '+q.numero),
       ja?h('p',{class:'neg'},'Esta nota já foi lançada em '+dataBR(ja.data)+' ('+(ja.descricao||ja.categoria)+').'):null,
       q.url?[h('a',{class:'btn primary qr-abrir',href:q.url,target:'_blank',rel:'noopener noreferrer'},'Abrir a nota na Fazenda'),h('p',null,'Endereço: '+(()=>{try{return new URL(q.url).hostname}catch(_){return''}})()),
-        h('p',null,'Na página da Fazenda: toque e segure num texto, Selecionar tudo, Copiar. Volte aqui e toque em "Colar nota".')]:h('p',null,'Sem o endereço da Fazenda neste QR. Use "Colar nota" com o texto da nota.')));
+        h('p',null,'Na página da Fazenda: toque e segure num texto, Selecionar tudo, Copiar. Volte aqui e toque em "Colar nota": o app lê o que foi copiado.')]:h('p',null,'Sem o endereço da Fazenda neste QR. Use "Colar nota" com o texto da nota.')));
     try{qrRes.scrollIntoView({block:'nearest'})}catch(_){}
     return true};
   const btCam=h('button',{type:'button',class:'btn',async onclick(){
@@ -452,7 +458,13 @@ function campoItens(val,api){
   wrap.append(h('div',{class:'itens-det'},h('div',{class:'itens-cab'},h('span',{class:'lbl'},'Itens da compra'),sumario),corpo));
   if(soLer)corpo.append(leitura,h('p',{class:'note'},'Itens da compra inteira, lançados na 1ª parcela. Para mudar, abra a 1ª parcela.'),resumo);
   else corpo.append(h('div',{class:'addline'},
-      h('button',{type:'button',class:'btn small',async onclick(){areaQr.hidden=true;pararCam();areaColar.hidden=!areaColar.hidden;if(!areaColar.hidden){txt.focus();carregar().then(desenhar,()=>{})}}},st.itens.length?'Colar outra nota':'Colar nota'),
+      h('button',{type:'button',class:'btn small',async onclick(){areaQr.hidden=true;pararCam();
+        /* um toque: pega o que foi copiado (o aparelho pede para confirmar) e já lê os itens. Sem permissão, sem suporte ou sem nada copiado: abre a caixa para colar à mão */
+        if(areaColar.hidden&&navigator.clipboard&&typeof navigator.clipboard.readText==='function'){let t='';
+          try{t=await navigator.clipboard.readText()}catch(_){t=''}
+          if(!wrap.isConnected)return;
+          if(t&&t.trim().length>=8){areaColar.hidden=false;txt.value=t.slice(0,200000);doCopiado=true;carregar().then(desenhar,()=>{});btLer.click();return}}
+        areaColar.hidden=!areaColar.hidden;if(!areaColar.hidden){txt.focus();carregar().then(desenhar,()=>{})}}},st.itens.length?'Colar outra nota':'Colar nota'),
       h('button',{type:'button',class:'btn small',onclick(){areaColar.hidden=true;areaQr.hidden=!areaQr.hidden;if(areaQr.hidden)pararCam()}},'Ler QR code'),
       btEditar,
       h('button',{type:'button',class:'btn small',onclick(){if(st.itens.length>=MAX_ITENS)return;st.editando=true;st.itens.push({nome:'',qtd:1,un:'UN',unit:0,total:0});st.mexeu=true;desenhar();const l=lista.querySelectorAll('.it-nome');if(l.length)l[l.length-1].focus()}},'Adicionar item'),limpar),
