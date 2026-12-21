@@ -1,0 +1,223 @@
+/* node testes/nota.test.js : testes do nota.js, sem dependências */
+const N = require('../nota.js');
+let ok = 0, falhas = [];
+function eq(nome, got, exp) {
+  const a = JSON.stringify(got), b = JSON.stringify(exp);
+  if (a === b) ok++; else { falhas.push(nome); console.log('FALHA', nome, '\n   veio    ', a, '\n   esperado', b); }
+}
+const linha = r => r.itens.map(i => [i.nome, i.qtd, i.un, i.unit, i.total]);
+
+/* ---- números ---- */
+eq('numero BR', [N.numero('1.234,56'), N.numero('27,50'), N.numero('1.00'), N.numero('0.356'), N.numero('R$ 5,90')], [1234.56, 27.5, 1, 0.356, 5.9]);
+
+/* ---- chave e QR (chave real de documento público, citada em nota de reembolso parlamentar) ---- */
+const CH = '53230205901688000102650020002174981849639893';
+const c = N.lerChave(CH);
+eq('chave: campos', [c.uf, c.mes, c.cnpj, c.modelo, c.serie, c.numero, c.valida, c.nfce], ['DF', '2023-02', '05901688000102', '65', 2, 217498, true, true]);
+eq('chave: dígito errado', N.lerChave(CH.slice(0, 43) + '4').valida, false);
+eq('chave: tamanho errado', N.lerChave('123'), null);
+const URL1 = 'https://ww1.receita.fazenda.df.gov.br/DecVisualizador/Nfce/qrcode?p=' + CH + '%7C2%7C1%7C1%7CBCFD251D49A2995E08F57036A9E8844E539B66B9';
+eq('QR v2 codificado', [N.lerQr(URL1).chave, N.lerQr(URL1).url === URL1], [CH, true]);
+eq('QR v2 com barras', N.lerQr('http://www.fazenda.df.gov.br/nfce/qrcode?p=' + CH + '|2|1|1|ABCDEF').chave, CH);
+eq('QR v1 chNFe', N.lerQr('http://x.gov.br/nfce?chNFe=' + CH + '&nVersao=100&tpAmb=1').chave, CH);
+eq('QR: só a chave com espaços', N.lerQr('5323 0205 9016 8800 0102 6500 2000 2174 9818 4963 9893').chave, CH);
+eq('QR: texto qualquer', N.lerQr('https://exemplo.com/promo'), null);
+
+/* ---- página da Fazenda (formato real do visualizador do DF; produtos e valores fictícios) ---- */
+const FAZ = `Data/Hora da Consulta: 21/12/2026 18:40:12
+
+Visualizar NFC-e Detalhada  Imprimir Danfe
+
+DOCUMENTO AUXILIAR DA NOTA FISCAL DE CONSUMIDOR ELETRÔNICA
+
+CNPJ: 11.222.333/0001-81
+QN 7 CONJUNTO 2, 10, , RIACHO FUNDO, BRASILIA, DF
+
+MERCADO EXEMPLO LTDA
+
+ARROZ TIPO 1 5KG (Cód: 7891000100103) Vl. Total
+Qtde.: 1.00 UN: UN Vl. Unit.: 12,90 12,90
+BANANA PRATA KG (Cód: 2045) Vl. Total
+Qtde.: 0.850 UN: KG Vl. Unit.: 6,99 5,94
+LEITE INTEGRAL 1L (Cód: 7896004000015) Vl. Total
+Qtde.: 2.00 UN: UN Vl. Unit.: 3,68 7,36
+
+Qtd. total de itens: 3
+Valor a pagar R$: 26,20
+Forma de pagamento: Valor pago R$:
+Cartão de Débito 26,20
+Informação dos Tributos Totais Incidentes (Lei Federal 12.741/2012) R$: 3,10
+
+Chave de acesso:
+5323 0205 9016 8800 0102 6500 2000 2174 9818 4963 9893
+
+Informações gerais da Nota
+EMISSÃO NORMAL
+Número: 217498 Série: 2 Emissão: 21/12/2026 18:31:07 - Via Consumidor`;
+const f = N.lerNotaTexto(FAZ);
+eq('fazenda: formato', f.formato, 'fazenda');
+eq('fazenda: itens', linha(f), [['ARROZ TIPO 1 5KG', 1, 'UN', 12.9, 12.9], ['BANANA PRATA KG', 0.85, 'KG', 6.99, 5.94], ['LEITE INTEGRAL 1L', 2, 'UN', 3.68, 7.36]]);
+eq('fazenda: total, soma, avisos', [f.total, f.soma, f.avisos], [26.2, 26.2, []]);
+eq('fazenda: loja, cnpj, data, chave', [f.loja, f.cnpj, f.data, f.chave], ['MERCADO EXEMPLO LTDA', '11222333000181', '2026-12-21', CH]);
+eq('fazenda: EAN só quando válido', f.itens.map(i => [i.cod, i.ean || '']), [['7891000100103', '7891000100103'], ['2045', ''], ['7896004000015', '7896004000015']]);
+
+/* a mesma página copiada do Safari costuma vir com quebras diferentes: tudo numa linha por item, ou cada campo numa linha */
+const FAZ1 = `MERCADO EXEMPLO LTDA
+ARROZ TIPO 1 5KG (Cód: 7891000100103) Qtde.: 1.00 UN: UN Vl. Unit.: 12,90 Vl. Total 12,90
+BANANA PRATA KG (Cód: 2045) Qtde.: 0.850 UN: KG Vl. Unit.: 6,99 Vl. Total 5,94
+Valor a pagar R$: 18,84`;
+eq('fazenda: uma linha por item', [linha(N.lerNotaTexto(FAZ1)), N.lerNotaTexto(FAZ1).loja, N.lerNotaTexto(FAZ1).avisos],
+  [[['ARROZ TIPO 1 5KG', 1, 'UN', 12.9, 12.9], ['BANANA PRATA KG', 0.85, 'KG', 6.99, 5.94]], 'MERCADO EXEMPLO LTDA', []]);
+const FAZ2 = `MERCADO EXEMPLO LTDA
+
+ARROZ TIPO 1 5KG
+(Cód: 7891000100103)
+Vl. Total
+Qtde.: 1.00
+UN: UN
+Vl. Unit.: 12,90
+12,90
+LEITE INTEGRAL 1L
+(Cód: 7896004000015)
+Vl. Total
+Qtde.: 2.00
+UN: UN
+Vl. Unit.: 3,68
+7,36
+Valor a pagar R$:
+20,26`;
+const f2 = N.lerNotaTexto(FAZ2);
+eq('fazenda: um campo por linha', [linha(f2), f2.total, f2.loja, f2.avisos], [[['ARROZ TIPO 1 5KG', 1, 'UN', 12.9, 12.9], ['LEITE INTEGRAL 1L', 2, 'UN', 3.68, 7.36]], 20.26, 'MERCADO EXEMPLO LTDA', []]);
+
+/* total que não bate: avisa */
+const f3 = N.lerNotaTexto(FAZ.replace('Valor a pagar R$: 26,20', 'Valor a pagar R$: 30,00'));
+eq('fazenda: soma diferente avisa', f3.avisos.length, 1);
+/* desconto: soma dos itens = total + desconto, sem aviso */
+const f4 = N.lerNotaTexto(FAZ.replace('Valor a pagar R$: 26,20', 'Valor total R$: 26,20\nDescontos R$: 1,20\nValor a pagar R$: 25,00'));
+eq('fazenda: com desconto', [f4.total, f4.desconto, f4.avisos], [25, 1.2, []]);
+
+/* ---- cupom impresso (formatos comuns de impressora fiscal; amostras montadas, não vieram de nota real) ---- */
+const CUP = `MERCADO EXEMPLO LTDA
+CNPJ: 11.222.333/0001-81
+Documento Auxiliar da Nota Fiscal de Consumidor Eletronica
+# CODIGO DESCRICAO QTD UN VL UNIT VL TOTAL
+001 7891000100103 ARROZ TIPO 1 5KG 1 UN X 12,90 12,90
+002 2045 BANANA PRATA KG 0,850 KG X 6,99 5,94
+003 7896004000015 LEITE INTEGRAL 1L
+2 UN x 3,68 7,36
+QTD. TOTAL DE ITENS 3
+VALOR TOTAL R$ 26,20
+Cartao de Debito 26,20`;
+const cu = N.lerNotaTexto(CUP);
+eq('cupom: itens', [cu.formato, linha(cu)], ['cupom', [['ARROZ TIPO 1 5KG', 1, 'UN', 12.9, 12.9], ['BANANA PRATA KG', 0.85, 'KG', 6.99, 5.94], ['LEITE INTEGRAL 1L', 2, 'UN', 3.68, 7.36]]]);
+eq('cupom: total e avisos', [cu.total, cu.avisos, cu.cnpj], [26.2, [], '11222333000181']);
+
+/* ---- lista livre ---- */
+const LIV = `pão francês 4,50
+Queijo mussarela R$ 18,90
+detergente 2,80
+TOTAL 26,20`;
+const li = N.lerNotaTexto(LIV);
+eq('livre', [linha(li), li.total, li.avisos], [[['pão francês', 1, 'UN', 4.5, 4.5], ['Queijo mussarela', 1, 'UN', 18.9, 18.9], ['detergente', 1, 'UN', 2.8, 2.8]], 26.2, []]);
+eq('cupom: código curto depois do número do item', linha(N.lerNotaTexto('004 111 UHT LEITE DESN 1L 1 UN X 4,10 4,10\n005 22 PAO FRANCES KG\n0,300 KG x 15,00 4,50')).map(x => x[0]), ['UHT LEITE DESN 1L', 'PAO FRANCES KG']);
+/* tamanho no nome não é quantidade: só pede conferência quando há dois valores depois da unidade e a conta não fecha */
+const conf = t => N.lerNotaTexto(t).itens.map(i => [i.nome, i.qtd, i.total, !!i.conferir]);
+eq('lista livre com tamanho no nome não pede conferência', conf('ARROZ 5KG 12,90\nLEITE INTEGRAL 1L 7,36\nOLEO 900ML 8,49\nOVOS C/30 22,00\nSABAO PO 1,6KG 21,90'),
+  [['ARROZ 5KG', 1, 12.9, false], ['LEITE INTEGRAL 1L', 1, 7.36, false], ['OLEO 900ML', 1, 8.49, false], ['OVOS C/30', 1, 22, false], ['SABAO PO 1,6KG', 1, 21.9, false]]);
+eq('quantidade e unitário sem o X: lê quando a conta fecha', conf('ARROZ 2 UN 6,45 12,90'), [['ARROZ', 2, 12.9, false]]);
+eq('quantidade e unitário que não fecham: entra pelo total e pede conferência', conf('ARROZ 2 UN 6,45 13,90'), [['ARROZ 2 UN 6,45', 1, 13.9, true]]);
+eq('texto sem item', [N.lerNotaTexto('obrigado pela preferência').itens.length, N.lerNotaTexto('').avisos.length], [0, 1]);
+eq('linhas de pagamento não viram item', N.lerNotaTexto('Dinheiro 50,00\nTroco 3,80\nPIX 10,00\nCartão de Crédito 39,40').itens.length, 0);
+
+/* ---- produto padronizado ---- */
+const P = n => N.padronizar(n).produto;
+eq('leite: grafias diferentes, um produto só', ['LEITE INTEGRAL 1L', 'LEITE INT ITALAC 1LT', 'LTE UHT DESN PIRACANJUBA 1L', 'Leite Semidesnatado Zero Lactose 1 L', 'LEITE UHT INTEGRAL TP 1L'].map(P),
+  ['Leite', 'Leite', 'Leite', 'Leite', 'Leite']);
+eq('leite: derivados são outros produtos', ['LEITE EM PO NINHO 380G', 'LEITE PO INTEGRAL ITALAC 400G', 'LEITE INTEGRAL EM PO 800G', 'LEITE COND MOCA 395G', 'LEITE CONDENSADO ITALAC', 'CREME DE LEITE NESTLE 200G',
+  'CR LEITE PIRACANJUBA', 'DOCE DE LEITE 400G', 'LEITE DE COCO SOCOCO 200ML', 'LEITE FERMENTADO YAKULT', 'LEITE DE SOJA ADES 1L'].map(P),
+  ['Leite em pó', 'Leite em pó', 'Leite em pó', 'Leite condensado', 'Leite condensado', 'Creme de leite', 'Creme de leite', 'Doce de leite', 'Leite de coco', 'Leite fermentado', 'Bebida vegetal']);
+eq('leite no meio do nome não vira Leite', ['CHOCOLATE AO LEITE LACTA 90G', 'PAO DE LEITE 300G', 'SABONETE LEITE DE AVEIA', 'BISC LEITE MABEL', 'CAFE COM LEITE 3 CORACOES', 'ACHOC PO NESCAU 400G'].map(P),
+  ['Chocolate', 'Pão', 'Sabonete', 'Biscoito', 'Café', 'Achocolatado']);
+eq('outros produtos', ['ARROZ TIPO 1 TIO JOAO 5KG', 'FEIJ CARIOCA KICALDO 1KG', 'ACUCAR CRISTAL 2KG', 'OLEO SOJA SOYA 900ML', 'MAC ESPAGUETE 500G', 'MIOJO GALINHA 85G', 'DETERG YPE NEUTRO 500ML',
+  'SABAO PO OMO 1,6KG', 'LAVA ROUPAS LIQ OMO 3L', 'SABAO BARRA YPE', 'PAP HIG NEVE C/12', 'AGUA SANITARIA QBOA 2L', 'AGUA MIN CRYSTAL 1,5L', 'REFRIG COCA COLA 2L', 'QJO MUSS FAT KG',
+  'MOLHO TOMATE POMAROLA 340G', 'TOMATE KG', 'BATATA PALHA 100G', 'BATATA INGLESA KG', 'SHAMPOO SEDA 325ML', 'COND SEDA 325ML', 'BANANA PRATA KG', 'OVOS BRANCOS C/12', 'FGO CONG COXA SOBRECOXA KG'].map(P),
+  ['Arroz', 'Feijão', 'Açúcar', 'Óleo', 'Macarrão', 'Macarrão instantâneo', 'Detergente', 'Sabão em pó', 'Sabão líquido', 'Sabão em barra', 'Papel higiênico', 'Água sanitária', 'Água mineral', 'Refrigerante', 'Queijo',
+   'Molho de tomate', 'Tomate', 'Batata palha', 'Batata', 'Shampoo', 'Condicionador', 'Banana', 'Ovos', 'Frango']);
+eq('fora da lista: junta grafias iguais e avisa que não conhece', [N.padronizar('PILHA ALCALINA AA C/4'), N.padronizar('Pilha  Alcalina AA c/4').produto],
+  [{ produto: 'Pilha alcalina aa', conhecido: false, certeza: 'baixa', tamanho: { valor: 4, base: 'un' } }, 'Pilha alcalina aa']);
+eq('apelido do usuário vale antes da lista', [N.padronizar('PILHA ALCALINA AA C/4', { 'PILHA ALCALINA AA C 4': 'Pilha' }).produto, N.padronizar('LEITE INT 1L', { 'LEITE INT 1L': 'Leite integral' }).produto], ['Pilha', 'Leite integral']);
+eq('tamanho da embalagem', ['ARROZ TIPO 1 5KG', 'LEITE INT 1LT', 'OLEO 900ML', 'CAFE 500 G', 'SUCO 12X200ML', 'SABAO PO 1,6KG', 'OVOS C/12', 'PAPEL HIG 16 UN', 'BANANA PRATA KG', 'OVOS DUZIA'].map(n => N.tamanho(n)),
+  [{ valor: 5, base: 'kg' }, { valor: 1, base: 'L' }, { valor: 0.9, base: 'L' }, { valor: 0.5, base: 'kg' }, { valor: 2.4, base: 'L' }, { valor: 1.6, base: 'kg' }, { valor: 12, base: 'un' }, { valor: 16, base: 'un' }, null, { valor: 12, base: 'un' }]);
+
+/* ---- quando perguntar "é o mesmo produto?" ---- */
+eq('certeza', ['LEITE INT 1L', 'CAFE COM LEITE 3 CORACOES', 'UHT LEITE INTEGRAL 1L', 'PILHA AA'].map(n => N.padronizar(n).certeza), ['alta', 'alta', 'media', 'baixa']);
+const duv = N.conferir([{ nome: 'LEITE INT 1L' }, { nome: 'UHT LEITE INTEGRAL 1L' }, { nome: 'UHT  LEITE integral 1L' }, { nome: 'PILHA DURACELL AA C/2' }, { nome: 'VELA ANIVERSARIO' }, { nome: 'GELO 5KG', produto: 'Gelo' }], {}, ['Pilha', 'Leite', 'Arroz']);
+eq('conferir: só o incerto e o parecido, uma vez por grafia', duv, [
+  { nome: 'UHT LEITE INTEGRAL 1L', produto: 'Leite', motivo: 'incerto', sugestoes: ['Leite'], outro: 'Uht leite integral' },
+  { nome: 'PILHA DURACELL AA C/2', produto: 'Pilha duracell aa', motivo: 'parecido', sugestoes: ['Pilha'], outro: 'Pilha duracell aa' }]);
+eq('conferir: depois de confirmado não pergunta de novo', N.conferir([{ nome: 'UHT LEITE INTEGRAL 1L' }, { nome: 'PILHA DURACELL AA C/2' }], { 'UHT LEITE INTEGRAL 1L': 'Leite', 'PILHA DURACELL AA C 2': 'Pilha' }, ['Pilha']), []);
+eq('conferir: lista vazia', N.conferir(null), []);
+
+/* ---- comparativo ---- */
+const compras = [
+  { data: '2026-12-01', loja: 'Mercado A', itens: [{ nome: 'LEITE INTEGRAL 1L', qtd: 2, un: 'UN', total: 7.36 }, { nome: 'ARROZ TIPO 1 5KG', qtd: 1, un: 'UN', total: 24.9 }, { nome: 'LEITE EM PO NINHO 380G', qtd: 1, un: 'UN', total: 18.9 }] },
+  { data: '2026-12-10', loja: 'Mercado B', itens: [{ nome: 'LTE UHT INT PIRACANJUBA 1LT', qtd: 6, un: 'UN', total: 20.34 }, { nome: 'Banana prata', qtd: 1.2, un: 'KG', total: 7.19 }, { nome: 'ARROZ TIO JOAO 2KG', qtd: 1, un: 'UN', total: 11.5 }] },
+  { data: '2026-12-21', loja: 'Mercado A', itens: [{ nome: 'LEITE DESN ITALAC 2L', qtd: 1, un: 'UN', total: 7.5 }, { nome: 'BANANA  PRATA KG', qtd: 0.85, un: 'KG', total: 5.94 }] },
+];
+const rp = N.resumoProdutos(compras);
+eq('resumo: três leites viram um; pó fica separado', rp.map(p => [p.produto, p.base, p.vezes, p.qtd, p.gasto]),
+  [['Arroz', 'kg', 2, 7, 36.4], ['Leite', 'L', 3, 10, 35.2], ['Leite em pó', 'kg', 1, 0.38, 18.9], ['Banana', 'kg', 2, 2.05, 13.13]]);
+const leite = rp[1];
+eq('resumo: leite por litro', [leite.menor.loja, leite.menor.unit, leite.maior.unit, leite.ultimo.unit, leite.unitMedio, leite.nomes.length], ['Mercado B', 3.39, 3.75, 3.75, 3.52, 3]);
+const cm = N.compararMercados(compras);
+eq('mercados: produtos em 2 lojas, maior diferença percentual primeiro', cm.map(p => [p.produto, p.base, p.pct]), [['Banana', 'kg', 16.6], ['Arroz', 'kg', 15.5], ['Leite', 'L', 10.6]]);
+eq('mercados: leite compara por litro, embalagens diferentes', cm[2].lojas.map(l => [l.loja, l.unit, l.nome]), [['Mercado B', 3.39, 'LTE UHT INT PIRACANJUBA 1LT'], ['Mercado A', 3.75, 'LEITE DESN ITALAC 2L']]);
+eq('mercados: arroz de 5 kg e de 2 kg por quilo', cm[1].lojas.map(l => [l.loja, l.unit]), [['Mercado A', 4.98], ['Mercado B', 5.75]]);
+eq('produto definido à mão no item vale mais', N.resumoProdutos([{ data: '2026-12-01', loja: 'A', itens: [{ nome: 'LEITE INT 1L', produto: 'Leite integral', qtd: 1, un: 'UN', total: 4 }] }])[0].produto, 'Leite integral');
+/* ---- ovos, carnes e consumo por mês ---- */
+eq('ovos: tamanhos de cartela', ['OVOS BRANCOS C/30', 'OVOS VERMELHOS 30UN', 'OVOS CARTELA 30', 'BANDEJA C/ 30 OVOS', 'OVOS BDJ COM 20', 'OVO CAIPIRA C/10', 'OVOS BRANCOS'].map(n => [N.padronizar(n).produto, N.tamanho(n) && N.tamanho(n).valor]),
+  [['Ovos', 30], ['Ovos', 30], ['Ovos', 30], ['Ovos', 30], ['Ovos', 20], ['Ovos', 10], ['Ovos', null]]);
+eq('carnes separadas', ['CARNE SUINA PERNIL KG', 'BISTECA SUINA KG', 'LOMBO KG', 'BACON FATIADO 250G', 'ACEM BOVINO KG', 'CARNE MOIDA KG', 'PATINHO KG', 'FILE PEITO FRANGO KG', 'COXA SOBRECOXA KG'].map(P),
+  ['Carne suína', 'Carne suína', 'Carne suína', 'Bacon', 'Carne bovina', 'Carne bovina', 'Carne bovina', 'Frango', 'Frango']);
+const feira = [
+  { data: '2026-11-05', loja: 'Mercado A', itens: [{ nome: 'OVOS BRANCOS C/30', qtd: 1, un: 'UN', total: 21 }, { nome: 'ACEM KG', qtd: 1.5, un: 'KG', total: 52.5 }] },
+  { data: '2026-12-03', loja: 'Mercado A', itens: [{ nome: 'OVOS BRANCOS C/30', qtd: 2, un: 'UN', total: 45 }, { nome: 'PATINHO KG', qtd: 2, un: 'KG', total: 90 }, { nome: 'ALHO 200G', qtd: 3, un: 'UN', total: 18 }] },
+  { data: '2026-12-18', loja: 'Mercado B', itens: [{ nome: 'OVOS VERMELHOS 30UN', qtd: 1, un: 'UN', total: 24 }, { nome: 'FILE PEITO FRANGO KG', qtd: 1.8, un: 'KG', total: 36 }, { nome: 'CEBOLA KG', qtd: 0.75, un: 'KG', total: 4.5 }] },
+];
+const rf = N.resumoProdutos(feira);
+eq('resumo: quilos, unidades e embalagens', rf.map(p => [p.produto, p.qtd, p.base, p.embalagens, p.gasto, p.unitMedio]),
+  [['Carne bovina', 3.5, 'kg', 0, 142.5, 40.71], ['Ovos', 120, 'un', 4, 90, 0.75], ['Frango', 1.8, 'kg', 0, 36, 20], ['Alho', 0.6, 'kg', 3, 18, 30], ['Cebola', 0.75, 'kg', 0, 4.5, 6]]);
+const ov = N.consumoMensal(feira, null, 'ovos');
+eq('ovos mês a mês, com variação e média', [ov.length, ov[0].produto, ov[0].meses, ov[0].total], [1, 'Ovos',
+  [{ mes: '2026-11', qtd: 30, embalagens: 1, gasto: 21, vezes: 1, unitMedio: 0.7, variacao: null }, { mes: '2026-12', qtd: 90, embalagens: 3, gasto: 69, vezes: 2, unitMedio: 0.77, variacao: 10 }],
+  { qtd: 120, embalagens: 4, gasto: 90, unitMedio: 0.75, mesesNoPeriodo: 2, mediaMensal: 60, gastoMedioMensal: 45 }]);
+eq('consumo mensal de tudo: ordem por gasto', N.consumoMensal(feira).map(p => [p.produto, p.meses.length]), [['Carne bovina', 2], ['Ovos', 2], ['Frango', 1], ['Alho', 1], ['Cebola', 1]]);
+eq('comparativo vazio', [N.resumoProdutos([]), N.compararMercados(null)], [[], []]);
+eq('consumo mensal vazio', N.consumoMensal([]), []);
+
+/* ---- média conta os meses sem compra; vale para quilo e litro também ---- */
+const espacado = [{ data: '2026-09-10', loja: 'A', itens: [{ nome: 'ARROZ 5KG', qtd: 2, un: 'UN', total: 50 }] }, { data: '2026-12-10', loja: 'A', itens: [{ nome: 'ARROZ 5KG', qtd: 1, un: 'UN', total: 28 }] }];
+const ar = N.consumoMensal(espacado, null, 'Arroz')[0];
+eq('arroz: média mensal em 4 meses, variação set -> dez', [ar.base, ar.total.qtd, ar.total.mesesNoPeriodo, ar.total.mediaMensal, ar.total.gastoMedioMensal, ar.meses[1].variacao], ['kg', 15, 4, 3.75, 19.5, 12]);
+
+/* ---- tamanho padrão do produto quando a nota não diz ---- */
+const semTam = [{ data: '2026-12-01', loja: 'A', itens: [{ nome: 'OVOS BRANCOS', qtd: 2, un: 'UN', total: 44 }, { nome: 'OVOS VERMELHOS C/12', qtd: 1, un: 'UN', total: 12 }, { nome: 'LEITE INTEGRAL', qtd: 3, un: 'UN', total: 12 }] }];
+eq('sem padrão: cada embalagem conta 1', N.resumoProdutos(semTam).map(p => [p.produto, p.qtd, p.base]), [['Ovos', 14, 'un'], ['Leite', 3, 'un']]);
+const aj = { padroes: { OVOS: { valor: 30, base: 'un' }, LEITE: { valor: 1, base: 'L' } } };
+eq('com padrão: ovos 2x30 + 12, leite em litros; o tamanho da nota vale mais que o padrão', N.resumoProdutos(semTam, aj).map(p => [p.produto, p.qtd, p.base, p.embalagens, p.unitMedio]), [['Ovos', 72, 'un', 3, 0.78], ['Leite', 3, 'L', 3, 4]]);
+eq('ajustes com apelidos e padrões juntos', N.resumoProdutos([{ data: '2026-12-01', loja: 'A', itens: [{ nome: 'CARTELA GRANJA X', qtd: 1, un: 'UN', total: 21 }] }], { apelidos: { 'CARTELA GRANJA X': 'Ovos' }, padroes: aj.padroes }).map(p => [p.produto, p.qtd]), [['Ovos', 30]]);
+eq('padrão inválido é ignorado', N.resumoProdutos(semTam, { padroes: { OVOS: { valor: -3, base: 'un' }, LEITE: { valor: 1, base: 'xícara' } } }).map(p => [p.produto, p.qtd, p.base]), [['Ovos', 14, 'un'], ['Leite', 3, 'un']]);
+
+/* ---- aviso de preço ao lançar ---- */
+const hist = [
+  { data: '2026-11-20', loja: 'Mercado A', itens: [{ nome: 'LEITE INTEGRAL 1L', qtd: 2, un: 'UN', total: 7.36 }, { nome: 'ACEM KG', qtd: 1, un: 'KG', total: 35 }, { nome: 'OVOS C/30', qtd: 1, un: 'UN', total: 24 }] },
+  { data: '2026-12-10', loja: 'Mercado B', itens: [{ nome: 'LTE UHT INT 1LT', qtd: 6, un: 'UN', total: 24 }] },
+  { data: '2026-06-01', loja: 'Mercado C', itens: [{ nome: 'PATINHO KG', qtd: 1, un: 'KG', total: 20 }] },
+];
+const al = N.alertasPreco({ data: '2026-12-21', loja: 'Mercado B', itens: [{ nome: 'LEITE DESN 2L', qtd: 1, un: 'UN', total: 8.2 }, { nome: 'PATINHO KG', qtd: 2, un: 'KG', total: 60 }, { nome: 'OVOS BRANCOS C/30', qtd: 1, un: 'UN', total: 24.3 }, { nome: 'SABAO PO 1KG', qtd: 1, un: 'UN', total: 15 }] }, hist);
+eq('avisos: leite mais caro que o menor dos 90 dias; carne mais barata que a última; ovos e produto novo sem aviso', al.map(a => [a.produto, a.base, a.unit, a.tipo, a.pct, a.ref.loja, a.ref.unit]),
+  [['Carne bovina', 'kg', 30, 'mais_barato', -14.3, 'Mercado A', 35], ['Leite', 'L', 4.1, 'mais_caro', 11.4, 'Mercado A', 3.68]]);
+eq('avisos: sem histórico não avisa', [N.alertasPreco({ data: '2026-12-21', loja: 'X', itens: [{ nome: 'LEITE 1L', qtd: 1, un: 'UN', total: 9 }] }, []), N.alertasPreco(null, null)], [[], []]);
+
+console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
+process.exit(falhas.length ? 1 : 0);
