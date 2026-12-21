@@ -1,0 +1,390 @@
+/* nota.js: leitura de nota fiscal (NFC-e) e comparativo de preços.
+   Só funções puras, sem DOM, sem rede e sem dependências. Funciona no navegador (window.Nota) e no Node (require).
+   - lerQr(texto):        o que está no QR code da nota -> chave de acesso, loja (CNPJ), mês, número
+   - lerNotaTexto(texto): texto colado (página da Fazenda, cupom impresso ou lista livre) -> itens
+   - padronizar(nome):    "LEITE INT ITALAC 1L" -> produto "Leite", embalagem de 1 L
+   - resumoProdutos / compararMercados: quanto se gasta por produto e onde está mais barato */
+(function (root) {
+  'use strict';
+
+  var UF = {11:'RO',12:'AC',13:'AM',14:'RR',15:'PA',16:'AP',17:'TO',21:'MA',22:'PI',23:'CE',24:'RN',25:'PB',26:'PE',27:'AL',28:'SE',29:'BA',
+    31:'MG',32:'ES',33:'RJ',35:'SP',41:'PR',42:'SC',43:'RS',50:'MS',51:'MT',52:'GO',53:'DF'};
+  var UNIDADES = 'UN|UND|UNID|KG|G|GR|L|LT|ML|PC|PCT|PCS|PT|CX|FD|DZ|BD|SC|FR|GF|LA|TP|VD|RL|MC|M|CJ|KIT|BJ|SH|PAR|EMB';
+
+  function cent(v) { return Math.round(v * 100); }
+
+  /* "1.234,56" -> 1234.56 ; "27,50" -> 27.5 ; "1.00" -> 1 ; "0.356" -> 0.356 (ponto sozinho = decimal) */
+  function numero(s) {
+    if (s == null) return NaN;
+    s = String(s).replace(/[^\d.,-]/g, '');
+    if (!s) return NaN;
+    if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.');
+    var n = Number(s);
+    return isFinite(n) ? n : NaN;
+  }
+
+  function soDigitos(s) { return String(s == null ? '' : s).replace(/\D/g, ''); }
+
+  /* dígito verificador da chave de acesso (módulo 11, pesos 2 a 9 da direita para a esquerda) */
+  function dvChave(c43) {
+    var soma = 0, peso = 2;
+    for (var i = c43.length - 1; i >= 0; i--) { soma += Number(c43[i]) * peso; peso = peso === 9 ? 2 : peso + 1; }
+    var r = 11 - (soma % 11);
+    return r >= 10 ? 0 : r;
+  }
+
+  function lerChave(texto) {
+    var c = soDigitos(texto);
+    if (c.length !== 44) return null;
+    var mes = Number(c.substr(4, 2));
+    var o = {
+      chave: c, uf: UF[Number(c.substr(0, 2))] || '', mes: '20' + c.substr(2, 2) + '-' + c.substr(4, 2),
+      cnpj: c.substr(6, 14), modelo: c.substr(20, 2), serie: Number(c.substr(22, 3)), numero: Number(c.substr(25, 9)),
+      valida: dvChave(c.substr(0, 43)) === Number(c[43]) && mes >= 1 && mes <= 12
+    };
+    o.nfce = o.modelo === '65';
+    return o;
+  }
+
+  /* o QR da NFC-e é um endereço da Fazenda com a chave no parâmetro p (versão 2) ou chNFe (versão 1) */
+  function lerQr(texto) {
+    var t = String(texto || '').trim(), bruto = t, m;
+    try { bruto = decodeURIComponent(t); } catch (e) { /* fica como veio */ }
+    var cand = null;
+    if ((m = /[?&]p=([^&#\s]+)/i.exec(bruto))) cand = m[1].split('|')[0];
+    else if ((m = /[?&]chNFe=(\d{44})/i.exec(bruto))) cand = m[1];
+    else if ((m = /(?:^|\D)((?:\d[\s.]?){44})(?:\D|$)/.exec(bruto))) cand = m[1];
+    var ch = cand ? lerChave(cand) : null;
+    if (!ch) return null;
+    ch.url = ch.valida && enderecoFazenda(t) ? t : '';
+    return ch;
+  }
+
+  /* o botão "Abrir a nota na Fazenda" só aparece para endereço de órgão público (gov.br), sem usuário/senha no endereço.
+     Um QR qualquer com "?p=" e 44 números não vira link. Aceita http porque o QR de alguns estados (DF incluído) é http. */
+  function enderecoFazenda(t) {
+    if (/\s/.test(t) || typeof URL !== 'function') return false;
+    try {
+      var u = new URL(t);
+      return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password && /(^|\.)gov\.br$/i.test(u.hostname);
+    } catch (e) { return false; }
+  }
+
+  function eanValido(cod) {
+    var d = soDigitos(cod);
+    if (d !== String(cod).trim() || [8, 12, 13, 14].indexOf(d.length) < 0) return false;
+    if (/^0+$/.test(d)) return false;
+    var soma = 0;
+    for (var i = d.length - 2, p = 3; i >= 0; i--, p = p === 3 ? 1 : 3) soma += Number(d[i]) * p;
+    return (10 - (soma % 10)) % 10 === Number(d[d.length - 1]);
+  }
+
+  var PARAR = new RegExp('^\\s*(?:(?:sub)?\\s*total\\b|valor\\s+(?:a\\s+pagar|total|pago|l[ií]quido)|vl\\.?\\s*total\\s*$|descontos?\\b|acr[ée]scimos?\\b|troco\\b|dinheiro\\b|' +
+    'cart[ãa]o\\s+de\\b|cr[ée]dito\\b|d[ée]bito\\b|pix\\b|forma\\s+de\\s+pagamento|qtde?\\.?\\s*total|informa[çc][ãa]o\\s+dos\\s+tributos|tributos\\b|trib\\.?\\s+aprox|' +
+    'cpf\\b|cnpj\\b|ie\\s*:|chave\\s+de\\s+acesso|protocolo|consumidor\\b|emiss[ãa]o\\b|n[úu]mero\\s*:|s[ée]rie\\s*:|documento\\s+auxiliar|danfe\\b|nfc-?e\\b|' +
+    'consulte\\b|data/hora|visualizar\\b|imprimir\\b|informa[çc][õo]es\\s+gerais|operador\\b|caixa\\s*:?\\s*\\d|vendedor\\b|obrigad|volte\\s+sempre|' +
+    'c[óo]digo\\s+descri|#|item\\s+c[óo]d|https?:|www\\.)', 'i');
+
+  function limparNome(s) {
+    return String(s || '').replace(/\s+/g, ' ').replace(/^[\s\-*.:]+|[\s\-*.:]+$/g, '').trim();
+  }
+
+  function item(nome, cod, qtd, un, unit, total) {
+    qtd = isFinite(qtd) && qtd > 0 ? qtd : 1;
+    if (!isFinite(total) && isFinite(unit)) total = Math.round(unit * qtd * 100) / 100;
+    if (!isFinite(unit) && isFinite(total)) unit = Math.round(total / qtd * 100) / 100;
+    cod = String(cod || '').trim();
+    var o = { nome: limparNome(nome), qtd: qtd, un: String(un || 'UN').toUpperCase(), unit: unit, total: total };
+    if (cod) o.cod = cod;
+    if (eanValido(cod)) o.ean = cod;
+    return o;
+  }
+
+  /* página de consulta da Fazenda (DF e estados com o mesmo visualizador):
+       FARFALLE TRADIZIONALE (Cód: 30516) Vl. Total
+       Qtde.: 1.00 UN: UN Vl. Unit.: 27,50 27,50                                              */
+  function itensFazenda(t) {
+    var re = new RegExp('([^\\n]*?)\\s*\\(\\s*C[óo]d(?:igo)?\\.?\\s*:\\s*([^)\\n]*)\\)\\s*(?:Vl\\.?\\s*Total)?\\s*Qtde?\\.?\\s*:?\\s*([\\d.,]+)\\s*UN\\.?\\s*:?\\s*([^\\s]+)\\s*' +
+      'Vl\\.?\\s*Unit\\.?\\s*:?\\s*([\\d.,]+)\\s*(?:Vl\\.?\\s*Total)?\\s*([\\d.,]+)', 'gi');
+    var out = [], m, primeiro = -1;
+    while ((m = re.exec(t))) {
+      var nome = limparNome(m[1]);
+      if (!nome) {            /* nome na linha de cima */
+        var antes = t.slice(0, m.index).split('\n').map(limparNome).filter(Boolean);
+        nome = antes.length ? antes[antes.length - 1] : '';
+      }
+      if (primeiro < 0) primeiro = m.index;
+      out.push(item(nome, m[2], numero(m[3]), m[4], numero(m[5]), numero(m[6])));
+    }
+    return { itens: out, inicio: primeiro };
+  }
+
+  /* cupom impresso lido pela câmera, ou lista livre "nome valor" */
+  function itensCupom(t) {
+    var linhas = t.split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+    var U = '(' + UNIDADES + ')';
+    var cab = '^(?:(\\d{1,3})\\s+)?(?:(\\d{4,14})\\s+)?';
+    var cheia = new RegExp(cab + '(.+?)\\s+([\\d.,]+)\\s*' + U + '\\s*[xX*]\\s*(?:R\\$\\s*)?([\\d.,]+)(?:\\s+\\S{1,3})?\\s+(?:R\\$\\s*)?([\\d.,]+)\\s*\\S?$', 'i');
+    var qtdLinha = new RegExp('^([\\d.,]+)\\s*' + U + '\\s*[xX*]\\s*(?:R\\$\\s*)?([\\d.,]+)(?:\\s+\\S{1,3})?\\s+(?:R\\$\\s*)?([\\d.,]+)\\s*\\S?$', 'i');
+    var nomeLinha = new RegExp(cab + '(.+)$');
+    var livre = /^(.+?)\s+(?:R\$\s*)?(-?\d{1,3}(?:\.\d{3})*,\d{2})\s*\S?$/;
+    /* com o número do item na frente ("004 111 NOME"), o número seguinte é o código do produto, mesmo curto */
+    function sep(num, cod, nome) { if (num && !cod) { var x = /^(\d{1,3})\s+(?=\D)(.+)$/.exec(nome); if (x) return [x[1], x[2]]; } return [cod, nome]; }
+    var out = [], m;
+    for (var i = 0; i < linhas.length; i++) {
+      var l = linhas[i];
+      if (PARAR.test(l)) continue;
+      if ((m = cheia.exec(l))) { var a1 = sep(m[1], m[2], m[3]); out.push(item(a1[1], a1[0], numero(m[4]), m[5], numero(m[6]), numero(m[7]))); continue; }
+      var prox = linhas[i + 1] || '', q = qtdLinha.exec(prox);
+      if (q && !qtdLinha.test(l) && (m = nomeLinha.exec(l)) && /[A-Za-zÀ-ú]/.test(m[3])) {
+        var a2 = sep(m[1], m[2], m[3]); out.push(item(a2[1], a2[0], numero(q[1]), q[2], numero(q[3]), numero(q[4]))); i++; continue;
+      }
+      if ((m = livre.exec(l)) && /[A-Za-zÀ-ú]{2}/.test(m[1])) {
+        var c = nomeLinha.exec(m[1]), v = numero(m[2]);
+        if (v > 0) out.push(item(c ? c[3] : m[1], c ? c[2] : '', 1, 'UN', v, v));
+      }
+    }
+    return out;
+  }
+
+  function achar(t, re) { var m = re.exec(t); return m ? numero(m[1]) : NaN; }
+
+  function lerNotaTexto(texto) {
+    var t = String(texto || '').replace(/\r/g, '').replace(/[\u00a0\t]/g, ' ');
+    var r = { formato: '', itens: [], total: NaN, desconto: NaN, loja: '', cnpj: '', data: '', chave: '', avisos: [] };
+    var f = itensFazenda(t);
+    if (f.itens.length) {
+      r.formato = 'fazenda'; r.itens = f.itens;
+      var cabeca = t.slice(0, f.inicio).split('\n').map(limparNome).filter(Boolean);
+      /* a última linha do cabeçalho é o nome do 1º item quando ele veio em linha própria; a loja é a anterior ao 1º item */
+      var semItem = cabeca.filter(function (l) { return l !== f.itens[0].nome && !/^vl\.?\s*total$/i.test(l); });
+      var cand = semItem.length ? semItem[semItem.length - 1] : '';
+      if (cand && !/^cnpj|documento auxiliar|visualizar|data\/hora/i.test(cand)) r.loja = cand;
+    } else {
+      r.itens = itensCupom(t);
+      r.formato = r.itens.length ? 'cupom' : '';
+    }
+    r.total = achar(t, /valor\s+a\s+pagar\s*(?:R\$)?\s*:?\s*(?:R\$\s*)?([\d.,]+)/i);
+    if (!isFinite(r.total)) r.total = achar(t, /(?:^|\n)\s*(?:valor\s+)?total\s*(?:R\$)?\s*:?\s*(?:R\$\s*)?([\d.,]+)/i);
+    r.desconto = achar(t, /descontos?\s*(?:R\$)?\s*:?\s*(?:R\$\s*)?([\d.,]+)/i);
+    var m;
+    if ((m = /(\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})/.exec(t))) r.cnpj = soDigitos(m[1]);
+    if ((m = /emiss[ãa]o\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i.exec(t)) || (m = /(\d{2})\/(\d{2})\/(\d{4})\s+\d{2}:\d{2}/.exec(t)))
+      r.data = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
+    if ((m = /((?:\d{4}\s*){11})/.exec(t))) { var ch = lerChave(m[1]); if (ch && ch.valida) { r.chave = ch.chave; if (!r.cnpj) r.cnpj = ch.cnpj; } }
+    if (!r.itens.length) { r.avisos.push('Nenhum item reconhecido neste texto.'); return r; }
+    var soma = r.itens.reduce(function (a, x) { return a + cent(x.total); }, 0);
+    r.soma = soma / 100;
+    if (isFinite(r.total)) {
+      var esperado = cent(r.total) + (isFinite(r.desconto) ? cent(r.desconto) : 0);
+      if (soma !== cent(r.total) && soma !== esperado)
+        r.avisos.push('A soma dos itens (' + (soma / 100).toFixed(2) + ') é diferente do total da nota (' + r.total.toFixed(2) + '). Confira antes de salvar.');
+    } else r.avisos.push('Não achei o total da nota no texto. Confira a soma dos itens.');
+    r.itens.forEach(function (x, i) {
+      if (!x.nome) r.avisos.push('Item ' + (i + 1) + ' sem nome.');
+      if (isFinite(x.unit) && Math.abs(cent(x.unit * x.qtd) - cent(x.total)) > 1) x.conferir = true;
+    });
+    return r;
+  }
+
+  /* ---------- produto padronizado ---------- */
+  function normalizar(s) {
+    return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+  }
+
+  /* Cada mercado escreve o produto de um jeito ("LEITE INT ITALAC 1L", "LTE UHT INTEGRAL PIRACANJUBA 1LT").
+     A regra dá um nome único ao produto, sem marca e sem tamanho. A lista é lida em ordem, e vale a regra cuja palavra
+     aparece PRIMEIRO no nome: "CHOCOLATE AO LEITE" é Chocolate, "LEITE CONDENSADO" é Leite condensado (empate: a regra
+     que vem antes na lista, por isso os compostos ficam acima do simples). */
+  var REGRAS = [
+    ['Leite condensado', /\b(LEITE|LTE?)\s+(COND|MOCA)/], ['Creme de leite', /\b(CREME|CR)\s+(DE\s+)?LEITE/], ['Doce de leite', /\bDOCE\s+(DE\s+)?LEITE/],
+    ['Leite de coco', /\bLEITE\s+(DE\s+)?COCO/], ['Leite fermentado', /\bLEITE\s+FERM|\bYAKULT/],
+    ['Bebida vegetal', /\b(LEITE|BEBIDA|BEB)\s+(DE\s+)?(SOJA|AMENDOA|AVEIA|VEGETAL|ARROZ)/],
+    ['Leite em pó', /\b(LEITE|LTE)\b.*\bPO\b|\bLEITE\s+NINHO|\bCOMPOSTO\s+LACTEO/], ['Leite', /\bLEITE\b|\bLTE\b/],
+    ['Achocolatado', /\bACHOC|\bNESCAU|\bTODDY/], ['Chocolate', /\bCHOC/],
+    ['Arroz', /\bARROZ/], ['Feijão', /\bFEIJ/], ['Açúcar', /\bACUCAR|\bACUC\b/], ['Adoçante', /\bADOCANTE/], ['Sal', /\bSAL\b/],
+    ['Café', /\bCAFE\b/], ['Azeite', /\bAZEITE/], ['Óleo', /\bOLEO\b/], ['Vinagre', /\bVINAGRE/],
+    ['Macarrão instantâneo', /\bMIOJO|\bLAMEN|\b(MACARR\w*|MAC|MASSA)\s+INST/], ['Macarrão', /\bMACARR|\bMAC\b|\bESPAGUET|\bPENNE|\bFARFALLE|\bFUSILLI|\bTALHARIM|\bPARAFUSO/],
+    ['Farinha de mandioca', /\bFAR\w*\s+(DE\s+)?MAND/], ['Farinha de trigo', /\bFAR\w*\s+(DE\s+)?TRIGO|\bFARINHA\b/], ['Fubá', /\bFUBA\b/],
+    ['Pão de queijo', /\bPAO\s+(DE\s+)?QUEIJO/], ['Pão de forma', /\bPAO\s+(DE\s+)?FORMA/], ['Pão', /\bPAO\b|\bPAES\b/],
+    ['Biscoito', /\bBISC|\bBOLACHA/], ['Manteiga', /\bMANT(EIGA)?\b/], ['Margarina', /\bMARG(ARINA)?\b/], ['Requeijão', /\bREQUEIJ|\bREQ\b/],
+    ['Queijo', /\bQUEIJO|\bQJO?\b|\bMUSSARELA|\bMUCARELA|\bMUSS\b|\bPARMESAO/], ['Presunto', /\bPRESUNTO|\bPRES\b/], ['Iogurte', /\bIOG/],
+    ['Ovos', /\bOVOS?\b/], ['Linguiça', /\bLINGUICA|\bLING\b/], ['Salsicha', /\bSALSICHA/],
+    ['Frango', /\bFRANGO|\bFGO\b|\bFRGO\b|\bSOBRECOXA|\bCOXA\b/],
+    ['Bacon', /\bBACON/], ['Carne suína', /\bCARNE\s+(DE\s+)?(SUIN|PORCO)|\bSUIN|\bPERNIL|\bLOMBO\b|\bBISTECA|\bCOSTELINHA/],
+    ['Carne bovina', /\bCARNE\b|\bACEM\b|\bPATINHO|\bALCATRA|\bCONTRA\s*FILE|\bCOXAO|\bMUSCULO|\bPICANHA|\bFRALDINHA|\bMAMINHA/],
+    ['Atum', /\bATUM/], ['Sardinha', /\bSARDINHA/], ['Peixe', /\bPEIXE|\bTILAPIA/],
+    ['Molho de tomate', /\bMOLHO\b.*\bTOM/], ['Extrato de tomate', /\bEXT\w*\s+(DE\s+)?TOM/], ['Maionese', /\bMAIONESE|\bMAION\b/], ['Ketchup', /\bKETCHUP|\bCATCHUP/],
+    ['Milho', /\bMILHO/], ['Ervilha', /\bERVILHA/], ['Batata palha', /\bBATATA\s+PALHA/],
+    ['Banana', /\bBANANA/], ['Maçã', /\bMACA\b/], ['Laranja', /\bLARANJA/], ['Limão', /\bLIMAO/], ['Mamão', /\bMAMAO/], ['Tomate', /\bTOMATE/],
+    ['Batata', /\bBATATA/], ['Cebola', /\bCEBOLA/], ['Alho', /\bALHO\b/], ['Cenoura', /\bCENOURA/], ['Alface', /\bALFACE/],
+    ['Refrigerante', /\bREFRIG|\bREFRI\b|\bCOCA\s*COLA|\bGUARANA|\bFANTA|\bSPRITE|\bPEPSI/], ['Suco', /\bSUCO|\bNECTAR/], ['Cerveja', /\bCERVEJA|\bCERV\b/],
+    ['Água sanitária', /\bAGUA\s+SANIT|\bAG\s+SANIT|\bQBOA/], ['Água mineral', /\bAGUA\b|\bAG\s+MIN/],
+    ['Detergente', /\bDETERG|\bDET\b/], ['Sabão em pó', /\b(SABAO|SAB|LAVA\s+ROUPAS?)\b.*\bPO\b|\bOMO\b/], ['Sabão líquido', /\bLAVA\s+ROUPAS?|\b(SABAO|SAB)\s+LIQ/],
+    ['Sabonete', /\bSABONETE|\bSABON\b/], ['Sabão em barra', /\bSABAO/], ['Amaciante', /\bAMAC/], ['Desinfetante', /\bDESINF/],
+    ['Papel higiênico', /\bPAP\w*\s+HIG/], ['Papel toalha', /\bPAP\w*\s+TOALHA/], ['Shampoo', /\bSHAMPOO|\bSH\b/], ['Condicionador', /\bCONDICIONADOR|\bCOND\b/],
+    ['Creme dental', /\b(CREME|CR)\s+DENTAL|\bPASTA\s+(DE\s+)?DENTE/], ['Fralda', /\bFRALDA/], ['Esponja', /\bESPONJA/]
+  ];
+
+  /* tamanho da embalagem tirado do nome: "5KG", "1L", "500 G", "12X200ML", "C/12" */
+  function tamanho(nomeOriginal) {
+    var t = String(nomeOriginal || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(), m;
+    var fator = { KG: ['kg', 1], G: ['kg', 0.001], GR: ['kg', 0.001], L: ['L', 1], LT: ['L', 1], LTS: ['L', 1], ML: ['L', 0.001] };
+    if ((m = /(?:(\d{1,3})\s*X\s*)?(\d+(?:[.,]\d+)?)\s*(KG|GR|G|LTS|LT|L|ML)\b/.exec(t))) {
+      var v = Number(m[2].replace(',', '.')) * fator[m[3]][1] * (m[1] ? Number(m[1]) : 1);
+      if (v > 0) return { valor: Math.round(v * 10000) / 10000, base: fator[m[3]][0] };
+    }
+    if ((m = /\b(?:CARTELA|CART|BANDEJA|BDJ|PENTE|CX|PCT)\s*(?:C\s*\/?\s*|COM\s+)?(\d{1,3})\b(?!\s*(?:KG|G|ML|L)\b)/.exec(t)) || (m = /\b(\d{1,3})\s*OVOS\b/.exec(t)) ||
+        (m = /\bC\s*\/\s*(\d{1,3})\b/.exec(t)) || (m = /\b(\d{1,3})\s*(?:UN|UND|UNID|UNIDADES)\b/.exec(t))) { if (Number(m[1]) > 1) return { valor: Number(m[1]), base: 'un' }; }
+    if (/\bDUZIA\b|\bDZ\b/.test(t)) return { valor: 12, base: 'un' };
+    return null;
+  }
+
+  /* apelidos: correções do usuário, { 'NOME NORMALIZADO DO ITEM': 'Produto' }. Valem antes da lista. */
+  function padronizar(nome, apelidos) {
+    var n = normalizar(nome), tam = tamanho(nome);
+    if (apelidos && apelidos[n]) return { produto: String(apelidos[n]), conhecido: true, confirmado: true, certeza: 'alta', tamanho: tam };
+    var melhor = null, pos = Infinity;
+    for (var i = 0; i < REGRAS.length; i++) { var m = REGRAS[i][1].exec(n); if (m && m.index < pos) { pos = m.index; melhor = REGRAS[i][0]; } }
+    /* certeza alta só quando a palavra do produto abre o nome; no meio do nome ("CAFE COM LEITE", "UHT LEITE") vale conferir */
+    if (melhor) return { produto: melhor, conhecido: true, certeza: pos === 0 ? 'alta' : 'media', tamanho: tam };
+    /* fora da lista: o próprio nome, sem números nem tamanho, para ao menos juntar grafias iguais */
+    var resto = n.replace(/\b\d+(\s*X\s*\d+)?\s*(KG|GR|G|LTS|LT|L|ML|UN|UND|UNID)?\b/g, ' ').replace(/\b(KG|UN|UND|PCT|CX)\b/g, ' ').replace(/\s+/g, ' ').trim() || n;
+    return { produto: resto.charAt(0) + resto.slice(1).toLowerCase(), conhecido: false, certeza: 'baixa', tamanho: tam };
+  }
+
+  /* Itens em que vale perguntar ao usuário "é o mesmo produto?". Não pergunta o que ele já confirmou (apelidos)
+     nem o que a lista reconhece com certeza. produtosDoUsuario: nomes de produto que já existem no histórico dele.
+     -> [{ nome, produto, motivo:'incerto'|'parecido', sugestoes:[...] }]  (uma pergunta por grafia, não por item) */
+  function conferir(itens, apelidos, produtosDoUsuario) {
+    var vistos = {}, out = [], conhecidos = (produtosDoUsuario || []).filter(Boolean);
+    (itens || []).forEach(function (it) {
+      if (!it || !it.nome || it.produto) return;
+      var n = normalizar(it.nome); if (vistos[n]) return; vistos[n] = true;
+      var pd = padronizar(it.nome, apelidos); if (pd.confirmado || pd.certeza === 'alta') return;
+      if (pd.certeza === 'media') { out.push({ nome: it.nome, produto: pd.produto, motivo: 'incerto', sugestoes: [pd.produto] }); return; }
+      /* fora da lista: só pergunta se parecer com um produto que o usuário já tem (mesma palavra de 4 letras ou mais) */
+      var palavras = n.split(' ').filter(function (w) { return w.length >= 4 && !/^\d/.test(w); });
+      var sug = conhecidos.filter(function (c) { var cn = normalizar(c).split(' '); return normalizar(c) !== normalizar(pd.produto) && palavras.some(function (w) { return cn.indexOf(w) >= 0; }); });
+      if (sug.length) out.push({ nome: it.nome, produto: pd.produto, motivo: 'parecido', sugestoes: sug.slice(0, 3) });
+    });
+    return out;
+  }
+
+  /* ---------- comparativo ---------- */
+  /* compras: [{data:'2026-12-21', loja:'Caíque', itens:[...]}]
+     O preço é sempre levado a uma base comum: por kg, por litro ou por unidade. Assim leite de 1 L e de 2 L se comparam. */
+  /* ajustes do usuário: { apelidos:{'NOME NORMALIZADO':'Produto'}, padroes:{'PRODUTO NORMALIZADO':{valor:30,base:'un'}} }.
+     Por compatibilidade, um mapa simples de apelidos também é aceito. */
+  function lerAjustes(a) {
+    if (a && (typeof a.apelidos === 'object' || typeof a.padroes === 'object')) return { apelidos: a.apelidos || null, padroes: a.padroes || null };
+    return { apelidos: a || null, padroes: null };
+  }
+  function indice(compras, ajustes) {
+    var aj = lerAjustes(ajustes), apelidos = aj.apelidos, padroes = aj.padroes || {};
+    var mapa = {};
+    (compras || []).forEach(function (c) {
+      if (!c) return;
+      (c.itens || []).forEach(function (it) {
+        if (!it || !it.nome || !(it.total > 0)) return;
+        var pd = padronizar(it.nome, apelidos), produto = it.produto ? String(it.produto) : pd.produto;
+        var qtd = it.qtd > 0 ? it.qtd : 1, un = String(it.un || 'UN').toUpperCase(), base = 'un', emBase = qtd, emb = qtd;
+        if (/^(KG|G|GR|L|LT|ML)$/.test(un)) emb = 0;   /* vendido a peso ou a granel: não há embalagem para contar */
+        if (un === 'KG') base = 'kg'; else if (un === 'G' || un === 'GR') { base = 'kg'; emBase = qtd / 1000; }
+        else if (un === 'L' || un === 'LT') base = 'L'; else if (un === 'ML') { base = 'L'; emBase = qtd / 1000; }
+        else if (pd.tamanho) { base = pd.tamanho.base; emBase = qtd * pd.tamanho.valor; }
+        else { /* a nota não diz o tamanho: usa o tamanho padrão que o usuário definiu para o produto ("Ovos: 30 por cartela") */
+          var pad = padroes[normalizar(produto)];
+          if (pad && pad.valor > 0 && /^(un|kg|L)$/.test(pad.base)) { base = pad.base; emBase = qtd * pad.valor; }
+        }
+        var k = normalizar(produto) + '|' + base;
+        var p = mapa[k] || (mapa[k] = { chave: k, produto: produto, base: base, nomes: [], registros: [] });
+        if (p.nomes.indexOf(it.nome) < 0) p.nomes.push(it.nome);
+        p.registros.push({ data: c.data || '', loja: c.loja || '', nome: it.nome, emb: emb, qtd: Math.round(emBase * 10000) / 10000, total: it.total, unit: Math.round(it.total / emBase * 100) / 100 });
+      });
+    });
+    return mapa;
+  }
+  function porData(a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; }
+
+  /* quanto se gastou por produto, do que mais pesou para o que menos pesou */
+  function resumoProdutos(compras, ajustes) {
+    var mapa = indice(compras, ajustes);
+    return Object.keys(mapa).map(function (k) {
+      var p = mapa[k], rs = p.registros.slice().sort(porData);
+      var gasto = rs.reduce(function (a, r) { return a + cent(r.total); }, 0) / 100;
+      var qtd = Math.round(rs.reduce(function (a, r) { return a + r.qtd; }, 0) * 1000) / 1000;
+      var menor = rs.reduce(function (a, r) { return !a || r.unit < a.unit ? r : a; }, null);
+      var maior = rs.reduce(function (a, r) { return !a || r.unit > a.unit ? r : a; }, null);
+      var emb = Math.round(rs.reduce(function (a, r) { return a + r.emb; }, 0) * 1000) / 1000;
+      /* embalagens: quantas caixas, cartelas ou pacotes (0 quando o produto é vendido a peso) */
+      return { chave: k, produto: p.produto, base: p.base, nomes: p.nomes, vezes: rs.length, qtd: qtd, embalagens: emb, gasto: gasto,
+        unitMedio: Math.round(gasto / qtd * 100) / 100, ultimo: rs[rs.length - 1], menor: menor, maior: maior };
+    }).sort(function (a, b) { return b.gasto - a.gasto || a.produto.localeCompare(b.produto); });
+  }
+
+  /* mês a mês: quanto comprou, quanto gastou e o preço médio de cada produto. produto (opcional) filtra um só.
+     -> [{ produto, base, total:{qtd,embalagens,gasto,unitMedio}, meses:[{ mes:'2026-12', qtd, embalagens, gasto, unitMedio, vezes }] }] */
+  function consumoMensal(compras, ajustes, produto) {
+    var mapa = indice(compras, ajustes), alvo = produto ? normalizar(produto) : '';
+    return Object.keys(mapa).filter(function (k) { return !alvo || normalizar(mapa[k].produto) === alvo; }).map(function (k) {
+      var p = mapa[k], porMes = {};
+      p.registros.forEach(function (r) {
+        var mes = (r.data || '').slice(0, 7) || 'sem data', x = porMes[mes] || (porMes[mes] = { mes: mes, qtd: 0, embalagens: 0, gasto: 0, vezes: 0 });
+        x.qtd += r.qtd; x.embalagens += r.emb; x.gasto += cent(r.total); x.vezes++;
+      });
+      var meses = Object.keys(porMes).sort().map(function (m) { var x = porMes[m];
+        x.qtd = Math.round(x.qtd * 1000) / 1000; x.embalagens = Math.round(x.embalagens * 1000) / 1000; x.gasto = x.gasto / 100; x.unitMedio = Math.round(x.gasto / x.qtd * 100) / 100; return x; });
+      var t = meses.reduce(function (a, x) { a.qtd += x.qtd; a.embalagens += x.embalagens; a.gasto += cent(x.gasto); return a; }, { qtd: 0, embalagens: 0, gasto: 0 });
+      t.qtd = Math.round(t.qtd * 1000) / 1000; t.gasto = t.gasto / 100; t.unitMedio = Math.round(t.gasto / t.qtd * 100) / 100;
+      /* variação do preço médio em relação ao mês anterior em que houve compra */
+      meses.forEach(function (x, i) { var ant = meses[i - 1]; x.variacao = ant && ant.unitMedio > 0 ? Math.round((x.unitMedio - ant.unitMedio) / ant.unitMedio * 1000) / 10 : null; });
+      /* média por mês: divide pelo número de meses entre a primeira e a última compra, contando os meses sem compra */
+      var datados = meses.filter(function (x) { return /^\d{4}-\d\d$/.test(x.mes); });
+      if (datados.length) { var a = datados[0].mes, b = datados[datados.length - 1].mes;
+        t.mesesNoPeriodo = (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5)) - Number(a.slice(5)) + 1;
+        t.mediaMensal = Math.round(t.qtd / t.mesesNoPeriodo * 100) / 100; t.gastoMedioMensal = Math.round(t.gasto / t.mesesNoPeriodo * 100) / 100; }
+      return { produto: p.produto, base: p.base, total: t, meses: meses };
+    }).sort(function (a, b) { return b.total.gasto - a.total.gasto || a.produto.localeCompare(b.produto); });
+  }
+
+  /* Avisos de preço na hora de lançar uma compra nova, comparando com o histórico (mesmo produto, mesma base).
+     -> [{ nome, produto, base, unit, tipo:'mais_caro'|'mais_barato', pct, ref:{loja,unit,data} }]
+     mais_caro: pagou pelo menos 5% acima do menor preço dos últimos 90 dias; mais_barato: pelo menos 5% abaixo da última compra. */
+  function alertasPreco(nova, compras, ajustes) {
+    var hist = indice(compras, ajustes), agora = indice([nova], ajustes), out = [], dia = (nova && nova.data) || '';
+    var limite = ''; if (/^\d{4}-\d\d-\d\d$/.test(dia)) { var d = new Date(dia + 'T12:00:00'); d.setDate(d.getDate() - 90); limite = d.toISOString().slice(0, 10); }
+    Object.keys(agora).forEach(function (k) {
+      var h = hist[k]; if (!h) return;
+      var ant = h.registros.filter(function (r) { return !dia || !r.data || r.data <= dia; }).sort(porData); if (!ant.length) return;
+      agora[k].registros.forEach(function (r) {
+        var rec = ant.filter(function (x) { return !limite || x.data >= limite; });
+        var menor = rec.reduce(function (a, x) { return !a || x.unit < a.unit ? x : a; }, null), ultimo = ant[ant.length - 1];
+        var pct = function (ref) { return Math.round((r.unit - ref.unit) / ref.unit * 1000) / 10; };
+        var base = { nome: r.nome, produto: agora[k].produto, base: agora[k].base, unit: r.unit };
+        if (menor && menor.unit > 0 && pct(menor) >= 5) { base.tipo = 'mais_caro'; base.pct = pct(menor); base.ref = { loja: menor.loja, unit: menor.unit, data: menor.data }; out.push(base); }
+        else if (ultimo.unit > 0 && pct(ultimo) <= -5) { base.tipo = 'mais_barato'; base.pct = pct(ultimo); base.ref = { loja: ultimo.loja, unit: ultimo.unit, data: ultimo.data }; out.push(base); }
+      });
+    });
+    return out.sort(function (a, b) { return Math.abs(b.pct) - Math.abs(a.pct); });
+  }
+
+  /* produtos comprados em duas lojas ou mais: último preço (na base comum) em cada uma, do mais barato para o mais caro */
+  function compararMercados(compras, ajustes) {
+    var mapa = indice(compras, ajustes), out = [];
+    Object.keys(mapa).forEach(function (k) {
+      var p = mapa[k], ult = {};
+      p.registros.slice().sort(porData).forEach(function (r) { if (r.loja) ult[normalizar(r.loja)] = r; });
+      var lojas = Object.keys(ult).map(function (l) { return { loja: ult[l].loja, unit: ult[l].unit, data: ult[l].data, nome: ult[l].nome }; })
+        .sort(function (a, b) { return a.unit - b.unit; });
+      if (lojas.length < 2) return;
+      var dif = Math.round((lojas[lojas.length - 1].unit - lojas[0].unit) * 100) / 100;
+      out.push({ chave: k, produto: p.produto, base: p.base, lojas: lojas, diferenca: dif, pct: lojas[0].unit > 0 ? Math.round(dif / lojas[0].unit * 1000) / 10 : 0 });
+    });
+    return out.sort(function (a, b) { return b.pct - a.pct || a.produto.localeCompare(b.produto); });
+  }
+
+  var api = { numero: numero, lerChave: lerChave, lerQr: lerQr, eanValido: eanValido, lerNotaTexto: lerNotaTexto,
+    normalizar: normalizar, padronizar: padronizar, conferir: conferir, tamanho: tamanho, resumoProdutos: resumoProdutos, consumoMensal: consumoMensal, alertasPreco: alertasPreco, compararMercados: compararMercados };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Nota = api;
+})(typeof window !== 'undefined' ? window : this);
