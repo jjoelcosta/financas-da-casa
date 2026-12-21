@@ -14,13 +14,15 @@ const nomeLimpo=t=>String(t||'').replace(/\s+/g,' ').trim();
    VIAGENS E PASSEIOS: uma viagem é um marcador com datas (config.viagens)
    ===================================================================================== */
 const viagensCfg=()=>{const v=cfg().viagens;return Array.isArray(v)?v.filter(x=>x&&typeof x==='object'&&x.id&&x.nome&&dataReal(x.inicio)&&dataReal(x.fim)):[]};
-const viagemDoNome=nome=>viagensCfg().find(v=>norm(nomeLimpo(v.nome))===norm(nomeLimpo(nome)))||null;
+const viagemDoNome=nome=>!temViagem()?null:viagensCfg().find(v=>norm(nomeLimpo(v.nome))===norm(nomeLimpo(nome)))||null;
 const viagemDaDataApp=d=>temViagem()&&dataReal(d)?Viagem.viagemDaData(viagensCfg(),d):null;
 /* gastos no formato do viagem.js; ref é o gasto do app (para abrir e editar) */
 const lancViagem=()=>rows('gastos').map(g=>({valor:Number(g.valor)||0,data:g.data||'',categoria:g.categoria||'',descricao:g.descricao||'',quem:g.quem||'',
   forma:(g.forma||'')+(g.cartao?' '+g.cartao:''),marcador:g.marcador||'',grupo:g.grupo||'',ref:g}));
 const periodoViagem=v=>v.inicio===v.fim?dataBR(v.inicio):dataBR(v.inicio).slice(0,5)+(v.inicio.slice(0,4)===v.fim.slice(0,4)?'':'/'+v.inicio.slice(0,4))+' a '+dataBR(v.fim);
 
+/* renomear que parou no meio (rede): ao tentar de novo, o novo nome já está nos gastos desta viagem e não é "outro marcador" */
+let renomeando=null;
 function formViagem(v,nomeSugerido){
   const antes=v||null;
   openForm({title:antes?'Editar viagem':'Nova viagem ou passeio',salvarTexto:antes?'Salvar alterações':'Salvar viagem',
@@ -34,15 +36,21 @@ function formViagem(v,nomeSugerido){
       const erros=Viagem.validar(nova,viagensCfg());if(erros.length)throw{field:1,message:erros[0]};
       /* renomear: o marcador dos gastos muda junto (todos os anos); se falhar no meio, o nome da viagem não muda */
       if(antes&&nomeLimpo(antes.nome)!==nome){
+        /* nome de um marcador que já está em outros gastos: renomear juntaria os dois grupos sem como separar depois */
+        if(norm(nome)!==norm(nomeLimpo(antes.nome))&&!(renomeando&&renomeando.id===antes.id&&norm(renomeando.para)===norm(nome))){const outros=rows('gastos').filter(g=>g.marcador&&norm(nomeLimpo(g.marcador))===norm(nome)).length;
+          if(outros)throw{field:1,message:'Já existe o marcador "'+nome+'" em '+outros+(outros===1?' gasto':' gastos')+'. Escolha outro nome para não misturar com a viagem.'}}
         if(anosTodos().length)throw{field:1,message:'Ainda carregando os lançamentos de todos os anos. Tente de novo em instantes.'};
         const alvo=rows('gastos').filter(g=>g.marcador&&norm(nomeLimpo(g.marcador))===norm(nomeLimpo(antes.nome)));let feitos=0;
+        renomeando={id:antes.id,para:nome};
         try{for(const g of alvo){await put('gastos',Object.assign({},g,{marcador:nome}));feitos++}}
         catch(e){throw{field:1,message:'Renomeei '+feitos+' de '+alvo.length+' gastos e parei. O nome da viagem não mudou; tente de novo para terminar.'}}
       }
       const ok=await saveConfig(f=>{const l=(Array.isArray(f.viagens)?f.viagens:[]).filter(z=>z&&z.id!==nova.id);if(l.length>=200&&!antes)return null;return Object.assign({},f,{viagens:l.concat(nova)})});
       if(!ok)throw marcado(new Error('config'));
+      renomeando=null;
       toast(antes?'Viagem atualizada.':'Viagem cadastrada. Gastos lançados de '+dataBR(nova.inicio).slice(0,5)+' a '+dataBR(nova.fim).slice(0,5)+' vêm marcados.');
-      setTimeout(()=>abrirViagem(nome),0)},
+      /* abre o resumo só se nenhuma outra tela ocupou o diálogo nesse meio tempo */
+      setTimeout(()=>{if(!$('#dlg').open)abrirViagem(nome)},0)},
     extra:antes?[{label:'Excluir viagem',confirmar:true,async run(){
         const ok=await saveConfig(f=>Object.assign({},f,{viagens:(Array.isArray(f.viagens)?f.viagens:[]).filter(z=>z&&z.id!==antes.id)}));
         if(!ok)throw marcado(new Error('config'));toast('Viagem excluída. Os gastos continuam com o marcador "'+antes.nome+'" (em Marcadores).')}},
@@ -99,12 +107,14 @@ function abrirViagem(nome){
 
 /* gastos nas datas da viagem que ficaram sem marcador: escolher os que são da viagem */
 function abrirSemMarcador(v){
-  const dlg=$('#dlg'),L=Viagem.semMarcador(lancViagem(),v),marcados=new Set();
+  const dlg=$('#dlg'),L=Viagem.semMarcador(lancViagem(),v),marcados=new Set();let folha=null;
   const bt=h('button',{type:'button',class:'btn primary',disabled:true,async onclick(){bt.disabled=true;let n=0;
     try{for(const x of L.filter(z=>marcados.has(z))){for(const p of(x.partes||[x])){const g=rows('gastos').find(z=>z.id===p.ref.id);if(g&&!g.marcador){await put('gastos',Object.assign({},g,{marcador:v.nome}));n++}}}}
     catch(e){if(!(e&&e.shown))toast('Parei depois de marcar '+n+'. Tente de novo.');bt.disabled=false;return}
-    toast(n+(n===1?' gasto marcado.':' gastos marcados.'));abrirViagem(v.nome)}},'Marcar os escolhidos');
-  dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},'Sem marcador: '+v.nome),
+    toast(n+(n===1?' gasto marcado.':' gastos marcados.'));
+    /* a pessoa pode ter fechado ou aberto outro formulário enquanto salvava: não troca a tela dela */
+    if(dlg.open&&folha.isConnected)abrirViagem(v.nome)}},'Marcar os escolhidos');
+  dlg.replaceChildren(folha=h('div',{class:'folha'},h('h2',{id:'dlg-title'},'Sem marcador: '+v.nome),
     h('p',{class:'note'},'Gastos de '+periodoViagem(v)+' sem marcador. Escolha os que foram da viagem (o gasto de casa fica de fora).'),
     h('div',{class:'rows'},L.map(x=>h('label',{class:'row sel-lin'},h('input',{type:'checkbox',onchange(e){if(e.target.checked)marcados.add(x);else marcados.delete(x);bt.disabled=!marcados.size}}),
       h('span',{class:'t'},(x.descricao||x.categoria)+' · '+dataBR(x.data).slice(0,5)+(x.partes&&x.partes.length>1?' · '+x.partes.length+' parcelas':'')),h('b',{class:'num'},brl(cents(x.valor)))))),
@@ -138,6 +148,7 @@ function mesesEvo(P){const fechado=addMes(S.mesHoje,-1);
   /* um mês só, ou período ainda sem 2 meses fechados: os 12 meses até o último mês fechado dele */
   const ult=P.meses[P.meses.length-1],fim=ult<=fechado?ult:fechado;return Array.from({length:12},(_,i)=>addMes(fim,i-11))}
 const DIZ=['doações e dízimo','dízimo','dizimo','ofertas','oferta'];
+const mesMin=m=>nomeMes(m).toLowerCase();
 const ehDizimo=t=>{const n=norm(t||'');return DIZ.some(k=>norm(k)===n)||/\bdizimo|\boferta/.test(n)};
 /* lançamentos {grupo, mes, valor em reais} de cada quadro, nos meses pedidos */
 function lancEvo(tipo,ms){const set=new Set(ms),out=[];
@@ -152,6 +163,8 @@ function lancEvo(tipo,ms){const set=new Set(ms),out=[];
   return out}
 const TIT_EVO={contas:'conta',categorias:'categoria',cartoes:'cartão',entradas:'tipo de entrada',salarios:'pessoa'};
 /* subir é bom só para entradas; em dízimos e ofertas a cor é neutra */
+/* dízimo e oferta têm cor neutra em qualquer quadro (não é gasto "ruim" que subiu) */
+const tipoDe=(tipo,grupo)=>ehDizimo(grupo)?'dizimo':tipo;
 const corVar=(d,tipo,x)=>tipo==='dizimo'||!d||x&&x.variacao==null&&cents(x.valor)===cents(x.diferenca)?'':(d>0)===(tipo==='entradas'||tipo==='salarios')?'pos':'neg';
 function txtVar(x,tipo){if(!x||x.diferenca==null)return'';const d=cents(x.diferenca);if(!d)return'igual';
   /* mês anterior sem valor: é novo, não "subiu" */
@@ -164,7 +177,7 @@ function dlgSerie(titulo,grupo,serie,tipo,anoAnt){
   const R=Evolucao.resumoSerie(serie),dlg=$('#dlg'),mx=Math.max(1,...serie.map(x=>cents(x.valor))),nm=m=>MESES_ABR[Number(m.slice(5))-1]+'/'+m.slice(2,4);
   const num=(rot,val,sub,cls)=>h('div',null,h('small',null,rot),h('b',{class:'num'},val),sub?h('small',{class:'num'+(cls?' '+cls:'')},sub):null);
   const ult=serie[serie.length-1];
-  dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},grupo),h('p',{class:'note'},titulo+' · '+nomeMes(serie[0].mes)+' a '+nomeMes(ult.mes)),
+  dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},grupo),h('p',{class:'note'},titulo+' · de '+mesMin(serie[0].mes)+' a '+mesMin(ult.mes)),
     h('div',{class:'year-chart uma',role:'img','aria-label':grupo+' mês a mês: '+serie.map(x=>nm(x.mes)+' '+brl(cents(x.valor))).join(', ')},serie.map(x=>h('div',{class:'col'},h('div',{class:'bars'},h('i',{style:'height:'+(cents(x.valor)/mx*100)+'%'})),h('small',null,MESES_ABR[Number(x.mes.slice(5))-1])))),
     h('div',{class:'cat-nums'},num('Total',brl(cents(R.total)),R.comValor+(R.comValor===1?' mês com valor':' meses com valor')),num('Média por mês',brl(cents(R.media))),
       R.menor?num('Menor',brl(cents(R.menor.valor)),nomeMes(R.menor.mes)):null,R.maior?num('Maior',brl(cents(R.maior.valor)),nomeMes(R.maior.mes)):null,
@@ -183,15 +196,18 @@ function quadroEvo(chave,titulo,tipo,ms,opts){
   if(o.todos&&ev.length>1){const s=Evolucao.serieMensal(L.map(x=>({grupo:'Todos',mes:x.mes,valor:x.valor})),de,ate);ev=[{grupo:o.todos,serie:s,resumo:Evolucao.resumoSerie(s),soma:true}].concat(ev)}
   const anoAnt=g=>{const a=addMes(ate,-12),k=norm(g);if(!S.loaded.has(keyOf('contas',anoDe(a)))&&S.mode==='cloud')return null;
     const l=lancEvo(tipo,[a]).filter(x=>g===o.todos||norm(x.grupo)===k);return l.length?sum(l,x=>cents(x.valor)):null};
-  const dest=Evolucao.destaques(ev.filter(e=>!e.soma),ate,tipo==='entradas'||tipo==='salarios'?10:15).slice(0,4);
+  /* dízimo e oferta não entram nos alertas de "acima da média" dos outros quadros */
+  const dest=Evolucao.destaques(ev.filter(e=>!e.soma&&tipoDe(tipo,e.grupo)!=='dizimo'),ate,tipo==='entradas'||tipo==='salarios'?10:15).slice(0,4);
   const linhas=ev.map(e=>{const u=e.serie[e.serie.length-1];
-    return h('button',{type:'button',class:'evo-lin',title:'Ver '+e.grupo+' mês a mês',onclick:()=>dlgSerie(titulo,e.grupo,e.serie,tipo,anoAnt(e.grupo))},
+    return h('button',{type:'button',class:'evo-lin',title:'Ver '+e.grupo+' mês a mês',onclick:()=>dlgSerie(titulo,e.grupo,e.serie,tipoDe(tipo,e.grupo),anoAnt(e.grupo))},
       h('span',{class:'evo-n'},h('b',null,e.grupo),h('small',{class:'num'},e.resumo.tendencia==='sem dados'?'média '+brl(cents(e.resumo.media)):e.resumo.tendencia+' · média '+brl(cents(e.resumo.media)))),
       miniBarras(e.serie),
-      h('span',{class:'evo-v num'},h('b',null,brl(cents(u.valor))),h('small',{class:corVar(u.diferenca,tipo,u)},txtVar(u,tipo)||'—')))});
+      h('span',{class:'evo-v num'},h('b',null,brl(cents(u.valor))),h('small',{class:corVar(u.diferenca,tipoDe(tipo,e.grupo),u)},txtVar(u,tipo)||'—')))});
   return cardDobra('evo-'+chave,false,titulo,null,null,
-    h('p',{class:'note num'},'De '+nomeMes(de)+' a '+nomeMes(ate)+'. À direita, '+nomeMes(ate).toLowerCase()+' e a variação contra o mês anterior.'),
-    dest.length?h('div',{class:'evo-dest'},dest.map(d=>h('p',{class:'note num'},'⚠ ',h('b',null,d.grupo),': '+(d.tipo==='não teve'?'não teve em '+MESES_ABR[Number(ate.slice(5))-1]:brl(cents(d.valor))+', '+NF_PCT.format(Math.abs(d.variacao))+'% '+(d.tipo==='acima'?'acima':'abaixo'))+' da média dos meses anteriores ('+brl(cents(d.mediaAnterior))+')'))):null,
+    h('p',{class:'note num'},'De '+mesMin(de)+' a '+mesMin(ate)+'. À direita, o valor de '+mesMin(ate)+' e a variação contra o mês anterior.'),
+    dest.length?h('div',{class:'evo-dest'},dest.map(d=>h('p',{class:'note num'},'⚠ ',h('b',null,d.grupo),': '+(d.tipo==='não teve'
+      ?'nada em '+mesMin(ate)+', e a média dos meses anteriores era '+brl(cents(d.mediaAnterior))
+      :brl(cents(d.valor))+', '+NF_PCT.format(Math.abs(d.variacao))+'% '+(d.tipo==='acima'?'acima':'abaixo')+' da média dos meses anteriores ('+brl(cents(d.mediaAnterior))+')')))):null,
     h('div',{class:'evo-lista'},linhas))}
 /* dízimos e ofertas: total, mês a mês e a parte das entradas */
 function quadroDizimo(ms){
@@ -199,22 +215,23 @@ function quadroDizimo(ms){
   if(!L.length)return null;
   const base=S.dizBase==='salarios'?lancEvo('salarios',ms).map(x=>({grupo:'b',mes:x.mes,valor:x.valor})):lancEvo('entradas',ms),pr=Evolucao.proporcao(L,base,de,ate);
   const grupos=Evolucao.evolucaoPorGrupo(L,de,ate);
-  const seg=h('div',{class:'seg seg-mini',role:'group','aria-label':'Base do percentual'},[['entradas','Sobre as entradas'],['salarios','Só salários']].map(([k,l])=>h('button',{type:'button','aria-pressed':String((S.dizBase||'entradas')===k),onclick(){S.dizBase=k;render(true)}},l)));
+  const seg=h('div',{class:'seg seg-mini so-tela',role:'group','aria-label':'Base do percentual'},[['entradas','Sobre as entradas'],['salarios','Só salários']].map(([k,l])=>h('button',{type:'button','aria-pressed':String((S.dizBase||'entradas')===k),onclick(){S.dizBase=k;render(true)}},l)));
   return cardDobra('evo-dizimo',false,'Dízimos e ofertas',brl(cents(pr.parte)),null,seg,
-    h('p',{class:'note num'},'De '+nomeMes(de)+' a '+nomeMes(ate)+': '+brl(cents(pr.parte))+(pr.pct!=null?', '+NF_PCT.format(pr.pct)+'% '+(S.dizBase==='salarios'?'dos salários':'das entradas'):'')+'. '+grupos.map(g=>g.grupo+' '+brl(cents(g.resumo.total))).join(' · ')),
+    h('p',{class:'note num'},'De '+mesMin(de)+' a '+mesMin(ate)+': '+brl(cents(pr.parte))+(pr.pct!=null?', '+NF_PCT.format(pr.pct)+'% '+(S.dizBase==='salarios'?'dos salários':'das entradas'):'')+'. '+grupos.map(g=>g.grupo+' '+brl(cents(g.resumo.total))).join(' · ')),
     h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,['Mês','Valor',S.dizBase==='salarios'?'Salários':'Entradas','%'].map(x=>h('th',null,x)))),
       h('tbody',null,pr.meses.map(x=>h('tr',null,h('td',null,nomeMes(x.mes)),h('td',{class:'num'},brl(cents(x.parte))),h('td',{class:'num'},brl(cents(x.base))),h('td',{class:'num'},x.pct!=null?NF_PCT.format(x.pct)+'%':'—')))))))}
 /* dois meses lado a lado */
 function quadroComparar(){
   const fechado=addMes(S.mesHoje,-1),st=S.cmp||(S.cmp={tipo:'contas',b:S.mes<=fechado?S.mes:fechado,a:null});if(!st.a)st.a=addMes(st.b,-1);
-  [anoDe(st.a),anoDe(st.b),anoDe(addMes(st.a,-1)),anoDe(addMes(st.b,-1))].forEach(ensureYear);
-  const falta=faltando([...new Set([anoDe(st.a),anoDe(st.b),anoDe(addMes(st.a,-1)),anoDe(addMes(st.b,-1))])].flatMap(y=>YEARLY.map(c=>keyOf(c,y))));
+  /* compra no crédito fica guardada no ano da fatura, que pode ser o ano seguinte: carrega também até 2 meses depois */
+  const anosCmp=[...new Set([st.a,st.b].flatMap(m=>[addMes(m,-1),m,addMes(m,2)]).map(anoDe))];anosCmp.forEach(ensureYear);
+  const falta=faltando(anosCmp.flatMap(y=>YEARLY.map(c=>keyOf(c,y))));
   const opMes=Array.from({length:36},(_,i)=>addMes(S.mesHoje,-i));
-  const sel=k=>h('select',{'aria-label':k==='a'?'Primeiro mês':'Segundo mês',onchange(e){st[k]=e.target.value;render(true)}},opMes.concat(opMes.includes(st[k])?[]:[st[k]]).map(m=>h('option',{value:m,selected:m===st[k]},nomeMes(m))));
+  const sel=k=>h('select',{'aria-label':k==='a'?'Primeiro mês':'Segundo mês',onchange(e){st[k]=e.target.value;render(true)}},opMes.concat(opMes.includes(st[k])?[]:[st[k]]).map(m=>h('option',{value:m,selected:m===st[k]},MESES_ABR[Number(m.slice(5))-1]+' '+m.slice(0,4))));
   const tipos=[['contas','Contas'],['categorias','Categorias'],['cartoes','Cartões'],['entradas','Entradas']];
-  const topo=[h('div',{class:'seg seg-mini',role:'group','aria-label':'O que comparar'},tipos.map(([k,l])=>h('button',{type:'button','aria-pressed':String(st.tipo===k),onclick(){st.tipo=k;render(true)}},l))),
-    h('div',{class:'cmp-meses'},sel('a'),h('span',{'aria-hidden':'true'},'×'),sel('b')),
-    h('div',{class:'addline'},h('button',{type:'button',class:'btn small ghost',onclick(){st.a=addMes(st.b,-12);render(true)}},'Mesmo mês do ano passado'),h('button',{type:'button',class:'btn small ghost',onclick(){st.a=addMes(st.b,-1);render(true)}},'Mês anterior'))];
+  const topo=[h('div',{class:'seg seg-mini so-tela',role:'group','aria-label':'O que comparar'},tipos.map(([k,l])=>h('button',{type:'button','aria-pressed':String(st.tipo===k),onclick(){st.tipo=k;render(true)}},l))),
+    h('div',{class:'cmp-meses so-tela'},sel('a'),h('span',{'aria-hidden':'true'},'×'),sel('b')),
+    h('div',{class:'addline so-tela'},h('button',{type:'button',class:'btn small ghost',onclick(){st.a=addMes(st.b,-12);render(true)}},'Mesmo mês do ano passado'),h('button',{type:'button',class:'btn small ghost',onclick(){st.a=addMes(st.b,-1);render(true)}},'Mês anterior'))];
   if(falta.length)return cardDobra('evo-cmp',false,'Comparar dois meses',null,null,topo,h('p',{class:'note'},'Carregando os lançamentos desses meses…'));
   const c=Evolucao.compararMeses(lancEvo(st.tipo,[st.a,st.b]),st.a,st.b),tipo=st.tipo,ab=m=>MESES_ABR[Number(m.slice(5))-1]+'/'+m.slice(2,4);
   const SIT={subiu:'subiu',caiu:'caiu',igual:'igual',novo:'novo',['não teve']:'não teve'};
@@ -223,7 +240,7 @@ function quadroComparar(){
     c.grupos.length?[h('p',{class:'note num cmp-tot'},ab(st.a)+': '+brl(cents(c.totalA))+' · '+ab(st.b)+': '+brl(cents(c.totalB))+' · ',h('b',{class:corVar(c.diferenca,tipo)},(cents(c.diferenca)>0?'+':cents(c.diferenca)<0?'−':'')+brl(Math.abs(cents(c.diferenca)))+(c.variacao!=null?' ('+pctTxt(c.variacao)+')':''))),
       h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,[TIT_EVO[tipo]?TIT_EVO[tipo][0].toUpperCase()+TIT_EVO[tipo].slice(1):'Item',ab(st.a),ab(st.b),'Diferença'].map(x=>h('th',null,x)))),
         h('tbody',null,c.grupos.map(g=>h('tr',null,h('td',null,g.grupo,h('small',{class:'cmp-sit'},' '+SIT[g.situacao])),h('td',{class:'num'},brl(cents(g.a))),h('td',{class:'num'},brl(cents(g.b))),
-          h('td',{class:'num '+corVar(g.diferenca,tipo)},(cents(g.diferenca)>0?'+':cents(g.diferenca)<0?'−':'')+brl(Math.abs(cents(g.diferenca)))+(g.variacao!=null&&g.variacao!==0?' ('+pctTxt(g.variacao)+')':'')))))))]
+          h('td',{class:'num '+corVar(g.diferenca,tipoDe(tipo,g.grupo))},(cents(g.diferenca)>0?'+':cents(g.diferenca)<0?'−':'')+brl(Math.abs(cents(g.diferenca)))+(g.variacao!=null&&g.variacao!==0?' ('+pctTxt(g.variacao)+')':'')))))))]
       :h('p',{class:'empty'},'Nada lançado nesses dois meses.'))}
 /* todos os quadros novos de Períodos */
 function quadrosEvolucao(P){
@@ -231,14 +248,14 @@ function quadrosEvolucao(P){
   if(!temEvolucao())return out;
   if(!P.semana){const ms=mesesEvo(P);
     if(ms.length<2)out.push(card('Evolução',null,null,h('p',{class:'empty'},'Ainda não há meses fechados suficientes para comparar.')));
-    else{const anos=[...new Set([addMes(ms[0],-1)].concat(ms,[addMes(ms[ms.length-1],-12)]).map(anoDe))];anos.forEach(ensureYear);
+    else{const anos=[...new Set([addMes(ms[0],-1)].concat(ms,[addMes(ms[ms.length-1],-12),addMes(ms[ms.length-1],2),addMes(ms[ms.length-1],-10)]).map(anoDe))];anos.forEach(ensureYear);
       const falta=faltando(anos.flatMap(y=>YEARLY.map(c=>keyOf(c,y))));
       if(falta.length)out.push(aguardando(falta,'os meses da evolução'));
       else{out.push(h('h2',{class:'rot-secao evo-tit'},'Evolução e comparativos'));
         out.push(quadroEvo('contas','Contas do dia a dia','contas',ms,{vazio:'As contas fixas do período aparecem aqui, cada uma com a evolução mês a mês.'}));
         out.push(quadroEvo('cartoes','Cartão de crédito (fatura por mês)','cartoes',ms,{todos:'Todos os cartões',vazio:'Nenhuma fatura nesses meses.'}));
-        out.push(quadroEvo('entradas','Entradas por tipo','entradas',ms,{vazio:'Nenhuma entrada nesses meses.'}));
-        out.push(quadroEvo('salarios','Salário por pessoa','salarios',ms,{vazio:'Nenhuma entrada do tipo Salário nesses meses.'}));
+        out.push(quadroEvo('entradas','Entradas mês a mês, por tipo','entradas',ms,{vazio:'Nenhuma entrada nesses meses.'}));
+        out.push(quadroEvo('salarios','Salário mês a mês, por pessoa','salarios',ms,{vazio:'Nenhuma entrada do tipo Salário nesses meses.'}));
         const dz=quadroDizimo(ms);if(dz)out.push(dz)}}
     out.push(quadroComparar())}
   const pr=quadrosProdutos(P);if(pr)out.push(...pr);
@@ -251,6 +268,16 @@ const ajustesNota=()=>({apelidos:cfg().apelidos||{},padroes:cfg().padroes||{}});
 const lojaDe=g=>nomeLimpo(g.nota&&g.nota.loja||g.descricao||g.categoria||'Sem nome');
 const comprasDe=G=>G.filter(g=>Array.isArray(g.itens)&&g.itens.length).map(g=>({data:g.data||'',loja:lojaDe(g),itens:g.itens,ref:g}));
 const MAX_ITENS=300,MAX_NOME=120;
+/* número digitado: com vírgula é o formato brasileiro (1.234,56); só com ponto, o ponto é decimal (teclado de iPhone em outra região) */
+const numBR=v=>{const s=String(v==null?'':v).replace(/[^\d.,-]/g,'');if(!s)return NaN;const n=Number(s.indexOf(',')>=0?s.replace(/\./g,'').replace(',','.'):s);return isFinite(n)?n:NaN};
+/* itens prontos para gravar e produtos digitados à mão nesta vez (calculados só ao salvar) */
+const itensLimpos=st=>st.itens.filter(x=>nomeLimpo(x.nome)&&x.total>0).slice(0,MAX_ITENS).map(itemLimpo);
+const digitadosDe=st=>st.itens.filter(x=>st.tocados.has(x)&&x.produto&&nomeLimpo(x.nome)).map(x=>({nome:x.nome,produto:x.produto}));
+/* câmera: só uma no app inteiro; troca de app, saída da página ou fechar o diálogo param a que estiver ligada */
+let camAtual=null,camDlgOk=false;
+function pararCamAtual(){if(camAtual)camAtual()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pararCamAtual()});
+addEventListener('pagehide',pararCamAtual);
 /* item guardado: só os campos conhecidos, números finitos, nome cortado */
 function itemLimpo(x){const n=v=>typeof v==='number'&&isFinite(v)?Math.round(v*10000)/10000:null;
   const o={nome:cortar(nomeLimpo(x.nome),MAX_NOME),qtd:n(x.qtd)>0?n(x.qtd):1,un:cortar(String(x.un||'UN').toUpperCase(),6),total:n(x.total)!=null?Math.round(x.total*100)/100:0};
@@ -259,7 +286,7 @@ function itemLimpo(x){const n=v=>typeof v==='number'&&isFinite(v)?Math.round(v*1
 /* o campo "Itens da compra" do formulário de gasto */
 function campoItens(val,api){
   /* começa com os itens e a nota do gasto que está sendo editado (o valor do campo no formulário é só a lista) */
-  const g0=api.it||{},st={itens:(Array.isArray(g0.itens)?g0.itens:[]).filter(x=>x&&typeof x==='object').map(x=>Object.assign({},x)),nota:g0.nota&&typeof g0.nota==='object'?Object.assign({},g0.nota):null,apelidos:{},qr:null,repetidaOk:false,mexeu:false};
+  const g0=api.it||{},st={itens:(Array.isArray(g0.itens)?g0.itens:[]).filter(x=>x&&typeof x==='object').map(x=>Object.assign({},x)),nota:g0.nota&&typeof g0.nota==='object'?Object.assign({},g0.nota):null,apelidos:{},qr:null,repetidaOk:'',mexeu:false,tocados:new Set(),trocar:false};
   const wrap=h('div',{class:'fld itens-fld'}),corpo=h('div',{class:'itens-corpo'}),msg=h('p',{class:'note','aria-live':'polite'});
   let carregado=typeof Nota!=='undefined';
   const carregar=async qr=>{if(!carregado){await modulo('nota');carregado=true}if(qr&&typeof jsQR==='undefined')await modulo('jsQR')};
@@ -267,20 +294,29 @@ function campoItens(val,api){
   const produtoDe=it=>it.produto||(carregado?Nota.padronizar(it.nome,apelidos()).produto:'');
   const somaC=()=>sum(st.itens,x=>cents(x.total));
   /* área de colar o texto da nota */
-  const txt=h('textarea',{class:'nota-txt','aria-label':'Texto da nota',placeholder:'Cole aqui o texto da nota (página da Fazenda, nota impressa copiada pela câmera ou lista "produto valor")'});
+  const txt=h('textarea',{class:'nota-txt','aria-label':'Texto da nota',oninput(){st.trocar=false},placeholder:'Cole aqui o texto da nota (página da Fazenda, nota impressa copiada pela câmera ou lista "produto valor")'});
   const areaColar=h('div',{class:'itens-area',hidden:true},txt,h('div',{class:'addline'},h('button',{type:'button',class:'btn primary',async onclick(){
     try{await carregar()}catch(e){msg.textContent=e.message;return}
-    const r=Nota.lerNotaTexto(txt.value);txt.value='';/* o texto colado pode ter CPF: não fica guardado */
+    const r=Nota.lerNotaTexto(txt.value);
+    /* sem itens: o texto fica para a pessoa conferir ou completar */
     if(!r.itens.length){msg.textContent='Não reconheci itens nesse texto. Confira se copiou a lista de produtos.';return}
-    const lidos=r.itens.slice(0,MAX_ITENS).map(itemLimpo);st.itens=lidos;st.mexeu=true;
+    /* já há itens na lista (lidos antes ou digitados): só troca no segundo toque */
+    if(st.itens.length&&!st.trocar){st.trocar=true;msg.textContent='Isso troca os '+st.itens.length+(st.itens.length===1?' item que já está':' itens que já estão')+' na lista. Toque em "Ler itens" de novo para trocar.';return}
+    st.trocar=false;txt.value='';/* o texto colado pode ter CPF: não fica guardado */
+    const lidos=r.itens.slice(0,MAX_ITENS).map(x=>{const o=itemLimpo(x);if(x.conferir)o.conferir=true;return o});st.itens=lidos;st.mexeu=true;st.tocados=new Set();
     const ch=r.chave||(st.qr&&(!r.cnpj||r.cnpj===st.qr.cnpj)?st.qr.chave:'');
     st.nota={};if(ch)st.nota.chave=ch;if(r.cnpj)st.nota.cnpj=r.cnpj;if(r.loja)st.nota.loja=cortar(r.loja,80);if(!Object.keys(st.nota).length)st.nota=null;
     sugerir(r);areaColar.hidden=true;
     msg.textContent=lidos.length+(lidos.length===1?' item lido':' itens lidos')+(r.itens.length>MAX_ITENS?' (só os '+MAX_ITENS+' primeiros)':'')+'. Confira abaixo.';desenhar()}},'Ler itens'),
     h('button',{type:'button',class:'btn ghost',onclick(){txt.value='';areaColar.hidden=true}},'Cancelar')));
   /* área do QR code: câmera ou foto */
-  const video=h('video',{playsinline:true,muted:true,hidden:true,class:'qr-video'}),qrRes=h('div',{class:'note','aria-live':'polite'}),cv=document.createElement('canvas');let stream=null,laco=0;
-  const pararCam=()=>{clearTimeout(laco);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.hidden=true;btParar.hidden=true};
+  const video=h('video',{playsinline:true,muted:true,hidden:true,class:'qr-video'}),qrRes=h('div',{class:'note','aria-live':'polite'}),cv=document.createElement('canvas');let stream=null,laco=0,gen=0;
+  /* cada abertura da câmera tem um número: parar invalida também a que ainda espera a permissão ou o leitor */
+  const pararCam=()=>{gen++;clearTimeout(laco);const s=stream;stream=null;if(s)s.getTracks().forEach(t=>t.stop());video.srcObject=null;video.hidden=true;btParar.hidden=true;if(camAtual===pararCam)camAtual=null};
+  /* a câmera só segue ligada com esta área à vista: formulário aberto, "Mais opções" e "Itens" abertos, app na frente */
+  const camPode=()=>{if(document.hidden||!wrap.isConnected)return false;
+    /* sobe até o documento: área escondida, "Mais opções" ou "Itens da compra" fechados ou diálogo fechado desligam */
+    for(let p=areaQr;p;p=p.parentElement){if(p.hidden)return false;if((p.tagName==='DETAILS'||p.tagName==='DIALOG')&&!p.open)return false}return true};
   const ler=(fonte,w,h0,max,parte)=>{if(!(w>0&&h0>0))return'';const p=parte||[0,0,1],sx=Math.round(w*p[0]),sy=Math.round(h0*p[1]),sw=Math.round(w*p[2]),sh=Math.round(h0*p[2]);
     const esc=Math.min(1,max/Math.max(sw,sh));cv.width=Math.max(1,Math.round(sw*esc));cv.height=Math.max(1,Math.round(sh*esc));const cx=cv.getContext('2d',{willReadFrequently:true});if(!cx)return'';
     cx.drawImage(fonte,sx,sy,sw,sh,0,0,cv.width,cv.height);const d=cx.getImageData(0,0,cv.width,cv.height),r=jsQR(d.data,d.width,d.height,{inversionAttempts:'dontInvert'});cv.width=1;cv.height=1;return r&&r.data?r.data:''};
@@ -293,39 +329,53 @@ function campoItens(val,api){
       q.url?[h('a',{class:'btn',href:q.url,target:'_blank',rel:'noopener noreferrer'},'Abrir a nota na Fazenda'),h('p',null,'Endereço: '+(()=>{try{return new URL(q.url).hostname}catch(_){return''}})()),
         h('p',null,'Na página da Fazenda: toque e segure num texto, Selecionar tudo, Copiar. Volte aqui e toque em "Colar nota".')]:h('p',null,'Sem o endereço da Fazenda neste QR. Use "Colar nota" com o texto da nota.'));
     return true};
-  const btCam=h('button',{type:'button',class:'btn',async onclick(){try{await carregar(true)}catch(e){qrRes.textContent=e.message;return}
-    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){qrRes.textContent='Este navegador não libera a câmera. Use "Foto".';return}
-    try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false})}catch(_){qrRes.textContent='Não consegui abrir a câmera (permissão negada ou câmera ocupada). Use "Foto".';return}
-    video.srcObject=stream;video.hidden=false;btParar.hidden=false;try{await video.play()}catch(_){}
-    stream.getTracks().forEach(t=>t.addEventListener('ended',pararCam));
-    const passo=()=>{if(!stream)return;try{if(video.readyState>=2&&video.videoWidth){const t=ler(video,video.videoWidth,video.videoHeight,900);if(t&&mostrarQr(t)){pararCam();return}}}catch(_){pararCam();qrRes.textContent='A leitura pela câmera parou. Use "Foto".';return}laco=setTimeout(passo,160)};passo()}},'Câmera');
+  const btCam=h('button',{type:'button',class:'btn',async onclick(){
+    pararCamAtual();pararCam();const g=gen,vale=()=>g===gen&&camPode();camAtual=pararCam;
+    try{await carregar(true)}catch(e){if(vale())qrRes.textContent=e.message;return}
+    if(!vale())return;
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){qrRes.textContent='Este navegador não libera a câmera. Use "Foto da nota".';return}
+    let s;try{s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false})}catch(_){if(vale())qrRes.textContent='Não consegui abrir a câmera (permissão negada ou câmera ocupada). Use "Foto da nota".';return}
+    /* fechou o formulário, tocou de novo ou trocou de app enquanto esperava: desliga esta e não mostra nada */
+    if(!vale()){s.getTracks().forEach(t=>t.stop());return}
+    stream=s;video.srcObject=s;video.hidden=false;btParar.hidden=false;qrRes.textContent='Aponte para o QR code da nota.';
+    s.getTracks().forEach(t=>t.addEventListener('ended',()=>{if(stream===s)pararCam()}));
+    /* sem esperar o play(): se ele demorar ou nunca terminar, o laço abaixo já confere a cada volta se a câmera pode seguir ligada */
+    try{const p=video.play();if(p&&p.catch)p.catch(()=>{})}catch(_){}
+    const passo=()=>{if(stream!==s)return;if(!camPode()){pararCam();return}
+      try{if(video.readyState>=2&&video.videoWidth){const t=ler(video,video.videoWidth,video.videoHeight,900);if(t&&mostrarQr(t)){pararCam();return}}}catch(_){pararCam();qrRes.textContent='A leitura pela câmera parou. Use "Foto da nota".';return}
+      laco=setTimeout(passo,160)};passo()}},'Câmera');
   const btParar=h('button',{type:'button',class:'btn ghost',hidden:true,onclick:pararCam},'Parar câmera');
-  const foto=h('input',{type:'file',accept:'image/*',class:'vis-oculto','aria-label':'Foto do QR code',async onchange(){const f=foto.files&&foto.files[0];foto.value='';if(!f)return;
+  const foto=h('input',{type:'file',accept:'image/*',class:'vis-oculto',tabindex:-1,'aria-hidden':'true',async onchange(){const f=foto.files&&foto.files[0];foto.value='';if(!f)return;
     try{await carregar(true)}catch(e){qrRes.textContent=e.message;return}
     const img=new Image(),u=URL.createObjectURL(f);img.onload=()=>{let t='';try{const w=img.naturalWidth,h0=img.naturalHeight;t=ler(img,w,h0,900);if(!t&&Math.max(w,h0)>900)t=ler(img,w,h0,2000);if(!t&&Math.max(w,h0)>1200)t=ler(img,w,h0,1600,[0.25,0.25,0.5])}catch(_){t=''}
       URL.revokeObjectURL(u);mostrarQr(t)};img.onerror=()=>{URL.revokeObjectURL(u);qrRes.textContent='Não consegui abrir essa imagem.'};img.src=u}});
-  const areaQr=h('div',{class:'itens-area',hidden:true},h('div',{class:'addline'},btCam,h('label',{class:'btn',tabindex:0,onkeydown(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();foto.click()}}},'Foto',foto),btParar),video,qrRes);
-  /* a câmera desliga ao fechar o formulário ou sair da página */
-  const dlg=$('#dlg');dlg.addEventListener('close',pararCam,{once:true});addEventListener('pagehide',pararCam,{once:true});
+  const areaQr=h('div',{class:'itens-area',hidden:true},h('div',{class:'addline'},btCam,h('button',{type:'button',class:'btn',onclick(){pararCam();foto.click()}},'Foto da nota'),btParar),foto,video,qrRes);
+  /* fechar o diálogo desliga a câmera (um só ouvinte para todos os formulários) */
+  if(!camDlgOk){camDlgOk=true;$('#dlg').addEventListener('close',pararCamAtual)}
   /* sugestões da nota num gasto novo: valor, descrição e data, sem sobrescrever o que a pessoa digitou */
   const sugerir=r=>{if(api.it)return;const ctl=api.ctl,v=api.vals();
     if(ctl.valor&&(v.valor==null||v.valor===0)){const t=isFinite(r.total)?r.total:r.soma;if(t>0){ctl.valor.el.value=fmtCampo(cents(t));ctl.valor.el.dispatchEvent(new Event('change'))}}
     if(ctl.descricao&&!v.descricao&&r.loja){ctl.descricao.el.value=cortar(r.loja,80);ctl.descricao.el.dispatchEvent(new Event('change'))}
     if(ctl.data&&r.data&&dataReal(r.data)&&v.data===api.dataInicial){ctl.data.el.value=r.data;ctl.data.el.dispatchEvent(new Event('change'))}};
-  const num=v=>{const s=String(v==null?'':v).replace(/[^\d.,-]/g,'');if(!s)return NaN;const n=Number(s.indexOf(',')>=0?s.replace(/\./g,'').replace(',','.'):s);return isFinite(n)?n:NaN};
+  const num=numBR;
   const fmtN=(v,c)=>isFinite(v)?Number(v).toLocaleString('pt-BR',{minimumFractionDigits:c===2?2:0,maximumFractionDigits:c,useGrouping:false}):'';
   const lista=h('div',{class:'itens-lista'}),resumo=h('p',{class:'note num itens-res','aria-live':'polite'}),duvidas=h('div'),alertas=h('div');
-  const atualizarResumo=()=>{const n=st.itens.length,s=somaC(),v=api.vals().valor,vc=v!=null?cents(v):null;
-    resumo.textContent=n?n+(n===1?' item':' itens')+' · soma '+brl(s)+(vc!=null&&vc!==s?' · diferente do valor do gasto em '+brl(Math.abs(vc-s))+' (desconto ou item que faltou? confira)':''):'Nenhum item. Cole o texto da nota ou leia o QR code.';
+  const totalCompra=v=>{if(v==null)return null;const g=api.it;if(!g||!g.grupo)return cents(v);
+    /* parcela 1 de compra parcelada: os itens são da compra inteira; soma as outras parcelas guardadas com o valor digitado nesta */
+    return cents(v)+sum(rows('gastos').filter(x=>x.grupo===g.grupo&&x.id!==g.id),x=>cents(x.valor))};
+  /* Enter (Ir no iPhone) num campo de item não salva o gasto inteiro */
+  const semEnter=e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur()}};
+  const atualizarResumo=()=>{const n=st.itens.length,s=somaC(),vc=totalCompra(api.vals().valor),parc=!!(api.it&&api.it.grupo);
+    resumo.textContent=n?n+(n===1?' item':' itens')+' · soma '+brl(s)+(vc!=null&&vc!==s?' · diferente do '+(parc?'total da compra (todas as parcelas)':'valor do gasto')+' em '+brl(Math.abs(vc-s))+' (desconto ou item que faltou? confira)':''):'Nenhum item. Cole o texto da nota ou leia o QR code.';
     sumario.textContent=n?n+(n===1?' item':' itens'):''};
   const desenhar=()=>{lista.replaceChildren();duvidas.replaceChildren();alertas.replaceChildren();
     st.itens.forEach((it,i)=>{
-      const inp=(k,cls,lab,numero)=>h('input',{type:'text',class:cls,value:numero?fmtN(it[k],k==='qtd'?3:2):(it[k]||''),inputMode:numero?'decimal':null,'aria-label':lab+' do item '+(i+1),autocomplete:'off',maxLength:k==='nome'?MAX_NOME:60,
-        oninput(e){st.mexeu=true;if(numero){const n=num(e.target.value);if(k==='qtd')it.qtd=n>0?n:1;else it.total=isFinite(n)&&n>=0?Math.round(n*100)/100:0;it.unit=Math.round(it.total/(it.qtd||1)*100)/100;atualizarResumo()}
+      const inp=(k,cls,lab,numero)=>h('input',{type:'text',class:cls,value:numero?fmtN(it[k],k==='qtd'?3:2):(it[k]||''),inputMode:numero?'decimal':null,'aria-label':lab+' do item '+(i+1),placeholder:lab,autocomplete:'off',maxLength:k==='nome'?MAX_NOME:60,onkeydown:semEnter,
+        oninput(e){st.mexeu=true;if(numero){if(it.conferir){it.conferir=false;const l=e.target.closest('.item-lin');if(l)l.classList.remove('conf')}const n=num(e.target.value);if(k==='qtd')it.qtd=n>0?n:1;else it.total=isFinite(n)&&n>=0?Math.round(n*100)/100:0;it.unit=Math.round(it.total/(it.qtd||1)*100)/100;atualizarResumo()}
           else if(k==='produto')it.produto=nomeLimpo(e.target.value)||undefined;else it.nome=e.target.value}});
       lista.append(h('div',{class:'item-lin'+(it.conferir?' conf':'')},inp('nome','it-nome','Nome'),
-        h('div',{class:'item-sub'},h('input',{type:'text',class:'it-prod',value:it.produto||'',placeholder:produtoDe(it)||'Produto','aria-label':'Produto do item '+(i+1),maxLength:60,autocomplete:'off',oninput(e){st.mexeu=true;it.produto=nomeLimpo(e.target.value)||undefined}}),
-          inp('qtd','it-qtd','Quantidade',true),h('span',{class:'it-un'},it.un||'UN'),inp('total','it-tot','Total',true),
+        h('div',{class:'item-sub'},h('input',{type:'text',class:'it-prod',value:it.produto||'',placeholder:produtoDe(it)||'Produto','aria-label':'Produto do item '+(i+1),maxLength:60,autocomplete:'off',onkeydown:semEnter,oninput(e){st.mexeu=true;it.produto=nomeLimpo(e.target.value)||undefined;st.tocados.add(it)}}),
+          inp('qtd','it-qtd','Qtd',true),h('span',{class:'it-un'},it.un||'UN'),h('span',{class:'it-rs','aria-hidden':'true'},'R$'),inp('total','it-tot','Total',true),
           h('button',{type:'button',class:'it-del','aria-label':'Tirar item '+(i+1),onclick(){st.itens.splice(i,1);st.mexeu=true;desenhar()}},'×'))))});
     const conf=st.itens.map((x,i)=>x.conferir?i+1:0).filter(Boolean);
     if(conf.length)lista.append(h('p',{class:'note neg'},(conf.length===1?'Confira o item ':'Confira os itens ')+conf.join(', ')+': quantidade, preço e total podem ter sido lidos na coluna errada.'));
@@ -351,19 +401,23 @@ function campoItens(val,api){
   if(st.itens.length)carregar().then(desenhar,()=>{});
   desenhar();
   return{wrap,el:wrap,atualizar:atualizarResumo,
-    get(){return{itens:st.itens.filter(x=>nomeLimpo(x.nome)&&x.total>0).slice(0,MAX_ITENS).map(itemLimpo),nota:st.itens.length?st.nota:null,apelidos:st.apelidos,mexeu:st.mexeu,st}}}}
+    /* leve: o formulário pede os valores a cada tecla; limpar os itens fica para a hora de salvar */
+    get(){return{st,n:st.itens.length}}}}
 /* ao salvar o gasto: nota repetida pergunta antes; os itens vão só no gasto (ou na 1ª parcela) */
 function prepararItens(v,it){
-  const iv=v.itens||{itens:[],nota:null,apelidos:{}};delete v.itens;
+  const c=v.itens,st=c&&c.st;delete v.itens;
+  if(!st)return{itens:[],nota:null,apelidos:{},digitados:[],st:{repetidaOk:''}};
+  /* digitados: só os produtos escritos à mão nesta vez (os já guardados no gasto não reescrevem o que foi mudado depois em outro lugar) */
+  const iv={itens:itensLimpos(st),nota:st.itens.length?st.nota:null,apelidos:st.apelidos,digitados:digitadosDe(st),st};
   const ch=iv.nota&&iv.nota.chave;
   /* só pergunta quando a nota é nova neste gasto (editar um gasto que já tinha essa nota não pergunta de novo) */
-  if(ch&&!iv.st.repetidaOk&&!(it&&it.nota&&it.nota.chave===ch)){const ja=rows('gastos').find(g=>g.nota&&g.nota.chave===ch&&!(it&&(g.id===it.id||it.grupo&&g.grupo===it.grupo)));
-    if(ja){iv.st.repetidaOk=true;throw{field:1,message:'Esta nota já foi lançada em '+dataBR(ja.data)+' ('+(ja.descricao||ja.categoria)+', '+brl(cents(ja.valor))+'). Toque em Salvar de novo para lançar assim mesmo.'}}}
+  if(ch&&iv.st.repetidaOk!==ch&&!(it&&it.nota&&it.nota.chave===ch)){const ja=rows('gastos').find(g=>g.nota&&g.nota.chave===ch&&!(it&&(g.id===it.id||it.grupo&&g.grupo===it.grupo)));
+    if(ja){iv.st.repetidaOk=ch;throw{field:1,message:'Esta nota já foi lançada em '+dataBR(ja.data)+' ('+(ja.descricao||ja.categoria)+', '+brl(cents(ja.valor))+'). Toque em Salvar de novo para lançar assim mesmo.'}}}
   return iv}
 function aplicarItens(o,iv){if(iv.itens.length){o.itens=iv.itens;if(iv.nota)o.nota=iv.nota;else delete o.nota}else{delete o.itens;delete o.nota}return o}
 /* respostas "é o mesmo produto?" e produtos corrigidos à mão ficam lembrados (config.apelidos) */
 function lembrarProdutos(iv){if(typeof Nota==='undefined')return;const novos=Object.assign({},iv.apelidos);
-  for(const x of iv.itens)if(x.produto)novos[Nota.normalizar(x.nome)]=x.produto;
+  for(const x of iv.digitados||[])novos[Nota.normalizar(x.nome)]=cortar(nomeLimpo(x.produto),60);
   const atuais=cfg().apelidos||{},mudou=Object.keys(novos).filter(k=>k&&atuais[k]!==novos[k]);
   if(!mudou.length||Object.keys(atuais).length>3000)return;
   saveConfig(f=>{const a=Object.assign({},f.apelidos||{});for(const k of mudou)a[k]=novos[k];return Object.assign({},f,{apelidos:a})})}
@@ -375,7 +429,7 @@ function quadrosProdutos(P){
   const aj=ajustesNota(),rp=Nota.resumoProdutos(C,aj),cm=Nota.compararMercados(C,aj),base=b=>b==='un'?' a unidade':b==='kg'?' o quilo':' o litro',qt=v=>NF_PCT.format(v);
   const un=b=>b==='un'?' un':b==='kg'?' kg':' L';
   const out=[cardDobra('produtos',true,'Gasto por produto',brl(cents(sum(rp,x=>x.gasto))),null,
-    h('p',{class:'note'},C.length+(C.length===1?' compra com itens':' compras com itens')+' no período. Preço levado ao quilo, ao litro ou à unidade. Toque num produto para ver mês a mês.'),
+    h('p',{class:'note'},C.length+(C.length===1?' compra com itens':' compras com itens')+' no período. Preço levado ao quilo, ao litro ou à unidade. Toque num produto para ver mês a mês.'+(C.some(c=>c.ref.grupo)?' Compra parcelada conta inteira no mês da compra, por isso este total pode passar do que o mês mostra em gastos.':'')),
     h('div',{class:'evo-lista'},rp.slice(0,40).map(p=>h('button',{type:'button',class:'evo-lin',onclick:()=>dlgProduto(p.produto)},
       h('span',{class:'evo-n'},h('b',null,p.produto),h('small',{class:'num'},qt(p.qtd)+un(p.base)+(p.embalagens&&p.embalagens!==p.qtd?' · '+qt(p.embalagens)+(p.embalagens===1?' embalagem':' embalagens'):'')+' · menor: '+brl(cents(p.menor.unit))+base(p.base)+' em '+p.menor.loja)),
       h('span',{class:'evo-v num'},h('b',null,brl(cents(p.gasto))),h('small',null,brl(cents(p.unitMedio))+base(p.base)))))),
@@ -407,6 +461,6 @@ function cardPadroes(){
     h('p',{class:'note',style:'margin-bottom:8px'},'Quando a nota não diz o tamanho ("OVOS BRANCOS" sem "C/30"), o comparativo usa o que estiver aqui. Ex.: Ovos, 30, unidades.'),
     h('div',{class:'tags'},ks.length?ks.map(k=>h('span',{class:'tag'},(pd[k].nome||k)+': '+NF_PCT.format(pd[k].valor)+' '+({un:'un',kg:'kg',L:'L'}[pd[k].base]||''),
       h('button',{type:'button','aria-label':'Remover '+(pd[k].nome||k),onclick:()=>saveConfig(f=>{const p=Object.assign({},f.padroes||{});delete p[k];return Object.assign({},f,{padroes:p})})},'×'))):h('span',{class:'note'},'Nenhum produto.')),
-    h('form',{class:'addline padroes-form',onsubmit(ev){ev.preventDefault();const n=nomeLimpo(prod.value),q=Number(String(qtd.value).replace(/\./g,'').replace(',','.'));
+    h('form',{class:'addline padroes-form',onsubmit(ev){ev.preventDefault();const n=nomeLimpo(prod.value),q=numBR(qtd.value);
       if(!n||!(q>0)||q>100000){toast('Informe o produto e uma quantidade maior que zero.');return}if(Object.keys(pd).length>=500){toast('Limite de 500 produtos.');return}
       saveConfig(f=>Object.assign({},f,{padroes:Object.assign({},f.padroes||{},{[nomeK(n)]:{valor:Math.round(q*1000)/1000,base:med.value,nome:cortar(n,60)}})}))}},prod,qtd,med,h('button',{class:'btn',type:'submit'},'Adicionar')))}

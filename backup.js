@@ -38,8 +38,10 @@ function registroValido(col,d){
   if(d.desloc!=null&&!Number.isInteger(d.desloc))return false;
   for(const k of['criado','atualizado'])if(d[k]!=null&&!Number.isFinite(d[k]))return false;
   /* itens da compra e dados da nota (opcionais): lista de até 300 itens com nome e total */
-  if(d.itens!=null&&!(Array.isArray(d.itens)&&d.itens.length<=300&&d.itens.every(x=>x&&typeof x==='object'&&typeof x.nome==='string'&&x.nome.length<=120&&numOk(x.total)&&(x.qtd==null||numOk(x.qtd))&&(x.produto==null||typeof x.produto==='string'))))return false;
-  if(d.nota!=null&&!(typeof d.nota==='object'&&!Array.isArray(d.nota)&&['chave','cnpj','loja'].every(k=>d.nota[k]==null||typeof d.nota[k]==='string'&&d.nota[k].length<=80)))return false;
+  /* tamanho contado em caracteres (emoji conta 1, como no cortar() do app que gravou) */
+  const tam=t=>Array.from(t).length;
+  if(d.itens!=null&&!(Array.isArray(d.itens)&&d.itens.length<=300&&d.itens.every(x=>x&&typeof x==='object'&&typeof x.nome==='string'&&tam(x.nome)<=120&&numOk(x.total)&&(x.qtd==null||numOk(x.qtd)&&x.qtd>0)&&(x.produto==null||typeof x.produto==='string'&&tam(x.produto)<=60))))return false;
+  if(d.nota!=null&&!(typeof d.nota==='object'&&!Array.isArray(d.nota)&&['chave','cnpj','loja'].every(k=>d.nota[k]==null||typeof d.nota[k]==='string'&&tam(d.nota[k])<=80)))return false;
   return true;
 }
 function lerBackup(txt){
