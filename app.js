@@ -138,7 +138,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v)}catch(_){}}
 const DEF={
   pessoas:['Pessoa 1','Pessoa 2'],
   tiposEntrada:['Salário','Adiantamento','Benefícios','Auxílio-alimentação','13º salário','Férias','Bônus anual','Extra','Rendimentos','Outros'],
-  categorias:['Mercado','Padaria e lanches','Restaurante e delivery','Farmácia','Saúde (consultas e exames)','Plano de saúde','Faculdade','Cursos','Escola e material','Transporte público','Uber e apps de transporte','Combustível','Manutenção do carro','Estacionamento e pedágio','Lazer','Viagens','Férias','Assinaturas e streaming','Vestuário e calçados','Beleza e cuidados pessoais','Academia e esportes','Casa e manutenção','Móveis e eletrodomésticos','Eletrônicos','Compras online','Filhos','Pets','Presentes','Doações e dízimo','Seguros','Impostos e taxas','Dívidas e empréstimos','Tarifas bancárias e juros','Outros'],
+  categorias:['Mercado','Padaria e lanches','Restaurante e delivery','Farmácia','Saúde (consultas e exames)','Plano de saúde','Faculdade','Cursos','Escola e material','Transporte público','Uber e apps de transporte','Combustível','Manutenção do carro','Estacionamento e pedágio','Lazer','Viagens','Férias','Assinaturas e streaming','Vestuário e calçados','Beleza e cuidados pessoais','Academia e esportes','Casa e manutenção','Móveis e eletrodomésticos','Eletrônicos','Compras online','Filhos','Pets','Presentes','Doações e dízimo','Dízimo','Ofertas','Seguros','Impostos e taxas','Dívidas e empréstimos','Tarifas bancárias e juros','Outros'],
   formas:['Débito','Crédito','Pix','Dinheiro','Vale-alimentação'],
   cartoes:[],
   tiposReserva:['Reserva de emergência','Meta','Renda fixa','Renda variável','Previdência','Caixinha'],
@@ -498,11 +498,13 @@ function openForm(o){
     if(f.type==='info'){const t=f.text(vals())||'';ctl[f.name].el.textContent=t;ctl[f.name].wrap.hidden=!t}}
     for(const f of o.fields)if(ctl[f.name]&&ctl[f.name].sync)ctl[f.name].sync();
     if(o.maisResumo&&ctl.__mais)ctl.__mais.textContent=o.maisResumo(vals())};
-  const vals=()=>{const v={};for(const f of o.fields){if(f.type==='info')continue;const el=ctl[f.name].el;
+  const vals=()=>{const v={};for(const f of o.fields){if(f.type==='info')continue;if(f.type==='custom'){if(ctl[f.name])v[f.name]=ctl[f.name].get();continue}const el=ctl[f.name].el;
     if(!el)continue;v[f.name]=f.type==='check'?el.checked:f.type==='money'?parseMoney(el.value):f.type==='number'?(el.validity&&el.validity.badInput)?NaN:(t=>t===''?null:/^\d+$/.test(t)?parseInt(t,10):NaN)(el.value.trim()):el.value.trim()}return v};
   const fields=o.fields.map(f=>{
     const id='f-'+f.name;let el;const val=o.values&&o.values[f.name];
     if(f.type==='info'){el=h('p',{class:'note info-campo',id,'aria-live':'polite'});const wrap=h('div',{class:'fld'},el);ctl[f.name]={el,wrap};return wrap}
+    /* campo montado por quem chama (itens da compra): devolve {wrap, get, atualizar} */
+    if(f.type==='custom'){const r=f.render(val,{ctl,vals:()=>vals(),it:f.it||null,dataInicial:f.dataInicial});ctl[f.name]={el:r.el,wrap:r.wrap,get:r.get,sync:r.atualizar};return r.wrap}
     /* meses de uma conta nova: só este, alguns escolhidos ou os 12 a partir deste; o valor é a lista "AAAA-MM,AAAA-MM" */
     if(f.type==='meses'){const ms=Array.from({length:12},(_,i)=>addMes(f.inicio,i)),sel=new Set([f.inicio]),K=['um','escolher','ano'];let modo='um';
       el=h('input',{id,type:'hidden',value:f.inicio});const info=h('small',{class:'num meses-info','aria-live':'polite'});
@@ -559,7 +561,7 @@ function openForm(o){
   const extra=(o.extra||[]).map(x=>{const b=h('button',{type:'button',class:'btn danger txt-del',onclick(){if(!x.confirmar||b.dataset.sure){run(x.run)}else{b.dataset.sure='1';b.textContent='Confirmar: '+x.label.toLowerCase()}}},x.label);return b});
   const foco=el=>{const d=el.closest('details');if(d)d.open=true;el.focus()};
   const form=h('form',{method:'dialog',novalidate:true,onsubmit(ev){ev.preventDefault();run(async()=>{const v=vals();
-      for(const f of o.fields){if(f.type==='info'||ctl[f.name].wrap.hidden)continue;
+      for(const f of o.fields){if(f.type==='info'||f.type==='custom'||ctl[f.name].wrap.hidden)continue;
         if(f.type==='month'&&v[f.name]&&!mesReal(v[f.name])){foco(ctl[f.name].el);throw{field:1,message:'Mês inválido em "'+f.label+'". Use o formato AAAA-MM, com ano entre 2000 e 2100.'}}
         if(f.type==='money'&&ctl[f.name].el.value.trim()&&v[f.name]==null){foco(ctl[f.name].el);throw{field:1,message:'Valor inválido em "'+f.label+'". Digite só os números, com os centavos.'}}
         if(f.required&&(v[f.name]==null||v[f.name]==='')){foco(ctl[f.name].el);throw{field:1,message:'Preencha o campo "'+f.label+'".'}}
@@ -632,7 +634,9 @@ function formGasto(it,modelo){
   /* categorias mais usadas nos últimos 4 meses viram botões (completa com a ordem dos Ajustes) */
   const destaques=(()=>{const lim=addDias(hoje(),-120),n={};for(const x of rows('gastos'))if(x.data>=lim&&c.categorias.includes(x.categoria)&&!(nParc(x)>1))n[x.categoria]=(n[x.categoria]||0)+1;
     const top=Object.keys(n).sort((a,b)=>n[b]-n[a]);for(const k of c.categorias)if(top.length<4&&!top.includes(k))top.push(k);return top.slice(0,4)})();
-  const base0={categoria:destaques[0]||c.categorias[0],forma:c.formas[0],data:dataDefault(),quem:quemDefault(),parcelas:1,essencial:false,local:localDefault()};
+  const base0={categoria:destaques[0]||c.categorias[0],forma:c.formas[0],data:dataDefault(),quem:quemDefault(),parcelas:1,essencial:false,local:localDefault(),naViagem:true};
+  /* viagem em curso na data do gasto novo: vem marcado com o nome dela (dá para desmarcar); itens da compra no gasto avulso ou na 1ª parcela */
+  const comExtras=typeof campoItens==='function',viagemNa=v=>!it&&comExtras&&!v.marcador?viagemDaDataApp(v.data):null,comItens=comExtras&&(!it||!it.grupo||it.parcela===1);
   /* forma e cartão: os últimos que essa pessoa usou neste aparelho */
   {const u=ultGasto(base0.quem);if(u&&c.formas.includes(u.forma)){base0.forma=u.forma;if(c.cartoes.includes(u.cartao))base0.cartao=u.cartao}}
   /* modelo: um gasto frequente; repete tudo menos a data (hoje) e as parcelas */
@@ -661,13 +665,18 @@ function formGasto(it,modelo){
       {name:'cartao',label:'Cartão',type:'select',options:[['','Sem cartão definido']].concat(c.cartoes.map(x=>[x,x])),showIf:v=>cred(v)&&c.cartoes.length>0}]
       .concat(localCampo('De onde saiu o dinheiro',{showIf:v=>!cred(v),seg:true}),[
       {name:'descricao',label:'Descrição (opcional)'},
+      {name:'viagemTxt',type:'info',text:v=>{const t=viagemNa(v);return t?'Viagem: '+t.nome+' ('+periodoViagem(t)+')':''}},
+      {name:'naViagem',label:'Faz parte da viagem',type:'check',showIf:v=>!!viagemNa(v)},
       {name:'fatura',type:'info',text:textoFatura},
       {name:'data',label:'Data da compra',type:'date',required:true,half:true,mais:true},Object.assign(quemField(),{mais:true}),
       {name:'parcelas',label:'Número de parcelas',type:'number',hint:'Cada parcela entra em um mês, a partir do mês escolhido.',showIf:v=>cred(v)&&!it,mais:true},
       {name:'proximo',label:'Primeira parcela na fatura do mês seguinte',type:'check',showIf:v=>cred(v)&&!it&&regra(v)==null,mais:true},
       {name:'essencial',label:'Gasto essencial',type:'check',mais:true},
-      {name:'marcador',label:'Marcador (opcional)',max:30,lista:marcadores().map(x=>x.nome),hint:'Junta gastos de categorias e meses diferentes: "Viagem a Natal", "Reforma".',mais:true}]),
-    async onSave(v){lsSet(quemKey(),v.quem);v.descricao=v.descricao||'';v.marcador=(v.marcador||'').replace(/\s+/g,' ').trim();if(v.marcador){const igual=marcadores().find(x=>norm(x.nome)===norm(v.marcador));if(igual)v.marcador=igual.nome}if(!it)lsSet(ultKey(v.quem),JSON.stringify({forma:v.forma,cartao:isCredito(v.forma)?v.cartao||'':''}));
+      {name:'marcador',label:'Marcador (opcional)',max:30,lista:marcadores().map(x=>x.nome),hint:'Junta gastos de categorias e meses diferentes: "Viagem a Natal", "Reforma".',mais:true}]
+      .concat(comItens?[{name:'itens',type:'custom',mais:true,it:it||null,dataInicial:base0.data,render:campoItens}]:[])),
+    async onSave(v){{const t=v.naViagem?viagemNa(v):null;delete v.naViagem;if(t)v.marcador=t.nome}
+      const iv=comItens?prepararItens(v,it):null;delete v.itens;
+      lsSet(quemKey(),v.quem);v.descricao=v.descricao||'';v.marcador=(v.marcador||'').replace(/\s+/g,' ').trim();if(v.marcador){const igual=marcadores().find(x=>norm(x.nome)===norm(v.marcador));if(igual)v.marcador=igual.nome}if(!it)lsSet(ultKey(v.quem),JSON.stringify({forma:v.forma,cartao:isCredito(v.forma)?v.cartao||'':''}));
       const credito=isCredito(v.forma);if(!credito)v.cartao='';
       /* no crédito o dinheiro só sai do local quando a fatura é paga */
       if(credito){if(locais().length)v.local=''}else{exigirLocalAtivo(v.local,it&&it.grupo?it.mes:mesDaData(v.data,it?it.mes:S.mes),!!it&&(it.local||'')===(v.local||'')&&it.data===v.data&&!isCredito(it.forma));localLembrar(v.local)}
@@ -681,7 +690,8 @@ function formGasto(it,modelo){
           const r=regra(v);
           const off=!credito?0:r!=null?r:isCredito(it.forma)?(it.desloc!=null?it.desloc:(it.data&&it.mes===addMes(it.data.slice(0,7),1)?1:0)):0;
           mes=addMes(mesDaData(v.data,it.mes),off);if(off)o.desloc=off;else delete o.desloc}
-        o.mes=mes;o.ano=anoDe(mes);await put('gastos',o);if(!it.grupo)avisoGasto(o);return}
+        if(iv)aplicarItens(o,iv);
+        o.mes=mes;o.ano=anoDe(mes);await put('gastos',o);if(iv)lembrarProdutos(iv);if(!it.grupo)avisoGasto(o);return}
       const n=credito?Math.min(Math.max(v.parcelas||1,1),48):1,total=cents(v.valor),grupo=n>1?newId():'',r=regra(v),desloc=!credito?0:r!=null?r:(v.proximo?1:0),base=mesDaData(v.data,S.mes);
       if(total<n)throw{field:1,message:'O valor é pequeno demais para '+n+' parcelas.'};
       const ps=parcelas(total,n),agora=Date.now(),lista=[];
@@ -690,8 +700,9 @@ function formGasto(it,modelo){
         if(v.local)o.local=v.local;if(v.marcador)o.marcador=v.marcador;
         if(n>1){o.parcela=i+1;o.parcelas=n;o.grupo=grupo}
         if(desloc)o.desloc=desloc;
+        if(iv&&i===0)aplicarItens(o,iv);
         lista.push(o)}
-      await putMany('gastos',lista);
+      await putMany('gastos',lista);if(iv)lembrarProdutos(iv);
       for(const o of lista)ensureYear(o.ano);
       if(n>1)toast(n+' parcelas lançadas, uma por mês de '+mesAbr(mesVisto(lista[0]))+' a '+mesAbr(mesVisto(lista[n-1]))+' (faturas de '+mesAbr(lista[0].mes)+' a '+mesAbr(lista[n-1].mes)+').');else avisoGasto(lista[0],!!desloc)},
     onDelete:it&&(()=>apagarComDesfazer('gastos',[it],it.grupo?'Parcela '+it.parcela+'/'+it.parcelas+' excluída.':'Gasto excluído.')),
@@ -1317,6 +1328,7 @@ function abrirCategoria(nome,m){const da=G=>G.filter(g=>(g.categoria||'Outros')=
 function marcadores(){const por={};for(const g of rows('gastos')){if(!g.marcador)continue;const k=norm(g.marcador),o=por[k]=por[k]||{nome:g.marcador,total:0,n:0,ini:g.mes,fim:g.mes,G:[]};o.total+=cents(g.valor);o.n++;o.G.push(g);if(g.mes<o.ini)o.ini=g.mes;if(g.mes>o.fim)o.fim=g.mes}
   return Object.values(por).sort((a,b)=>b.fim.localeCompare(a.fim)||b.total-a.total)}
 function abrirMarcadores(qual){
+  if(qual&&typeof viagemDoNome==='function'&&viagemDoNome(qual)){abrirViagem(qual);return}
   const dlg=$('#dlg'),M=marcadores(),um=qual&&M.find(x=>norm(x.nome)===norm(qual)),mesCurto=m=>MESES_ABR[Number(m.slice(5))-1]+'/'+m.slice(2,4);
   const fechar=h('div',{class:'actions'},h('div',{class:'left'},um?h('button',{type:'button',class:'btn ghost',onclick:()=>abrirMarcadores()},'‹ Todos'):null),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'));
   if(um){const cats={};for(const g of um.G)cats[g.categoria||'Outros']=(cats[g.categoria||'Outros']||0)+cents(g.valor);
@@ -1688,7 +1700,7 @@ function viewMes(){
   const lContas=abaContas(c,m,{prevTem,copiando,faltaCp,antC});
   const lanc=listaLancamentos(c,m,metas,allR);
   /* as três abas do mês (Mês, Lançamentos, Contas) saem da mesma montagem: cada aba mostra a sua parte e o PDF mostra tudo */
-  out.push(h('div',{class:'mes-corpo vista-'+S.view},h('div',{class:'so-resumo'},heroEl,atEl,avisos,resumo),h('div',{class:'so-contas'},lContas),h('div',{class:'so-lanc'},lanc)));
+  out.push(h('div',{class:'mes-corpo vista-'+S.view},h('div',{class:'so-resumo'},heroEl,typeof avisoViagem==='function'?avisoViagem(m):null,atEl,avisos,resumo),h('div',{class:'so-contas'},lContas),h('div',{class:'so-lanc'},lanc)));
   return out;
 }
 /* aba Contas: resumo (pagas, falta, barra), vencidas de meses anteriores, contas do mês como lista de tarefas e faturas */
@@ -1747,7 +1759,7 @@ function listaLancamentos(c,m,metas,allR){
     det:['Entrada',pct(v,c.entradas)+' do total',x.quem,localNome(x.local)],chips:[porChip(x)],abrir:()=>formEntrada(x),txt:[x.tipo,x.descricao,x.quem,localNome(x.local)]})}
   for(const x of c.G){const v=cents(x.valor),cr=isCredito(x.forma);itens.push({tipo:'gastos',x,data:x.data||'',v,sinal:-1,t:x.descricao||x.categoria,ico:icq(x.categoria,'s'+(cores[x.categoria||'Outros']||0)),
     det:[x.descricao?x.categoria:'',x.forma+(x.cartao?' '+x.cartao:''),x.quem,cr?'':localNome(x.local),cr&&x.mes!==m?'fatura de '+mesAbr(x.mes):''],
-    chips:[x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.marcador?chipMarc(x.marcador):null,x.essencial?chip('Essencial','ok'):null,porChip(x)],abrir:()=>formGasto(x),
+    chips:[x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.marcador?chipMarc(x.marcador):null,x.essencial?chip('Essencial','ok'):null,Array.isArray(x.itens)&&x.itens.length?chip(x.itens.length+(x.itens.length===1?' item':' itens')):null,porChip(x)],abrir:()=>formGasto(x),
     txt:[x.descricao,x.categoria,x.forma,x.cartao,x.quem,dataBR(x.data),x.marcador]})}
   for(const x of c.C.filter(contaQuitada)){const v=contaValor(x),cr=contaCredito(x);itens.push({tipo:'contas',x,data:cr?dataItem(x):(x.dataPago||''),v,sinal:-1,t:x.nome,ico:icq(x.nome),
     det:[cr?'Conta fixa no cartão':'Conta fixa paga',cr?(x.cartao||''):x.forma,cr?'':localNome(x.local)],chips:[porChip(x)],abrir:()=>formConta(x),txt:[x.nome,x.forma,x.cartao,localNome(x.local)]})}
@@ -1921,6 +1933,7 @@ function viewPeriodos(){
       h('tbody',null,cs.map((c,i)=>h('tr',{tabindex:0,title:'Abrir '+nomeMes(P.meses[i]),onclick:()=>abrirMes(P.meses[i]),onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();abrirMes(P.meses[i])}}},h('td',null,nm(P.meses[i])),td(c.entradas),td(c.contasPagas),td(c.gastos),td(c.reservas),td(c.restante,c.restante<0?'neg':'')))),
       h('tfoot',null,h('tr',null,h('td',null,'Total'),td(T('entradas')),td(T('contasPagas')),td(T('gastos')),td(T('reservas')),td(T('restante'),T('restante')<0?'neg':'')))))));
   }
+  if(typeof quadrosEvolucao==='function')out.push(...quadrosEvolucao(P));
   return out;
 }
 /* ---------- nome de quem está logado ---------- */
@@ -2037,7 +2050,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='22',MODULOS={};
+const VERSAO='23',MODULOS={};
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});
@@ -2090,7 +2103,7 @@ function viewAjustes(){
       h('form',{class:'addline',onsubmit(ev){ev.preventDefault();add()}},inp,h('button',{class:'btn',type:'submit'},'Adicionar')))})));
   out.push(cardFechamento(c));
   out.push(cardDivisao(c));
-  out.push(cardOrcamento(c));out.push(cardRegras(c));
+  out.push(cardOrcamento(c));out.push(cardRegras(c));if(typeof cardPadroes==='function')out.push(cardPadroes());
   out.push(cardBackup());
   out.push(h('p',{class:'note'},'Remover um item de uma lista não altera os lançamentos já feitos com ele.'));
   return out;
@@ -2111,7 +2124,7 @@ function menuLancar(){
   if(locais().length>1)op.push(['transf','Transferir ou sacar',()=>formTransf()]);
   for(const f of fats.concat(s&&!s.falta&&s.temAtivo?faturasVencendo(S.mes):[]))op.push(['cartao','Pagar fatura '+(f.cartao==='Crédito'?'do crédito':f.cartao)+(f.mes!==S.mes?' de '+nomeMes(f.mes):'')+' · '+brl(f.falta||f.total),()=>formFatura(f.mes,f.cartao,f.total,null,{novo:true})]);
   if(locais().length)op.push(['antecipar','Antecipar fatura do cartão',()=>abrirAntecipar()]);
-  op.push(['mes','Calendário de vencimentos',()=>abrirCalendario(S.mes)]);if(rows('gastos').some(g=>g.marcador))op.push(['marcador','Marcadores',()=>abrirMarcadores()]);
+  op.push(['mes','Calendário de vencimentos',()=>abrirCalendario(S.mes)]);if(typeof abrirViagens==='function')op.push(['globo','Viagem ou passeio',()=>abrirViagens()]);if(rows('gastos').some(g=>g.marcador))op.push(['marcador','Marcadores',()=>abrirMarcadores()]);
   op.push(['importar','Importar extrato',()=>abrirImportar()],['busca','Buscar em todos os meses',()=>abrirBusca()]);
   dlg.replaceChildren(h('div',{class:'folha menu-lancar'},h('h2',{id:'dlg-title'},'Lançar em '+nomeMes(S.mes)),
     h('div',{class:'menu-ops'},op.map(([i,l,fn])=>h('button',{type:'button',class:'menu-op',onclick:fechar(fn)},h('span',{class:'mi icq acc','aria-hidden':'true'},svgIco(i,20)),h('span',null,l)))),

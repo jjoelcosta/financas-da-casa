@@ -37,6 +37,9 @@ function registroValido(col,d){
   for(const k of['parcela','parcelas'])if(d[k]!=null&&!(Number.isInteger(d[k])&&d[k]>=1&&d[k]<=999))return false;
   if(d.desloc!=null&&!Number.isInteger(d.desloc))return false;
   for(const k of['criado','atualizado'])if(d[k]!=null&&!Number.isFinite(d[k]))return false;
+  /* itens da compra e dados da nota (opcionais): lista de até 300 itens com nome e total */
+  if(d.itens!=null&&!(Array.isArray(d.itens)&&d.itens.length<=300&&d.itens.every(x=>x&&typeof x==='object'&&typeof x.nome==='string'&&x.nome.length<=120&&numOk(x.total)&&(x.qtd==null||numOk(x.qtd))&&(x.produto==null||typeof x.produto==='string'))))return false;
+  if(d.nota!=null&&!(typeof d.nota==='object'&&!Array.isArray(d.nota)&&['chave','cnpj','loja'].every(k=>d.nota[k]==null||typeof d.nota[k]==='string'&&d.nota[k].length<=80)))return false;
   return true;
 }
 function lerBackup(txt){
@@ -116,5 +119,13 @@ async function restaurarBackup(lido){
               &&!(f.locais||[]).some(l=>l&&norm(l.nome)===norm(x.nome)&&(l.dono||'')===(typeof x.dono==='string'?x.dono:''))&&!!tem.add(x.id))
               .map(x=>({id:x.id,nome:cortar(x.nome.trim(),40),tipo:TIPOS_LOCAL.some(t=>t[0]===x.tipo)?x.tipo:'outro',dono:typeof x.dono==='string'?cortar(x.dono,40):'',inicial:x.inicial||0,desde:x.desde}));
             if(novos.length)o.locais=(f.locais||[]).concat(novos)}
+          /* produtos lembrados, tamanho padrão e viagens: entram os que ainda não existem aqui */
+          o.apelidos=Object.assign({},obj(b.apelidos,v=>typeof v==='string'&&v.trim()&&v.length<=60),f.apelidos||{});
+          o.padroes=Object.assign({},obj(b.padroes,v=>v&&typeof v==='object'&&numOk(v.valor)&&v.valor>0&&['un','kg','L'].includes(v.base)),f.padroes||{});
+          {const atuais=Array.isArray(f.viagens)?f.viagens:[],aceitas=atuais.slice();
+            for(const x of Array.isArray(b.viagens)?b.viagens:[]){if(!x||typeof x!=='object'||typeof x.id!=='string'||!x.id||x.id.length>64||aceitas.some(z=>z&&z.id===x.id))continue;
+              const v={id:x.id,nome:typeof x.nome==='string'?x.nome.replace(/\s+/g,' ').trim():'',inicio:x.inicio,fim:x.fim,ativa:x.ativa!==false};
+              if(typeof Viagem!=='undefined'&&!Viagem.validar(v,aceitas).length)aceitas.push(v)}
+            if(aceitas.length!==atuais.length)o.viagens=aceitas}
           if(!divSalva&&['metade','proporcional','nao'].includes(b.divisao)&&b.divisaoEscolhida===true){o.divisao=b.divisao;o.divisaoEscolhida=true}return o})}
       toast('Cópia restaurada: '+n+(n===1?' lançamento.':' lançamentos.')+(maisNovos?' '+maisNovos+(maisNovos===1?' ficou como estava aqui porque foi alterado depois da cópia.':' ficaram como estavam aqui porque foram alterados depois da cópia.'):'')+(pulados?' '+pulados+(pulados===1?' ignorado porque o código já é':' ignorados porque o código já é')+' de outro tipo de lançamento.':'')+(mesmoLocal?' '+mesmoLocal+(mesmoLocal===1?' transferência ignorada: os dois locais dela':' transferências ignoradas: os dois locais delas')+' são o mesmo local daqui.':'')+(cfgOk?'':' As listas de Ajustes não foram salvas; restaure de novo para tentar.'));}
