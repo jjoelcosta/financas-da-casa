@@ -19,6 +19,8 @@ button:disabled{opacity:.5}
 .linha{display:flex;gap:8px;flex-wrap:wrap}
 textarea,input[type=text],input[type=date]{font:inherit;width:100%;border:1px solid #8e94aa;border-radius:12px;padding:10px 12px;background:#fff;color:var(--ink)}
 textarea{min-height:150px;resize:vertical}
+input,textarea,select{font-size:16px!important}
+tr.conf td{background:#fdf1dc}
 label{font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:4px}
 video{width:100%;max-height:300px;border-radius:12px;background:#000}
 .aviso{background:var(--avf);color:var(--av);border-radius:12px;padding:10px 12px;font-size:14px}
@@ -97,33 +99,46 @@ function porBase(v,b){return brl(v)+(b==='un'?' a unidade':b==='kg'?' o quilo':'
 function mostrarQr(texto,origem){
   var q=Nota.lerQr(texto),box=$('qrres');box.textContent='';
   if(!q){ultimaChave=null;box.appendChild(h('p',{class:'erro'},origem==='foto'?'Não achei um QR code de nota nessa foto.':'Isso não parece o QR code de uma nota fiscal.'));return false}
-  ultimaChave=q;
+  ultimaChave=q.valida?q:null;/* chave com dígito errado não serve para barrar nota repetida */
   box.appendChild(h('p',{class:q.valida?'ok':'erro'},q.valida?'Nota reconhecida.':'A chave não confere (dígito verificador). Leia de novo.'));
   box.appendChild(h('dl',null,h('dt',null,'Estado'),h('dd',null,q.uf||'?'),h('dt',null,'Mês da nota'),h('dd',null,q.mes.slice(5)+'/'+q.mes.slice(0,4)),
     h('dt',null,'CNPJ da loja'),h('dd',null,cnpjFmt(q.cnpj)),h('dt',null,'Número'),h('dd',null,q.numero+' (série '+q.serie+')'),h('dt',null,'Chave'),h('dd',null,q.chave)));
   if(chaves[q.chave])box.appendChild(h('p',{class:'aviso'},'Esta nota já foi guardada neste teste. No app, isto evita lançar a mesma compra duas vezes.'));
-  if(q.url)box.appendChild(h('div',{class:'linha'},h('a',{class:'btn',href:q.url,target:'_blank',rel:'noopener noreferrer'},'Abrir a nota na Fazenda')));
+  if(q.url){var host='';try{host=new URL(q.url).hostname}catch(e){}
+    box.appendChild(h('div',{class:'linha'},h('a',{class:'btn',href:q.url,target:'_blank',rel:'noopener noreferrer'},'Abrir a nota na Fazenda')));
+    box.appendChild(h('p',{class:'mut'},'Endereço: '+host))}
   box.appendChild(h('p',{class:'mut'},q.url?'Na página da Fazenda: toque e segure num texto, Selecionar tudo, Copiar. Volte aqui e cole no passo 2.':'Sem o endereço completo não dá para abrir a página; use a consulta por chave no site da Fazenda.'));
   return true}
-function pararCam(){cancelAnimationFrame(laco);if(stream)stream.getTracks().forEach(function(t){t.stop()});stream=null;$('video').hidden=true;$('parar').hidden=true;$('cam').disabled=false}
-function lerQuadro(fonte,w,h0){var max=900,esc=Math.min(1,max/Math.max(w,h0)),cv=document.createElement('canvas');cv.width=Math.round(w*esc);cv.height=Math.round(h0*esc);
-  var cx=cv.getContext('2d',{willReadFrequently:true});cx.drawImage(fonte,0,0,cv.width,cv.height);var d=cx.getImageData(0,0,cv.width,cv.height);
-  var r=jsQR(d.data,d.width,d.height,{inversionAttempts:'dontInvert'});return r&&r.data?r.data:''}
+function pararCam(){clearTimeout(laco);if(stream)stream.getTracks().forEach(function(t){t.stop()});stream=null;$('video').hidden=true;$('parar').hidden=true;$('cam').disabled=false}
+/* um canvas só (o iPhone limita a memória de canvas); foto grande é reduzida, e se o QR for pequeno tenta de novo maior */
+var cv=document.createElement('canvas');
+function lerQuadro(fonte,w,h0,max,parte){if(!(w>0&&h0>0))return '';var p=parte||[0,0,1],sx=Math.round(w*p[0]),sy=Math.round(h0*p[1]),sw=Math.round(w*p[2]),sh=Math.round(h0*p[2]);
+  var esc=Math.min(1,(max||900)/Math.max(sw,sh));cv.width=Math.max(1,Math.round(sw*esc));cv.height=Math.max(1,Math.round(sh*esc));
+  var cx=cv.getContext('2d',{willReadFrequently:true});if(!cx)return '';cx.drawImage(fonte,sx,sy,sw,sh,0,0,cv.width,cv.height);var d=cx.getImageData(0,0,cv.width,cv.height);
+  var r=jsQR(d.data,d.width,d.height,{inversionAttempts:'dontInvert'});cv.width=1;cv.height=1;return r&&r.data?r.data:''}
+/* foto inteira reduzida; se não achar, maior; e por fim o meio da foto (onde costuma estar o QR) quase sem reduzir */
+function lerFoto(img){var w=img.naturalWidth,h0=img.naturalHeight,t=lerQuadro(img,w,h0,900);if(!t&&Math.max(w,h0)>900)t=lerQuadro(img,w,h0,2000);
+  if(!t&&Math.max(w,h0)>1200)t=lerQuadro(img,w,h0,1600,[0.25,0.25,0.5]);return t}
 $('cam').addEventListener('click',function(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('qrres').textContent='Este navegador não libera a câmera para páginas. Use "Ler de uma foto".';return}
   $('cam').disabled=true;
-  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false}).then(function(s){
+  navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false}).then(function(s){
     stream=s;var v=$('video');v.srcObject=s;v.hidden=false;$('parar').hidden=false;v.play();
-    (function passo(){if(!stream)return;if(v.readyState>=2&&v.videoWidth){var t=lerQuadro(v,v.videoWidth,v.videoHeight);if(t&&mostrarQr(t,'camera')){$('qrtxt').value=t;pararCam();return}}laco=requestAnimationFrame(passo)})();
+    s.getTracks().forEach(function(tr){tr.addEventListener('ended',pararCam)});
+    /* uns 6 quadros por segundo bastam para ler o QR e não esquentam o celular */
+    (function passo(){if(!stream)return;try{if(v.readyState>=2&&v.videoWidth){var t=lerQuadro(v,v.videoWidth,v.videoHeight,900);if(t&&mostrarQr(t,'camera')){$('qrtxt').value=t;pararCam();return}}}
+      catch(e){pararCam();$('qrres').textContent='A leitura pela câmera parou. Tente "Ler de uma foto".';return}laco=setTimeout(passo,160)})();
   }).catch(function(){$('cam').disabled=false;$('qrres').textContent='Não consegui abrir a câmera (permissão negada ou câmera ocupada). Use "Ler de uma foto".'})});
 $('parar').addEventListener('click',pararCam);
+/* sair da página ou trocar de app desliga a câmera */
+window.addEventListener('pagehide',pararCam);document.addEventListener('visibilitychange',function(){if(document.hidden)pararCam()});
 $('foto').addEventListener('change',function(){var f=this.files&&this.files[0];if(!f)return;var img=new Image(),u=URL.createObjectURL(f);
-  img.onload=function(){var t=lerQuadro(img,img.naturalWidth,img.naturalHeight);URL.revokeObjectURL(u);if(t)$('qrtxt').value=t;mostrarQr(t||'', 'foto')};
+  img.onload=function(){var t='';try{t=lerFoto(img)}catch(e){t=''}URL.revokeObjectURL(u);if(t)$('qrtxt').value=t;mostrarQr(t||'', 'foto')};
   img.onerror=function(){URL.revokeObjectURL(u);$('qrres').textContent='Não consegui abrir essa imagem.'};img.src=u;this.value=''});
 $('qrtxt').addEventListener('input',function(){if(this.value.trim())mostrarQr(this.value,'texto');else{ultimaChave=null;$('qrres').textContent=''}});
 
 /* ---------- texto colado ---------- */
-var atual=null;
+var atual=null,avisarAtual=null;
 function somaAtual(){return atual.itens.reduce(function(a,x){return a+Math.round((isFinite(x.total)?x.total:0)*100)},0)/100}
 function desenhar(){
   var box=$('res');box.textContent='';if(!atual)return;
@@ -135,7 +150,7 @@ function desenhar(){
     var campo=function(k,cls,num){return h('input',{class:cls||'',value:num?String(it[k]).replace('.',','):it[k],inputmode:num?'decimal':null,'aria-label':k+' do item '+(i+1),
       oninput:function(){it[k]=num?Nota.numero(this.value):this.value;if(k==='qtd'||k==='total')it.unit=Math.round(it.total/(it.qtd||1)*100)/100;rodape()}})};
     var prod=h('input',{class:'nome prod',value:produtoDe(it),'aria-label':'produto padronizado do item '+(i+1),oninput:function(){it.produto=this.value.trim()||undefined}});
-    corpo.appendChild(h('tr',null,h('td',null,campo('nome','nome')),h('td',null,prod),h('td',{class:'n'},campo('qtd','',true)),h('td',null,it.un),h('td',{class:'n'},campo('total','',true)),
+    corpo.appendChild(h('tr',{class:it.conferir?'conf':''},h('td',null,campo('nome','nome')),h('td',null,prod),h('td',{class:'n'},campo('qtd','',true)),h('td',null,it.un),h('td',{class:'n'},campo('total','',true)),
       h('td',null,h('button',{'aria-label':'Tirar item '+(i+1),onclick:function(){atual.itens.splice(i,1);desenhar()}},'×'))))});
   box.appendChild(h('div',{class:'rolar'},h('table',null,h('thead',null,h('tr',null,h('th',null,'Como veio na nota'),h('th',null,'Produto'),h('th',{class:'n'},'Qtd'),h('th',null,'Un'),h('th',{class:'n'},'Total'),h('th',null,''))),corpo)));
   /* perguntas "é o mesmo produto?": só para o que a leitura não tem certeza */
@@ -144,30 +159,36 @@ function desenhar(){
     duv.forEach(function(d){var k=Nota.normalizar(d.nome),fixar=function(nome){return function(){apelidos[k]=nome;desenhar()}};
       cx.appendChild(h('p',null,'"'+d.nome+'" ',d.motivo==='incerto'?'foi entendido como '+d.produto+'. É isso?':'parece com um produto que você já tem. É o mesmo?'));
       cx.appendChild(h('div',{class:'linha'},d.sugestoes.map(function(sg){return h('button',{onclick:fixar(sg)},(d.motivo==='incerto'?'Sim, é ':'É ')+sg)}),
-        h('button',{onclick:fixar(d.motivo==='incerto'?Nota.padronizar(d.nome.replace(new RegExp(d.produto,'i'),''),null).produto:d.produto)},'É outro produto')))});
+        h('button',{onclick:fixar(d.outro)},'É outro produto')))});
     box.appendChild(cx)}
+  var conf=[];atual.itens.forEach(function(it,i){if(it.conferir)conf.push(i+1)});
+  if(conf.length)box.appendChild(h('p',{class:'aviso'},(conf.length===1?'Confira o item ':'Confira os itens ')+conf.join(', ')+' (em destaque): a quantidade, o preço e o total não batem ou podem ter sido lidos na coluna errada.'));
   var rod=h('div',{id:'rod'});box.appendChild(rod);
   var alBox=h('div',{id:'alertas'});box.appendChild(alBox);
   var hoje=new Date(),iso=hoje.getFullYear()+'-'+('0'+(hoje.getMonth()+1)).slice(-2)+'-'+('0'+hoje.getDate()).slice(-2);
-  var loja=h('input',{type:'text',id:'loja',value:atual.loja||'',autocomplete:'off'}),data=h('input',{type:'date',id:'data',value:atual.data||iso});
+  if(!atual.data)atual.data=iso;
+  var loja=h('input',{type:'text',id:'loja',value:atual.loja||'',autocomplete:'off',oninput:function(){atual.loja=this.value}}),
+    data=h('input',{type:'date',id:'data',value:atual.data,onchange:function(){atual.data=this.value},oninput:function(){atual.data=this.value}});
   box.appendChild(h('label',null,'Loja',loja));box.appendChild(h('label',null,'Data da compra',data));
   var avisar=function(){alBox.textContent='';if(!compras.length)return;
     var al=Nota.alertasPreco({data:data.value,loja:loja.value,itens:atual.itens},compras,ajustes);if(!al.length)return;
     alBox.appendChild(h('p',null,h('b',null,'Preço em relação às suas compras anteriores')));
     al.forEach(function(a){var pc=String(Math.abs(a.pct)).replace('.',',')+'%';
       alBox.appendChild(h('p',{class:a.tipo==='mais_caro'?'aviso':'ok'},a.produto+': '+porBase(a.unit,a.base)+', '+pc+(a.tipo==='mais_caro'?' acima do menor preço dos últimos 90 dias (':' abaixo da última compra (')+porBase(a.ref.unit,a.base)+(a.ref.loja?' em '+a.ref.loja:'')+').'))})};
-  data.addEventListener('change',avisar);avisar();
+  data.addEventListener('change',avisar);loja.addEventListener('change',avisar);avisarAtual=avisar;avisar();
   box.appendChild(h('div',{class:'linha'},h('button',{class:'pri',onclick:function(){
-    var ch=atual.chave||(ultimaChave&&ultimaChave.chave)||'';
+    /* a chave lida no QR só vale se for da mesma loja (CNPJ) da nota colada */
+    var ch=atual.chave||(ultimaChave&&(!atual.cnpj||atual.cnpj===ultimaChave.cnpj)?ultimaChave.chave:'')||'';
     if(ch&&chaves[ch]){rod.appendChild(h('p',{class:'aviso'},'Esta nota já foi guardada neste teste.'));return}
     if(!loja.value.trim()){loja.focus();return}
+    if(!/^\d{4}-\d\d-\d\d$/.test(data.value)){data.focus();return}
     if(ch)chaves[ch]=true;
     atual.itens.forEach(function(x){if(x.produto)apelidos[Nota.normalizar(x.nome)]=x.produto});/* o que foi corrigido à mão fica lembrado */
     ultimaChave=null;$('qrtxt').value='';$('qrres').textContent='';/* a chave lida no QR vale para uma compra só */
     compras.push({data:data.value,loja:loja.value.trim(),itens:atual.itens.filter(function(x){return x.nome&&x.total>0})});
     atual=null;$('texto').value='';$('res').textContent='';$('res').appendChild(h('p',{class:'ok'},'Compra guardada no teste.'));comparativo()}},'Guardar compra no teste')));
   rodape()}
-function rodape(){var rod=$('rod');if(!rod)return;rod.textContent='';var s=somaAtual();
+function rodape(){var rod=$('rod');if(!rod)return;rod.textContent='';var s=somaAtual();if(avisarAtual)avisarAtual();
   rod.appendChild(h('p',null,'Soma dos itens: ',h('b',null,brl(s)),isFinite(atual.total)?' · Total da nota: '+brl(atual.total):''));
   var tot=isFinite(atual.total)?Math.round(atual.total*100):null,desc=isFinite(atual.desconto)?Math.round(atual.desconto*100):0,sc=Math.round(s*100);
   if(tot==null)rod.appendChild(h('p',{class:'aviso'},'Não achei o total da nota no texto. Confira a soma.'));
@@ -196,10 +217,11 @@ function comparativo(){
   if(!cm.length){box.appendChild(h('p',{class:'mut'},'Ainda não há um mesmo produto comprado em dois mercados.'));return}
   var c2=h('tbody');
   cm.forEach(function(p){c2.appendChild(h('tr',null,h('td',null,h('b',null,p.produto)),h('td',null,p.lojas.map(function(l,i){return h('div',{class:i===0?'ok':''},l.loja+': '+porBase(l.unit,p.base),h('div',{class:'mut'},l.nome))})),
-    h('td',{class:'n'},p.diferenca>0?brl(p.diferenca)+' ('+String(p.pct).replace('.',',')+'%)':'mesmo preço')))});
+    h('td',{class:'n'},p.diferenca>0?(p.diferenca<0.005?'menos de R$ 0,01':brl(p.diferenca))+' ('+String(p.pct).replace('.',',')+'%)':'mesmo preço')))});
   box.appendChild(h('div',{class:'rolar'},h('table',{id:'tmerc'},h('thead',null,h('tr',null,h('th',null,'Produto'),h('th',null,'Último preço em cada loja'),h('th',{class:'n'},'Diferença'))),c2)))}
 $('pdok').addEventListener('click',function(){var n=$('pdprod').value.trim(),v=Nota.numero($('pdval').value);if(!n||!(v>0)){$('pdlista').textContent='Informe o produto e uma quantidade maior que zero.';return}
-  padroes[Nota.normalizar(Nota.padronizar(n,apelidos).produto)]={valor:v,base:$('pdbase').value,nome:Nota.padronizar(n,apelidos).produto};$('pdprod').value='';$('pdval').value='';
+  var meu=meusProdutos().filter(function(p){return Nota.normalizar(p)===Nota.normalizar(n)})[0],prod=meu||Nota.padronizar(n,apelidos).produto;
+  padroes[Nota.normalizar(prod)]={valor:v,base:$('pdbase').value,nome:prod};$('pdprod').value='';$('pdval').value='';
   $('pdlista').textContent='Guardado: '+Object.keys(padroes).map(function(k){var x=padroes[k];return x.nome+' = '+qtd(x.valor)+' '+x.base}).join(' · ');comparativo()});
 window.__teste={compras:compras,apelidos:apelidos,padroes:padroes};
 })();

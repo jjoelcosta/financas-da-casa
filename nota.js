@@ -82,8 +82,14 @@
   var PARAR = new RegExp('^\\s*(?:(?:sub)?\\s*total\\b|valor\\s+(?:a\\s+pagar|total|pago|l[ií]quido)|vl\\.?\\s*total\\s*$|descontos?\\b|acr[ée]scimos?\\b|troco\\b|dinheiro\\b|' +
     'cart[ãa]o\\s+de\\b|cr[ée]dito\\b|d[ée]bito\\b|pix\\b|forma\\s+de\\s+pagamento|qtde?\\.?\\s*total|informa[çc][ãa]o\\s+dos\\s+tributos|tributos\\b|trib\\.?\\s+aprox|' +
     'cpf\\b|cnpj\\b|ie\\s*:|chave\\s+de\\s+acesso|protocolo|consumidor\\b|emiss[ãa]o\\b|n[úu]mero\\s*:|s[ée]rie\\s*:|documento\\s+auxiliar|danfe\\b|nfc-?e\\b|' +
-    'consulte\\b|data/hora|visualizar\\b|imprimir\\b|informa[çc][õo]es\\s+gerais|operador\\b|caixa\\s*:?\\s*\\d|vendedor\\b|obrigad|volte\\s+sempre|' +
-    'c[óo]digo\\s+descri|#|item\\s+c[óo]d|https?:|www\\.)', 'i');
+    'consulte\\b|data/hora|visualizar\\b|imprimir\\b|informa[çc][õo]es\\s+gerais|operador\\b|caixa\\s*:?\\s*\\d+\\s*(?:$|-|operador|pdv|n[ºo°])|vendedor\\b|obrigad|volte\\s+sempre|' +
+    'c[óo]digo\\s+descri|#|item\\s+c[óo]d|https?:|www\\.|' +
+    /* pagamento e rodapé do cupom: nunca são item */
+    'cart[ãa]o\\b|visa\\b|master|elo\\b|hipercard|amex\\b|american\\s+express|vale\\s+(?:refei|alim)|pagamento\\b|recebid|valor\\s+recebid|vl\\.?\\s*recebid|' +
+    'valor\\s+aprox|val\\.?\\s+aprox|inf\\.?\\s+dos\\s+tributos|lei\\s+(?:federal\\s+)?12\\.?741|ibpt\\b|icms\\b|federal\\b|estadual\\b|municipal\\b|' +
+    'valor\\s+dos\\s+produtos|economi|voc[êe]\\s+economiz|juros\\b|cashback|saldo\\b|outros\\b)', 'i');
+  /* no cupom, depois da linha do total não há mais item */
+  var FIM_ITENS = /^\s*(?:(?:sub)?\s*total\b|valor\s+(?:a\s+pagar|total)\b|qtde?\.?\s*(?:total|de\s+itens)|total\s+de\s+itens)/i;
 
   function limparNome(s) {
     return String(s || '').replace(/\s+/g, ' ').replace(/^[\s\-*.:]+|[\s\-*.:]+$/g, '').trim();
@@ -104,17 +110,23 @@
        FARFALLE TRADIZIONALE (Cód: 30516) Vl. Total
        Qtde.: 1.00 UN: UN Vl. Unit.: 27,50 27,50                                              */
   function itensFazenda(t) {
-    var re = new RegExp('([^\\n]*?)\\s*\\(\\s*C[óo]d(?:igo)?\\.?\\s*:\\s*([^)\\n]*)\\)\\s*(?:Vl\\.?\\s*Total)?\\s*Qtde?\\.?\\s*:?\\s*([\\d.,]+)\\s*UN\\.?\\s*:?\\s*([^\\s]+)\\s*' +
-      'Vl\\.?\\s*Unit\\.?\\s*:?\\s*([\\d.,]+)\\s*(?:Vl\\.?\\s*Total)?\\s*([\\d.,]+)', 'gi');
-    var out = [], m, primeiro = -1;
+    /* a busca começa no "(Cód" (sem grupo preguiçoso antes dele): texto longo ou cheio de "(" não trava a página.
+       Aceita "R$" antes dos valores e a unidade vazia. */
+    var V = '(?:R\\$\\s*)?([\\d.,]+)';
+    var re = new RegExp('\\(\\s*C[óo]d(?:igo)?\\.?\\s*:\\s*([^)\\n]*)\\)\\s*(?:Vl\\.?\\s*Total)?\\s*Qtde?\\.?\\s*:?\\s*([\\d.,]+)\\s*UN\\.?\\s*:?\\s*([A-Za-z]{0,6})\\.?\\s*' +
+      'Vl\\.?\\s*Unit\\.?\\s*:?\\s*' + V + '\\s*(?:Vl\\.?\\s*Total)?\\s*:?\\s*' + V, 'gi');
+    var out = [], m, primeiro = -1, fimAnt = 0;
     while ((m = re.exec(t))) {
-      var nome = limparNome(m[1]);
+      /* nome: do fim do item anterior (ou do começo da linha) até o "(Cód" */
+      var ini = Math.max(fimAnt, t.lastIndexOf('\n', m.index - 1) + 1), nome = limparNome(t.slice(ini, m.index));
       if (!nome) {            /* nome na linha de cima */
         var antes = t.slice(0, m.index).split('\n').map(limparNome).filter(Boolean);
         nome = antes.length ? antes[antes.length - 1] : '';
+        ini = Math.max(0, t.lastIndexOf(nome, m.index));
       }
-      if (primeiro < 0) primeiro = m.index;
-      out.push(item(nome, m[2], numero(m[3]), m[4], numero(m[5]), numero(m[6])));
+      if (primeiro < 0) primeiro = ini;
+      out.push(item(nome, m[1], numero(m[2]), m[3] || 'UN', numero(m[4]), numero(m[5])));
+      fimAnt = re.lastIndex;
     }
     return { itens: out, inicio: primeiro };
   }
@@ -124,42 +136,68 @@
     var linhas = t.split('\n').map(function (l) { return l.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
     var U = '(' + UNIDADES + ')';
     var cab = '^(?:(\\d{1,3})\\s+)?(?:(\\d{4,14})\\s+)?';
-    var cheia = new RegExp(cab + '(.+?)\\s+([\\d.,]+)\\s*' + U + '\\s*[xX*]\\s*(?:R\\$\\s*)?([\\d.,]+)(?:\\s+\\S{1,3})?\\s+(?:R\\$\\s*)?([\\d.,]+)\\s*\\S?$', 'i');
-    var qtdLinha = new RegExp('^([\\d.,]+)\\s*' + U + '\\s*[xX*]\\s*(?:R\\$\\s*)?([\\d.,]+)(?:\\s+\\S{1,3})?\\s+(?:R\\$\\s*)?([\\d.,]+)\\s*\\S?$', 'i');
+    /* qtd UN [x] unitário [tributo do item "(2,32)" ou alíquota "18,00%" ou código "T1"] [=] total [código] */
+    var meio = '([\\d.,]+)\\s*' + U + '\\s*([xX*\u00d7]\\s*)?(?:R\\$\\s*)?([\\d.,]+)(?:\\s+(?:\\(\\s*[\\d.,]+\\s*\\)|[\\d.,]+\\s*%|\\S{1,3}))?\\s+(?:=\\s*)?(?:R\\$\\s*)?([\\d.,]+)\\s*\\S{0,3}$';
+    var cheia = new RegExp(cab + '(.+?)\\s+' + meio, 'i');
+    var qtdLinha = new RegExp('^' + meio, 'i');
     var nomeLinha = new RegExp(cab + '(.+)$');
     var livre = /^(.+?)\s+(?:R\$\s*)?(-?\d{1,3}(?:\.\d{3})*,\d{2})\s*\S?$/;
+    var pareceQtd = new RegExp('\\d\\s*' + U + '\\b.*\\d,\\d{2}', 'i');
     /* com o número do item na frente ("004 111 NOME"), o número seguinte é o código do produto, mesmo curto */
     function sep(num, cod, nome) { if (num && !cod) { var x = /^(\d{1,3})\s+(?=\D)(.+)$/.exec(nome); if (x) return [x[1], x[2]]; } return [cod, nome]; }
-    var out = [], m;
+    /* sem o "X" entre quantidade e preço só aceita quando a conta fecha (qtd x unitário = total), para não ler coluna errada */
+    function fecha(q, sinal, un, tot) { if (sinal) return true; var a = numero(q), b = numero(un), c = numero(tot); return a > 0 && Math.abs(Math.round(a * b * 100) - Math.round(c * 100)) <= 1; }
+    var out = [], m, pend = null;
     for (var i = 0; i < linhas.length; i++) {
       var l = linhas[i];
-      if (PARAR.test(l)) continue;
-      if ((m = cheia.exec(l))) { var a1 = sep(m[1], m[2], m[3]); out.push(item(a1[1], a1[0], numero(m[4]), m[5], numero(m[6]), numero(m[7]))); continue; }
+      if (FIM_ITENS.test(l)) break;
+      if (PARAR.test(l)) { pend = null; continue; }
+      /* posições em cheia: 1 nº item, 2 código, 3 nome, 4 qtd, 5 un, 6 sinal, 7 unitário, 8 total */
+      if ((m = cheia.exec(l)) && fecha(m[4], m[6], m[7], m[8])) {
+        var a1 = sep(m[1], m[2], m[3]); out.push(item(a1[1], a1[0], numero(m[4]), m[5], numero(m[7]), numero(m[8]))); pend = null; continue;
+      }
       var prox = linhas[i + 1] || '', q = qtdLinha.exec(prox);
-      if (q && !qtdLinha.test(l) && (m = nomeLinha.exec(l)) && /[A-Za-zÀ-ú]/.test(m[3])) {
-        var a2 = sep(m[1], m[2], m[3]); out.push(item(a2[1], a2[0], numero(q[1]), q[2], numero(q[3]), numero(q[4]))); i++; continue;
+      if (q && fecha(q[1], q[3], q[4], q[5]) && !qtdLinha.test(l) && (m = nomeLinha.exec(l)) && /[A-Za-zÀ-ú]/.test(m[3])) {
+        var a2 = sep(m[1], m[2], m[3]), nome2 = a2[1], cod2 = a2[0];
+        /* descrição quebrada em mais de uma linha: junta com a linha que abriu o item (a que tem número ou código) */
+        if (pend && !m[1] && !m[2]) { nome2 = pend.nome + ' ' + nome2; cod2 = pend.cod; }
+        out.push(item(nome2, cod2, numero(q[1]), q[2], numero(q[4]), numero(q[5]))); pend = null; i++; continue;
       }
       if ((m = livre.exec(l)) && /[A-Za-zÀ-ú]{2}/.test(m[1])) {
         var c = nomeLinha.exec(m[1]), v = numero(m[2]);
-        if (v > 0) out.push(item(c ? c[3] : m[1], c ? c[2] : '', 1, 'UN', v, v));
+        if (v > 0) { var it = item(c ? c[3] : m[1], c ? c[2] : '', 1, 'UN', v, v); if (pareceQtd.test(l)) it.conferir = true; out.push(it); }
+        pend = null; continue;
       }
+      /* linha só de nome: guarda se abriu um item (número ou código na frente); se continua um nome guardado, junta */
+      if ((m = nomeLinha.exec(l)) && /[A-Za-zÀ-ú]{2}/.test(m[3]) && !/\d,\d{2}/.test(l)) {
+        if (m[1] || m[2]) { var a3 = sep(m[1], m[2], m[3]); pend = { nome: a3[1], cod: a3[0] }; }
+        else if (pend) pend.nome += ' ' + m[3];
+      } else pend = null;
     }
     return out;
   }
 
+  /* "2026-02-31" não existe: devolve '' em vez de uma data que o campo de data recusa */
+  function dataValida(d) { var x = new Date(d + 'T12:00:00Z'); return /^\d{4}-\d\d-\d\d$/.test(d) && !isNaN(x) && x.toISOString().slice(0, 10) === d ? d : ''; }
   function achar(t, re) { var m = re.exec(t); return m ? numero(m[1]) : NaN; }
 
   function lerNotaTexto(texto) {
-    var t = String(texto || '').replace(/\r/g, '').replace(/[\u00a0\t]/g, ' ');
+    /* NFC: o "ó" pode vir decomposto (o + acento) quando copiado; 200 mil letras bastam para 300 itens com folga */
+    var t = String(texto || '').slice(0, 200000).normalize('NFC').replace(/\r/g, '').replace(/[\u00a0\t]/g, ' ');
     var r = { formato: '', itens: [], total: NaN, desconto: NaN, loja: '', cnpj: '', data: '', chave: '', avisos: [] };
     var f = itensFazenda(t);
     if (f.itens.length) {
       r.formato = 'fazenda'; r.itens = f.itens;
       var cabeca = t.slice(0, f.inicio).split('\n').map(limparNome).filter(Boolean);
       /* a última linha do cabeçalho é o nome do 1º item quando ele veio em linha própria; a loja é a anterior ao 1º item */
-      var semItem = cabeca.filter(function (l) { return l !== f.itens[0].nome && !/^vl\.?\s*total$/i.test(l); });
-      var cand = semItem.length ? semItem[semItem.length - 1] : '';
-      if (cand && !/^cnpj|documento auxiliar|visualizar|data\/hora/i.test(cand)) r.loja = cand;
+      /* loja: a linha logo antes do "CNPJ" (portal padrão) ou, se não der, a última linha de nome antes dos itens.
+         Fora: endereço (várias vírgulas), cabeçalho de colunas, rótulos e linhas só de números */
+      var lojaOk = function (l) { return l && l !== f.itens[0].nome && !/^vl\.?\s*total$/i.test(l) && (l.match(/,/g) || []).length < 2 &&
+        !/^(cnpj|inscri|ie\b|documento auxiliar|visualizar|imprimir|data\/hora|danfe|nfc-?e|consulta)|c[óo]digo.*descri|descri.*qtde?/i.test(l) && /[A-Za-zÀ-ú]{3}/.test(l); };
+      var iCnpj = -1; cabeca.forEach(function (l, i) { if (iCnpj < 0 && /^cnpj\b/i.test(l)) iCnpj = i; });
+      var validas = cabeca.filter(lojaOk);
+      if (iCnpj > 0 && lojaOk(cabeca[iCnpj - 1])) r.loja = cabeca[iCnpj - 1];
+      else if (validas.length) r.loja = validas[validas.length - 1];
     } else {
       r.itens = itensCupom(t);
       r.formato = r.itens.length ? 'cupom' : '';
@@ -168,10 +206,10 @@
     if (!isFinite(r.total)) r.total = achar(t, /(?:^|\n)\s*(?:valor\s+)?total\s*(?:R\$)?\s*:?\s*(?:R\$\s*)?([\d.,]+)/i);
     r.desconto = achar(t, /descontos?\s*(?:R\$)?\s*:?\s*(?:R\$\s*)?([\d.,]+)/i);
     var m;
-    if ((m = /(\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})/.exec(t))) r.cnpj = soDigitos(m[1]);
+    if ((m = /CNPJ\s*:?\s*(\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})(?!\d)/i.exec(t)) || (m = /(?:^|\D)(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})(?!\d)/.exec(t))) r.cnpj = soDigitos(m[1]);
     if ((m = /emiss[ãa]o\s*:?\s*(\d{1,2})\/(\d{1,2})\/(\d{4})/i.exec(t)) || (m = /(\d{2})\/(\d{2})\/(\d{4})\s+\d{2}:\d{2}/.exec(t)))
-      r.data = m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2);
-    if ((m = /((?:\d{4}\s*){11})/.exec(t))) { var ch = lerChave(m[1]); if (ch && ch.valida) { r.chave = ch.chave; if (!r.cnpj) r.cnpj = ch.cnpj; } }
+      r.data = dataValida(m[3] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[1]).slice(-2));
+    if ((m = /((?:\d{4}\s*){11})/.exec(t)) || (m = /(?:^|\D)(\d{44})(?!\d)/.exec(t))) { var ch = lerChave(m[1]); if (ch && ch.valida) { r.chave = ch.chave; if (!r.cnpj) r.cnpj = ch.cnpj; } }
     if (!r.itens.length) { r.avisos.push('Nenhum item reconhecido neste texto.'); return r; }
     var soma = r.itens.reduce(function (a, x) { return a + cent(x.total); }, 0);
     r.soma = soma / 100;
@@ -230,10 +268,21 @@
   function tamanho(nomeOriginal) {
     var t = String(nomeOriginal || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(), m;
     var fator = { KG: ['kg', 1], G: ['kg', 0.001], GR: ['kg', 0.001], L: ['L', 1], LT: ['L', 1], LTS: ['L', 1], ML: ['L', 0.001] };
+    /* quantas embalagens vêm juntas: "C/12", "12UN", "CX 12", "FD 6", "PCT C/12" (fardo de latas, caixa de leite) */
+    function multiplo(s) {
+      var x = /\b(?:CX|FD|FARDO|PCT|PC|PACK|BANDEJA|BDJ)\s*(?:C\s*\/?\s*|COM\s+)?(\d{1,3})\b(?!\s*(?:KG|G|GR|ML|L|LT|LTS)\b)/.exec(s) ||
+        /\bC\s*\/\s*(\d{1,3})\b(?!\s*(?:KG|G|GR|ML|L|LT|LTS)\b)/.exec(s) || /\b(\d{1,3})\s*(?:UN|UND|UNID|UNIDADES)\b/.exec(s);
+      return x && Number(x[1]) > 1 ? Number(x[1]) : 1;
+    }
     if ((m = /(?:(\d{1,3})\s*X\s*)?(\d+(?:[.,]\d+)?)\s*(KG|GR|G|LTS|LT|L|ML)\b/.exec(t))) {
-      var v = Number(m[2].replace(',', '.')) * fator[m[3]][1] * (m[1] ? Number(m[1]) : 1);
+      var num = m[2];
+      /* "1.000G" e "1.500ML" são mil e mil e quinhentos, não 1,0 */
+      var n = /^\d{1,3}\.\d{3}$/.test(num) && /^(G|GR|ML)$/.test(m[3]) ? Number(num.replace('.', '')) : Number(num.replace(',', '.'));
+      var vezes = m[1] ? Number(m[1]) : multiplo(t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length));
+      var v = n * fator[m[3]][1] * vezes;
       if (v > 0) return { valor: Math.round(v * 10000) / 10000, base: fator[m[3]][0] };
     }
+    if ((m = /\b(\d{1,2})\s*(?:DUZIAS?|DZ)\b/.exec(t))) { if (Number(m[1]) > 0) return { valor: 12 * Number(m[1]), base: 'un' }; }
     if ((m = /\b(?:CARTELA|CART|BANDEJA|BDJ|PENTE|CX|PCT)\s*(?:C\s*\/?\s*|COM\s+)?(\d{1,3})\b(?!\s*(?:KG|G|ML|L)\b)/.exec(t)) || (m = /\b(\d{1,3})\s*OVOS\b/.exec(t)) ||
         (m = /\bC\s*\/\s*(\d{1,3})\b/.exec(t)) || (m = /\b(\d{1,3})\s*(?:UN|UND|UNID|UNIDADES)\b/.exec(t))) { if (Number(m[1]) > 1) return { valor: Number(m[1]), base: 'un' }; }
     if (/\bDUZIA\b|\bDZ\b/.test(t)) return { valor: 12, base: 'un' };
@@ -249,8 +298,12 @@
     /* certeza alta só quando a palavra do produto abre o nome; no meio do nome ("CAFE COM LEITE", "UHT LEITE") vale conferir */
     if (melhor) return { produto: melhor, conhecido: true, certeza: pos === 0 ? 'alta' : 'media', tamanho: tam };
     /* fora da lista: o próprio nome, sem números nem tamanho, para ao menos juntar grafias iguais */
-    var resto = n.replace(/\b\d+(\s*X\s*\d+)?\s*(KG|GR|G|LTS|LT|L|ML|UN|UND|UNID)?\b/g, ' ').replace(/\b(KG|UN|UND|PCT|CX)\b/g, ' ').replace(/\s+/g, ' ').trim() || n;
-    return { produto: resto.charAt(0) + resto.slice(1).toLowerCase(), conhecido: false, certeza: 'baixa', tamanho: tam };
+    return { produto: nomeProprio(n), conhecido: false, certeza: 'baixa', tamanho: tam };
+  }
+  /* o nome do item como produto próprio, sem números, tamanho nem marca de embalagem ("BISNAGUINHA PAO 300G" -> "Bisnaguinha pao") */
+  function nomeProprio(n) {
+    var resto = n.replace(/\bC\s+\d{1,3}\b/g, ' ').replace(/\b\d+(\s*X\s*\d+)?\s*(KG|GR|G|LTS|LT|L|ML|UN|UND|UNID)?\b/g, ' ').replace(/\b(KG|UN|UND|PCT|CX)\b/g, ' ').replace(/\s+/g, ' ').trim() || n;
+    return resto.charAt(0) + resto.slice(1).toLowerCase();
   }
 
   /* Itens em que vale perguntar ao usuário "é o mesmo produto?". Não pergunta o que ele já confirmou (apelidos)
@@ -262,11 +315,12 @@
       if (!it || !it.nome || it.produto) return;
       var n = normalizar(it.nome); if (vistos[n]) return; vistos[n] = true;
       var pd = padronizar(it.nome, apelidos); if (pd.confirmado || pd.certeza === 'alta') return;
-      if (pd.certeza === 'media') { out.push({ nome: it.nome, produto: pd.produto, motivo: 'incerto', sugestoes: [pd.produto] }); return; }
+      /* outro: a resposta para "É outro produto", já calculada (o próprio nome do item, fora da lista) */
+      if (pd.certeza === 'media') { out.push({ nome: it.nome, produto: pd.produto, motivo: 'incerto', sugestoes: [pd.produto], outro: nomeProprio(n) }); return; }
       /* fora da lista: só pergunta se parecer com um produto que o usuário já tem (mesma palavra de 4 letras ou mais) */
       var palavras = n.split(' ').filter(function (w) { return w.length >= 4 && !/^\d/.test(w); });
       var sug = conhecidos.filter(function (c) { var cn = normalizar(c).split(' '); return normalizar(c) !== normalizar(pd.produto) && palavras.some(function (w) { return cn.indexOf(w) >= 0; }); });
-      if (sug.length) out.push({ nome: it.nome, produto: pd.produto, motivo: 'parecido', sugestoes: sug.slice(0, 3) });
+      if (sug.length) out.push({ nome: it.nome, produto: pd.produto, motivo: 'parecido', sugestoes: sug.slice(0, 3), outro: pd.produto });
     });
     return out;
   }
@@ -300,7 +354,7 @@
         var k = normalizar(produto) + '|' + base;
         var p = mapa[k] || (mapa[k] = { chave: k, produto: produto, base: base, nomes: [], registros: [] });
         if (p.nomes.indexOf(it.nome) < 0) p.nomes.push(it.nome);
-        p.registros.push({ data: c.data || '', loja: c.loja || '', nome: it.nome, emb: emb, qtd: Math.round(emBase * 10000) / 10000, total: it.total, unit: Math.round(it.total / emBase * 100) / 100 });
+        p.registros.push({ data: c.data || '', loja: c.loja || '', nome: it.nome, emb: emb, qtd: Math.round(emBase * 10000) / 10000, total: it.total, unit: Math.round(it.total / emBase * 10000) / 10000 });
       });
     });
     return mapa;
@@ -338,12 +392,15 @@
       var t = meses.reduce(function (a, x) { a.qtd += x.qtd; a.embalagens += x.embalagens; a.gasto += cent(x.gasto); return a; }, { qtd: 0, embalagens: 0, gasto: 0 });
       t.qtd = Math.round(t.qtd * 1000) / 1000; t.gasto = t.gasto / 100; t.unitMedio = Math.round(t.gasto / t.qtd * 100) / 100;
       /* variação do preço médio em relação ao mês anterior em que houve compra */
-      meses.forEach(function (x, i) { var ant = meses[i - 1]; x.variacao = ant && ant.unitMedio > 0 ? Math.round((x.unitMedio - ant.unitMedio) / ant.unitMedio * 1000) / 10 : null; });
+      /* compra sem data não tem "mês anterior": fica fora da variação e da média por mês */
+      var dat = meses.filter(function (x) { return /^\d{4}-\d\d$/.test(x.mes); });
+      meses.forEach(function (x) { var i = dat.indexOf(x), ant = i > 0 ? dat[i - 1] : null; x.variacao = ant && ant.unitMedio > 0 ? Math.round((x.unitMedio - ant.unitMedio) / ant.unitMedio * 1000) / 10 : null; });
       /* média por mês: divide pelo número de meses entre a primeira e a última compra, contando os meses sem compra */
       var datados = meses.filter(function (x) { return /^\d{4}-\d\d$/.test(x.mes); });
       if (datados.length) { var a = datados[0].mes, b = datados[datados.length - 1].mes;
         t.mesesNoPeriodo = (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5)) - Number(a.slice(5)) + 1;
-        t.mediaMensal = Math.round(t.qtd / t.mesesNoPeriodo * 100) / 100; t.gastoMedioMensal = Math.round(t.gasto / t.mesesNoPeriodo * 100) / 100; }
+        var qd = datados.reduce(function (s2, x) { return s2 + x.qtd; }, 0), gd = datados.reduce(function (s2, x) { return s2 + cent(x.gasto); }, 0) / 100;
+        t.mediaMensal = Math.round(qd / t.mesesNoPeriodo * 100) / 100; t.gastoMedioMensal = Math.round(gd / t.mesesNoPeriodo * 100) / 100; }
       return { produto: p.produto, base: p.base, total: t, meses: meses };
     }).sort(function (a, b) { return b.total.gasto - a.total.gasto || a.produto.localeCompare(b.produto); });
   }
@@ -378,7 +435,7 @@
       var lojas = Object.keys(ult).map(function (l) { return { loja: ult[l].loja, unit: ult[l].unit, data: ult[l].data, nome: ult[l].nome }; })
         .sort(function (a, b) { return a.unit - b.unit; });
       if (lojas.length < 2) return;
-      var dif = Math.round((lojas[lojas.length - 1].unit - lojas[0].unit) * 100) / 100;
+      var dif = Math.round((lojas[lojas.length - 1].unit - lojas[0].unit) * 10000) / 10000;
       out.push({ chave: k, produto: p.produto, base: p.base, lojas: lojas, diferenca: dif, pct: lojas[0].unit > 0 ? Math.round(dif / lojas[0].unit * 1000) / 10 : 0 });
     });
     return out.sort(function (a, b) { return b.pct - a.pct || a.produto.localeCompare(b.produto); });
