@@ -33,6 +33,7 @@ python3 testes/telas/ver_gasto_e_itens.py   # ou um só
 | `layout_aparencia.py` | Início recolhido, limite junto do cartão, atalhos, gráfico, filtros, tema e cores |
 | `pagina_parada.py` | página de trás parada com uma folha aberta |
 | `revisao_v38.py` | correções da revisão do código |
+| `gasto_por_comercio.py` | quadro de gasto por comércio, juntar e separar nomes, tela do comércio |
 | `conferencia_no_topo.py` | conferência dos itens junto do valor grande |
 | `marcador_e_regra_anos.py` | filtro por marcador em todos os tipos e regra aplicada a todos os anos |
 | `dados_aleatorios.py` | 40 conjuntos de dados aleatórios: abre todas as telas e confere as contas |

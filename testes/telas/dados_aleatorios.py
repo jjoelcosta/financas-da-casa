@@ -43,6 +43,10 @@ INV="""()=>{const out=[],H=S.mesHoje,eq=(n,a,b)=>{if(a!==b)out.push(n+': '+a+' !
    const L=csvLancamentos(d).replace('\\ufeff','').trim().split('\\r\\n');const col=l=>{const o=[];let c='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch==='"'){if(l[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===';'){o.push(c);c=''}else c+=ch}o.push(c);return o};
    let s=0;for(const l of L.slice(1)){const c=col(l);if(c.length!==13)out.push('linha com '+c.length+' colunas: '+l.slice(0,60));s+=Math.round(parseFloat(c[11].replace(',','.'))*100);if(/^[=+@-]/.test(c[3]))out.push('texto que vira fórmula: '+c[3]);if(c[11]==='-0,00')out.push('menos zero')}
    eq('planilha soma '+ano,s,d.tot.resultado);csvResumo(d)}
+ // comércios: a soma dos grupos mais os gastos sem nome é a soma de todos os gastos; juntar não muda o total
+ {const G=rows('gastos'),r=Comercio.agrupar(comprasComercio(G),{}),tot=sum(G,g=>cents(g.valor));eq('comercios somam os gastos',sum(r.lista,x=>x.total)+r.semNomeTotal,tot);eq('comercios contam os gastos',sum(r.lista,x=>x.n)+r.semNome,G.length);
+   if(r.lista.length>1){const j=Comercio.agrupar(comprasComercio(G),{[r.lista[1].chave]:r.lista[0].chave});eq('juntar mantém o total',sum(j.lista,x=>x.total)+j.semNomeTotal,tot);eq('juntar tira um grupo',j.lista.length,r.lista.length-1)}
+   for(const x of r.lista)eq('mensal soma o grupo '+x.chave,sum(Comercio.mensal(x.compras),m=>m.total),x.total)}
  // cartões no Início
  for(const r of faturasInicio(H)){eq('fatura tot '+r.k+' '+r.mes,r.tot,totalFatura(r.mes,r.k));if(r.pagoAntes>r.pago)out.push('pagoAntes maior que pago');if(r.falta<0)out.push('falta negativa')}
  for(const k of new Set(faturasInicio(H).map(r=>r.k)))if(faturasInicio(H).filter(r=>r.k===k&&r.aberta).length!==1)out.push('cartão '+k+' sem exatamente uma fatura aberta');
@@ -70,6 +74,7 @@ async def main():
               for(const e of rows('entradas').slice(0,2)){verRegistro('entradas',e);fe()}for(const r of rows('reservas').slice(0,2)){verRegistro('reservas',r);fe()}
               for(const r of faturasInicio(S.mesHoje)){verCartao(r.mes,r.k);fe()}
               const pv=dadosPrevisao(6);if(!pv.falta){const pr=Previsao.projetar(pv.saldo,pv.linhas);for(const l of pr.linhas.slice(0,3)){dlgPrevisaoMes(l,true);fe()}}
+              {const rc=Comercio.agrupar(comprasComercio(rows('gastos')),{});for(const x of rc.lista.slice(0,3)){dlgComercio(x.chave);fe()}}
               dlgRelatorioAno(2026);fe();formGasto();fe();formEntrada();fe();formConta();fe();formReserva();fe();
               for(const m of ['2026-10','2026-11','2027-01']){S.mes=m;render(true)}S.mes='2026-12';render(true)})()""")
             await p.wait_for_timeout(150)
