@@ -148,6 +148,7 @@ const DEF={
   fechamento:{},
   vencCartao:{},
   limiteCartao:{},
+  comercios:{apelidos:{},diferentes:[]},
   divisao:'nao',
   locais:[]
 };
@@ -2163,7 +2164,7 @@ function viewPeriodos(){
   if(typeof quadrosEvolucao==='function')out.push(...quadrosEvolucao(P));
   /* atalhos: a aba ficou comprida; cada botão rola até a parte e abre o quadro se estiver recolhido */
   {const tit=el=>el.getAttribute('data-titulo')||(el.matches('h2')?el.textContent:(el.querySelector('header h2')||{}).textContent)||'';
-    const alvos=[['Previsão',/^Previsão de caixa/],['Viagens',/^Viagens/],['Evolução',/^Evolução/],['Produtos',/produto/i],['Relatório',/^Relatório do ano/]]
+    const alvos=[['Previsão',/^Previsão de caixa/],['Viagens',/^Viagens/],['Evolução',/^Evolução/],['Comércios',/^Gasto por comércio/],['Produtos',/produto/i],['Relatório',/^Relatório do ano/]]
       .map(([rot,re])=>[rot,out.find(el=>el&&el.nodeType===1&&re.test(tit(el)))]).filter(x=>x[1]);
     if(alvos.length>=2){for(const[,el]of alvos)el.classList.add('alvo-atalho');
       out.splice(2,0,h('nav',{class:'atalhos so-tela','aria-label':'Ir para'},h('span',{class:'note'},'Ir para:'),alvos.map(([rot,el])=>h('button',{type:'button',class:'chip-btn',onclick(){
@@ -2300,7 +2301,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='40',MODULOS={};
+const VERSAO='41',MODULOS={};
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});

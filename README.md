@@ -250,3 +250,9 @@ A conta fixa com forma Crédito só soma no dia em que é cobrada no cartão (o 
 - Versão 39: o filtro por marcador em Lançamentos vale para gasto, entrada e conta (fica fora de "Filtrar gastos"); "Criar regra" acerta os gastos de todos os anos (espera os anos carregarem) e mostra o motivo quando não salva. Os testes de tela entraram no repositório, atualizados para as regras atuais: `testes/telas/` (ver `testes/telas/LEIAME.md`).
 
 - Versão 40: com itens na compra, a conferência aparece também junto do valor grande, no topo do formulário: "Itens somam R$ X · faltam R$ Y" com o botão "Usar a soma", ou "✓ Fecha com os N itens" (`atualizarResumo` em `extras.js`). A regra do valor não mudou: valor digitado nunca é trocado; valor vazio acompanha a soma.
+
+## Gasto por comércio (versão 41)
+
+- Aba Períodos, quadro "Gasto por comércio" (`quadroComercios` em `extras.js`; agrupamento em `comercio.js`, testes em `testes/comercio.test.js`): cada comércio do período com total, número de compras, valor médio e a parte dele nos gastos. O comércio é a descrição do gasto ou, sem ela, a loja da nota.
+- Nomes escritos de jeitos diferentes viram um só (acento, maiúscula, "LTDA", prefixo de maquininha, data no fim). Quando um nome contém o outro, o app pergunta se é o mesmo lugar; a resposta fica em `config.comercios` (`apelidos` e `diferentes`) e entra na cópia de segurança.
+- Tocar abre o comércio em todos os meses (`dlgComercio`): mês a mês, produtos comprados lá (das compras com itens), as compras e as opções de juntar com outro nome ou separar. Juntar não altera os lançamentos.

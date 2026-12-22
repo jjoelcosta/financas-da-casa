@@ -113,6 +113,9 @@ async function restaurarBackup(lido){
           o.fechamento=Object.assign({},obj(b.fechamento,v=>Number.isInteger(v)&&v>=1&&v<=31),f.fechamento||{});
           o.vencCartao=Object.assign({},obj(b.vencCartao,v=>Number.isInteger(v)&&v>=1&&v<=31),f.vencCartao||{});
           o.limiteCartao=Object.assign({},obj(b.limiteCartao,v=>numOk(v)&&v>0),f.limiteCartao||{});
+          /* comércios juntados à mão: entram os da cópia que ainda não existem aqui */
+          {const bc=b.comercios&&typeof b.comercios==='object'?b.comercios:{},fc=f.comercios||{},curto=v=>typeof v==='string'&&!!v.trim()&&v.length<=120;
+            o.comercios={apelidos:Object.assign({},obj(bc.apelidos,curto),fc.apelidos||{}),diferentes:[...new Set([].concat(fc.diferentes||[],txt(bc.diferentes).filter(curto)))].slice(-500)}}
           /* locais do dinheiro: entram os que ainda não existem aqui (os atuais ficam como estão) */
           {const tem=new Set((f.locais||[]).map(x=>x&&x.id));
             const novos=(Array.isArray(b.locais)?b.locais:[]).filter(x=>x&&typeof x==='object'&&typeof x.id==='string'&&x.id&&x.id.length<=64&&!tem.has(x.id)

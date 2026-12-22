@@ -295,6 +295,7 @@ function quadrosEvolucao(P){
         out.push(quadroEvo('salarios','Salário mês a mês, por pessoa','salarios',ms,{vazio:'Nenhuma entrada do tipo Salário nesses meses.'}));
         const dz=quadroDizimo(ms);if(dz)out.push(dz)}}
     out.push(quadroComparar())}
+  {const qc=quadroComercios(P);if(qc)out.push(qc)}
   const pr=quadrosProdutos(P);if(pr)out.push(...pr);
   {const rl=quadroRelatorio();if(rl)out.push(rl)}
   return out}
@@ -747,3 +748,54 @@ function dlgRelatorioAno(ano){ensureYear(ano);ensureYear(ano+1);ensureYear(ano-1
 function quadroRelatorio(){if(typeof Planilha==='undefined')return null;const anos=anosComDados(),sel=h('select',{id:'rel-ano','aria-label':'Ano do relatório'},anos.map(a=>h('option',{value:a,selected:a===anoDe(S.mes)},String(a))));
   return card('Relatório do ano',null,null,h('p',{class:'note',style:'margin-bottom:8px'},'O ano inteiro em uma tela: mês a mês, entradas, categorias, contas fixas e o que interessa para o imposto de renda. Sai em PDF ou em planilha (Excel, Numbers, Google Planilhas).'),
     h('div',{class:'addline rel-abrir'},sel,h('button',{type:'button',class:'btn',onclick:()=>dlgRelatorioAno(Number(sel.value))},'Abrir relatório')))}
+
+/* ================= gasto por comércio (v41) ================= */
+/* o comércio de um gasto: a descrição que a pessoa escreveu ou, sem ela, a loja da nota; gasto sem nenhum dos dois fica de fora */
+const comercioDe=g=>nomeLimpo(g.descricao||g.nota&&g.nota.loja||'');
+const comprasComercio=G=>G.map(g=>({nome:comercioDe(g),valor:cents(g.valor),data:g.data||'',mes:mesVisto(g),ref:g}));
+const cfgComercios=()=>{const c=cfg().comercios||{};return{apelidos:c.apelidos&&typeof c.apelidos==='object'?c.apelidos:{},diferentes:Array.isArray(c.diferentes)?c.diferentes:[]}};
+const salvarComercios=fn=>saveConfig(f=>{const c=f.comercios||{},novo=fn({apelidos:Object.assign({},c.apelidos||{}),diferentes:(c.diferentes||[]).slice()});return Object.assign({},f,{comercios:novo})});
+function juntarComercios(de,para){return salvarComercios(c=>{/* quem apontava para "de" passa a apontar para "para" */for(const k in c.apelidos)if(c.apelidos[k]===de)c.apelidos[k]=para;c.apelidos[de]=para;delete c.apelidos[para];return c})}
+function quadroComercios(P){if(typeof Comercio==='undefined')return null;const D=dadosPeriodo(P);if(!D.G.length)return null;
+  const cc=cfgComercios(),r=Comercio.agrupar(comprasComercio(D.G),cc.apelidos),L=r.lista;if(!L.length)return null;
+  const tot=sum(L,x=>x.total),sug=Comercio.sugestoes(L,cc.diferentes),todos=!!S.comTodos,MAX=15;
+  return cardDobra('comercios',true,'Gasto por comércio',brl(tot),null,
+    h('p',{class:'note'},L.length+(L.length===1?' comércio':' comércios')+' no período, pelo nome que você deu ao gasto ou, sem ele, pela loja da nota. Toque num deles para ver mês a mês, as compras e os produtos.'+(r.semNome?' '+r.semNome+(r.semNome===1?' gasto sem descrição ficou':' gastos sem descrição ficaram')+' de fora ('+brl(r.semNomeTotal)+').':'')),
+    sug.map(s=>h('div',{class:'banner aviso com-sug',role:'status'},h('span',null,'"'+s.nomeA+'" e "'+s.nomeB+'" são o mesmo lugar?'),
+      h('span',{class:'com-sug-bts'},h('button',{type:'button',class:'btn small',onclick:()=>juntarComercios(s.b,s.a).then(ok=>{if(ok)toast('Juntei "'+s.nomeB+'" com "'+s.nomeA+'".')})},'Sim, juntar'),
+        h('button',{type:'button',class:'btn small ghost',onclick:()=>salvarComercios(c=>{if(!c.diferentes.includes(s.par))c.diferentes.push(s.par);c.diferentes=c.diferentes.slice(-500);return c})},'Não, são diferentes')))),
+    h('div',{class:'evo-lista'},(todos?L:L.slice(0,MAX)).map(x=>h('button',{type:'button',class:'evo-lin com-lin',onclick:()=>dlgComercio(x.chave),'aria-label':'Ver '+x.nome},
+      h('span',{class:'evo-n'},h('b',null,x.nome),h('small',{class:'num'},x.n+(x.n===1?' compra':' compras')+(x.n>1?' · média '+brl(x.medio):'')+(x.ultima?' · última '+diaMes(x.ultima):'')+(x.chaves.length>1?' · '+x.chaves.length+' nomes juntos':''))),
+      h('span',{class:'evo-v num'},h('b',null,brl(x.total)),h('small',null,pct(x.total,tot)))))),
+    L.length>MAX?h('button',{type:'button',class:'btn small ghost',onclick(){S.comTodos=!todos;render()}},todos?'Mostrar menos':'Ver todos ('+L.length+')'):null)}
+/* um comércio em todos os meses: totais, mês a mês, produtos comprados lá e as compras; juntar com outro nome ou separar */
+function dlgComercio(k){const falta=anosTodos().length>0,cc=cfgComercios(),R=Comercio.agrupar(comprasComercio(rows('gastos')),cc.apelidos),x=R.lista.find(z=>z.chave===k),dlg=$('#dlg');
+  if(!x){toast('Não achei mais este comércio.');return}
+  if(!dlg.open){const kf=chaveFoco(document.activeElement);if(kf)dlg.addEventListener('close',()=>setTimeout(()=>voltarFoco(kf),80),{once:true})}
+  const lin=(a,b)=>h('div',{class:'vg-lin'},h('span',null,a),h('b',{class:'num'},b));
+  const sec=(t,v,corpo)=>h('section',{class:'vc-sec'},h('div',{class:'itens-cab'},h('span',{class:'lbl'},t),v!=null?h('span',{class:'num vg-soma'},v):null),corpo);
+  const M=Comercio.mensal(x.compras),rec=x.compras.slice().sort((a,b)=>(b.data||'').localeCompare(a.data||'')),outros=R.lista.filter(z=>z.chave!==k);
+  /* produtos comprados neste comércio (só das compras com itens) */
+  let prods=null;const comItens=comprasDe(x.compras.map(c=>c.ref));
+  if(comItens.length){if(typeof Nota==='undefined'){modulo('nota').then(()=>{if(dlg.open&&dlg.querySelector('.ver-comercio'))dlgComercio(k)},()=>{});prods=h('p',{class:'note'},'Carregando os produtos…')}
+    else{const rp=Nota.resumoProdutos(comItens,ajustesNota()),un=b=>b==='un'?' un':b==='kg'?' kg':' L',base=b=>b==='un'?' a unidade':b==='kg'?' o quilo':' o litro';
+      prods=h('div',{class:'fat-lista'},rp.slice(0,15).map(p=>h('button',{type:'button',class:'fat-item com-prod',onclick:()=>dlgProduto(p.produto),title:'Ver o produto'},h('span',{class:'fd num'},NF_PCT.format(p.qtd)+un(p.base)),
+        h('span',{class:'ft'},p.produto,p.semMedida?null:h('small',{class:'num'},brl(cents(p.unitMedio))+base(p.base))),h('b',{class:'num'},brl(cents(p.gasto))))))}}
+  const sel=outros.length?h('select',{id:'com-juntar','aria-label':'Juntar com'},h('option',{value:''},'Escolha o comércio'),outros.slice(0,200).map(z=>h('option',{value:z.chave},z.nome))):null;
+  dlg.replaceChildren(h('div',{class:'folha ver-gasto ver-cartao ver-comercio'},
+    h('div',{class:'form-top'},h('span',{class:'alca','aria-hidden':'true'}),h('h2',{id:'dlg-title'},x.nome),h('button',{type:'button',class:'fechar','aria-label':'Fechar',onclick:()=>dlg.close()},svgIco('fechar',20))),
+    h('div',{class:'vg-valor'},h('span',null,'Gasto neste comércio'),h('b',{class:'num'},brl(x.total)),h('small',null,'em todos os meses'+(falta?' (ainda carregando os outros anos)':''))),
+    h('div',{class:'vg-dados'},lin('Compras',String(x.n)),lin('Valor médio por compra',brl(x.medio)),M.length>1?lin('Média por mês ('+M.length+' meses com compra)',brl(Math.round(x.total/M.length))):null,
+      x.primeira?lin('Primeira compra',dataBR(x.primeira)):null,x.ultima?lin('Última compra',dataBR(x.ultima)):null),
+    x.nomes.length>1?h('p',{class:'note com-nomes'},'Nomes juntos: '+x.nomes.join(' · ')):null,
+    sec('Mês a mês',null,h('div',{class:'rel-rol'},h('table',{class:'rel-tab'},h('thead',null,h('tr',null,['Mês','Compras','Gasto (R$)','Média (R$)'].map((c,i)=>h('th',{class:i?'num':null},c)))),
+      h('tbody',null,M.slice(-24).reverse().map(m=>h('tr',null,h('td',null,/^\d{4}-\d\d$/.test(m.mes)?mesAbr(m.mes):'sem data'),h('td',{class:'num'},String(m.n)),h('td',{class:'num'},brl(m.total).replace(/R\$\s?/,'')),h('td',{class:'num'},brl(m.medio).replace(/R\$\s?/,'')))))))),
+    prods?sec('Produtos comprados aqui',null,[prods,h('p',{class:'note'},'Só das '+comItens.length+(comItens.length===1?' compra':' compras')+' lançadas com itens.')]):null,
+    sec(rec.length>30?'Últimas 30 compras':'Compras',null,h('div',{class:'fat-lista'},rec.slice(0,30).map(c=>h('button',{type:'button',class:'fat-item',onclick:()=>verGasto(c.ref),title:'Ver a compra'},h('span',{class:'fd num'},c.data?diaMes(c.data)+'/'+c.data.slice(2,4):'—'),
+      h('span',{class:'ft'},c.ref.categoria||'',h('small',null,[c.ref.forma+(c.ref.cartao?' '+c.ref.cartao:''),c.ref.quem,Array.isArray(c.ref.itens)&&c.ref.itens.length?c.ref.itens.length+(c.ref.itens.length===1?' item':' itens'):''].filter(Boolean).join(' · '))),h('b',{class:'num'},brl(c.valor)))))),
+    sec('Mesmo lugar com outro nome?',null,[sel?h('div',{class:'addline com-juntar'},sel,h('button',{type:'button',class:'btn',onclick(){const d=sel.value;if(!d){toast('Escolha com qual comércio juntar.');return}
+        const alvo=outros.find(z=>z.chave===d);juntarComercios(d,k).then(ok=>{if(ok){toast('Juntei "'+(alvo?alvo.nome:d)+'" com "'+x.nome+'".');dlgComercio(k)}})}},'Juntar')):h('p',{class:'note'},'Não há outro comércio para juntar.'),
+      x.chaves.length>1?h('button',{type:'button',class:'btn small ghost com-separar',onclick:()=>salvarComercios(c=>{for(const a in c.apelidos)if(c.apelidos[a]===k)delete c.apelidos[a];return c}).then(ok=>{if(ok){toast('Separei os nomes de novo.');dlgComercio(k)}})},'Separar os '+x.chaves.length+' nomes de novo'):null,
+      h('p',{class:'note'},'Juntar não muda os lançamentos: só soma os dois nomes nas estatísticas.')]),
+    h('div',{class:'actions acoes-form'},h('button',{type:'button',class:'btn primary salvar',onclick:()=>dlg.close()},'Fechar'))));
+  mostraDlg(dlg);dlg.scrollTop=0}

@@ -1364,3 +1364,11 @@ dialog::backdrop{touch-action:none}
 .valor-itens.dif{color:var(--warn)}
 .valor-itens .vi-txt{overflow-wrap:anywhere;text-align:center;min-width:0}
 .valor-itens .vi-bt{min-height:36px;padding:0 12px;color:var(--ink)}
+
+/* v41: gasto por comércio */
+.com-sug{display:grid;gap:8px;margin:0 0 8px}
+.com-sug-bts{display:flex;flex-wrap:wrap;gap:6px}
+.com-sug-bts .btn{min-height:44px}
+.com-juntar select{flex:1;min-width:0}
+.ver-comercio>*{min-width:0}
+.com-separar{margin-top:6px}
