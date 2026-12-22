@@ -242,3 +242,5 @@ A conta fixa com forma Crédito só soma no dia em que é cobrada no cartão (o 
 - **Lançamentos:** filtros de gasto também por cartão e por marcador.
 - **Orçamento:** cada linha do aviso de orçamento abre a categoria e diz quanto resta.
 - **Aparência (Ajustes):** tema automático, claro ou escuro e cinco cores principais, guardados no aparelho (`fin.tema`, `fin.cor`); as cores são variáveis em `styles.css` (`:root[data-theme]`, `:root[data-cor]`).
+
+- Versão 37: com uma folha aberta (formulário, detalhe, câmera), a página de trás fica parada e volta ao mesmo ponto ao fechar (trava em `app.js`, antes de `mostraDlg`; classe `dlg-aberto`).

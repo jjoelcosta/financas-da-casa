@@ -1349,3 +1349,10 @@ html.imprime-folha .impressao .ver-rel details>div{display:grid}
 .addline.regra input,.addline.regra select{flex:1 1 100%;min-width:0}
 .addline.regra .btn{flex:1 1 100%}
 .ap-cor i{box-shadow:0 0 0 1px var(--line)}
+
+/* v37: página de trás parada com uma folha aberta */
+html.dlg-aberto{overflow:hidden}
+html.dlg-aberto body{position:fixed;left:0;right:0;width:100%;overflow:hidden}
+dialog{overscroll-behavior:contain}
+dialog::backdrop{touch-action:none}
+@media print{html.dlg-aberto body{position:static;top:auto!important}}

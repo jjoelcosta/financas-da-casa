@@ -586,7 +586,15 @@ function openForm(o){
     const p=[...form.querySelectorAll('input,select,textarea')].find(e=>vis(e)&&!(o.top&&o.top.contains(e)))||[...form.querySelectorAll('input,select,textarea,button')].find(vis);if(p)p.focus()}
 }
 /* abre o diálogo (ou mantém aberto) e, se o foco ficou fora dele ou no X, põe no título: leitor de tela e teclado continuam dentro */
-function mostraDlg(dlg){if(!dlg.open)dlg.showModal();const a=document.activeElement;
+/* a página de trás fica parada enquanto uma folha (formulário, detalhe, câmera) está aberta: no iPhone ela rolava junto com o dedo.
+   Vale para qualquer <dialog>, abra por onde abrir; ao fechar, a página volta ao ponto em que estava */
+(function(){let y=0,travado=false;const b=document.body,r=document.documentElement;
+  const sync=()=>{const ab=!!document.querySelector('dialog[open]');if(ab===travado)return;travado=ab;
+    if(ab){y=window.scrollY;b.style.top=(-y)+'px';r.classList.add('dlg-aberto')}
+    else{r.classList.remove('dlg-aberto');b.style.top='';window.scrollTo({top:y,left:0,behavior:'instant'})}};
+  new MutationObserver(sync).observe(r,{attributes:true,attributeFilter:['open'],subtree:true});
+  window.travaPagina=sync})();
+function mostraDlg(dlg){if(!dlg.open)dlg.showModal();if(window.travaPagina)window.travaPagina();const a=document.activeElement;
   if(a&&dlg.contains(a)&&a!==dlg&&!a.closest('.form-top,.fechar'))return;
   const t=dlg.querySelector('h2,h3');if(t){if(!t.hasAttribute('tabindex'))t.setAttribute('tabindex','-1');t.focus({preventScroll:true})}}
 const quemField=()=>({name:'quem',label:'Quem',type:'select',options:cfg().pessoas,half:true});
@@ -2285,7 +2293,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='36',MODULOS={};
+const VERSAO='37',MODULOS={};
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});
