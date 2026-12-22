@@ -723,6 +723,8 @@ function formGasto(it,modelo,op){
   /* modelo: um gasto frequente; repete tudo menos a data (hoje) e as parcelas */
   if(modelo)Object.assign(base0,{descricao:modelo.descricao,categoria:modelo.categoria,forma:modelo.forma,cartao:modelo.cartao||'',essencial:!!modelo.essencial,
     quem:quemDefault()},modelo.parcelas?{}:{valor:modelo.valor});
+  /* op.base: só troca o ponto de partida (ex.: abrir já no crédito de um cartão) */
+  if(!it&&op&&op.base)Object.assign(base0,op.base);
   const textoFatura=v=>{
     if(!cred(v)||(it&&it.grupo))return'';const r=regra(v);
     if(r==null)return it?'':'Dica: cadastre em Ajustes o dia em que a fatura'+(v.cartao?' do '+v.cartao:'')+' fecha e vence, e o app escolhe a fatura sozinho.';
@@ -1380,6 +1382,68 @@ function cardCartoes(m){
         h('div',{class:'track',role:'img','aria-label':'Usado '+Math.round(x.usado/x.limite*100)+'% do limite'},h('i',{class:p>=90?'over':'',style:'width:'+p+'%'})),
         h('span',{class:'note num'},'Usado '+brl(x.usado)+' de '+brl(x.limite)))})),
     comoCalc('Conta de hoje, pelas compras lançadas: as já feitas e ainda não pagas, com as parcelas que vão vencer. '+(u.estimado?'Cada fatura conta como paga quando o vencimento passa. ':'A fatura libera o limite quando é marcada como paga. ')+'Pode diferir do banco por juros e compras ainda não lançadas.'))}
+/* ---------- cartões no Início: quanto já foi gasto em cada fatura, o que está programado e o que já foi pago ---------- */
+/* dia em que a fatura fecha (a compra desse dia já vai para a seguinte); sem dia de fechamento nos Ajustes, não se sabe */
+const fechaFatura=(mes,k)=>{const c=cartaoCfg(k),f=diaFechamento(c),v=diaVencCartao(c);if(f==null)return null;
+  const mf=v!=null&&v<=f?addMes(mes,-1):mes,[y,mo]=mf.split('-').map(Number);return mf+'-'+pad(Math.min(f,new Date(y,mo,0).getDate()))};
+/* fatura que recebe uma compra feita hoje */
+const faturaAbertaHoje=k=>addMes(S.mesHoje,deslocFatura('Crédito',cartaoCfg(k),hoje())||0);
+function resumoFatura(mes,k){const L=comprasFatura(mes,k),feitas=L.filter(contaCobrada),prev=L.filter(x=>!contaCobrada(x)),tot=sum(feitas,valorCompra),previsto=sum(prev,valorCompra),
+    pgs=pagamentosFatura(mes,k),vals=valoresPagamentos(pgs,tot),fech=fechaFatura(mes,k),hj=hoje(),aberta=fech?hj<fech:mes>=S.mesHoje,e=estadoFatura(mes,k);
+  let pago=0,pagoAntes=0;for(const x of pgs){const v=vals.get(x)||0;pago+=v;if(fech?(x.dataPago||'')<fech:aberta)pagoAntes+=v}
+  const quit=e.antes||pgs.length>0&&pago>=tot&&!aberta||pgs.length>0&&pago>=tot+previsto,dv=vencFatura(mes,k);
+  const st=quit?{cls:'ok',txt:e.antes?e.st.txt:'Paga'}:aberta?{cls:'',txt:fech?'Aberta · fecha '+diaMes(fech):'Aberta'}:e.st.cls==='vencida'?e.st:{cls:e.st.cls||'late',txt:'Fechada'+(dv?' · vence '+diaMes(dv):'')};
+  return{mes,k,feitas,prev,tot,previsto,pgs,vals,pago,pagoAntes,falta:Math.max(0,tot-pago),fech,aberta,quit,st,
+    futuras:sum(rows('gastos').filter(g=>isCredito(g.forma)&&cartaoKey(g)===k&&g.grupo&&g.mes>mes),g=>cents(g.valor))}}
+/* quais faturas o Início mostra: no mês de hoje, a que está aberta em cada cartão e as fechadas ainda não pagas; em outro mês, as faturas daquele mês */
+function faturasInicio(m){const out=[],add=(mes,k)=>{if(!out.some(x=>x.mes===mes&&x.k===k))out.push(resumoFatura(mes,k))};
+  if(m!==S.mesHoje){for(const k of cartoesDaFatura(m))add(m,k);return out}
+  ensureYear(anoDe(addMes(m,2)));const ks=new Set(cfg().cartoes);for(let i=-2;i<=2;i++)for(const k of cartoesDaFatura(addMes(m,i)))ks.add(k);
+  for(const k of[...ks].sort((a,b)=>a.localeCompare(b,'pt-BR'))){const ab=faturaAbertaHoje(k);
+    for(const mes of[addMes(ab,-2),addMes(ab,-1)]){const r=resumoFatura(mes,k);if(r.tot>0&&!r.quit&&!r.aberta)out.push(r)}
+    add(ab,k)}
+  return out}
+const nomeDoCartao=k=>k==='Crédito'?'Crédito sem cartão':k;
+function cardFaturasInicio(m){const L=faturasInicio(m);if(!L.length)return null;const hojeM=m===S.mesHoje;
+  return cardDobra('faturasIni',true,'Cartões de crédito',null,null,h('div',{class:'cartoes-ini'},L.map(r=>{
+      const n=r.feitas.length,det=[n?n+(n===1?' lançamento':' lançamentos'):'nada lançado ainda',r.previsto?'+ '+brl(r.previsto)+' programado':''].filter(Boolean).join(' · ');
+      const pg=r.pago?(r.pagoAntes>=r.pago?'Pago '+brl(r.pago)+' antes do fechamento':'Pago '+brl(r.pago))+(r.quit?'':r.falta?' · faltam '+brl(r.falta):''):'';
+      return h('button',{type:'button',class:'cartao-lin',onclick:()=>verCartao(r.mes,r.k),'aria-label':'Ver a fatura '+nomeDoCartao(r.k)+' de '+nomeMes(r.mes)},
+        h('span',{class:'icq acc','aria-hidden':'true'},svgIco('cartao',20)),
+        h('span',{class:'cl-meio'},h('span',{class:'cl-t'},nomeDoCartao(r.k)),h('span',{class:'cl-d'},chip(r.st.txt,r.st.cls),h('span',null,'fatura de '+mesAbr(r.mes))),
+          h('span',{class:'cl-n num'},det),pg?h('span',{class:'cl-n cl-pg num'},pg):null),
+        h('span',{class:'cl-dir'},h('b',{class:'num'},brl(r.tot)),h('small',{class:'so-tela'},'ver ›')))})),
+    comoCalc(hojeM?'Para cada cartão, a fatura que está aberta hoje (o que já foi comprado nela) e as fechadas que ainda não foram pagas. O programado são contas fixas no cartão que ainda vão ser cobradas. Toque para ver as compras e os pagamentos.'
+      :'Faturas de '+nomeMes(m)+' de cada cartão. Toque para ver as compras e os pagamentos.'))}
+/* a fatura de um cartão para ver: compras feitas, o que está programado para descontar e os pagamentos (antes ou depois do fechamento) */
+function verCartao(mes,k){const dlg=$('#dlg'),r=resumoFatura(mes,k),dv=vencFatura(mes,k);
+  if(!dlg.open){const kf=chaveFoco(document.activeElement);if(kf)dlg.addEventListener('close',()=>setTimeout(()=>voltarFoco(kf),80),{once:true})}
+  const lin=(a,b,cls)=>h('div',{class:'vg-lin'+(cls?' '+cls:'')},h('span',null,a),h('b',{class:'num'},b));
+  const item=g=>'planejado' in g
+    ?h('button',{type:'button',class:'fat-item',onclick:()=>verRegistro('contas',g),title:'Ver a conta'},h('span',{class:'fd num'},diaMes(dataItem(g))),
+      h('span',{class:'ft'},g.nome,h('small',null,contaCobrada(g)?'conta fixa':'conta fixa: entra na fatura em '+diaMes(dataItem(g)))),h('b',{class:'num'+(contaCobrada(g)?'':' prevista')},brl(contaValor(g))))
+    :h('button',{type:'button',class:'fat-item',onclick:()=>verGasto(g),title:'Ver a compra'},h('span',{class:'fd num'},diaMes(g.data)),
+      h('span',{class:'ft'},(g.descricao||g.categoria)+(g.parcelas>1&&g.parcela?' ('+g.parcela+'/'+g.parcelas+')':''),h('small',null,[g.descricao?g.categoria:'',g.quem].filter(Boolean).join(' · '))),h('b',{class:'num'},brl(cents(g.valor))));
+  const sec=(t,v,corpo)=>h('section',{class:'vc-sec'},h('div',{class:'itens-cab'},h('span',{class:'lbl'},t),v!=null?h('span',{class:'num vg-soma'},v):null),corpo);
+  const pagar=()=>formFatura(mes,k,r.tot,null,{novo:true,antecipar:r.aberta});
+  dlg.replaceChildren(h('div',{class:'folha ver-gasto ver-cartao'},
+    h('div',{class:'form-top'},h('span',{class:'alca','aria-hidden':'true'}),h('h2',{id:'dlg-title'},nomeDoCartao(k)+' · fatura de '+nomeMes(mes)),h('button',{type:'button',class:'fechar','aria-label':'Fechar',onclick:()=>dlg.close()},svgIco('fechar',20))),
+    h('div',{class:'vg-valor'},h('span',null,r.aberta?'Gasto até agora':'Total da fatura'),h('b',{class:'num'},brl(r.tot)),h('small',null,chip(r.st.txt,r.st.cls))),
+    h('div',{class:'vg-dados'},
+      r.fech?lin(r.aberta?'Fecha em':'Fechou em',dataBR(r.fech)):null,dv?lin('Vence em',dataBR(dv)):null,
+      lin('Compras já feitas ('+r.feitas.length+')',brl(r.tot)),
+      r.previsto?lin('Programado para descontar ('+r.prev.length+')',brl(r.previsto)):null,r.previsto?lin('Total previsto da fatura',brl(r.tot+r.previsto)):null,
+      r.pagoAntes?lin('Pago antes do fechamento',brl(r.pagoAntes),'pos'):null,r.pago-r.pagoAntes>0?lin(r.pagoAntes?'Pago depois do fechamento':'Pago',brl(r.pago-r.pagoAntes),'pos'):null,
+      r.pago?lin(r.falta?'Falta pagar':'Falta pagar',brl(r.falta)):null,
+      r.futuras?lin('Parcelas já lançadas nas próximas faturas',brl(r.futuras)):null),
+    sec('Compras feitas',r.feitas.length?brl(r.tot):null,r.feitas.length?h('div',{class:'fat-lista'},r.feitas.map(item)):h('p',{class:'note'},'Nenhuma compra lançada nesta fatura ainda.')),
+    r.prev.length?sec('Programado para descontar',brl(r.previsto),[h('div',{class:'fat-lista'},r.prev.map(item)),h('p',{class:'note'},'Contas fixas no cartão que ainda não foram cobradas: somam na fatura no dia de cada uma.')]):null,
+    r.pgs.length?sec(r.pgs.length===1?'Pagamento':'Pagamentos',brl(r.pago),h('div',{class:'fat-lista'},r.pgs.map(x=>h('button',{type:'button',class:'fat-item',onclick:()=>formFatura(mes,k,r.tot,x),title:'Abrir este pagamento'},
+      h('span',{class:'fd num'},x.dataPago?diaMes(x.dataPago):'—'),h('span',{class:'ft'},localNome(x.local)||'Pagamento',h('small',null,r.fech?((x.dataPago||'')<r.fech?'antes do fechamento':'depois do fechamento'):(r.aberta?'fatura ainda aberta':''))),h('b',{class:'num pos'},brl(r.vals.get(x)||0)))))):null,
+    h('div',{class:'actions acoes-form'},h('div',{class:'vg-sec'},h('button',{type:'button',class:'btn',onclick:()=>formGasto(null,null,{base:{forma:cfg().formas.find(isCredito)||'Crédito',cartao:k==='Crédito'?'':k}})},'Lançar compra neste cartão')),
+      locais().length?(r.quit?h('button',{type:'button',class:'btn primary salvar vg-editar',onclick:()=>formFatura(mes,k,r.tot,null)},'Ver o pagamento')
+        :r.tot>0||r.pago?h('button',{type:'button',class:'btn primary salvar vg-editar',onclick:pagar},r.aberta?'Antecipar pagamento':'Pagar fatura'):null):null)));
+  mostraDlg(dlg);dlg.scrollTop=0}
 /* ---------- gastos por categoria: cores, barra do mês e detalhe de uma categoria ---------- */
 /* as 6 categorias que mais pesam no ano do mês aberto ganham uma cor, sempre na mesma ordem: a cor acompanha a categoria
    de um mês para o outro. As demais somam em "Outras", em cinza */
@@ -1776,6 +1840,8 @@ function viewMes(){
     catLinhas.length>6?h('button',{type:'button',class:'btn small ghost cat-todas',onclick(ev){const hb=ev.currentTarget.previousElementSibling;S.catTodas=!hb.classList.contains('todas');hb.classList.toggle('todas',S.catTodas);ev.currentTarget.textContent=S.catTodas?'Mostrar menos':'Ver todas ('+catLinhas.length+')'}},S.catTodas?'Mostrar menos':'Ver todas ('+catLinhas.length+')'):null,
     catList.length?(()=>{const mg=c.G.slice().sort((a,b)=>cents(b.valor)-cents(a.valor))[0];return h('p',{class:'note num',style:'margin-top:10px'},'Maior categoria: '+catList[0][0]+' ('+brl(catList[0][1])+') · Maior gasto: '+(mg.descricao||mg.categoria)+' ('+brl(cents(mg.valor))+')')})():null,
     h('p',{class:'note num',style:'margin-top:4px'},'Essenciais: '+brl(ess)+' ('+pct(ess,c.gastos)+') · Não essenciais: '+brl(c.gastos-ess))]:h('p',{class:'empty'},'Os gastos do mês aparecem aqui divididos por categoria.'));
+  /* cartões logo depois do resumo do mês: o gasto parcial de cada fatura fica à vista sem rolar muito */
+  resumo.push(cardFaturasInicio(m));
   if(vazioMes)resumo.push(card('Nada lançado em '+nomeMes(m),null,null,h('p',{class:'note'},'Comece pelas entradas e pelas contas fixas do mês. Os gastos você lança ao longo do mês, pelo botão "+" no rodapé.'),
     h('div',{class:'vazio-acoes'},h('button',{class:'btn primary',type:'button',onclick:()=>formEntrada()},svgIco('entrada',18),' Lançar entrada'),
       prevTem?h('button',{class:'btn tonal',type:'button',disabled:copiando,onclick:ev=>copiarContas(ev.currentTarget)},'Copiar '+faltaCp+(faltaCp===1?' conta':' contas')+' de '+nomeMes(antC)):h('button',{class:'btn tonal',type:'button',onclick:()=>formConta()},svgIco('contas',18),' Lançar conta fixa'),
@@ -2150,7 +2216,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='33',MODULOS={};
+const VERSAO='34',MODULOS={};
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});

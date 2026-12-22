@@ -221,3 +221,8 @@ Ao digitar um item, o app avisa quando usou o tamanho presumido ou quando faltou
 ## Conta fixa no cartão (versão 33)
 
 A conta fixa com forma Crédito só soma no dia em que é cobrada no cartão (o dia da conta, ou a data da cobrança quando informada), como na fatura do banco. Antes disso ela aparece só para acompanhar: em Contas fixas (com "Prevista no cartão DD/MM") e na lista da fatura como "prevista", sem entrar no total da fatura, nas saídas do mês, no "No cartão", no limite usado, em Lançamentos e em Períodos. O total do quadro Contas fixas continua com todas as contas do mês, para acompanhamento.
+
+## Cartões de crédito no Início (versão 34)
+
+- O Início mostra o quadro "Cartões de crédito": para cada cartão, a fatura aberta hoje com o que já foi gasto nela, o que está programado (conta fixa no cartão ainda não cobrada) e o que já foi pago, dizendo quando o pagamento foi antes do fechamento. Faturas fechadas e ainda não pagas também aparecem. Em outro mês, aparecem as faturas daquele mês (`faturasInicio`, `resumoFatura`, `cardFaturasInicio` em `app.js`).
+- Tocar abre a fatura para ver (`verCartao`): compras feitas, programado para descontar, pagamentos e os botões de pagar ou antecipar e de lançar compra no cartão.

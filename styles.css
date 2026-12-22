@@ -1245,3 +1245,24 @@ dialog .form-top{position:sticky;top:0;z-index:4;background:var(--surface);paddi
 .itens-corpo>:empty{display:none}
 /* conta fixa no cartão ainda não cobrada: aparece na fatura só para acompanhar */
 .fat-item b.prevista{color:var(--muted);font-weight:500}
+
+/* v34: cartões de crédito no Início (gasto parcial de cada fatura) e a fatura para ver */
+.cartoes-ini{display:grid}
+.cartao-lin{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;width:100%;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;padding:11px 2px;min-height:56px;cursor:pointer}
+.cartao-lin:first-child{border-top:0}
+.cartao-lin:active{opacity:.8}
+.cl-meio{display:grid;gap:2px;min-width:0}
+.cl-t{font-weight:700;overflow-wrap:anywhere}
+.cl-d{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12.5px;color:var(--muted)}
+.cl-n{font-size:12.5px;color:var(--muted);overflow-wrap:anywhere}
+.cl-pg{color:var(--good);font-weight:600}
+.cl-dir{display:grid;justify-items:end;gap:2px}
+.cl-dir b{font-size:16px;white-space:nowrap}
+.cl-dir small{color:var(--muted);font-size:12px}
+.ver-cartao .fat-lista{max-height:none;overflow:visible;padding-bottom:0}
+.vc-sec{border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.vc-sec .fat-item:first-child{border-top:0}
+.vg-lin.pos>b{color:var(--good)}
+.vg-valor>small .chip{font-size:12.5px}
+.ver-cartao .vg-lin>span{flex:1 1 auto;min-width:0}
+.ver-cartao .vg-lin>b{flex:none;white-space:nowrap}
