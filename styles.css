@@ -1356,3 +1356,11 @@ html.dlg-aberto body{position:fixed;left:0;right:0;width:100%;overflow:hidden}
 dialog{overscroll-behavior:contain}
 dialog::backdrop{touch-action:none}
 @media print{html.dlg-aberto body{position:static;top:auto!important}}
+
+/* v40: conferência dos itens junto do valor grande */
+.valor-itens{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px 10px;font-size:13.5px;font-weight:600;margin-top:2px;max-width:100%}
+.valor-itens[hidden]{display:none}
+.valor-itens.ok{color:var(--good)}
+.valor-itens.dif{color:var(--warn)}
+.valor-itens .vi-txt{overflow-wrap:anywhere;text-align:center;min-width:0}
+.valor-itens .vi-bt{min-height:36px;padding:0 12px;color:var(--ink)}

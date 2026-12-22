@@ -431,7 +431,14 @@ function campoItens(val,api){
     resumo.textContent=!n?'':dif>0?'Soma dos itens '+brl(s)+': faltam '+brl(dif)+' para chegar ao '+alvo+' ('+brl(vc)+').':dif<0?'Soma dos itens '+brl(s)+': '+brl(-dif)+' a mais que o '+alvo+' ('+brl(vc)+'). Desconto?':soLer?n+(n===1?' item':' itens')+' · soma '+brl(s):'A soma dos itens é o '+alvo+'.';
     resumo.hidden=!n;resumo.classList.toggle('ok',!!n&&!dif&&!soLer);
     usarSoma.hidden=!n||!dif||!!soLer||parc||!api.ctl||!api.ctl.valor;usarSoma.textContent='Usar a soma ('+brl(s)+') como valor do gasto';
-    sumario.textContent=n?n+(n===1?' item · ':' itens · ')+brl(s):'';sumario.classList.toggle('tem',!!n)};
+    sumario.textContent=n?n+(n===1?' item · ':' itens · ')+brl(s):'';sumario.classList.toggle('tem',!!n);
+    /* a mesma conferência junto do valor grande, no topo: quem digita o total primeiro vê ali se os itens já fecham */
+    if(!soLer&&api.ctl&&api.ctl.valor&&api.ctl.valor.wrap){if(!topo.isConnected)api.ctl.valor.wrap.append(topo);
+      const mostra=n>0&&vc!=null&&vc>0;topo.hidden=!mostra;
+      if(mostra){topo.className='valor-itens'+(dif?' dif':' ok');
+        topoTxt.textContent=dif>0?'Itens somam '+brl(s)+' · faltam '+brl(dif)+(parc?' para o total da compra':''):dif<0?'Itens somam '+brl(s)+' · '+brl(-dif)+' a mais'+(parc?' que o total da compra':' (desconto?)'):'✓ Fecha com '+(n===1?'o item':'os '+n+' itens');
+        topoBt.hidden=usarSoma.hidden}}};
+  const topoTxt=h('span',{class:'vi-txt num'}),topoBt=h('button',{type:'button',class:'btn small vi-bt',hidden:true,onclick(){usarSoma.click()}},'Usar a soma'),topo=h('div',{class:'valor-itens',hidden:true,role:'status'},topoTxt,topoBt);
   const usarSoma=h('button',{type:'button',class:'btn small it-usar',hidden:true,onclick(){const c=somaC();porValor(c);st.autoC=c;atualizarResumo()}},'Usar a soma como valor do gasto');
   const brlR=v=>brl(cents(v)),qtdTxt=it=>fmtN(it.qtd,3)+' '+String(it.un||'UN').toLowerCase()+(it.qtd!==1&&it.unit?' × '+brlR(it.unit):'');
   const desenhar=()=>{lista.replaceChildren();duvidas.replaceChildren();alertas.replaceChildren();leitura.replaceChildren();
