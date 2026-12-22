@@ -649,6 +649,17 @@ function dlgPrevisaoMes(l,comMedia){const dlg=$('#dlg'),lin=(a,b,cls)=>h('div',{
     l.hoje?null:sec('Dia a dia (média)',brl(l.variavel),h('p',{class:'note'},comMedia?'Média do que vocês gastaram fora de parcelas nos últimos meses, menos o que já está nas faturas acima.':'Não entra neste cenário. Toque em "Com a média do dia a dia" para contar.')),
     h('div',{class:'actions acoes-form'},h('button',{type:'button',class:'btn primary salvar',onclick:()=>dlg.close()},'Fechar'))));
   mostraDlg(dlg);dlg.scrollTop=0}
+/* linha do saldo previsto, mês a mês (o primeiro ponto é hoje) */
+function graficoPrevisao(pr,k){const pts=[{rot:'hoje',v:pr.inicio}].concat(pr.linhas.map(l=>({rot:mesAbr(l.mes),v:l[k]})));if(pts.length<3)return null;
+  const W=320,H=120,px=8,pt=10,pb=10,vs=pts.map(p=>p.v),mn=Math.min(0,...vs),mx=Math.max(0,...vs),amp=mx-mn||1;
+  const X=i=>px+i*(W-2*px)/(pts.length-1),Y=v=>pt+(mx-v)*(H-pt-pb)/amp,f=n=>Math.round(n*10)/10;
+  const linha=pts.map((p,i)=>(i?'L':'M')+f(X(i))+' '+f(Y(p.v))).join(' '),y0=f(Y(0));
+  const menor=pts.reduce((a,p)=>p.v<a.v?p:a),ult=pts[pts.length-1];
+  const el=h('div',{class:'prev-graf',role:'img','aria-label':'Saldo previsto de hoje a '+ult.rot+': começa em '+brl(pts[0].v)+' e termina em '+brl(ult.v)+'; o menor é '+brl(menor.v)+' ('+menor.rot+').'});
+  el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none" aria-hidden="true"><path class="pg-area" d="'+linha+' L'+f(X(pts.length-1))+' '+y0+' L'+f(X(0))+' '+y0+' Z"/>'
+    +'<line class="pg-zero" x1="0" x2="'+W+'" y1="'+y0+'" y2="'+y0+'"/><path class="pg-linha" d="'+linha+'"/>'
+    +pts.map((p,i)=>'<circle class="pg-pt'+(p.v<0?' neg':'')+'" cx="'+f(X(i))+'" cy="'+f(Y(p.v))+'" r="3"/>').join('')+'</svg>';
+  el.append(h('div',{class:'pg-eixo num'},h('span',null,'hoje'),h('span',null,pts[Math.floor((pts.length-1)/2)].rot),h('span',null,ult.rot)));return el}
 function quadroPrevisao(){if(typeof Previsao==='undefined')return null;if(!rows('entradas').length&&!rows('contas').length&&!rows('gastos').length)return null;
   const n=S.prevN===12?12:6,comM=!!S.prevMedia,d=dadosPrevisao(n),titulo='Previsão de caixa';
   if(d.falta)return card(titulo,null,null,aguardando(d.falta,'os meses da previsão'));
@@ -658,6 +669,7 @@ function quadroPrevisao(){if(typeof Previsao==='undefined')return null;if(!rows(
     :info.menor?h('p',{class:'prev-aviso'},'O saldo previsto não fica negativo. O menor é '+brl(info.menor.valor)+', em '+mesAbr(info.menor.mes)+'.'):null;
   return cardDobra('previsao',true,titulo,null,null,
     h('div',{class:'prev-ctl'},seg('Cenário',[[false,'Só o conhecido'],[true,'Com a média do dia a dia']],comM,v=>{S.prevMedia=v}),seg('Quantos meses',[[6,'6 meses'],[12,'12 meses']],n,v=>{S.prevN=v})),
+    graficoPrevisao(pr,k),
     h('p',{class:'note num prev-ini'},d.semLocais?'Sem locais cadastrados: a conta começa em R$ 0,00 e mostra só o resultado acumulado.':'Hoje nos locais: '+brl(d.saldo)),aviso,
     h('div',{class:'prev-lista'},pr.linhas.map(l=>{const sai=l.saidas+(comM?l.variavel:0);
       return h('button',{type:'button',class:'prev-lin',onclick:()=>dlgPrevisaoMes(l,comM),'aria-label':'Ver a previsão de '+nomeMes(l.mes)},

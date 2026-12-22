@@ -233,3 +233,12 @@ A conta fixa com forma Crédito só soma no dia em que é cobrada no cartão (o 
 - **Regras automáticas** (`config.regrasCat`, agora com `f` forma e `k` cartão opcionais): valem ao escrever a descrição de um gasto novo (`aplicarRegra` em `formGasto`) e na importação. Sem regra, o gasto novo pega a categoria da última vez que a mesma descrição foi lançada. O botão "Criar regra" na tela do gasto abre `formRegra`, que também pode acertar os gastos já lançados.
 - **Relatório do ano** (aba Períodos, `dlgRelatorioAno`): mês a mês, entradas por tipo, salário por pessoa, gastos por categoria, contas fixas e o que costuma interessar na declaração (saúde, educação, doações, previdência, separados só pelo nome). Sai em PDF e em duas planilhas CSV (`Planilha.csv`): lançamentos e resumo.
 - Testes: `node testes/previsao.test.js`.
+
+## Layout e aparência (versão 36)
+
+- **Início mais curto:** "Para onde foi o dinheiro", "Gastos por categoria" e "Metas" passaram a ser quadros que recolhem (`cardDobra`), fechados por padrão; o aparelho lembra o que a pessoa abriu. No PDF saem sempre abertos.
+- **Cartões em um quadro só:** o limite de cada cartão aparece como barra dentro de "Cartões de crédito"; o quadro "Limite dos cartões" só aparece se algum limite não couber ali.
+- **Períodos:** fileira de atalhos no topo (Previsão, Viagens, Evolução, Produtos, Relatório) e gráfico de linha na previsão de caixa (`graficoPrevisao`).
+- **Lançamentos:** filtros de gasto também por cartão e por marcador.
+- **Orçamento:** cada linha do aviso de orçamento abre a categoria e diz quanto resta.
+- **Aparência (Ajustes):** tema automático, claro ou escuro e cinco cores principais, guardados no aparelho (`fin.tema`, `fin.cor`); as cores são variáveis em `styles.css` (`:root[data-theme]`, `:root[data-cor]`).
