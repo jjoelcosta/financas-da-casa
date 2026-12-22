@@ -246,3 +246,5 @@ A conta fixa com forma Crédito só soma no dia em que é cobrada no cartão (o 
 - Versão 37: com uma folha aberta (formulário, detalhe, câmera), a página de trás fica parada e volta ao mesmo ponto ao fechar (trava em `app.js`, antes de `mostraDlg`; classe `dlg-aberto`).
 
 - Versão 38 (revisão do código): sem locais cadastrados, fatura já vencida não fica presa no quadro de cartões; a previsão soma a média dos salários quando o mês tem outra entrada lançada mas ainda não tem salário; o tema escolhido é aplicado antes de a página aparecer; a trava da página de trás funciona em navegador antigo e volta ao topo se a tela mudar com a folha aberta. Checagem: `eslint` (nomes indefinidos e erros de lógica) em todos os arquivos e 40 conjuntos de dados aleatórios abrindo todas as telas.
+
+- Versão 39: o filtro por marcador em Lançamentos vale para gasto, entrada e conta (fica fora de "Filtrar gastos"); "Criar regra" acerta os gastos de todos os anos (espera os anos carregarem) e mostra o motivo quando não salva. Os testes de tela entraram no repositório, atualizados para as regras atuais: `testes/telas/` (ver `testes/telas/LEIAME.md`).

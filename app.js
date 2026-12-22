@@ -691,20 +691,23 @@ function regraDe(desc){const c=cfg(),n=norm(desc||'');if(!n)return null;
 const regraPag=r=>r&&r.f?r.f+(r.k?' '+r.k:''):'';
 /* criar ou trocar uma regra a partir de um gasto: o texto, a categoria e, se quiser, o pagamento; pode acertar os gastos já lançados */
 function formRegra(x){const c=cfg(),pag=x.forma&&c.formas.includes(x.forma)?x.forma+(isCredito(x.forma)&&x.cartao&&c.cartoes.includes(x.cartao)?' '+x.cartao:''):'';
+  /* os gastos já lançados com o texto, em todos os anos: os anos que ainda não estavam abertos começam a carregar agora */
+  const faltaAnos=()=>typeof anosTodos==='function'?anosTodos().length>0:false;faltaAnos();
   const iguais=t=>{const n=norm(t||'');return n.replace(/[^a-z0-9]/g,'').length<3?[]:rows('gastos').filter(g=>g.descricao&&norm(g.descricao).includes(n))};
   openForm({title:'Regra automática',salvarTexto:'Salvar regra',values:{t:x.descricao||'',c:c.categorias.includes(x.categoria)?x.categoria:c.categorias[0],usarPag:false,todos:false},
     fields:[{name:'t',label:'Quando a descrição tiver',required:true,hint:'Pode ser só um pedaço do nome, como "caique". Vale para gasto novo e para a importação do extrato e da fatura.'},
       {name:'c',label:'A categoria será',type:'select',options:c.categorias},
       pag?{name:'usarPag',label:'E o pagamento será '+pag,type:'check'}:null,
-      {name:'qtd',type:'info',text:v=>{const L=iguais(v.t),d=L.filter(g=>g.categoria!==v.c).length;return L.length?L.length+(L.length===1?' gasto já lançado tem':' gastos já lançados têm')+' esse texto'+(d?'; '+d+(d===1?' está':' estão')+' em outra categoria.':', todos nessa categoria.'):''}},
-      {name:'todos',label:'Trocar também a categoria dos gastos já lançados',type:'check',showIf:v=>iguais(v.t).some(g=>g.categoria!==v.c)}].filter(Boolean),
+      {name:'qtd',type:'info',text:v=>{const L=iguais(v.t),d=L.filter(g=>g.categoria!==v.c).length;return L.length?L.length+(L.length===1?' gasto já lançado tem':' gastos já lançados têm')+' esse texto'+(d?'; '+d+(d===1?' está':' estão')+' em outra categoria.':', todos nessa categoria.')+(faltaAnos()?' Ainda carregando os outros anos: a conta pode aumentar.':''):faltaAnos()?'Carregando os lançamentos dos outros anos…':''}},
+      {name:'todos',label:'Trocar também a categoria dos gastos já lançados (todos os anos)',type:'check',showIf:v=>iguais(v.t).some(g=>g.categoria!==v.c)}].filter(Boolean),
     async onSave(v){const t=String(v.t||'').replace(/\s+/g,' ').trim().slice(0,40);
-      if(norm(t).replace(/[^a-z0-9]/g,'').length<3)throw{field:0,message:'Escreva pelo menos 3 letras do nome.'};
-      const atuais=(cfg().regrasCat||[]).filter(r=>r&&r.t);if(atuais.length>=200&&!atuais.some(r=>norm(r.t)===norm(t)))throw{field:0,message:'Limite de 200 regras. Apague alguma em Ajustes.'};
+      if(norm(t).replace(/[^a-z0-9]/g,'').length<3)throw{field:1,message:'Escreva pelo menos 3 letras do nome.'};
+      if(v.todos&&faltaAnos())throw{field:1,message:'Ainda carregando os lançamentos de todos os anos. Tente de novo em instantes.'};
+      const atuais=(cfg().regrasCat||[]).filter(r=>r&&r.t);if(atuais.length>=200&&!atuais.some(r=>norm(r.t)===norm(t)))throw{field:1,message:'Limite de 200 regras. Apague alguma em Ajustes.'};
       const r={t,c:v.c};if(pag&&v.usarPag){r.f=x.forma;if(isCredito(x.forma)&&x.cartao&&c.cartoes.includes(x.cartao))r.k=x.cartao}
-      const ok=await saveConfig(f=>Object.assign({},f,{regrasCat:(f.regrasCat||[]).filter(q=>q&&norm(q.t)!==norm(t)).concat([r])}));if(!ok)throw{field:0,message:'Não foi possível salvar a regra agora. Tente de novo.'};
+      const ok=await saveConfig(f=>Object.assign({},f,{regrasCat:(f.regrasCat||[]).filter(q=>q&&norm(q.t)!==norm(t)).concat([r])}));if(!ok)throw{field:1,message:'Não foi possível salvar a regra agora. Tente de novo.'};
       const mud=v.todos?iguais(t).filter(g=>g.categoria!==v.c):[];
-      if(mud.length)await putMany('gastos',mud.map(g=>Object.assign({},g,{categoria:v.c})));
+      for(let i=0;i<mud.length;i+=300)await putMany('gastos',mud.slice(i,i+300).map(g=>Object.assign({},g,{categoria:v.c})));
       toast('Regra salva: "'+t+'" vai para '+v.c+(regraPag(r)?', '+regraPag(r):'')+(mud.length?'. '+mud.length+(mud.length===1?' gasto acertado.':' gastos acertados.'):'.'))}})}
 
 /* tocar num gasto abre primeiro a compra para ver: valor, dados e os itens que formam esse valor. Editar é um botão aqui dentro */
@@ -2000,7 +2003,7 @@ function listaLancamentos(c,m,metas,allR){
   /* filtros só dos gastos: categoria, pessoa e forma */
   const distintos=k=>[...new Set(c.G.map(x=>x[k]).filter(Boolean).map(String))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
   const paineis=[];
-  const abre=(k,rot,todos)=>{const op=distintos(k);if(f[k]&&op.indexOf(f[k])<0)f[k]='';
+  const abre=(k,rot,todos,opL)=>{const op=opL||distintos(k);if(f[k]&&op.indexOf(f[k])<0)f[k]='';
     const txt=h('span',null,rot+': '+(f[k]||todos));
     const bt=h('button',{type:'button',class:'btn small filtro-bt','aria-expanded':'false',onclick(){const abrir=painel.hidden;for(const p of paineis){p.el.hidden=true;p.bt.setAttribute('aria-expanded','false')}
       painel.hidden=!abrir;bt.setAttribute('aria-expanded',String(abrir))}},txt,h('span',{class:'dobra-seta','aria-hidden':'true'},'▾'));
@@ -2012,9 +2015,11 @@ function listaLancamentos(c,m,metas,allR){
   const selCat=h('select',{'aria-label':'Categorias',onchange(e){f.cat=e.target.value;aplicar()}},h('option',{value:''},'Categorias'),opCat.map(v=>h('option',{value:v,selected:f.cat===v},v)));
   const[btP,pnP]=abre('quem','Pessoas','Todas'),[btF,pnF]=abre('forma','Formas','Todas');
   /* cartão e marcador só aparecem quando o mês tem algum */
-  const[btC,pnC]=distintos('cartao').length?abre('cartao','Cartões','Todos'):(f.cartao='',[null,null]),[btM,pnM]=distintos('marcador').length?abre('marcador','Marcadores','Todos'):(f.marcador='',[null,null]);
+  const[btC,pnC]=distintos('cartao').length?abre('cartao','Cartões','Todos'):(f.cartao='',[null,null]),marcs=[...new Set(itens.map(it=>it.x.marcador).filter(Boolean).map(String))].sort((a,b)=>a.localeCompare(b,'pt-BR')),[btM,pnM]=marcs.length?abre('marcador','Marcadores','Todos',marcs):(f.marcador='',[null,null]);
+  /* o marcador vale para gasto, entrada e conta: fica fora dos filtros que são só dos gastos */
+  const filtroM=btM?h('div',{class:'filtro lan-filtro lan-marc'},h('div',{class:'filtro-sel'},btM),pnM):null;
   /* filtros de gasto ficam atrás de um botão (abertos se algum estiver em uso) */
-  const boxG=h('div',{class:'filtro lan-filtro',hidden:!(f.cat||f.quem||f.forma||f.cartao||f.marcador)},h('div',{class:'filtro-sel'},selCat,btP,btF,btC,btM),pnP,pnF,pnC,pnM);
+  const boxG=h('div',{class:'filtro lan-filtro',hidden:!(f.cat||f.quem||f.forma||f.cartao)},h('div',{class:'filtro-sel'},selCat,btP,btF,btC),pnP,pnF,pnC);
   const btFil=h('button',{type:'button',class:'btn small ghost lan-fil-bt','aria-expanded':String(!boxG.hidden),onclick(){boxG.hidden=!boxG.hidden;btFil.setAttribute('aria-expanded',String(!boxG.hidden))}},'Filtrar gastos');
   const filtrosG=c.G.length>=4?h('div',{class:'lan-fil'},btFil,boxG):null;
   const busca=h('input',{type:'search',class:'lan-busca',placeholder:'Buscar por nome ou valor',value:f.q,'aria-label':'Buscar lançamento neste mês',autocomplete:'off',oninput(e){f.q=e.target.value;aplicar()}});
@@ -2030,9 +2035,9 @@ function listaLancamentos(c,m,metas,allR){
   for(const it of itens){it.busca=sp(it.txt.filter(Boolean).join(' '));it.num=numTxt(brl(it.v))}
   /* "1000" ou "1.000" acha R$ 1.000,xx (não R$ 10,00 nem R$ 100,00); com vírgula, "33,3" acha R$ 33,3x */
   const casaValor=(n,qn)=>qn.indexOf(',')>=0?n.startsWith(qn):n.split(',')[0]===qn;
-  const aplicar=()=>{const q=sp(f.q.trim()),qd=/^[\d.,\sr$]+$/i.test(q)&&/\d/.test(q)?numTxt(q):'',filG=!!filtrosG&&(f.tipo==='tudo'||f.tipo==='gastos')&&!!(f.cat||f.quem||f.forma||f.cartao||f.marcador);let n=0,ent=0,sai=0;
+  const aplicar=()=>{const q=sp(f.q.trim()),qd=/^[\d.,\sr$]+$/i.test(q)&&/\d/.test(q)?numTxt(q):'',filG=!!filtrosG&&(f.tipo==='tudo'||f.tipo==='gastos')&&!!(f.cat||f.quem||f.forma||f.cartao);let n=0,ent=0,sai=0;
     for(const g of grupos){let t=0,vis=0;
-      for(const it of g.L){const ok=(f.tipo==='tudo'||it.tipo===f.tipo)&&(!filG||it.tipo==='gastos'&&(!f.cat||it.x.categoria===f.cat)&&(!f.quem||it.x.quem===f.quem)&&(!f.forma||it.x.forma===f.forma)&&(!f.cartao||it.x.cartao===f.cartao)&&(!f.marcador||it.x.marcador===f.marcador))
+      for(const it of g.L){const ok=(f.tipo==='tudo'||it.tipo===f.tipo)&&(!filG||it.tipo==='gastos'&&(!f.cat||it.x.categoria===f.cat)&&(!f.quem||it.x.quem===f.quem)&&(!f.forma||it.x.forma===f.forma)&&(!f.cartao||it.x.cartao===f.cartao))&&(!f.marcador||it.x.marcador===f.marcador)
           &&(!q||it.busca.includes(q)||!!qd&&casaValor(it.num,qd));
         /* resgate de reserva diminui as saídas (como no cálculo do mês), em vez de contar como entrada */
         it.el.hidden=!ok;if(ok){vis++;n++;t+=it.sinal*it.v;if(it.tipo==='reservas')sai-=it.sinal*it.v;else if(it.sinal>0)ent+=it.v;else sai+=it.v}}
@@ -2043,7 +2048,7 @@ function listaLancamentos(c,m,metas,allR){
     info.textContent=!itens.length?'':n?n+(n===1?' lançamento':' lançamentos')+(ent?' · entradas '+brl(ent):'')+(sai?' · saídas '+brl(sai):''):'Nenhum lançamento encontrado com esses filtros.'};
   const rap=frequentes();
   const el=h('section',{class:'lancs','aria-label':'Lançamentos de '+nomeMes(m)},
-    busca,h('div',{class:'pills',role:'group','aria-label':'Tipo de lançamento'},pills),filtrosG,
+    busca,h('div',{class:'pills',role:'group','aria-label':'Tipo de lançamento'},pills),filtrosG,filtroM,
     h('div',{class:'filtro-pe'},info,limpar),accRes,
     h('div',{class:'lan-add'},addBtn('Gasto',()=>formGasto()),addBtn('Entrada',()=>formEntrada()),addBtn('Reserva',()=>formReserva())),
     rap.length?h('div',{class:'rapidos no-form'},h('span',{class:'note'},'Lançar de novo:'),rap.map(x=>h('button',{class:'chip-btn',type:'button',title:x.categoria+' · '+x.forma+(x.cartao?' '+x.cartao:''),onclick:()=>formGasto(null,x)},rotFreq(x,rap)))):null,
@@ -2295,7 +2300,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='38',MODULOS={};
+const VERSAO='39',MODULOS={};
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});
