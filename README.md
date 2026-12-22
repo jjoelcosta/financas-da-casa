@@ -199,7 +199,21 @@ Ao digitar um item, o app avisa quando usou o tamanho presumido ou quando faltou
 ## Ver a compra antes de editar (versão 30)
 
 - Tocar num gasto (em Lançamentos, na categoria, na fatura, na busca ou na viagem) abre primeiro a compra para ver: valor, dados e os itens que formam esse valor, com a soma e quanto falta ou sobra. "Editar gasto", "Editar itens" e "Lançar de novo" são botões dessa tela (`verGasto` em `app.js`).
-- No formulário do gasto os itens ficam logo abaixo do valor. Em gasto novo, o valor é a soma dos itens sempre que um item entra, sai ou muda; ao ler uma nota, é o total da nota. Em gasto já lançado, o valor guardado só acompanha se já era a soma; senão o resumo mostra a diferença e o botão "Usar a soma como valor do gasto".
+- No formulário do gasto os itens ficam logo abaixo do valor. O valor acompanha a soma dos itens só enquanto está vazio ou com o número que o próprio app pôs. Valor digitado pela pessoa, total da nota com desconto e valor vindo de "Lançar de novo" nunca são trocados: o resumo mostra quanto falta ou sobra e o botão "Usar a soma como valor do gasto" (depois dele, volta a acompanhar). Gasto já lançado: só acompanha se, ao abrir, o valor era a soma dos itens; tirar todos os itens não apaga o valor guardado. Parcela de compra parcelada nunca acompanha.
 - Editar um gasto não abre o teclado sozinho; o título e o X ficam à vista ao rolar; cada campo do item aberto tem nome e a medida (unidade, quilo, litro) pode ser escolhida; "Limpar itens" pede um segundo toque.
 
 - Versão 31: entrada, conta fixa, reserva e transferência também abrem primeiro para ver (`verRegistro` em `app.js`), com o botão de editar; a conta ainda não paga traz também "Pagar esta conta".
+
+
+## Correções da versão 32 (revisão fria da v31)
+
+- O valor digitado no gasto não é mais trocado pela soma dos itens (antes, digitar R$ 26,20 e anotar só um item de R$ 12,90 gravava R$ 12,90).
+- Texto escrito em "Produto e valor" e não adicionado impede o Salvar, com aviso (antes sumia sem aviso).
+- Câmera do QR: fechar e abrir de novo não desliga a nova abertura; ao fechar, o foco volta ao botão Câmera (o teclado não sobe).
+- Digitação rápida: "100 g presunto 4,50" é o tamanho, não 100 unidades; "coca 2l x 8,99" é uma garrafa de 2 litros; "arroz 12,90 2" volta para a pessoa corrigir.
+- Colar uma lista em "Produto e valor" junta com o que já estava escrito. "Colar nota" vira "Colar outra nota" quando há itens.
+- Viagem só com reembolso: o reembolso não aparece como "Maior gasto"; a lista se chama "Lançamentos" quando tem conta ou entrada.
+- PDF do mês: a linha da viagem mostra gastos e contas (já nos totais) e o reembolso à parte (nas entradas).
+- Dízimos e ofertas: total e percentual só com meses fechados; o mês em andamento aparece na tabela.
+- Editar entrada, conta, reserva ou transferência a partir da tela de ver não abre o teclado sozinho.
+- 320 px: no item aberto, a medida ("unidade") não corta.

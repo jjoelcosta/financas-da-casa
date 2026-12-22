@@ -261,5 +261,15 @@ const alM = N.alertasPreco({ data: '2026-12-21', loja: 'Mercearia', itens: N.ler
 eq('aviso de preço usa o tamanho habitual e ignora item sem medida', alM.map(a => [a.produto, a.base, a.unit, a.tipo]), [['Ovos', 'un', 0.9, 'mais_caro']]);
 eq('tamanho padrão de Ajustes vale mais que o hábito', N.resumoProdutos(mist, { padroes: { OVOS: { valor: 20, base: 'un' } } }).filter(p => p.produto === 'Ovos').map(p => [p.qtd, p.presumidos || 0]), [[50, 0]]);
 
+/* revisão da v31: medida na frente não é quantidade, litro com "x" é a embalagem, inteiro solto depois do valor é recusado */
+eq('rápido: "100 g presunto 4,50" é o tamanho, não 100 unidades', R('100 g presunto 4,50'), ['100 g presunto', 1, 4.5, 4.5]);
+eq('rápido: "100 g presunto" mede 0,1 kg', N.tamanho(N.lerItemRapido('100 g presunto 4,50').nome), { valor: 0.1, base: 'kg' });
+eq('rápido: "coca 2l x 8,99" é uma garrafa de 2 litros a 8,99', R('coca 2l x 8,99'), ['Coca 2l', 1, 8.99, 8.99]);
+eq('rápido: "suco 500ml x 6,00" é uma embalagem de 500 ml', R('suco 500ml x 6,00'), ['Suco 500ml', 1, 6, 6]);
+eq('rápido: peso com "x" continua sendo peso', R('banana 500g x 7,00'), ['Banana', 0.5, 7, 3.5]);
+eq('rápido: "arroz 12,90 2" é ambíguo e volta para a pessoa', N.lerItemRapido('arroz 12,90 2'), null);
+eq('rápido: "agua 10 3,50" continua com 10 no nome', R('agua 10 3,50'), ['Agua 10', 1, 3.5, 3.5]);
+eq('rápido: "12 ovos 9,00" continua sendo 12 unidades', R('12 ovos 9,00'), ['Ovos', 12, 0.75, 9]);
+
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
 process.exit(falhas.length ? 1 : 0);

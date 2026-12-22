@@ -575,9 +575,10 @@ function openForm(o){
     h('div',{class:'actions acoes-form'},delBtn||extra.length?h('div',{class:'acoes-del'},delBtn,extra):null,salvar));
   ctl.__mais=resumoMais;dlg.replaceChildren(form);show();if(!dlg.open)dlg.showModal();
   /* lançamento rápido: cursor já no valor, selecionado para digitar por cima */
-  if(o.focus&&ctl[o.focus]){const e=ctl[o.focus].el;e.focus();try{e.select()}catch(_){}}
+  const sfp=semFocoProx;semFocoProx=false;
+  if(o.focus&&ctl[o.focus]&&!sfp){const e=ctl[o.focus].el;e.focus();try{e.select()}catch(_){}}
   /* senão, o primeiro campo do formulário (não um botão da lista do alto, nem o X) */
-  else if(o.semFoco){const t=form.querySelector('h2');if(t){t.setAttribute('tabindex','-1');t.focus({preventScroll:true})}dlg.scrollTop=0}
+  else if(o.semFoco||sfp){const t=form.querySelector('h2');if(t){t.setAttribute('tabindex','-1');t.focus({preventScroll:true})}dlg.scrollTop=0}
   else{const vis=e=>!e.closest('.form-top')&&e.type!=='hidden'&&e.tabIndex>=0&&!e.disabled&&e.offsetParent;
     const p=[...form.querySelectorAll('input,select,textarea')].find(e=>vis(e)&&!(o.top&&o.top.contains(e)))||[...form.querySelectorAll('input,select,textarea,button')].find(vis);if(p)p.focus()}
 }
@@ -631,6 +632,8 @@ function formEntrada(it){
       await put('entradas',oE);avisoMes(mes)},
     onDelete:it&&(()=>apagarComDesfazer('entradas',[it],'Entrada excluída.'))});
 }
+/* editar a partir da tela de ver: o formulário abre sem focar um campo (no iPhone, o teclado não sobe sozinho) */
+let semFocoProx=false;const semFoco=fn=>()=>{semFocoProx=true;try{fn()}finally{semFocoProx=false}};
 /* entrada, conta fixa, reserva e transferência também abrem primeiro para ver; editar (e pagar, na conta) são botões */
 function verRegistro(col,x){
   if(col==='gastos'){verGasto(x);return}
@@ -638,7 +641,7 @@ function verRegistro(col,x){
   const lin=(r,v)=>{if(v)L.push(h('div',{class:'vg-lin'},h('span',null,r),h('b',null,v)))};
   if(col==='entradas'){titulo=x.descricao||x.tipo||'Entrada';rot='Entrada';valor=cents(x.valor);
     lin('Data',dataBR(x.data));lin('Tipo',x.tipo);lin('Entrou em',localNome(x.local));lin('Quem',x.quem);lin('Marcador',x.marcador);
-    bts=[['Editar entrada',()=>formEntrada(x),1]]}
+    bts=[['Editar entrada',semFoco(()=>formEntrada(x)),1]]}
   else if(col==='contas'){const cr=contaCredito(x),fo=contaFolha(x),quit=contaQuitada(x);let st=null;try{st=situacaoConta(x)}catch(_){}
     titulo=x.nome||'Conta fixa';rot='Conta fixa de '+nomeMes(x.mes);valor=contaValor(x);
     lin('Situação',cr?'No cartão de crédito':fo?'Descontada em folha':x.pago?'Paga':st&&st.txt?st.txt:'A pagar');
@@ -646,15 +649,15 @@ function verRegistro(col,x){
     lin('Paga em',x.pago&&x.dataPago?dataBR(x.dataPago):'');lin('Pagamento',x.forma?(x.forma+(cr&&x.cartao?' '+x.cartao:'')):'');
     if(cr)lin('Fatura',nomeMes(mesFaturaConta(x)));else if(x.pago)lin('Saiu de',localNome(x.local));
     lin('Quem',quit?x.quem:'');lin('Repete até',x.ate?nomeMes(x.ate):'');lin('Marcador',x.marcador);
-    bts=quit?[['Editar conta',()=>formConta(x),1]]:[['Editar conta',()=>formConta(x),0],['Pagar esta conta',()=>pagarConta(x),1]]}
+    bts=quit?[['Editar conta',semFoco(()=>formConta(x)),1]]:[['Editar conta',semFoco(()=>formConta(x)),0],['Pagar esta conta',()=>pagarConta(x),1]]}
   else if(col==='reservas'){const v=cents(x.valor),mt=x.metaId?rows('metas').find(z=>z.id===x.metaId):null;
     titulo=x.nome||'Reserva';rot=v<0?'Resgate (retirei)':'Aporte (guardei)';valor=Math.abs(v);
     lin('Data',dataBR(x.data));lin('Tipo',x.tipo);lin('Meta',mt?mt.nome:'');lin(v<0?'Voltou para':'Saiu de',localNome(x.local));lin('Quem',x.quem);
-    bts=[['Editar reserva',()=>formReserva(x),1]]}
+    bts=[['Editar reserva',semFoco(()=>formReserva(x)),1]]}
   else if(col==='movs'&&x.tipo==='transf'){titulo=x.descricao||'Transferência';rot='Transferência ou saque';valor=Math.abs(cents(x.valor));
     lin('Saiu de',localNome(x.de)||'?');lin('Foi para',localNome(x.para)||'?');lin('Data',dataBR(x.data));
     L.push(h('p',{class:'note'},'Transferência não conta como gasto nem como entrada.'));
-    bts=[['Editar transferência',()=>formTransf(x),1]]}
+    bts=[['Editar transferência',semFoco(()=>formTransf(x)),1]]}
   else{abrirRegistro(col,x,true);return}
   if(por&&por!==x.quem)lin('Lançado por',por);
   if(!dlg.open){const k=chaveFoco(document.activeElement);if(k)dlg.addEventListener('close',()=>setTimeout(()=>voltarFoco(k),80),{once:true})}
@@ -2143,7 +2146,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='31',MODULOS={};
+const VERSAO='32',MODULOS={};
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});

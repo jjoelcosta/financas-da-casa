@@ -69,5 +69,9 @@ eq('comparar: vazio', V.compararViagens(null, null), []);
 eq('sem marcador no período', V.semMarcador(L, ferias).map(x => x.descricao), ['Mercado de casa']);
 eq('sem marcador: viagem sem datas não sugere nada', V.semMarcador(L, { nome: 'Reforma' }), []);
 
+/* revisão da v31: reembolso (valor negativo) nunca é o "maior gasto" */
+eq('maior gasto ignora reembolso', (x => x.maior && x.maior.descricao)(V.resumoViagem([{ valor: -3500, data: '2027-01-05', descricao: 'Reembolso', marcador: 'Só reembolso' }, { valor: 40, data: '2027-01-05', descricao: 'Lanche', marcador: 'Só reembolso' }], { nome: 'Só reembolso' })), 'Lanche');
+eq('só reembolso: sem maior gasto', V.resumoViagem([{ valor: -3500, data: '2027-01-05', descricao: 'Reembolso', marcador: 'R' }], { nome: 'R' }).maior, null);
+
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
 process.exit(falhas.length ? 1 : 0);

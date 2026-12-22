@@ -505,20 +505,28 @@
     var qtd = 1, total = NaN, unit = NaN, nome = t, m;
     /* quantidade x preço de cada um, em qualquer ponto da linha: "queijo 3x7,50", "3 x 7,50 queijo" */
     var un = 'UN';
-    if ((m = new RegExp('(?:^|\\s)(\\d+(?:[.,]\\d{1,3})?)\\s*(kg|gr|g|lt|l|ml)?\\s*[xX*\u00d7]\\s*' + DIN + '(?=\\s|$)', 'i').exec(t)) && numero(m[1]) > 0 && /[A-Za-zÀ-ú]/.test(t.replace(m[0], ' '))) {
+    var mv = new RegExp('(?:^|\\s)(\\d+(?:[.,]\\d{1,3})?)\\s*(lt|l|ml)\\s*[xX*\u00d7]\\s*' + DIN + '(?=\\s|$)', 'i').exec(t);
+    if (mv && /[A-Za-zÀ-ú]/.test(t.replace(mv[0], ' '))) {
+      /* volume com "x" ("coca 2l x 8,99"): é o tamanho da embalagem; o valor é o da embalagem */
+      total = numero(mv[3]); nome = t.replace(mv[0], ' ' + mv[1] + mv[2].toLowerCase() + ' ');
+    } else if ((m = new RegExp('(?:^|\\s)(\\d+(?:[.,]\\d{1,3})?)\\s*(kg|gr|g)?\\s*[xX*\u00d7]\\s*' + DIN + '(?=\\s|$)', 'i').exec(t)) && numero(m[1]) > 0 && /[A-Za-zÀ-ú]/.test(t.replace(m[0], ' '))) {
       qtd = numero(m[1]); unit = numero(m[3]); nome = t.replace(m[0], ' ');
       /* "0,5 x 7,00" ou "500g x 7,00": é peso (ou volume), e o preço é o do quilo (ou litro) */
       var u = (m[2] || '').toLowerCase();
-      if (u === 'g' || u === 'gr') { qtd = qtd / 1000; un = 'KG'; } else if (u === 'kg') un = 'KG'; else if (u === 'ml') { qtd = qtd / 1000; un = 'L'; } else if (u === 'l' || u === 'lt') un = 'L';
+      if (u === 'g' || u === 'gr') { qtd = qtd / 1000; un = 'KG'; } else if (u === 'kg') un = 'KG';
       else if (Math.round(qtd) !== qtd) un = 'KG';
       total = Math.round(qtd * unit * 100) / 100;
     } else {
       /* o valor é o último número da linha; se a linha começa pelo valor ("12,90 arroz"), vale o do começo */
-      if ((m = new RegExp('(?:^|\\s)' + DIN + '$').exec(t))) { total = numero(m[1]); nome = t.slice(0, m.index); }
+      if ((m = new RegExp('(?:^|\\s)' + DIN + '$').exec(t))) {
+        /* "arroz 12,90 2": inteiro solto depois de um valor com centavos é ambíguo (quantidade? valor?): volta para a pessoa */
+        if (/^\d+$/.test(m[1]) && /(?:^|\s)\d+,\d{2}\s*$/.test(t.slice(0, m.index))) return null;
+        total = numero(m[1]); nome = t.slice(0, m.index); }
       else if ((m = /^(\d{1,3}(?:\.\d{3})+,\d{1,2}|\d+,\d{1,2})\s+(?=\D)/.exec(t))) { total = numero(m[1]); nome = t.slice(m[0].length); }
       else return null;
       /* quantidade na frente do nome: "2 leite", "2x leite", "2 un leite" (o valor é o total da linha) */
-      if ((m = /^(\d{1,3})\s*(?:x\s*|un\w{0,6}\s+|\s+)(?=[A-Za-zÀ-ú])/i.exec(nome.trim())) && Number(m[1]) > 0) { qtd = Number(m[1]); nome = nome.trim().slice(m[0].length); }
+      /* "100 g presunto": número seguido de medida é o tamanho (fica no nome), não a quantidade */
+      if ((m = /^(\d{1,3})\s*(?:x\s*|un\w{0,6}\s+|\s+)(?=[A-Za-zÀ-ú])(?!(?:kg|gr?|ml|lt?)(?:\s|$))/i.exec(nome.trim())) && Number(m[1]) > 0) { qtd = Number(m[1]); nome = nome.trim().slice(m[0].length); }
     }
     nome = limparNome(nome);
     if (!nome || !/[A-Za-zÀ-ú]/.test(nome) || !(total > 0) || total > 9999999) return null;

@@ -1229,6 +1229,8 @@ dialog .form-top{position:sticky;top:0;z-index:4;background:var(--surface);paddi
 .il-c{display:grid;gap:2px;min-width:0}
 .il-c>span{font-size:12px;font-weight:600;color:var(--muted)}
 .item-sub2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.2fr);gap:6px;align-items:end}
+/* tela estreita: quantidade e medida lado a lado, total embaixo (a medida "unidade" não corta) */
+@media (max-width:374px){.item-sub2{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);align-items:start}.item-lin select.it-uns{min-height:44px}.item-sub2>.il-c:last-child{grid-column:1/-1}}
 .item-lin select.it-uns{height:auto;min-height:36px;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:6px 4px;background:var(--surface);color:inherit;min-width:0;width:100%}
 .item-lin .il-c input{width:100%}
 .il-bts{justify-content:space-between;margin-top:4px}

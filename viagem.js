@@ -84,7 +84,8 @@
     var porDia = [];
     if (nd && nd <= 366) for (var i = 0; i < nd; i++) { var d = soma(ini, i); porDia.push({ data: d, total: real(porDiaM[d] || 0) }); }
     var maiorDia = porDia.reduce(function (a, x) { return !a || x.total > a.total ? x : a; }, null);
-    var maior = L.reduce(function (a, l) { return !a || cent(l.valor) > cent(a.valor) ? l : a; }, null);
+    /* maior gasto: só valores positivos (reembolso e entrada entram negativos e não são "gasto") */
+    var maior = L.reduce(function (a, l) { return cent(l.valor) > 0 && (!a || cent(l.valor) > cent(a.valor)) ? l : a; }, null);
     return {
       nome: v.nome || '', inicio: ini, fim: fim, dias: nd, lancamentos: L.length, total: real(total),
       /* antes: o que foi pago antes de sair (passagem, reserva de hotel); depois: o que chegou depois de voltar */
