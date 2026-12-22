@@ -591,7 +591,9 @@ function openForm(o){
 (function(){let y=0,travado=false;const b=document.body,r=document.documentElement;
   const sync=()=>{const ab=!!document.querySelector('dialog[open]');if(ab===travado)return;travado=ab;
     if(ab){y=window.scrollY;b.style.top=(-y)+'px';r.classList.add('dlg-aberto')}
-    else{r.classList.remove('dlg-aberto');b.style.top='';window.scrollTo({top:y,left:0,behavior:'instant'})}};
+    else{r.classList.remove('dlg-aberto');b.style.top='';try{window.scrollTo({top:y,left:0,behavior:'instant'})}catch(_){window.scrollTo(0,y)}}};
+  /* a tela mudou com a folha aberta: ao fechar, a página nova começa do topo */
+  window.travaTopo=()=>{if(travado){y=0;b.style.top='0px'}};
   new MutationObserver(sync).observe(r,{attributes:true,attributeFilter:['open'],subtree:true});
   window.travaPagina=sync})();
 function mostraDlg(dlg){if(!dlg.open)dlg.showModal();if(window.travaPagina)window.travaPagina();const a=document.activeElement;
@@ -1444,7 +1446,7 @@ function faturasInicio(m){const out=[],add=(mes,k)=>{if(!out.some(x=>x.mes===mes
   if(m!==S.mesHoje){for(const k of cartoesDaFatura(m))add(m,k);return out}
   ensureYear(anoDe(addMes(m,2)));const ks=new Set(cfg().cartoes);for(let i=-2;i<=2;i++)for(const k of cartoesDaFatura(addMes(m,i)))ks.add(k);
   for(const k of[...ks].sort((a,b)=>a.localeCompare(b,'pt-BR'))){const ab=faturaAbertaHoje(k);
-    for(const mes of[addMes(ab,-2),addMes(ab,-1)]){const r=resumoFatura(mes,k);if(r.tot>0&&!r.quit&&!r.aberta)out.push(r)}
+    for(const mes of[addMes(ab,-2),addMes(ab,-1)]){const r=resumoFatura(mes,k);if(r.tot>0&&!r.quit&&!r.aberta&&(locais().length||!faturaVenceu(mes,k)))out.push(r)}
     add(ab,k)}
   return out}
 const nomeDoCartao=k=>k==='Crédito'?'Crédito sem cartão':k;
@@ -2293,7 +2295,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='37',MODULOS={};
+const VERSAO='38',MODULOS={};
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});
@@ -2467,7 +2469,7 @@ document.addEventListener('submit',ev=>{const f=ev.target;if(f&&f.matches&&f.mat
 /* o app navega de 10 anos antes a 10 anos depois do ano atual */
 const limMes=()=>{const a=anoDe(S.mesHoje);return{min:(a-10)+'-01',max:(a+10)+'-12'}};
 function go(m){S.atencaoTodos=false;const L=limMes();S.mes=m<L.min?L.min:m>L.max?L.max:m;render(true)}
-function route(){let v=location.hash.slice(1);if(v==='ano'){v='periodos';S.per='ano'}const antes=S.view;S.view=VISTAS.includes(v)?v:'mes';render(true);if(antes!==S.view)window.scrollTo(0,0)}
+function route(){let v=location.hash.slice(1);if(v==='ano'){v='periodos';S.per='ano'}const antes=S.view;S.view=VISTAS.includes(v)?v:'mes';render(true);if(antes!==S.view){window.scrollTo(0,0);if(window.travaTopo)window.travaTopo()}}
 addEventListener('hashchange',route);
 (()=>{let x0=null,y0=0,t0=0;const app=$('#app');
   app.addEventListener('touchstart',e=>{const t=e.target;if(e.touches.length!==1||t.closest('input,select,textarea,.scroll,.year-chart,dialog,.pills,.rapidos')){x0=null;return}x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now()},{passive:true});

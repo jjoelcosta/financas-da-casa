@@ -244,3 +244,5 @@ A conta fixa com forma Crédito só soma no dia em que é cobrada no cartão (o 
 - **Aparência (Ajustes):** tema automático, claro ou escuro e cinco cores principais, guardados no aparelho (`fin.tema`, `fin.cor`); as cores são variáveis em `styles.css` (`:root[data-theme]`, `:root[data-cor]`).
 
 - Versão 37: com uma folha aberta (formulário, detalhe, câmera), a página de trás fica parada e volta ao mesmo ponto ao fechar (trava em `app.js`, antes de `mostraDlg`; classe `dlg-aberto`).
+
+- Versão 38 (revisão do código): sem locais cadastrados, fatura já vencida não fica presa no quadro de cartões; a previsão soma a média dos salários quando o mês tem outra entrada lançada mas ainda não tem salário; o tema escolhido é aplicado antes de a página aparecer; a trava da página de trás funciona em navegador antigo e volta ao topo se a tela mudar com a folha aberta. Checagem: `eslint` (nomes indefinidos e erros de lógica) em todos os arquivos e 40 conjuntos de dados aleatórios abrindo todas as telas.

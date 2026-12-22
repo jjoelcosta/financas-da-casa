@@ -626,10 +626,10 @@ function dadosPrevisao(n){const H=S.mesHoje;if(S.mode==='cloud'&&!S.anosOk)retur
     const fats=[];for(let i=12;i>=0;i--)fats.push(...faturasVencem(addMes(H,-i)));const pend=C.filter(c=>c.mes<=H&&c.mes>=addMes(H,-12)&&!contaQuitada(c));
     linhas.push({mes:H,hoje:true,entradas:0,contas:sum(pend,contaValor),faturas:sum(fats,f=>f.valor),outros:0,variavel:0,
       det:{contas:pend.map(c=>({nome:c.nome+(c.mes<H?' · '+mesAbr(c.mes):''),valor:contaValor(c)})),fats}})}
-  for(let i=1;i<=n;i++){const M=addMes(H,i),entL=sum(E.filter(e=>e.mes===M),e=>cents(e.valor)),doMes=fixas(M),rep=!doMes.length&&!!base;
+  for(let i=1;i<=n;i++){const M=addMes(H,i),entL=sum(E.filter(e=>e.mes===M),e=>cents(e.valor)),semSal=!sal(M)&&mediaSal>0,doMes=fixas(M),rep=!doMes.length&&!!base;
     const lista=(rep?fixas(base).filter(c=>!c.ate||c.ate>=M):doMes).filter(c=>!contaCredito(c)&&!(c.pago&&!rep));
     const fats=faturasVencem(M),lanc=G.filter(g=>!isCredito(g.forma)&&g.mes===M),outros=sum(lanc,g=>cents(g.valor)),avista=sum(fats,f=>f.avista);
-    linhas.push({mes:M,entradas:entL||mediaSal,entEst:!entL&&mediaSal>0,contas:sum(lista,contaValor),contasEst:rep,faturas:sum(fats,f=>f.valor),outros,variavel:Math.max(0,mediaVar-avista-outros),
+    linhas.push({mes:M,entradas:entL+(semSal?mediaSal:0),entEst:semSal,entLanc:entL,contas:sum(lista,contaValor),contasEst:rep,faturas:sum(fats,f=>f.valor),outros,variavel:Math.max(0,mediaVar-avista-outros),
       det:{contas:lista.map(c=>({nome:c.nome,valor:contaValor(c)})),fats,base:rep?base:null,lanc:lanc.length}})}
   return{saldo:s?s.total.fim:0,semLocais:!s,mediaSal,mediaVar,linhas}}
 function dlgPrevisaoMes(l,comMedia){const dlg=$('#dlg'),lin=(a,b,cls)=>h('div',{class:'vg-lin'+(cls?' '+cls:'')},h('span',null,a),h('b',{class:'num'},b));
@@ -640,7 +640,7 @@ function dlgPrevisaoMes(l,comMedia){const dlg=$('#dlg'),lin=(a,b,cls)=>h('div',{
   dlg.replaceChildren(h('div',{class:'folha ver-gasto ver-cartao ver-prev'},
     h('div',{class:'form-top'},h('span',{class:'alca','aria-hidden':'true'}),h('h2',{id:'dlg-title'},'Previsão de '+nomeMes(l.mes)),h('button',{type:'button',class:'fechar','aria-label':'Fechar',onclick:()=>dlg.close()},svgIco('fechar',20))),
     h('div',{class:'vg-valor'},h('span',null,l.hoje?'Saldo previsto no fim do mês':'Saldo previsto no fim de '+mesAbr(l.mes)),h('b',{class:'num'+(sd<0?' neg':'')},brl(sd)),h('small',null,comMedia?'com a média do dia a dia':'só com o que já é conhecido')),
-    l.hoje?null:sec('Entradas',brl(l.entradas),h('p',{class:'note'},l.entEst?'Ainda não lançadas: usei a média dos últimos salários.':l.entradas?'Entradas já lançadas neste mês.':'Nenhuma entrada lançada e nenhum salário nos últimos meses para servir de base.')),
+    l.hoje?null:sec('Entradas',brl(l.entradas),h('p',{class:'note'},l.entEst?(l.entLanc?'Já lançado: '+brl(l.entLanc)+'. O salário ainda não foi lançado neste mês: somei a média dos últimos salários.':'Ainda não lançadas: usei a média dos últimos salários.'):l.entradas?'Entradas já lançadas neste mês.':'Nenhuma entrada lançada e nenhum salário nos últimos meses para servir de base.')),
     sec(l.hoje?'Contas fixas ainda a pagar':'Contas fixas',brl(l.contas),[l.det.contas.length?lst(l.det.contas.map(c=>[c.nome,c.valor])):h('p',{class:'note'},'Nenhuma.'),
       l.contasEst?h('p',{class:'note'},'Este mês ainda não tem contas lançadas: repeti as de '+nomeMes(l.det.base)+' (as do cartão entram quando forem lançadas).'):null]),
     sec(l.hoje?'Faturas ainda a pagar':'Faturas que vencem no mês',brl(l.faturas),[l.det.fats.length?lst(l.det.fats.map(f=>[nomeDoCartao(f.k)+' · fatura de '+mesAbr(f.mes),f.valor])):h('p',{class:'note'},'Nenhuma compra lançada para faturas deste mês.'),
@@ -713,7 +713,7 @@ async function entregarArquivo(nome,txt){const blob=new Blob([txt],{type:'text/c
   try{const f=new File([blob],nome,{type:'text/csv'});if(navigator.canShare&&navigator.canShare({files:[f]})&&/iphone|ipad|android/i.test(navigator.userAgent)){await navigator.share({files:[f],title:nome});return}}catch(e){if(e&&e.name==='AbortError')return}
   const a=h('a',{href:URL.createObjectURL(blob),download:nome});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);toast('Planilha '+nome+' baixada.')}
 function dlgRelatorioAno(ano){ensureYear(ano);ensureYear(ano+1);ensureYear(ano-1);
-  const falta=faltando([ano-1,ano,ano+1].flatMap(y=>YEARLY.map(c=>keyOf(c,y))));if(falta.length||S.mode==='cloud'&&!S.anosOk){toast('Carregando os lançamentos de '+ano+'. Tente de novo em instantes.');return}
+  const falta=faltando([ano-1,ano,ano+1].flatMap(y=>YEARLY.map(c=>keyOf(c,y))).concat(['reservas']));if(falta.length||S.mode==='cloud'&&!S.anosOk){toast('Carregando os lançamentos de '+ano+'. Tente de novo em instantes.');return}
   const d=dadosAno(ano),dlg=$('#dlg'),td=(v,cls)=>h('td',{class:'num'+(cls?' '+cls:'')},brl(v).replace(/R\$\s?/,''));
   if(!dlg.open){const k=chaveFoco(document.activeElement);if(k)dlg.addEventListener('close',()=>setTimeout(()=>voltarFoco(k),80),{once:true})}
   const tab=(cab,linhas,pe)=>h('div',{class:'rel-rol'},h('table',{class:'rel-tab'},h('thead',null,h('tr',null,cab.map((c,i)=>h('th',{class:i?'num':null},c)))),h('tbody',null,linhas),pe?h('tfoot',null,pe):null));
