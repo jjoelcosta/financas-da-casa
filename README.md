@@ -226,3 +226,10 @@ A conta fixa com forma Crédito só soma no dia em que é cobrada no cartão (o 
 
 - O Início mostra o quadro "Cartões de crédito": para cada cartão, a fatura aberta hoje com o que já foi gasto nela, o que está programado (conta fixa no cartão ainda não cobrada) e o que já foi pago, dizendo quando o pagamento foi antes do fechamento. Faturas fechadas e ainda não pagas também aparecem. Em outro mês, aparecem as faturas daquele mês (`faturasInicio`, `resumoFatura`, `cardFaturasInicio` em `app.js`).
 - Tocar abre a fatura para ver (`verCartao`): compras feitas, programado para descontar, pagamentos e os botões de pagar ou antecipar e de lançar compra no cartão.
+
+## Previsão de caixa, regras automáticas e relatório do ano (versão 35)
+
+- **Previsão de caixa** (aba Períodos, `quadroPrevisao` em `extras.js`; contas em `previsao.js`): parte do dinheiro que está hoje nos locais e mostra o saldo previsto no fim de cada um dos próximos 6 ou 12 meses. Entradas: as lançadas ou, sem lançamento, a média dos últimos salários. Contas fixas: as lançadas ou, sem lançamento, as do último mês repetidas. Faturas: só o que já está lançado. O cenário "Com a média do dia a dia" tira também a média do que foi gasto fora de parcelas nos últimos três meses. Tocar no mês mostra a composição.
+- **Regras automáticas** (`config.regrasCat`, agora com `f` forma e `k` cartão opcionais): valem ao escrever a descrição de um gasto novo (`aplicarRegra` em `formGasto`) e na importação. Sem regra, o gasto novo pega a categoria da última vez que a mesma descrição foi lançada. O botão "Criar regra" na tela do gasto abre `formRegra`, que também pode acertar os gastos já lançados.
+- **Relatório do ano** (aba Períodos, `dlgRelatorioAno`): mês a mês, entradas por tipo, salário por pessoa, gastos por categoria, contas fixas e o que costuma interessar na declaração (saúde, educação, doações, previdência, separados só pelo nome). Sai em PDF e em duas planilhas CSV (`Planilha.csv`): lançamentos e resumo.
+- Testes: `node testes/previsao.test.js`.

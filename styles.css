@@ -1266,3 +1266,39 @@ dialog .form-top{position:sticky;top:0;z-index:4;background:var(--surface);paddi
 .vg-valor>small .chip{font-size:12.5px}
 .ver-cartao .vg-lin>span{flex:1 1 auto;min-width:0}
 .ver-cartao .vg-lin>b{flex:none;white-space:nowrap}
+
+/* v35: previsão de caixa, relatório do ano, regras automáticas */
+.prev-ctl{display:grid;gap:6px;margin-bottom:8px}
+.prev-seg{width:100%}
+.prev-seg button{flex:1 1 auto}
+.prev-ini{margin:0 0 4px}
+.prev-aviso{margin:0 0 6px;font-size:13.5px;font-weight:600}
+.prev-aviso.neg{color:var(--bad)}
+.prev-lista{display:grid}
+.prev-lin{display:grid;grid-template-columns:minmax(54px,auto) minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;width:100%;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;padding:10px 2px;min-height:52px;cursor:pointer}
+.prev-lin:first-child{border-top:0}
+.pl-m{display:grid}.pl-m small{color:var(--muted);font-size:11.5px}
+.pl-d{display:grid;font-size:12.5px;color:var(--muted);min-width:0;overflow-wrap:anywhere}
+.pl-d .pos{color:var(--good)}
+.pl-s{display:grid;justify-items:end;font-weight:700;white-space:nowrap}
+.pl-s small{color:var(--muted);font-size:12px;font-weight:400}
+.pl-s.neg,.vg-valor>b.neg,.rel-tab td.neg{color:var(--bad)}
+.prev-lst{border:0;padding:0}
+.rel-rol{overflow-x:auto}
+table.rel-tab{min-width:0;width:100%;font-size:13px}
+.rel-tab th,.rel-tab td{padding:6px 4px;border-top:1px solid var(--line);text-align:left;white-space:nowrap}
+.rel-tab th.num,.rel-tab td.num{text-align:right}
+.rel-tab thead th{border-top:0;color:var(--muted);font-weight:600;font-size:12px}
+.rel-tab tfoot td{font-weight:700}
+.rel-ir{border-top:1px solid var(--line)}
+.rel-ir:first-of-type{border-top:0}
+.rel-ir summary{display:flex;justify-content:space-between;gap:10px;padding:10px 0;min-height:44px;align-items:center;cursor:pointer}
+.rel-abrir select{flex:1;min-width:0}
+.vg-sec{display:flex;flex-wrap:wrap;gap:8px}
+.vg-sec .btn{flex:1 1 120px;height:auto;min-height:46px;padding:4px 8px;line-height:1.2}
+.regra-inf{color:var(--accent);font-weight:600}
+@media (max-width:640px){.rel-tab{font-size:12px}}
+html.imprime-folha .impressao .ver-rel details>div{display:grid}
+.ver-rel>*,.ver-prev>*,.rel-sec,.rel-rol{min-width:0}
+.rel-tab th,.rel-tab td{padding:6px 3px}
+.rel-tab thead th{white-space:normal}

@@ -524,7 +524,7 @@ function openForm(o){
     /* categoria em botões grandes (as mais usadas) e a lista completa embaixo */
     if(f.type==='cats'){const bts=f.destaques.map(k=>h('button',{type:'button',class:'cat-btn','data-k':k,onclick(){el.value=k;el.dispatchEvent(new Event('change'))}},h('span',{class:'ci','aria-hidden':'true'},icone(k)),h('span',{class:'cn',title:k},nomeCurto(k))));
       const marcar=()=>{for(const b of bts)b.setAttribute('aria-pressed',String(b.getAttribute('data-k')===el.value))};
-      el.addEventListener('change',marcar);el.classList.add('cats-sel');el.setAttribute('aria-label',f.label+' (lista completa)');marcar();el.addEventListener('change',show);
+      el.addEventListener('change',marcar);el.classList.add('cats-sel');el.setAttribute('aria-label',f.label+' (lista completa)');marcar();el.addEventListener('change',()=>{if(o.aoMudar)o.aoMudar(f.name,ctl,vals);show()});
       el.id=id;const wrap=h('div',{class:'fld'},h('span',{class:'lbl'},f.label),h('div',{class:'cats',role:'group','aria-label':f.label},bts),h('label',{class:'cats-todas',for:id},'Todas as categorias'),el);
       ctl[f.name]={el,wrap};return wrap}
     if(f.type==='select'&&f.seg&&el.options.length>=2&&el.options.length<=4){const sel=el;
@@ -674,6 +674,29 @@ function verRegistro(col,x){
   mostraDlg(dlg);dlg.scrollTop=0;
 }
 
+/* regra automática que serve para uma descrição: a de texto mais comprido entre as que aparecem nela.
+   {t: texto, c: categoria, f: forma de pagamento (opcional), k: cartão (opcional)} */
+function regraDe(desc){const c=cfg(),n=norm(desc||'');if(!n)return null;
+  return(c.regrasCat||[]).filter(r=>r&&r.t&&c.categorias.includes(r.c)&&n.includes(norm(r.t))).sort((a,b)=>norm(b.t).length-norm(a.t).length)[0]||null}
+const regraPag=r=>r&&r.f?r.f+(r.k?' '+r.k:''):'';
+/* criar ou trocar uma regra a partir de um gasto: o texto, a categoria e, se quiser, o pagamento; pode acertar os gastos já lançados */
+function formRegra(x){const c=cfg(),pag=x.forma&&c.formas.includes(x.forma)?x.forma+(isCredito(x.forma)&&x.cartao&&c.cartoes.includes(x.cartao)?' '+x.cartao:''):'';
+  const iguais=t=>{const n=norm(t||'');return n.replace(/[^a-z0-9]/g,'').length<3?[]:rows('gastos').filter(g=>g.descricao&&norm(g.descricao).includes(n))};
+  openForm({title:'Regra automática',salvarTexto:'Salvar regra',values:{t:x.descricao||'',c:c.categorias.includes(x.categoria)?x.categoria:c.categorias[0],usarPag:false,todos:false},
+    fields:[{name:'t',label:'Quando a descrição tiver',required:true,hint:'Pode ser só um pedaço do nome, como "caique". Vale para gasto novo e para a importação do extrato e da fatura.'},
+      {name:'c',label:'A categoria será',type:'select',options:c.categorias},
+      pag?{name:'usarPag',label:'E o pagamento será '+pag,type:'check'}:null,
+      {name:'qtd',type:'info',text:v=>{const L=iguais(v.t),d=L.filter(g=>g.categoria!==v.c).length;return L.length?L.length+(L.length===1?' gasto já lançado tem':' gastos já lançados têm')+' esse texto'+(d?'; '+d+(d===1?' está':' estão')+' em outra categoria.':', todos nessa categoria.'):''}},
+      {name:'todos',label:'Trocar também a categoria dos gastos já lançados',type:'check',showIf:v=>iguais(v.t).some(g=>g.categoria!==v.c)}].filter(Boolean),
+    async onSave(v){const t=String(v.t||'').replace(/\s+/g,' ').trim().slice(0,40);
+      if(norm(t).replace(/[^a-z0-9]/g,'').length<3)throw{field:0,message:'Escreva pelo menos 3 letras do nome.'};
+      const atuais=(cfg().regrasCat||[]).filter(r=>r&&r.t);if(atuais.length>=200&&!atuais.some(r=>norm(r.t)===norm(t)))throw{field:0,message:'Limite de 200 regras. Apague alguma em Ajustes.'};
+      const r={t,c:v.c};if(pag&&v.usarPag){r.f=x.forma;if(isCredito(x.forma)&&x.cartao&&c.cartoes.includes(x.cartao))r.k=x.cartao}
+      const ok=await saveConfig(f=>Object.assign({},f,{regrasCat:(f.regrasCat||[]).filter(q=>q&&norm(q.t)!==norm(t)).concat([r])}));if(!ok)throw{field:0,message:'Não foi possível salvar a regra agora. Tente de novo.'};
+      const mud=v.todos?iguais(t).filter(g=>g.categoria!==v.c):[];
+      if(mud.length)await putMany('gastos',mud.map(g=>Object.assign({},g,{categoria:v.c})));
+      toast('Regra salva: "'+t+'" vai para '+v.c+(regraPag(r)?', '+regraPag(r):'')+(mud.length?'. '+mud.length+(mud.length===1?' gasto acertado.':' gastos acertados.'):'.'))}})}
+
 /* tocar num gasto abre primeiro a compra para ver: valor, dados e os itens que formam esse valor. Editar é um botão aqui dentro */
 function verGasto(x){
   const dlg=$('#dlg'),cr=isCredito(x.forma),parc=!!x.grupo&&x.parcelas>1,irm=x.grupo?rows('gastos').filter(g=>g.grupo===x.grupo):[],
@@ -704,7 +727,8 @@ function verGasto(x){
         :h('p',{class:'note'},'Esta compra ainda não tem itens. Adicione para saber o que formou esse valor e comparar preços.')),
     h('div',{class:'actions acoes-form'},
       h('div',{class:'vg-sec'},typeof campoItens==='function'?h('button',{type:'button',class:'btn',onclick:editar(dono||(x.grupo&&irm.find(g=>g.parcela===1))||x,true)},itens.length?'Editar itens':'Adicionar itens'):null,
-        h('button',{type:'button',class:'btn',onclick:()=>formGasto(null,x)},'Lançar de novo')),
+        h('button',{type:'button',class:'btn',onclick:()=>formGasto(null,x)},'Lançar de novo'),
+        x.descricao?h('button',{type:'button',class:'btn',onclick:()=>formRegra(x)},'Criar regra'):null),
       h('button',{type:'button',class:'btn primary salvar vg-editar',onclick:editar(x)},'Editar gasto'))));
   mostraDlg(dlg);dlg.scrollTop=0;
 }
@@ -733,11 +757,22 @@ function formGasto(it,modelo,op){
     const n=it?1:Math.min(Math.max(v.parcelas||1,1),48),vc=diaVencCartao(v.cartao);
     return(v.cartao||'O cartão')+' fecha dia '+diaFechamento(v.cartao)+(vc?' e vence dia '+vc:'')+': '+(n>1?'a 1ª parcela':'esta compra')+' entra na fatura '+(vc?'que vence em ':'de ')+nomeMes(addMes(v.data.slice(0,7),r))+'.'};
   if(!it&&locais().length&&!isCredito(base0.forma))base0.local=localDaForma(base0.forma,base0.quem,base0.local,S.mes);
-  let mexeuLocal=false;
+  let mexeuLocal=false,mexeuCat=false,mexeuPag=false,aplicando=false,regraTxt='';
+  /* gasto novo: ao escrever a descrição, a regra dos Ajustes escolhe a categoria (e o pagamento, se a regra tiver); sem regra, a categoria da última vez
+     que essa descrição foi lançada. Nunca troca o que a pessoa já escolheu à mão */
+  const aplicarRegra=(ctl,vals)=>{const d=vals().descricao||'',r=regraDe(d);regraTxt='';
+    const por=(nome,valor)=>{const el=ctl[nome]&&ctl[nome].el;if(!el||el.value===valor||![...el.options].some(o=>o.value===valor))return false;aplicando=true;try{el.value=valor;el.dispatchEvent(new Event('change'))}finally{aplicando=false}return true};
+    if(r){const fez=[];if(!mexeuCat){por('categoria',r.c);fez.push(r.c)}
+      if(r.f&&!mexeuPag&&c.formas.includes(r.f)){por('forma',r.f);if(isCredito(r.f)&&r.k&&c.cartoes.includes(r.k))por('cartao',r.k);fez.push(regraPag(r))}
+      if(fez.length)regraTxt='Regra "'+r.t+'": '+fez.join(' · ');return}
+    if(mexeuCat||!norm(d))return;const ult=rows('gastos').filter(g=>g.descricao&&norm(g.descricao)===norm(d)&&c.categorias.includes(g.categoria)).sort((a,b)=>(b.criado||0)-(a.criado||0))[0];
+    if(ult){por('categoria',ult.categoria);regraTxt='Categoria da última vez que você lançou "'+ult.descricao+'": '+ult.categoria}};
   const rap=!it&&!modelo?frequentes():[];
   openForm({title:it?'Editar gasto':'Novo gasto de '+nomeMes(S.mes),focus:it?null:'valor',semFoco:!!it,maisAberto:!!it,
     /* gasto novo: trocar a forma leva o local junto (vale, dinheiro), a não ser que a pessoa já tenha escolhido o local à mão */
-    aoMudar(nome,ctl,vals){if(nome==='local')mexeuLocal=true;else if(nome==='forma'&&!it&&!mexeuLocal&&ctl.local){const v=vals();if(!isCredito(v.forma))ctl.local.el.value=localDaForma(v.forma,v.quem,ctl.local.el.value,S.mes)}},
+    aoMudar(nome,ctl,vals){if(!aplicando){if(nome==='categoria')mexeuCat=true;if(nome==='forma'||nome==='cartao')mexeuPag=true}
+      if(nome==='descricao'&&!it&&!aplicando)aplicarRegra(ctl,vals);
+      if(nome==='local')mexeuLocal=true;else if(nome==='forma'&&!it&&!mexeuLocal&&ctl.local){const v=vals();if(!isCredito(v.forma))ctl.local.el.value=localDaForma(v.forma,v.quem,ctl.local.el.value,S.mes)}},
     maisResumo:v=>[dataResumo(v.data),v.quem?'lançado por '+v.quem:'',cred(v)&&!it&&(v.parcelas||1)>1?v.parcelas+' parcelas':'',v.essencial?'essencial':'',v.marcador?v.marcador:''].filter(Boolean).join(' · '),
     salvarTexto:it?'Salvar alterações':'Salvar gasto',
     top:rap.length?h('div',{class:'rapidos no-form'},h('span',{class:'note'},'Repetir:'),rap.map(x=>h('button',{class:'chip-btn',type:'button',title:x.categoria+' · '+x.forma+(x.cartao?' '+x.cartao:''),onclick:()=>formGasto(null,x)},rotFreq(x,rap)))):null,
@@ -750,6 +785,7 @@ function formGasto(it,modelo,op){
       {name:'cartao',label:'Cartão',type:'select',options:[['','Sem cartão definido']].concat(c.cartoes.map(x=>[x,x])),showIf:v=>cred(v)&&c.cartoes.length>0}]
       .concat(localCampo('De onde saiu o dinheiro',{showIf:v=>!cred(v),seg:true}),[
       {name:'descricao',label:'Descrição (opcional)'},
+      {name:'regraTxt',type:'info',text:()=>it?'':regraTxt},
       {name:'viagemTxt',type:'info',text:v=>{const t=viagemNa(v);return t?'Viagem: '+t.nome+' ('+periodoViagem(t)+')':''}},
       {name:'naViagem',label:'Faz parte da viagem',type:'check',showIf:v=>!!viagemNa(v)},
       {name:'fatura',type:'info',text:textoFatura},
@@ -2197,26 +2233,29 @@ function cardOrcamento(c){
     h('form',{class:'addline orc',onsubmit:salvar},cat,val,h('button',{class:'btn',type:'submit'},'Definir')));
 }
 
-/* regras de categoria: "descrição que contém X → categoria Y", usadas na importação do extrato e da fatura */
+/* regras automáticas: "descrição que contém X → categoria Y" e, se quiser, o pagamento; valem no gasto novo e na importação do extrato e da fatura */
 function cardRegras(c){
   const regras=(c.regrasCat||[]).filter(r=>r&&r.t&&r.c);
   const txt=h('input',{type:'text',id:'regra-txt',maxLength:40,autocomplete:'off',placeholder:'Ex.: ifood','aria-label':'Texto que aparece na descrição'});
   const cat=h('select',{id:'regra-cat','aria-label':'Categoria da regra'},c.categorias.map(x=>h('option',{value:x},x)));
+  const pags=[['','Pagamento: não muda']];for(const f of c.formas){pags.push([f,f]);if(isCredito(f))for(const k of c.cartoes)pags.push([f+'\u0001'+k,f+' '+k])}
+  const pag=h('select',{id:'regra-pag','aria-label':'Pagamento da regra'},pags.map(([v,l])=>h('option',{value:v},l)));
   const salvar=ev=>{ev.preventDefault();const t=txt.value.replace(/\s+/g,' ').trim(),k=cat.value;
     if(norm(t).replace(/[^a-z0-9]/g,'').length<3){toast('Escreva pelo menos 3 letras do nome que aparece no extrato.');txt.focus();return}
     if(regras.length>=200&&!regras.some(r=>norm(r.t)===norm(t))){toast('Limite de 200 regras.');return}
-    saveConfig(f=>Object.assign({},f,{regrasCat:(f.regrasCat||[]).filter(r=>r&&norm(r.t)!==norm(t)).concat([{t,c:k}])})).then(ok=>{if(ok){txt.value='';toast('Regra salva: "'+t+'" vai para '+k+'.')}})};
-  return card('Regras de categoria',null,null,
-    h('p',{class:'note',style:'margin-bottom:8px'},'Para a importação do extrato e da fatura: quando a descrição tiver o texto, o gasto já vem na categoria escolhida. Você ainda pode trocar na conferência.'),
-    h('div',{class:'tags'},regras.length?regras.slice().sort((a,b)=>a.t.localeCompare(b.t,'pt-BR')).map(r=>h('span',{class:'tag'},'"'+r.t+'" → '+r.c+(c.categorias.includes(r.c)?'':' (categoria removida)'),
+    const nova={t,c:k},pv=pag.value.split('\u0001');if(pv[0]){nova.f=pv[0];if(pv[1])nova.k=pv[1]}
+    saveConfig(f=>Object.assign({},f,{regrasCat:(f.regrasCat||[]).filter(r=>r&&norm(r.t)!==norm(t)).concat([nova])})).then(ok=>{if(ok){txt.value='';toast('Regra salva: "'+t+'" vai para '+k+(regraPag(nova)?', '+regraPag(nova):'')+'.')}})};
+  return card('Regras automáticas',null,null,
+    h('p',{class:'note',style:'margin-bottom:8px'},'Quando a descrição tiver o texto, o gasto já vem na categoria escolhida e, se você quiser, com o pagamento. Vale ao lançar um gasto novo e na importação do extrato e da fatura; você ainda pode trocar. Também dá para criar a regra pelo botão "Criar regra" ao abrir um gasto.'),
+    h('div',{class:'tags'},regras.length?regras.slice().sort((a,b)=>a.t.localeCompare(b.t,'pt-BR')).map(r=>h('span',{class:'tag'},'"'+r.t+'" → '+r.c+(c.categorias.includes(r.c)?'':' (categoria removida)')+(regraPag(r)?' · '+regraPag(r):''),
       h('button',{type:'button','aria-label':'Remover a regra de '+r.t,onclick:()=>saveConfig(f=>Object.assign({},f,{regrasCat:(f.regrasCat||[]).filter(q=>q&&norm(q.t)!==norm(r.t))}))},'×'))):h('span',{class:'note'},'Nenhuma regra.')),
-    h('form',{class:'addline orc regra',onsubmit:salvar},txt,cat,h('button',{class:'btn',type:'submit'},'Adicionar')));
+    h('form',{class:'addline orc regra',onsubmit:salvar},txt,cat,pag,h('button',{class:'btn',type:'submit'},'Adicionar')));
 }
 
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='34',MODULOS={};
+const VERSAO='35',MODULOS={};
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});
