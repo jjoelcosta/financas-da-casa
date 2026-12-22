@@ -1,0 +1,41 @@
+# Testes de tela
+
+Abrem o app de verdade num Chrome sem janela, em modo de demonstração (sem Supabase), com dados fictícios, em 320 e 390 px de largura.
+Conferem o que aparece na tela, o que é gravado e se alguma tela ficou com rolagem lateral ou erro de script.
+
+## Como rodar
+
+```
+pip install playwright          # uma vez
+python3 testes/telas/todos.py   # roda todos e resume
+python3 testes/telas/ver_gasto_e_itens.py   # ou um só
+```
+
+- `CHROME=/caminho/do/chrome` se o Chrome não estiver em `/usr/bin/google-chrome`.
+- `APP=/outra/pasta` para testar outra cópia do app (padrão: a raiz do repositório).
+- `BASE=/pasta/da/versao/anterior python3 testes/telas/numeros_do_mes.py` compara os números do mês entre duas cópias: use antes de publicar uma mudança de tela, para ver que nenhuma conta mudou.
+- Os testes usam a data de hoje e dados de novembro e dezembro de 2026; alguns valores esperados dependem disso (`comum.py`, `SEED`).
+
+## O que cada arquivo cobre
+
+| Arquivo | Cobre |
+|---|---|
+| `ver_gasto_e_itens.py` | tela de ver o gasto, edição, itens e a regra do valor que acompanha a soma |
+| `ver_registros.py` | ver entrada, conta, reserva e transferência antes de editar |
+| `itens_rapidos.py` | digitação rápida de itens |
+| `colar_nota.py` | "Colar nota" em um toque e os casos sem permissão |
+| `medidas.py` | regra única de medida (kg, litro, unidade, tamanho presumido) |
+| `uso_geral.py` | uso do dia a dia, produtos e Ajustes |
+| `viagens_evolucao.py` | viagens, PDF da viagem, evolução e dízimos |
+| `importar_viagem.py` | importação marcando gastos de viagem |
+| `cartoes_inicio.py` | cartões no Início e a fatura para ver |
+| `previsao_regras_relatorio.py` | previsão de caixa, regras automáticas, relatório do ano e planilhas |
+| `layout_aparencia.py` | Início recolhido, limite junto do cartão, atalhos, gráfico, filtros, tema e cores |
+| `pagina_parada.py` | página de trás parada com uma folha aberta |
+| `revisao_v38.py` | correções da revisão do código |
+| `marcador_e_regra_anos.py` | filtro por marcador em todos os tipos e regra aplicada a todos os anos |
+| `dados_aleatorios.py` | 40 conjuntos de dados aleatórios: abre todas as telas e confere as contas |
+
+O teste da câmera (QR code com câmera simulada) não está aqui: precisa de um vídeo de 40 MB.
+
+Quando uma regra do app mudar de propósito, atualize a verificação correspondente no mesmo envio, para os testes não ficarem velhos.

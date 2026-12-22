@@ -1,0 +1,71 @@
+import asyncio,json
+from playwright.async_api import async_playwright
+from comum import *
+F=[]
+def ok(n,c,extra=''):
+    print(('OK   ' if c else 'FALHA'),n,str(extra)[:420] if (not c or extra) else '')
+    if not c:F.append(n)
+EST="(()=>({valor:document.getElementById('f-valor').value.replace(/\\u00a0/g,' '),n:document.querySelectorAll('#dlg .itens-lista .item-cmp, #dlg .itens-lista .item-lin').length,rap:document.querySelector('#dlg .it-rapido').value,foco:document.activeElement===document.querySelector('#dlg .it-rapido'),msg:document.querySelector('#dlg .it-rap-msg').textContent.replace(/\\u00a0/g,' '),res:(document.querySelector('#dlg .itens-res')||{}).textContent,aberto:document.getElementById('dlg').open,nomes:[...document.querySelectorAll('#dlg .itens-lista .item-cmp .ic-n>span, #dlg .itens-lista .item-lin .it-nome')].map(e=>e.value||e.textContent)}))()"
+async def main():
+    async with async_playwright() as pw:
+        for w in (320,390):
+            br,p,errs=await abrir(pw,APP,w); errs.clear()
+            ng=await p.evaluate("rows('gastos').length")
+            await p.evaluate("formGasto()"); await p.wait_for_timeout(500)
+            rap=p.locator('#dlg .it-rapido')
+            ok(f'{w}: campo de digitação rápida à vista ao abrir o gasto',await rap.is_visible())
+            await rap.fill('arroz 12,90'); await rap.press('Enter'); await p.wait_for_timeout(700)
+            e=await p.evaluate(EST)
+            ok(f'{w}: "arroz 12,90" + Enter: entra na lista, campo limpo e com foco, formulário aberto',e['n']==1 and e['rap']=='' and e['foco'] and e['aberto'] and e['nomes']==['Arroz'] and 'Adicionado: Arroz' in e['msg'] and 'R$ 12,90' in e['msg'],e)
+            ok(f'{w}: o valor do gasto acompanha a soma',e['valor']=='R$ 12,90',e['valor'])
+            await rap.fill('2 leite 9,00; queijo 3x7,50'); await p.locator('#dlg .it-rap-bt').click(); await p.wait_for_timeout(500)
+            e=await p.evaluate(EST)
+            ok(f'{w}: dois de uma vez com ponto e vírgula',e['n']==3 and e['nomes']==['Arroz','Leite','Queijo'] and e['valor']=='R$ 44,40' and '2 itens adicionados' in e['msg'] and '3 itens, R$ 44,40' in e['msg'],e)
+            q=await p.evaluate("[...document.querySelectorAll('#dlg .itens-lista .item-cmp')].map(l=>l.textContent.replace(/\\u00a0/g,' '))")
+            ok(f'{w}: cada item em uma linha, com quantidade e total',len(q)==3 and 'Arroz' in q[0] and 'R$ 12,90' in q[0] and '2 un' in q[1] and 'R$ 9,00' in q[1] and '3 un' in q[2] and 'R$ 22,50' in q[2],q)
+            alt=await p.evaluate("[...document.querySelectorAll('#dlg .itens-lista .item-cmp')].map(l=>Math.round(l.getBoundingClientRect().height))")
+            ok(f'{w}: linha compacta (até 70 px) e com área de toque de 44 px',all(44<=a<=70 for a in alt),alt)
+            await rap.fill('só o nome'); await rap.press('Enter'); await p.wait_for_timeout(400)
+            e=await p.evaluate(EST)
+            ok(f'{w}: sem valor: não entra, avisa e o texto fica para completar',e['n']==3 and 'Exemplo: arroz 12,90' in e['msg'] and e['rap']=='só o nome' and e['aberto'],e)
+            await rap.fill('pão 6; manteiga'); await rap.press('Enter'); await p.wait_for_timeout(400)
+            e=await p.evaluate(EST)
+            ok(f'{w}: o que entendeu entra, o resto volta ao campo',e['n']==4 and e['rap']=='manteiga' and 'Não entendi (falta o valor ou ele está fora do lugar): manteiga' in e['msg'] and e['valor']=='R$ 50,40',e)
+            await rap.fill('')
+            # tirar um item e mudar um total: o valor acompanha
+            await p.locator('#dlg .itens-lista .it-del').first.click(); await p.wait_for_timeout(300)
+            e=await p.evaluate(EST); ok(f'{w}: tirar item ajusta o valor',e['n']==3 and e['valor']=='R$ 37,50',e['valor'])
+            await p.locator('#dlg .itens-lista .item-cmp .ic-ab').first.click(); await p.wait_for_timeout(300)
+            ok(f'{w}: tocar no item abre os campos para corrigir',await p.locator('#dlg .itens-lista .item-lin').count()==1 and await p.evaluate("document.activeElement.classList.contains('it-nome')"))
+            t=p.locator('#dlg .itens-lista .it-tot').first; await t.fill('10,00'); await p.wait_for_timeout(300)
+            await p.locator('#dlg .itens-lista .ic-ok').click(); await p.wait_for_timeout(300)
+            ok(f'{w}: "Pronto" volta o item para uma linha, com o valor corrigido',await p.locator('#dlg .itens-lista .item-lin').count()==0 and 'R$ 10,00' in (await p.locator('#dlg .itens-lista .item-cmp').first.inner_text()).replace('\xa0',' '))
+            e=await p.evaluate(EST); ok(f'{w}: corrigir um total ajusta o valor',e['valor']=='R$ 38,50',e['valor'])
+            # lista colada (várias linhas)
+            await rap.focus(); await p.evaluate("(()=>{const el=document.querySelector('#dlg .it-rapido');const dt=new DataTransfer();dt.setData('text','sabão 4,50\\ndetergente 2x2,80\\nalho 3');el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}))})()"); await p.wait_for_timeout(500)
+            e=await p.evaluate(EST); ok(f'{w}: colar uma lista de várias linhas adiciona tudo',e['n']==6 and e['nomes'][-3:]==['Sabão','Detergente','Alho'] and e['valor']=='R$ 51,60',e)
+            # valor digitado à mão deixa de acompanhar
+            await p.evaluate("(()=>{const v=document.getElementById('f-valor');v.value='6000';v.dispatchEvent(new Event('input',{bubbles:true}));v.dispatchEvent(new Event('change',{bubbles:true}))})()"); await p.wait_for_timeout(300)
+            await rap.fill('bala 1,00'); await rap.press('Enter'); await p.wait_for_timeout(400)
+            e=await p.evaluate(EST); ok(f'{w}: valor digitado à mão não é trocado pelo item novo; o resumo mostra quanto falta',e['valor']=='R$ 60,00' and e['n']==7 and 'faltam R$ 7,40 para chegar ao valor do gasto (R$ 60,00)' in e['res'].replace('\xa0',' '),e)
+            # salvar
+            await p.evaluate("(()=>{const d=document.getElementById('f-descricao');d.value='Mercearia do bairro';d.dispatchEvent(new Event('input',{bubbles:true}))})()")
+            await p.locator('#dlg button[type=submit]').last.click(); await p.wait_for_timeout(900)
+            g=await p.evaluate("(()=>{const g=rows('gastos').find(x=>x.descricao==='Mercearia do bairro');return g?[g.valor,g.itens.length,g.itens[0],!!g.nota]:null})()")
+            ok(f'{w}: salva o gasto com os 7 itens, sem nota',bool(g) and g[0]==60 and g[1]==7 and g[2]['nome']=='Leite' and g[2]['qtd']==2 and g[2]['total']==10 and g[3]==False and await p.evaluate("rows('gastos').length")==ng+1,g)
+            # reabrir: lista para ler; Editar mostra o campo rápido; adicionar não mexe no valor
+            await p.evaluate("formGasto(rows('gastos').find(x=>x.descricao==='Mercearia do bairro'))"); await p.wait_for_timeout(500)
+            ok(f'{w}: editar abre com os itens em linhas e o campo de digitar pronto',await p.locator('#dlg .it-rapido').is_visible() and await p.locator('#dlg .itens-lista .item-cmp').count()==7)
+            rap=p.locator('#dlg .it-rapido'); await rap.fill('fósforo 0,50'); await rap.press('Enter'); await p.wait_for_timeout(400)
+            e=await p.evaluate(EST); ok(f'{w}: ao editar um gasto com valor diferente da soma, o item novo entra e o valor guardado fica',e['n']==8 and e['valor']=='R$ 60,00' and 'faltam R$ 6,90' in e['res'].replace('\xa0',' '),e)
+            sug=await p.evaluate("[...document.querySelectorAll('#dlg datalist option')].map(o=>o.value.trim())")
+            ok(f'{w}: sugestões com os produtos já lançados','Leite' in sug and 'Queijo' in sug,sug[:8])
+            bx=await p.evaluate("(()=>{const a=document.querySelector('#dlg .it-rapido').getBoundingClientRect(),b=document.querySelector('#dlg .it-rap-bt').getBoundingClientRect();return [Math.round(a.left),Math.round(a.width),Math.round(a.height),Math.round(b.right),Math.round(b.height),getComputedStyle(document.querySelector('#dlg .it-rapido')).fontSize]})()")
+            ok(f'{w}: campo e botão dentro da tela, 44 px ou mais, letra de 16 px',bx[0]>=0 and bx[3]<=w and bx[2]>=44 and bx[4]>=44 and bx[1]>=130 and bx[5]=='16px',bx)
+            ov=await p.evaluate("(()=>{const d=document.getElementById('dlg');return d.scrollWidth-d.clientWidth})()")
+            ok(f'{w}: formulário sem rolagem lateral',ov<=0,ov)
+            if w==390: await p.wait_for_timeout(0)
+            ok(f'{w}: sem erro de script',[x for x in errs if 'fonts' not in x]==[],errs[:3])
+            await br.close()
+    print('FALHAS:',F)
+asyncio.run(main())
