@@ -1243,3 +1243,5 @@ dialog .form-top{position:sticky;top:0;z-index:4;background:var(--surface);paddi
 .it-rap-dica li{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:8px;align-items:baseline}
 .it-rap-dica li b{color:var(--ink);font-weight:700}
 .itens-corpo>:empty{display:none}
+/* conta fixa no cartão ainda não cobrada: aparece na fatura só para acompanhar */
+.fat-item b.prevista{color:var(--muted);font-weight:500}

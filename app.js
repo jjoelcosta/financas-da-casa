@@ -446,6 +446,9 @@ const contaCredito=c=>!!c&&isCredito(c.forma);
 const FOLHA='Desconto em folha';
 const contaFolha=c=>!!c&&norm(c.forma||'')===norm(FOLHA);
 const contaQuitada=c=>!!c&&(!!c.pago||contaCredito(c)||contaFolha(c));
+/* conta fixa no crédito só soma (fatura, saídas do mês, limite, lançamentos) a partir do dia em que é cobrada no cartão,
+   como na fatura do banco; antes desse dia ela aparece só para acompanhamento. Compra no crédito e as outras contas: sempre */
+const contaCobrada=c=>!c||!('planejado' in c)||!contaCredito(c)||dataItem(c)<=hoje();
 /* valor de um item da fatura: compra no crédito ou conta fixa no crédito */
 const valorCompra=x=>'planejado' in x?contaValor(x):cents(x.valor);
 /* mês da fatura de uma conta no crédito: cobrada no dia do vencimento dela (ou dia 1), segue o fechamento do cartão como um gasto */
@@ -459,12 +462,12 @@ function mesVisto(g){if(!isCredito(g.forma))return g.mes;const b=mesDaData(g.dat
 function calc(m){
   const E=rows('entradas').filter(x=>x.mes===m),G=rows('gastos').filter(x=>mesVisto(x)===m),Cm=rows('contas').filter(x=>x.mes===m),C=Cm.filter(x=>!contaFolha(x)),F=Cm.filter(contaFolha),R=rows('reservas').filter(x=>x.mes===m);
   const entradas=sum(E,x=>cents(x.valor)),gastos=sum(G,x=>cents(x.valor));
-  const contasPagas=sum(C.filter(contaQuitada),contaValor),contasPend=sum(C.filter(c=>!contaQuitada(c)),contaValor);
+  const contasPagas=sum(C.filter(c=>contaQuitada(c)&&contaCobrada(c)),contaValor),contasPend=sum(C.filter(c=>!contaQuitada(c)),contaValor);
   const reservas=sum(R,x=>cents(x.valor));
   const saidas=gastos+contasPagas+reservas;
   return{E,G,C,F,R,entradas,gastos,contasPagas,contasPend,reservas,saidas,restante:entradas-saidas,folha:sum(F,contaValor),
     debito:sum(G.filter(g=>isDebito(g.forma)),x=>cents(x.valor))+sum(C.filter(x=>x.pago&&isDebito(x.forma)),contaValor),
-    credito:sum(G.filter(g=>isCredito(g.forma)),x=>cents(x.valor))+sum(C.filter(contaCredito),contaValor)};
+    credito:sum(G.filter(g=>isCredito(g.forma)),x=>cents(x.valor))+sum(C.filter(c=>contaCredito(c)&&contaCobrada(c)),contaValor)};
 }
 /* sobra dos meses anteriores: tudo o que entrou menos tudo o que saiu antes do mês m (contas a pagar não contam).
    null enquanto algum ano ainda carrega */
@@ -1007,7 +1010,8 @@ const mesAbr=m=>MESES_ABR[Number(m.slice(5))-1]+'/'+m.slice(2,4);
 /* situação da conta fixa pelo dia de vencimento */
 function situacaoConta(x){
   if(contaFolha(x))return{cls:'ok',txt:'Descontada em folha'};
-  if(contaCredito(x)){const mf=mesFaturaConta(x);return{cls:'acc',txt:'Na fatura '+(x.cartao||'do crédito')+(mf!==x.mes?' de '+nomeMes(mf):'')}}
+  if(contaCredito(x)){const mf=mesFaturaConta(x),fat=(x.cartao||'do crédito')+(mf!==x.mes?' de '+nomeMes(mf):'');
+    return contaCobrada(x)?{cls:'acc',txt:'Na fatura '+fat}:{cls:'',txt:'Prevista no cartão '+diaMes(dataItem(x))+' (soma na fatura '+fat+' nesse dia)'}}
   if(x.pago)return{cls:'ok',txt:'Paga'+(x.dataPago?' em '+diaMes(x.dataPago):'')};
   if(!x.dia)return{cls:'',txt:'A pagar'};
   const[y,mo]=x.mes.split('-').map(Number),dia=Math.min(x.dia,new Date(y,mo,0).getDate()),venc=x.mes+'-'+pad(dia);
@@ -1303,7 +1307,7 @@ function saldosLocais0(m){
         if(!(nParc(g)>1)||mesVencFatura(g.mes,cartaoKey(g))<=addMes(m,1))futuro[k]=(futuro[k]||0)+cents(g.valor)}}
     else mov(g.local,g.mes,-cents(g.valor),['gastos',g])}
   for(const c of rows('contas')){if(contaFolha(c))continue;
-    if(contaCredito(c)){const mf=mesFaturaConta(c),k=mf+'|'+cartaoKey(c),v=contaValor(c);fat[k]=(fat[k]||0)+v;
+    if(contaCredito(c)){if(!contaCobrada(c))continue;const mf=mesFaturaConta(c),k=mf+'|'+cartaoKey(c),v=contaValor(c);fat[k]=(fat[k]||0)+v;
       if(mf>m&&c.mes<=m){ateM[k]=(ateM[k]||0)+v;futuro[k]=(futuro[k]||0)+v}continue}
     const mp=c.pago?mesDaData(c.dataPago,c.mes):null;
     if(c.pago)mov(c.local,mp,-contaValor(c),['contas',c]);
@@ -1364,7 +1368,7 @@ function usoCartoes(){
     /* a fatura conta no limite até o dia em que vence (mesma regra de vencFatura); sem dia de vencimento, a do mês anterior e as seguintes */
     const aberta=(mes,ct)=>{const vf=vencFatura(mes,ct);if(vf){const mv=vf.slice(0,7);return mv>m||(mv===m&&dia<=Number(vf.slice(8)))}return mes>=ant};
     for(const g of rows('gastos'))if(isCredito(g.forma)&&g.mes&&mesDaData(g.data,g.mes)<=m&&aberta(g.mes,cartaoKey(g)))uso[cartaoKey(g)]=(uso[cartaoKey(g)]||0)+cents(g.valor);
-    for(const c of rows('contas'))if(contaCredito(c)&&c.mes<=m&&aberta(mesFaturaConta(c),cartaoKey(c)))uso[cartaoKey(c)]=(uso[cartaoKey(c)]||0)+contaValor(c)}
+    for(const c of rows('contas'))if(contaCredito(c)&&contaCobrada(c)&&c.mes<=m&&aberta(mesFaturaConta(c),cartaoKey(c)))uso[cartaoKey(c)]=(uso[cartaoKey(c)]||0)+contaValor(c)}
   return{estimado,cartoes:ks.sort((a,b)=>a.localeCompare(b,'pt-BR')).map(k=>({nome:k||'Crédito sem cartão',limite:cents(lim[k]),usado:uso[k||'Crédito']||0}))}}
 function cardCartoes(m){
   /* a conta é a de hoje: em outro mês o quadro não aparece */
@@ -1540,12 +1544,12 @@ function abrirRegistro(col,x,direto){
 const dataItem=x=>{if(!('planejado' in x))return x.data||'';if(/^\d{4}-\d\d-\d\d$/.test(x.dataCartao||''))return x.dataCartao;const[y,mo]=x.mes.split('-').map(Number);return x.mes+'-'+pad(Math.min(x.dia||1,new Date(y,mo,0).getDate()))};
 const comprasFatura=(m,cartao)=>rows('gastos').filter(g=>isCredito(g.forma)&&g.mes===m&&cartaoKey(g)===cartao)
   .concat(rows('contas').filter(c=>contaCredito(c)&&mesFaturaConta(c)===m&&cartaoKey(c)===cartao)).sort((a,b)=>dataItem(a).localeCompare(dataItem(b))||a.criado-b.criado);
-const totalFatura=(m,cartao)=>sum(comprasFatura(m,cartao),valorCompra);
-function detalheFatura(m,cartao,aberto){const L=comprasFatura(m,cartao);if(!L.length)return null;
-  return h('details',{class:'fat-det',open:!!aberto},h('summary',null,'Ver '+(L.length===1?(L[0].planejado!=null?'a conta':'a compra'):(L.some(x=>'planejado' in x)?'os '+L.length+' lançamentos':'as '+L.length+' compras'))+' ('+brl(sum(L,valorCompra))+')'),
+const totalFatura=(m,cartao)=>sum(comprasFatura(m,cartao).filter(contaCobrada),valorCompra);
+function detalheFatura(m,cartao,aberto){const L=comprasFatura(m,cartao);if(!L.length)return null;const prev=L.filter(x=>!contaCobrada(x));
+  return h('details',{class:'fat-det',open:!!aberto},h('summary',null,'Ver '+(L.length===1?(L[0].planejado!=null?'a conta':'a compra'):(L.some(x=>'planejado' in x)?'os '+L.length+' lançamentos':'as '+L.length+' compras'))+' ('+brl(sum(L.filter(contaCobrada),valorCompra))+(prev.length?' + '+brl(sum(prev,valorCompra))+' previsto':'')+')'),
     h('div',{class:'fat-lista'},L.map(g=>'planejado' in g
       ?h('button',{type:'button',class:'fat-item',onclick:()=>verRegistro('contas',g),title:'Ver a conta'},h('span',{class:'fd num'},g.dia?'dia '+pad(g.dia):'—'),
-        h('span',{class:'ft'},g.nome,h('small',null,'conta fixa'+(g.quem?' · '+g.quem:''))),h('b',{class:'num'},brl(contaValor(g))))
+        h('span',{class:'ft'},g.nome,h('small',null,(contaCobrada(g)?'conta fixa':'conta fixa prevista: soma na fatura em '+diaMes(dataItem(g)))+(g.quem?' · '+g.quem:''))),h('b',{class:'num'+(contaCobrada(g)?'':' prevista')},brl(contaValor(g))))
       :h('button',{type:'button',class:'fat-item',onclick:()=>verGasto(g),title:'Ver a compra'},h('span',{class:'fd num'},diaMes(g.data)),
         h('span',{class:'ft'},(g.descricao||g.categoria)+(g.parcelas?' ('+g.parcela+'/'+g.parcelas+')':''),g.quem?h('small',null,g.quem):null),h('b',{class:'num'},brl(cents(g.valor)))))))}
 /* fatura tocada na lista de gastos: com locais, abre o pagamento (com as compras); sem locais, só as compras */
@@ -1824,7 +1828,7 @@ function abaContas(c,m,o){
   const fats=linhasFaturas(m),fatVelhas=m>=hj.slice(0,7)?faturasVencidas(m):[];
   /* não pagas primeiro (vencidas, vence hoje, a vencer: pela data), depois as pagas */
   const lista=c.C.slice().sort((a,b)=>contaQuitada(a)-contaQuitada(b)||ordemContas(a,b));
-  const feitas=c.C.filter(contaFeita),nPag=feitas.length,pagoV=sum(feitas,contaValor),tot=c.contasPagas+c.contasPend;
+  const feitas=c.C.filter(contaFeita),nPag=feitas.length,pagoV=sum(feitas,contaValor),tot=sum(c.C,contaValor);/* total de todas as contas do mês, para acompanhar (inclui a do cartão ainda não cobrada) */
   const copiar=o.prevTem?h('button',{class:'btn small tonal',type:'button',disabled:o.copiando,onclick:ev=>copiarContas(ev.currentTarget)},c.C.length||c.F.length?'Copiar '+o.faltaCp+(o.faltaCp===1?' conta':' contas')+' de '+nomeMes(o.antC):o.antC!==addMes(m,-1)?'Copiar de '+nomeMes(o.antC):'Copiar do mês anterior'):null;
   const cal=h('button',{class:'btn small',type:'button','aria-label':'Calendário de vencimentos',title:'Calendário de vencimentos',onclick:()=>abrirCalendario(m)},svgIco('mes',18),h('span',{class:'so-largo'},' Calendário'));
   const resumoC=h('section',{class:'card ct-resumo','aria-label':'Contas fixas de '+nomeMes(m)},
@@ -1857,7 +1861,7 @@ function listaLancamentos(c,m,metas,allR){
     det:[x.descricao?x.categoria:'',x.forma+(x.cartao?' '+x.cartao:''),x.quem,cr?'':localNome(x.local),cr&&x.mes!==m?'fatura de '+mesAbr(x.mes):''],
     chips:[x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.marcador?chipMarc(x.marcador):null,x.essencial?chip('Essencial','ok'):null,Array.isArray(x.itens)&&x.itens.length?chip(x.itens.length+(x.itens.length===1?' item':' itens')):null,porChip(x)],abrir:()=>verGasto(x),
     txt:[x.descricao,x.categoria,x.forma,x.cartao,x.quem,dataBR(x.data),x.marcador]})}
-  for(const x of c.C.filter(contaQuitada)){const v=contaValor(x),cr=contaCredito(x);itens.push({tipo:'contas',x,data:cr?dataItem(x):(x.dataPago||''),v,sinal:-1,t:x.nome,ico:icq(x.nome),
+  for(const x of c.C.filter(x=>contaQuitada(x)&&contaCobrada(x))){const v=contaValor(x),cr=contaCredito(x);itens.push({tipo:'contas',x,data:cr?dataItem(x):(x.dataPago||''),v,sinal:-1,t:x.nome,ico:icq(x.nome),
     det:[cr?'Conta fixa no cartão':'Conta fixa paga',cr?(x.cartao||''):x.forma,cr?'':localNome(x.local)],chips:[porChip(x)],abrir:()=>verRegistro('contas',x),txt:[x.nome,x.forma,x.cartao,localNome(x.local)]})}
   for(const x of c.R){const v=cents(x.valor);itens.push({tipo:'reservas',x,data:x.data||'',v:Math.abs(v),sinal:v<0?1:-1,t:x.nome,ico:icq(x.tipo,'s3'),
     det:[x.tipo,x.metaId&&metaNome(x.metaId)?'meta '+metaNome(x.metaId):'',x.quem,localNome(x.local)],chips:[v<0?chip('Resgate'):null,porChip(x)],abrir:()=>verRegistro('reservas',x),txt:[x.nome,x.tipo,x.quem,localNome(x.local),metaNome(x.metaId)]})}
@@ -1943,7 +1947,7 @@ function dadosPeriodo(P){
     for(const y of anosSemana(P))ensureYear(y);
     E=rows('entradas').filter(x=>dentro(x.data));
     G=rows('gastos').filter(x=>dentro(x.data)&&!(nParc(x)>1));
-    C=rows('contas').filter(x=>x.pago&&!contaCredito(x)&&!contaFolha(x)&&dentro(x.dataPago)||contaCredito(x)&&dentro(dataItem(x)));
+    C=rows('contas').filter(x=>x.pago&&!contaCredito(x)&&!contaFolha(x)&&dentro(x.dataPago)||contaCredito(x)&&dentro(dataItem(x))&&contaCobrada(x));
     R=rows('reservas').filter(x=>dentro(x.data));
   }else{
     ensureYear(anoDe(P.meses[0]));ensureYear(anoDe(P.meses[0])+1);const set=new Set(P.meses);
@@ -2146,7 +2150,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='32',MODULOS={};
+const VERSAO='33',MODULOS={};
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});

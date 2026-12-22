@@ -217,3 +217,7 @@ Ao digitar um item, o app avisa quando usou o tamanho presumido ou quando faltou
 - Dízimos e ofertas: total e percentual só com meses fechados; o mês em andamento aparece na tabela.
 - Editar entrada, conta, reserva ou transferência a partir da tela de ver não abre o teclado sozinho.
 - 320 px: no item aberto, a medida ("unidade") não corta.
+
+## Conta fixa no cartão (versão 33)
+
+A conta fixa com forma Crédito só soma no dia em que é cobrada no cartão (o dia da conta, ou a data da cobrança quando informada), como na fatura do banco. Antes disso ela aparece só para acompanhar: em Contas fixas (com "Prevista no cartão DD/MM") e na lista da fatura como "prevista", sem entrar no total da fatura, nas saídas do mês, no "No cartão", no limite usado, em Lançamentos e em Períodos. O total do quadro Contas fixas continua com todas as contas do mês, para acompanhamento.
