@@ -1224,12 +1224,13 @@ function faturasVencendo(m){const hj=hoje();if(m!==hj.slice(0,7)||!locais().leng
     const pgs=pagamentosFatura(prox,k),vals=valoresPagamentos(pgs,por[k]),resta=por[k]-sum(pgs,x=>vals.get(x));if(resta<=0)continue;
     const dias=diasAte(dv);if(dias>=0&&dias<=5)out.push({mes:prox,cartao:k,total:por[k],falta:pgs.length?resta:0,dias})}
   return out}
-/* v49: a importação da fatura marca a conta fixa do cartão que reconheceu (naFatura). Vale para as cobradas desde a v49 */
-const DESDE_NA_FATURA='2026-12-24';
+/* v49: a importação da fatura marca a conta fixa do cartão que reconheceu (naFatura). Só vale para conta cobrada e fatura importada
+   depois da v49 no ar (uma importação feita antes não marcava, e o aviso sairia à toa) */
+const DESDE_NA_FATURA='2026-12-24',DESDE_NA_FATURA_MS=new Date(2026,11,24).getTime();
 function contasSemFatura(){const hj=hoje(),lim=addDias(hj,-3),out=[];
   for(const x of rows('contas')){if(!contaCredito(x)||x.naFatura||!contaCobrada(x))continue;const d=dataItem(x);if(d<DESDE_NA_FATURA||d>lim||d<addDias(hj,-45))continue;
     /* só depois de importar uma fatura desse cartão com compras de depois da cobrança */
-    if(rows('gastos').some(g=>g.importado&&isCredito(g.forma)&&cartaoKey(g)===cartaoKey(x)&&(g.data||'')>d))out.push(x)}
+    if(rows('gastos').some(g=>g.importado&&isCredito(g.forma)&&cartaoKey(g)===cartaoKey(x)&&(g.data||'')>d&&(Number(g.criado)||0)>=DESDE_NA_FATURA_MS))out.push(x)}
   return out}
 /* o que precisa de atenção no mês: contas vencendo, faturas a pagar, lançamentos fora dos saldos. Cada item abre o formulário para resolver */
 function cardAtencao(c,m,s){
