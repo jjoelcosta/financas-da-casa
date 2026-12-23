@@ -345,3 +345,24 @@ Em Ajustes › Categorias de gasto, toque no nome de uma categoria para renomear
 - Fatura do cartão › Conferir com o banco: digite o valor que o app do banco mostra. O app diz se bate. Se o app tiver mais, lista as compras do mesmo valor da diferença e as dos últimos 3 dias (que o banco às vezes ainda não mostra). Se o banco tiver mais, lembra as contas fixas programadas nesta fatura, compras não lançadas, parcela, anuidade, juros ou tarifa.
 - Conta fixa no cartão que não apareceu na fatura: quando a importação da fatura reconhece uma conta fixa do cartão, ela fica marcada. Se a data da conta passou há 3 dias ou mais e uma fatura desse cartão com compras de depois dessa data já foi importada sem ela, a conta aparece em Precisa de atenção ("não apareceu na fatura"). Vale para as contas cobradas a partir de 24/12/2026 (as anteriores não tinham a marcação).
 - Importar: o aviso do fim tem "Desfazer importação" (20 segundos). Ele tira os lançamentos novos dessa importação e volta as contas fixas e as parcelas previstas ao que eram antes.
+
+### Correções da revisão fria da versão 49
+
+- O tema escolhido (Claro, Escuro, Automático) fica guardado: uma linha antiga apagava a escolha a cada abertura.
+- Períodos e o acerto do casal seguem a regra da conta fixa no cartão (só conta a partir da data da cobrança), igual à aba Mês.
+- Conta paga e pagamento de fatura com data depois de hoje ficam programados (saem do local no dia), como o gasto.
+- Importar: "Desfazer importação" que falha (sem internet) oferece "Tentar de novo"; o aviso volta se um formulário o cobriu; a importação espera o ano dos lançamentos carregar antes de gravar.
+- Fatura do cartão: conta fixa que mudou de preço (assinatura que trocou de plano) é reconhecida pelo nome e fica com o valor da fatura, sem entrar em dobro. O aviso "não apareceu na fatura" tem "Dispensar".
+- Cópia de segurança devolve a forma e o cartão das regras automáticas; renomear categoria leva junto a escolha "Categorias com itens da compra".
+- Precisa de atenção: fatura vencida paga em parte aparece como vencida, com "Pagar".
+- Topo: nome de local que não cabe quebra em duas linhas em vez de cortar.
+- Mudar a data de uma parcela muda a data da compra em todas as parcelas.
+- O calendário mostra também a fatura de cartão que saiu dos Ajustes.
+- "Conferir com o banco" lembra o estorno como causa de diferença.
+
+### Estatísticas dos produtos
+
+- Na tela do produto (Períodos › Gasto por produto, toque no produto): 15 dias, 30 dias, 2 meses, 6 meses, 1 ano ou tudo, até hoje. Mostra quanto foi comprado (unidades ou quilos), o gasto, o preço médio por unidade ou quilo, o número de compras e a média de consumo por semana e por mês (o que foi comprado no período conta como consumido).
+- Nota com desconto: nas estatísticas o desconto é dividido entre os itens, na proporção de cada um, para o gasto ser o que foi pago.
+- Quantidade com até 3 casas ("2,035 kg").
+- Carnes e peixes reconhecidos pelo nome: file mignon, costela, cupim, lagarto, paleta e peito bovino entram em Carne bovina; picanha, costela e paleta suínas em Carne suína; salmão, merluza, pescada, bacalhau, tambaqui e outros em Peixe; sassami em Frango; camarão e hambúrguer à parte.

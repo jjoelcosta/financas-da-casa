@@ -956,6 +956,8 @@ input.lan-busca{width:100%;min-height:48px;font-size:16px;border:1px solid var(-
 .hero2 .hl-item{flex:1 1 calc(33.33% - 8px);min-width:min-content;background:rgba(255,255,255,.14);border-radius:12px;padding:9px 10px;display:flex;flex-direction:column;gap:3px}
 .hero2 .hl-nome{display:flex;align-items:center;gap:5px;font-size:11.5px;color:#eef0ff;min-width:0;max-width:100%}
 .hero2 .hl-nome span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 0;width:0}
+/* v49: nome que não cabe (dois locais com o mesmo nome levam a pessoa) quebra em até 2 linhas em vez de cortar o que diferencia */
+.hero2 .hl-nome span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere;line-height:1.25}
 /* o nome não decide a largura: quem decide é o valor */
 .hero2 .hl-item b{font-size:14px;white-space:nowrap}
 .hero2 .hl-item b.neg{color:#fff;background:#a8321f;border-radius:6px;padding:0 6px;align-self:flex-start}
@@ -1472,3 +1474,7 @@ dialog::backdrop{touch-action:none}
 .conf-banco .conf-res p{margin:6px 0}
 .conf-banco .conf-ok{color:var(--ok,#1b7a3d);font-weight:600;display:flex;align-items:center;gap:4px}
 .conf-banco .conf-dif{font-weight:600}
+/* consumo do produto por período (15 dias, 30 dias, 2 meses…) */
+.seg.prod-per{width:100%;margin:6px 0 8px}
+.seg.prod-per button{flex:1 1 30%;padding:8px 6px}
+.prod-jan .vg-dados{margin-bottom:8px}
