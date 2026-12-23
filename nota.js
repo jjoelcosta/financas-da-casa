@@ -280,6 +280,11 @@
     ['Creme dental', /\b(CREME|CR)\s+DENTAL|\bPASTA\s+(DE\s+)?DENTE/], ['Fralda', /\bFRALDA/], ['Esponja', /\bESPONJA/]
   ];
 
+  /* carnes que dependem do animal; a ordem de ESPECIE decide quando o nome cita mais de um */
+  var CARNES = { 'Carne bovina': 1, 'Carne suína': 1 };
+  var ESPECIE = [['Carne suína', /\b(SUIN\w*|PORCO)\b/], ['Carne bovina', /\bBOVIN/], ['Frango', /\bFRANGO\b/],
+    ['Peixe', /\bPEIXE|\bTILAPIA|\bSALMAO|\bMERLUZA|\bPESCADA|\bBACALHAU|\bTAMBAQUI|\bPANGA\b|\bTRUTA|\bDOURADO\b|\bPINTADO\b|\bCORVINA|\bLINGUADO|\bPESCADO/]];
+
   /* tamanho da embalagem tirado do nome: "5KG", "1L", "500 G", "12X200ML", "C/12" */
   function tamanho(nomeOriginal) {
     var t = String(nomeOriginal || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(), m;
@@ -311,6 +316,8 @@
     if (apelidos && apelidos[n]) return { produto: String(apelidos[n]), conhecido: true, confirmado: true, certeza: 'alta', tamanho: tam };
     var melhor = null, pos = Infinity;
     for (var i = 0; i < REGRAS.length; i++) { var m = REGRAS[i][1].exec(n); if (m && m.index < pos) { pos = m.index; melhor = REGRAS[i][0]; } }
+    /* carne: o animal escrito em qualquer parte do nome decide ("BISTECA BOVINA", "CARNE MOIDA DE PORCO", "PICANHA RESFRIADA SUINA") */
+    if (melhor && CARNES[melhor]) { for (var j = 0; j < ESPECIE.length; j++) if (ESPECIE[j][1].test(n)) { melhor = ESPECIE[j][0]; break; } }
     /* certeza alta só quando a palavra do produto abre o nome; no meio do nome ("CAFE COM LEITE", "UHT LEITE") vale conferir */
     if (melhor) return { produto: melhor, conhecido: true, certeza: pos === 0 ? 'alta' : 'media', tamanho: tam };
     /* fora da lista: o próprio nome, sem números nem tamanho, para ao menos juntar grafias iguais */

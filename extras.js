@@ -670,11 +670,14 @@ function dlgProduto(produto){
   /* média: unidade com 1 casa ("36,4 un"), quilo e litro com 3 ("0,759 kg") */
   const qa=(v,b)=>(b==='un'?NF_PCT:NF_QTD).format(v);
   const JAN=[[15,'15 dias'],[30,'30 dias'],[61,'2 meses'],[182,'6 meses'],[365,'1 ano'],[0,'Tudo']];
+  /* as médias contam só os dias com notas no app: o período começa na primeira compra com itens (de qualquer produto), se ela vier depois do início da janela.
+     Antes dela não há registro, e dividir por esses dias deixaria a média baixa demais */
+  const datadas=C.filter(c=>/^\d{4}-\d\d-\d\d$/.test(c.data)&&c.data<=hj),pri=datadas.reduce((a,c)=>!a||c.data<a?c.data:a,'');
   const mostrar=n=>{for(const b of seg.children)b.setAttribute('aria-pressed',String(Number(b.dataset.n)===n));S.prodJanela=n;
-    const datadas=C.filter(c=>/^\d{4}-\d\d-\d\d$/.test(c.data)&&c.data<=hj),ini=n?addDias(hj,1-n):datadas.reduce((a,c)=>!a||c.data<a?c.data:a,''),Cw=n?datadas.filter(c=>c.data>=ini):datadas;
+    const jan=n?addDias(hj,1-n):'',corta=!!(pri&&(!n||pri>jan)),ini=corta?pri:jan,Cw=ini?datadas.filter(c=>c.data>=ini):datadas;
     const dias=ini?Math.round((Date.parse(hj)-Date.parse(ini))/864e5)+1:0,rp=Nota.resumoProdutos(Cw,aj).filter(p=>Nota.normalizar(p.produto)===alvo),lin=(a,b)=>h('div',{class:'vg-lin'},h('span',null,a),h('b',{class:'num'},b));
     /* dentro de um h(): ele abre a lista de blocos (replaceChildren do navegador escreveria "[object ...]") */
-    resumoJanela.replaceChildren(h('div',null,h('p',{class:'note'},(n?'De '+dataBR(ini)+' a '+dataBR(hj):ini?'Desde a primeira compra, '+dataBR(ini):'Todas as compras')+(dias?' ('+dias+(dias===1?' dia':' dias')+')':'')+'.'),
+    resumoJanela.replaceChildren(h('div',null,h('p',{class:'note'},(!ini?'Todas as compras':(!n?'Desde a primeira nota com itens no app, ':'De ')+dataBR(ini)+' a '+dataBR(hj))+(dias?' ('+dias+(dias===1?' dia':' dias')+')':'')+'.'+(n&&corta?' As notas com itens começam em '+dataBR(pri)+', por isso o período é mais curto.':'')),
       rp.length?rp.map(p=>h('div',{class:'vg-dados'},rp.length>1?h('p',{class:'note'},p.semMedida?'Sem peso ou tamanho (só o gasto)':'Medido em '+(p.base==='un'?'unidades':p.base==='kg'?'quilos':'litros')):null,
         p.semMedida?null:lin('Comprado',qt(p.qtd)+un(p.base)+(p.embalagens&&p.embalagens!==p.qtd?' ('+qt(p.embalagens)+(p.embalagens===1?' embalagem)':' embalagens)'):'')),
         lin('Gasto',brl(cents(p.gasto))),p.semMedida?null:lin('Preço médio',brl(cents(p.unitMedio))+base(p.base)),lin('Compras',String(p.vezes)),
@@ -898,7 +901,7 @@ function dlgComercio(k){const falta=anosTodos().length>0,cc=cfgComercios(),R=Com
       h('tbody',null,M.slice(-24).reverse().map(m=>h('tr',null,h('td',null,/^\d{4}-\d\d$/.test(m.mes)?mesAbr(m.mes):'sem data'),h('td',{class:'num'},String(m.n)),h('td',{class:'num'},brl(m.total).replace(/R\$\s?/,'')),h('td',{class:'num'},brl(m.medio).replace(/R\$\s?/,'')))))))),
     prods?sec('Produtos comprados aqui',null,[prods,h('p',{class:'note'},'Só das '+comItens.length+(comItens.length===1?' compra':' compras')+' lançadas com itens.')]):null,
     sec(rec.length>30?'Últimas 30 compras':'Compras',null,h('div',{class:'fat-lista'},rec.slice(0,30).map(c=>h('button',{type:'button',class:'fat-item',onclick:()=>verGasto(c.ref),title:'Ver a compra'},h('span',{class:'fd num'},c.data?diaMes(c.data)+'/'+c.data.slice(2,4):'—'),
-      h('span',{class:'ft'},c.ref.categoria||'',h('small',null,[c.ref.forma+(c.ref.cartao?' '+c.ref.cartao:''),c.ref.quem,Array.isArray(c.ref.itens)&&c.ref.itens.length?c.ref.itens.length+(c.ref.itens.length===1?' item':' itens'):''].filter(Boolean).join(' · '))),h('b',{class:'num'},brl(c.valor)))))),
+      h('span',{class:'ft'},c.ref.categoria||'',h('small',null,[c.ref.forma?c.ref.forma+(c.ref.cartao?' '+c.ref.cartao:''):'',c.ref.quem,Array.isArray(c.ref.itens)&&c.ref.itens.length?c.ref.itens.length+(c.ref.itens.length===1?' item':' itens'):''].filter(Boolean).join(' · '))),h('b',{class:'num'},brl(c.valor)))))),
     sec('Mesmo lugar com outro nome?',null,[sel?h('div',{class:'addline com-juntar'},sel,h('button',{type:'button',class:'btn',onclick(){const d=sel.value;if(!d){toast('Escolha com qual comércio juntar.');return}
         const alvo=outros.find(z=>z.chave===d);juntarComercios(d,k).then(ok=>{if(ok){toast('Juntei "'+(alvo?alvo.nome:d)+'" com "'+x.nome+'".');dlgComercio(k)}})}},'Juntar')):h('p',{class:'note'},'Não há outro comércio para juntar.'),
       x.chaves.length>1?h('button',{type:'button',class:'btn small ghost com-separar',onclick:()=>salvarComercios(c=>{for(const a in c.apelidos)if(c.apelidos[a]===k)delete c.apelidos[a];return c}).then(ok=>{if(ok){toast('Separei os nomes de novo.');dlgComercio(k)}})},'Separar os '+x.chaves.length+' nomes de novo'):null,
