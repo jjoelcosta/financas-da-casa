@@ -343,12 +343,16 @@ function campoItens(val,api){
   /* área de colar o texto da nota */
   const txt=h('textarea',{class:'nota-txt','aria-label':'Texto da nota',oninput(){st.trocar=false},placeholder:'Cole aqui o texto da nota (página da Fazenda, nota impressa copiada pela câmera ou lista "produto valor")'});
   /* doCopiado: o texto veio direto do que estava copiado no aparelho (botão "Colar nota"), sem a pessoa ver antes */
-  let doCopiado=false;
+  let doCopiado=false,pedeCopia=0;
+  const DICA_MAO='Toque e segure na caixa abaixo e escolha Colar: o app lê a nota sozinho.',dicaCola=h('p',{class:'note cola-dica','aria-live':'polite'},DICA_MAO);
+  /* colou à mão na caixa: já lê, sem precisar tocar em "Ler itens" */
+  txt.addEventListener('paste',()=>setTimeout(()=>{if(txt.isConnected&&txt.value.trim().length>=8){pedeCopia++;doCopiado=false;btLer.click()}},0));
   const btLer=h('button',{type:'button',class:'btn primary',async onclick(){
     const direto=doCopiado;doCopiado=false;
     try{await carregar()}catch(e){msg.textContent=e.message;return}
     const r=Nota.lerNotaTexto(txt.value);
     /* o que estava copiado não é uma nota (pode ser qualquer coisa, até uma senha): não fica na tela */
+    dicaCola.textContent=DICA_MAO;
     if(direto&&!r.itens.length){txt.value='';msg.textContent='O que está copiado não parece o texto de uma nota. Copie a nota (Selecionar tudo, Copiar) e toque em "Colar nota" de novo, ou cole na caixa abaixo.';return}
     /* sem itens: o texto fica para a pessoa conferir ou completar */
     if(!r.itens.length){msg.textContent='Não reconheci itens nesse texto. Confira se copiou a lista de produtos.';return}
@@ -365,8 +369,8 @@ function campoItens(val,api){
     st.nota={};if(ch)st.nota.chave=ch;if(r.cnpj)st.nota.cnpj=r.cnpj;if(r.loja)st.nota.loja=cortar(r.loja,80);if(!Object.keys(st.nota).length)st.nota=null;
     sugerir(r);areaColar.hidden=true;
     msg.textContent=lidos.length+(lidos.length===1?' item lido':' itens lidos')+(r.itens.length>MAX_ITENS?' (só os '+MAX_ITENS+' primeiros)':'')+'. Confira abaixo.';desenhar()}},'Ler itens');
-  const areaColar=h('div',{class:'itens-area',hidden:true},txt,h('div',{class:'addline'},btLer,
-    h('button',{type:'button',class:'btn ghost',onclick(){txt.value='';areaColar.hidden=true}},'Cancelar')));
+  const areaColar=h('div',{class:'itens-area',hidden:true},dicaCola,txt,h('div',{class:'addline'},btLer,
+    h('button',{type:'button',class:'btn ghost',onclick(){txt.value='';pedeCopia++;areaColar.hidden=true}},'Cancelar')));
   /* área do QR code: câmera ou foto */
   const video=h('video',{playsinline:true,muted:true,autoplay:true,hidden:true,class:'qr-video'}),qrRes=h('div',{class:'note','aria-live':'polite'}),cv=document.createElement('canvas');let stream=null,laco=0,gen=0;
   /* tela cheia da câmera: um diálogo por cima do formulário, com a mira no meio e o botão de fechar embaixo */
@@ -561,15 +565,21 @@ function campoItens(val,api){
   if(soLer)corpo.append(leitura,h('p',{class:'note'},'Itens da compra inteira, lançados na 1ª parcela. Para mudar, abra a 1ª parcela.'),resumo);
   else corpo.append(rapidoBox,leitura,lista,resumo,usarSoma,duvidas,alertas,notaRot,h('div',{class:'addline'},
       btColar=h('button',{type:'button',class:'btn small',async onclick(){areaQr.hidden=true;pararCam();
-        /* um toque: pega o que foi copiado (o aparelho pede para confirmar) e já lê os itens. Sem permissão, sem suporte ou sem nada copiado: abre a caixa para colar à mão */
-        if(areaColar.hidden&&navigator.clipboard&&typeof navigator.clipboard.readText==='function'){let t='';
-          try{t=await navigator.clipboard.readText()}catch(_){t=''}
-          if(!wrap.isConnected)return;
-          if(t&&t.trim().length>=8){areaColar.hidden=false;txt.value=t.slice(0,200000);doCopiado=true;carregar().then(desenhar,()=>{});btLer.click();return}}
-        areaColar.hidden=!areaColar.hidden;if(!areaColar.hidden){txt.focus();carregar().then(desenhar,()=>{})}}},st.itens.length?'Colar outra nota':'Colar nota'),
+        /* a caixa abre no próprio toque, antes de pedir o que foi copiado: o iPhone só responde depois que a pessoa toca no balão "Colar", e até lá parecia que nada tinha acontecido.
+           Tocar de novo nunca fecha a caixa (para fechar há o Cancelar): com texto nela, lê; vazia, pede de novo o que foi copiado */
+        if(!areaColar.hidden&&txt.value.trim()){btLer.click();return}
+        areaColar.hidden=false;msg.textContent='';const g=++pedeCopia;carregar().then(desenhar,()=>{});
+        if(!(navigator.clipboard&&typeof navigator.clipboard.readText==='function')){dicaCola.textContent=DICA_MAO;txt.focus();return}
+        dicaCola.textContent='Se aparecer "Colar" na tela, toque nele: o app lê a nota sozinho.';
+        let t='';try{t=await navigator.clipboard.readText()}catch(_){t=''}
+        if(g!==pedeCopia||!wrap.isConnected||areaColar.hidden||txt.value.trim())return;
+        if(t&&t.trim().length>=8){dicaCola.textContent='Lendo a nota…';txt.value=t.slice(0,200000);doCopiado=true;btLer.click();return}
+        dicaCola.textContent=DICA_MAO;txt.focus({preventScroll:true});try{areaColar.scrollIntoView({block:'nearest'})}catch(_){}}},st.itens.length?'Colar outra nota':'Colar nota'),
       h('button',{type:'button',class:'btn small',onclick(){areaColar.hidden=true;areaQr.hidden=!areaQr.hidden;if(areaQr.hidden)pararCam()}},'Ler QR code'),
       btEditar,limpar),
-    notaBox,pendBox,areaColar,areaQr,msg);
+    areaColar,notaBox,pendBox,areaQr,msg);
+  /* o leitor da nota já fica pronto enquanto a pessoa preenche: o primeiro toque não espera carregar */
+  if(!soLer&&!carregado)setTimeout(()=>{if(wrap.isConnected)carregar().catch(()=>{})},400);
   wrap.modoNota=b=>{st.soNota=!!b&&!st.itens.length;if(!st.soNota&&st.lidos.length&&!st.itens.length){/* volta a detalhar: os itens lidos da nota entram na lista */st.itens=st.lidos;st.lidos=[];st.mexeu=true;st.editando=true;carregar().then(desenhar,()=>{})}
     areaColar.hidden=true;areaQr.hidden=!st.soNota||!!(st.nota||st.qr);if(areaQr.hidden)pararCam();desenhar()};
   if(st.itens.length&&st.editando)carregar().then(desenhar,()=>{});

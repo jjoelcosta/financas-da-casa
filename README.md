@@ -306,3 +306,8 @@ Tudo é calculado no próprio aparelho, com regras fixas, em `avisos.js` (só fu
 
 - As caixas das contas e o quadro "Cartões de crédito" têm fundo branco e detalhes em grafite (`--gf`, `--dest-*` no fim do `styles.css`), iguais para qualquer cor escolhida em Ajustes; no tema escuro o fundo é grafite escuro.
 - Vermelho só para valor negativo e aviso (fatura vencida).
+
+## "Colar nota" responde no primeiro toque (versão 45)
+
+- A caixa abre no próprio toque; o texto copiado é pedido depois (no iPhone a resposta só vem quando a pessoa toca no balão "Colar"). Tocar de novo não fecha a caixa.
+- Colar à mão na caixa já lê a nota. O leitor (`nota.js`) carrega assim que o formulário abre.
