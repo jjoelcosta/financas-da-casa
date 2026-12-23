@@ -334,3 +334,14 @@ Tudo é calculado no próprio aparelho, com regras fixas, em `avisos.js` (só fu
 ## Renomear categoria (versão 48)
 
 Em Ajustes › Categorias de gasto, toque no nome de uma categoria para renomear. O nome novo vale na lista (no mesmo lugar), nos gastos já lançados de todos os anos, nas regras automáticas e no limite da categoria; o aviso tem Desfazer. Nome igual ao de outra categoria é recusado. A lista padrão (para quem começa agora) troca "Doações e dízimo", "Dízimo" e "Ofertas" por "Dízimos e ofertas" e "Doações": só "Dízimos e ofertas" entra no quadro de dízimos.
+
+## Telas mais limpas e conferir com o banco (versão 49)
+
+- Topo: o nome do local aparece sem a pessoa quando o nome já diz de quem é ("Conta Fran"), ou quando nenhum outro local tem o mesmo nome. O nome completo fica ao segurar ou passar o dedo.
+- Precisa de atenção mostra os 3 itens mais urgentes; o resto fica em "Ver todos".
+- Ajustes › Categorias de gasto: mais de 12 categorias aparecem em grupos (Alimentação, Saúde e cuidados, Casa…). Renomear e tirar funcionam como antes.
+- Lançamentos: a descrição usa até duas linhas. A linha de baixo mostra só o local quando o nome dele já diz quem é ("Conta Joel" em vez de "Joel · Conta Joel").
+- Contas: o botão Calendário mostra o nome também no celular.
+- Fatura do cartão › Conferir com o banco: digite o valor que o app do banco mostra. O app diz se bate. Se o app tiver mais, lista as compras do mesmo valor da diferença e as dos últimos 3 dias (que o banco às vezes ainda não mostra). Se o banco tiver mais, lembra as contas fixas programadas nesta fatura, compras não lançadas, parcela, anuidade, juros ou tarifa.
+- Conta fixa no cartão que não apareceu na fatura: quando a importação da fatura reconhece uma conta fixa do cartão, ela fica marcada. Se a data da conta passou há 3 dias ou mais e uma fatura desse cartão com compras de depois dessa data já foi importada sem ela, a conta aparece em Precisa de atenção ("não apareceu na fatura"). Vale para as contas cobradas a partir de 24/12/2026 (as anteriores não tinham a marcação).
+- Importar: o aviso do fim tem "Desfazer importação" (20 segundos). Ele tira os lançamentos novos dessa importação e volta as contas fixas e as parcelas previstas ao que eram antes.

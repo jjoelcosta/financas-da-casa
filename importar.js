@@ -731,10 +731,12 @@ function revisar(r,opc){
     const esc={};for(const l of linhas){const v=l.tipo.value,ks2=v.startsWith('c:')?[v.slice(2)]:v.startsWith('cs:')?v.slice(3).split(','):[];
       for(const k of ks2){if(esc[k]){err.textContent='A conta "'+((rows('contas').find(q=>q.id===k)||{}).nome||'')+'" foi escolhida em duas linhas. Escolha uma só.';err.hidden=false;return}esc[k]=1}}
     btnOk.disabled=true;
-    try{const agora=Date.now(),G=[],E=[],C=[],T=[],F=[],AJ=[];let i=0,semLocal=0,jaPagas=0,fut=0;
+    try{const agora=Date.now(),G=[],E=[],C=[],T=[],F=[],AJ=[],NF=[];let i=0,semLocal=0,jaPagas=0,fut=0;
       for(const l of linhas){const x=l.x,v=Math.round(Math.abs(x.valor)*100)/100;i++;
         /* linha que é uma parcela prevista (criada pela fatura anterior): fica a da fatura, com o valor dela */
-        if(l.tipo.value==='ignorar'&&parece(x)){const r=regCasado.get(x);if(r&&r.prevista&&rows('gastos').some(g=>g.id===r.id)){const n=Object.assign({},r,{valor:v});delete n.prevista;AJ.push(n)}}
+        if(l.tipo.value==='ignorar'&&parece(x)){const r=regCasado.get(x);if(r&&r.prevista&&rows('gastos').some(g=>g.id===r.id)){const n=Object.assign({},r,{valor:v});delete n.prevista;AJ.push(n)}
+          /* conta fixa no cartão reconhecida na fatura: fica marcada (o aviso "não apareceu na fatura" usa isso) */
+          if(credImp&&r&&'planejado' in r&&contaCredito(r)&&r.naFatura!==x.data&&rows('contas').some(c=>c.id===r.id)&&!NF.some(c=>c.id===r.id))NF.push(Object.assign({},rows('contas').find(c=>c.id===r.id),{naFatura:x.data}))}
         if(l.tipo.value==='gasto'){const mes=mesGasto(x),off=Math.max(0,mesesEntre(x.data.slice(0,7),mes));
           const o={id:x.id,descricao:cortar(x.desc,80),categoria:l.cat.value,forma:tipoDoc==='conta'?formaDaLinha(x.desc,tipoDoc):opc.forma,cartao:opc.cartao,data:x.data,essencial:false,quem:quemDe(x),valor:v,mes,ano:anoDe(mes),criado:agora+i,importado:true};if(usaLocal&&localAtivo(opc.local,mes))o.local=opc.local;else if(usaLocal)semLocal++;
           /* gasto nas datas de uma viagem cadastrada: vem com o marcador dela (as parcelas seguintes também) */
@@ -765,15 +767,21 @@ function revisar(r,opc){
           if(!usaLocal||!localAtivo(opc.local,x.data.slice(0,7))){semLocal++;continue}
           /* cada pagamento é um registro próprio da fatura, com o código da linha do extrato (importar de novo não repete) */
           F.push({id:x.id,tipo:'fatura',mes:mf,cartao:ct,local:opc.local,dataPago:x.data,valor:v,criado:agora+i,importado:true})}}
+      /* para o Desfazer: o que já existia e a versão de antes do que vai ser alterado */
+      const ja=new Set(['gastos','entradas','movs'].flatMap(col=>rows(col).map(o=>o.id))),
+        antesG=AJ.map(o=>rows('gastos').find(g=>g.id===o.id)).filter(Boolean).map(o=>Object.assign({},o)),antesC=C.concat(NF).map(o=>rows('contas').find(c=>c.id===o.id)).filter(Boolean).map(o=>Object.assign({},o));
       /* ignorar: um lançamento que já existe nunca é sobrescrito */
       for(let k=0;k<G.length;k+=500)await putMany('gastos',G.slice(k,k+500),{novo:true,ignorar:true});
       for(const o of AJ)await put('gastos',o);
       for(let k=0;k<E.length;k+=500)await putMany('entradas',E.slice(k,k+500),{novo:true,ignorar:true});
       for(const o of C)await put('contas',o);
+      for(const o of NF)await put('contas',o);
       for(let k=0;k<T.length;k+=500)await putMany('movs',T.slice(k,k+500),{novo:true,ignorar:true});
       if(F.length){await putMany('movs',F,{novo:true,ignorar:true});for(const o of F)ensureYear(anoDe(o.mes))}
       for(const y of new Set(G.concat(E).map(o=>o.ano)))ensureYear(y);
-      dlg.close();toast((G.length-fut)+(G.length-fut===1?' gasto':' gastos')+(fut?' (mais '+fut+(fut===1?' parcela seguinte':' parcelas seguintes')+' nas próximas faturas)':'')+' e '+E.length+(E.length===1?' entrada lançada':' entradas lançadas')+(C.length?'; '+C.length+(C.length===1?' conta fixa paga':' contas fixas pagas'):'')+(T.length?'; '+T.length+(T.length===1?' transferência':' transferências'):'')+(F.length?'; '+F.length+(F.length===1?' fatura paga':' pagamentos de fatura'):'')+'.'+(AJ.length?' Parcela'+(AJ.length===1?' prevista confirmada':'s previstas confirmadas')+' pela fatura.':'')+(semLocal?' '+semLocal+(semLocal===1?' ficou':' ficaram')+' sem local por ser de antes do início do local.':'')+(jaPagas?' '+jaPagas+(jaPagas===1?' conta já estava paga e ficou':' contas já estavam pagas e ficaram')+' de fora.':''));
+      const desfazerImp=async()=>{try{for(const[col,L]of[['gastos',G],['entradas',E],['movs',T.concat(F)]])for(const o of L)if(!ja.has(o.id)&&rows(col).some(q=>q.id===o.id))await del(col,o.id);
+          if(antesG.length)await putMany('gastos',antesG);if(antesC.length)await putMany('contas',antesC);toast('Importação desfeita.')}catch(e){toast('Não foi possível desfazer tudo agora. Confira os lançamentos.')}};
+      dlg.close();(msg=>toastAcao(msg,[['Desfazer importação',desfazerImp]],20000))((G.length-fut)+(G.length-fut===1?' gasto':' gastos')+(fut?' (mais '+fut+(fut===1?' parcela seguinte':' parcelas seguintes')+' nas próximas faturas)':'')+' e '+E.length+(E.length===1?' entrada lançada':' entradas lançadas')+(C.length?'; '+C.length+(C.length===1?' conta fixa paga':' contas fixas pagas'):'')+(T.length?'; '+T.length+(T.length===1?' transferência':' transferências'):'')+(F.length?'; '+F.length+(F.length===1?' fatura paga':' pagamentos de fatura'):'')+'.'+(AJ.length?' Parcela'+(AJ.length===1?' prevista confirmada':'s previstas confirmadas')+' pela fatura.':'')+(semLocal?' '+semLocal+(semLocal===1?' ficou':' ficaram')+' sem local por ser de antes do início do local.':'')+(jaPagas?' '+jaPagas+(jaPagas===1?' conta já estava paga e ficou':' contas já estavam pagas e ficaram')+' de fora.':''));
     }catch(e){if(!(e&&e.shown)){err.textContent='Não foi possível lançar. Tente de novo.';err.hidden=false}btnOk.disabled=false}};
   const nomes={conta:'Extrato da conta',fatura:'Fatura'+(opc.cartao?' do '+opc.cartao:' do cartão')+(opc.mesFatura?' de '+nomeMes(opc.mesFatura):''),beneficio:'Cartão alimentação/refeição'};
   dlg.replaceChildren(h('form',{novalidate:true,onsubmit:lancar,class:'imp'},h('h2',{id:'dlg-title'},'Conferir lançamentos'),
