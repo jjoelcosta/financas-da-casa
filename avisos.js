@@ -124,6 +124,8 @@ function alertas(gastos,hoje,vistos){const L=preparar(gastos),H=hoje.slice(0,7),
   for(const c of C.lista){const d=c.atual-c.alto;if(d<LIM.catMin||c.atual*100<c.alto*Math.round(100+LIM.catPct*100))continue;
     /* uma compra só, que cabe na média do mês inteiro: é a mensalidade paga antes do dia de costume */
     if(c.n===1&&c.atual<=c.media)continue;
+    /* sem gasto nos meses anteriores não existe "normal" para comparar: categoria nova não vira alerta */
+    if(!c.media)continue;
     /* o que passou do normal são só parcelas de compras antigas: já era sabido */
     if(c.parc&&(d-c.parc<LIM.catMin||(c.atual-c.parc)*100<c.alto*Math.round(100+LIM.catPct*100)))continue;
     out.push({id:'cat:'+plano(c.categoria).slice(0,100),tipo:'categoria',categoria:c.categoria,peso:d,titulo:c.categoria+' acima do normal',

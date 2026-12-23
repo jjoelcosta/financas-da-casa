@@ -19,14 +19,17 @@ const LOJAS=[[/\b(drogaria|drogarias|farmacia|farmacias|drogasil|droga|raia|panv
   [/\b(mercado ?livre|amazon|shopee|shein|aliexpress|magalu|magazine luiza|americanas|temu)\b/,A.onl],
   [/\b(hortifruti\w*|sacolao|verdurao|quitanda|frutaria|hortifruti|hortalicas|feira)\b/,A.fei],
   [/\b(acougue|casa de carnes?|carnes|frigorifico|peixaria|pescados|boutique de carnes?|avicola)\b/,A.aco],
+  /* posto antes de mercado: "Auto Posto Extra" é posto, não o mercado Extra */
+  [/\b(posto|postos|auto posto|combustive\w*|petrol\w*|derivados de petroleo|ipiranga|shell)\b/,A.com],
   [/\b(supermercados?|hipermercados?|mercado|mercadinho|minimercado|mercearia|atacad\w*|atacarejo|assai|carrefour|pao de acucar|big box|extra|dia brasil|emporio|supermerc\w*|cash carry|cencosud|sendas)\b/,A.mer],
   [/\b(auto ?pecas|autopecas|pneus|pneu|baterias|lubrificantes|som automotivo|auto center)\b/,A.pec],
-  [/\b(posto|postos|auto posto|combustive\w*|petrol\w*|derivados de petroleo|ipiranga|shell)\b/,A.com],
   [/\b(otica|oticas|optica|oculos|chilli beans)\b/,A.oti],[/\b(joalheria|joias|semijoias|bijuterias?|relojoaria|vivara|pandora)\b/,A.joi],
   [/\b(suplementos?|nutricao esportiva|growth|integralmedica)\b/,A.sup],
   [/\b(material de construcao|materiais de construcao|materiais para construcao|construcao|construcoes|madeireira|leroy merlin|telhanorte|tintas|hidraulic\w*|eletricos?|ceramicas?)\b/,A.con],
   [/\b(ferragens|ferragista|ferramentas|jardinagem|garden|floricultura|flores|plantas|viveiro)\b/,A.fer],
   [/\b(livraria|papelaria|livros|saraiva|leitura|kalunga|editora)\b/,A.liv],[/\b(brinquedos?|ri happy|pbkids)\b/,A.bri],
+  /* festa antes de bebê: "Buffet infantil" é festa */
+  [/\b(festas?|buffet infantil|buffet|eventos)\b/,A.fes],
   [/\b(baby|bebe|enxovais?|infantil|kids)\b/,A.bbe],
   [/\b(calcados|sapataria|modas?|confeccoes|vestuario|roupas|boutique|renner|riachuelo|c&a|c a modas|marisa|zara|hering|havaianas|arezzo|jeans)\b/,A.ves],
   [/\b(centauro|decathlon|netshoes|artigos esportivos|esportivos?|sport|sports)\b/,A.esp],
@@ -36,7 +39,7 @@ const LOJAS=[[/\b(drogaria|drogarias|farmacia|farmacias|drogasil|droga|raia|panv
   [/\b(padaria|panificadora|panific\w*|paes|confeitaria|cafeteria|cafe|cafes|doceria|sorveteria|sorvetes?|lanchonete|lanches|salgados|acai|bolos|pamonharia)\b/,A.pad],
   [/\b(restaurantes?|pizzaria|pizzas?|churrascaria|hamburgueria|burger|grill|sushi|temakeria|bar|bistro|ifood|mcdonald\w*|arcos dourados|bk brasil|subway|bobs|habibs|refeicoes|gastronomia|marmitaria|galeteria|espetinho\w*|cantina|choperia)\b/,A.res],
   [/\b(adega|bebidas|distribuidora de bebidas|cervejaria)\b/,A.beb],[/\b(estacionamentos?|parking|estapar|pedagio)\b/,A.est],[/\b(cinema|cinemark|cinepolis|teatro|ingressos?|parque)\b/,A.laz],
-  [/\b(lavanderia|costura|costureira|5 a sec)\b/,A.lav],[/\b(festas?|buffet infantil|eventos)\b/,A.fes],[/\b(hotel|hoteis|pousada|hospedagem)\b/,A.via],
+  [/\b(lavanderia|costura|costureira|5 a sec)\b/,A.lav],[/\b(hotel|hoteis|pousada|hospedagem)\b/,A.via],
   [/\b(produtos de limpeza|limpeza)\b/,A.lim]];
 /* nome do item -> categoria; as mais específicas primeiro */
 const ITENS=[[/\b(gasolina|etanol|diesel|gnv|gas natural veicular|alcool hidratado)\b/,A.com],
@@ -89,7 +92,9 @@ function daNota(d){const itens=(d.itens||[]).filter(x=>x&&x.nome),loja=daLoja(d.
     /* posto que vendeu lanche; loja de tudo (online): valem os itens */
     if(loja===A.com&&certoItens&&it!==A.com){cat=COMIDA.has(it)||it===A.res?A.pad:it;motivo='pelos itens ('+txtItens+')'}
     else if(loja===A.onl&&certoItens){cat=it;motivo='pelos itens ('+txtItens+')'}
-    else if(certoItens&&it===loja)motivo='pela loja e pelos itens'}
+    else if(certoItens&&it===loja)motivo='pela loja e pelos itens';
+    /* mercado (nome que muitas lojas usam, como "Extra") cujos itens são de outro tipo, como gasolina: não escolhe sozinho, só sugere */
+    else if(certoItens&&CESTA.has(loja)&&!CESTA.has(it)&&!COMIDA.has(it)&&it!==A.res){certeza='media';motivo='pelo nome da loja (os itens parecem '+it+')'}}
   else if(it){cat=it;certeza=certoItens?'alta':'media';motivo='pelos itens ('+txtItens+')'}
   if(!cat)return null;
   const L=d.categorias||[],c1=naLista(cat,L),outras=[];

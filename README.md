@@ -318,3 +318,15 @@ Tudo é calculado no próprio aparelho, com regras fixas, em `avisos.js` (só fu
 - Ordem: regra dos Ajustes ou descrição já usada; a categoria da última compra na mesma loja (CNPJ ou nome); depois loja e itens. Com certeza alta entra sozinha em gasto novo; com pouca pista só sugere, com botões. Nunca troca o que a pessoa escolheu à mão, nem gasto já lançado.
 - 18 categorias novas de compra (`Categoria.NOVAS`). Quem já tinha a lista gravada ganha as novas uma vez (`config.catsV`); dá para tirar em Ajustes. A lista completa aparece em grupos.
 - "Colar nota": a caixa é desenhada antes de pedir o que foi copiado, porque no iPhone o pedido trava a tela até a pessoa responder.
+
+## Correções da revisão das versões 34 a 46 (versão 47)
+
+- "Por dia" e "Livre depois de pagar tudo" voltam a contar o programado do mês (gasto ou entrada com data depois de hoje), como até a versão 41. O saldo do topo continua só com o dinheiro de hoje.
+- Previsão de caixa: o resto do mês de hoje usa a mesma regra do "a pagar" do topo (nada de antes do início dos locais; sem locais, fatura vencida conta como paga, como no Início). Aplicação ou resgate lançado para um mês futuro entra no saldo previsto. O detalhe do mês de hoje mostra o "a receber" e o programado para sair.
+- Nota: num gasto que guarda só a nota, "Detalhar os itens" e salvar sem itens não apaga mais a nota. O total lido no QR code fica fixo depois de "Usar como valor do gasto" (itens digitados depois não trocam o valor), e o dia do QR vira a data do gasto novo.
+- Gasto por comércio: compra parcelada conta como uma compra.
+- Categoria pela nota: posto vem antes de mercado ("Auto Posto Extra" é Combustível) e buffet infantil é festa; mercado com itens de outro tipo só sugere, não escolhe sozinho.
+- Alertas: categoria sem gasto nos meses anteriores não vira "acima do normal".
+- Fatura: a de antes do início dos saldos não oferece "Ver o pagamento" sem pagamento; sem dia de fechamento não aparece "Pago antes do fechamento"; a situação "Paga" é a mesma no Início e na fatura (com conta no cartão ainda programada, a fatura aberta não fica paga e a conta não fica riscada antes do dia da cobrança).
+- Filtro de marcador junta "Viagem" e "viagem". Item vazio guardado por engano não quebra mais a tela de itens.
+- Textos: linha do programado só com valor; "faltam" uma vez só no cartão do Início; o Pergunte avisa quando o nome é de uma conta fixa ainda não paga; gasto só com a nota mostra "Nota fiscal". Gráfico da previsão montado sem innerHTML.
