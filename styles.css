@@ -1388,3 +1388,9 @@ dialog::backdrop{touch-action:none}
 .qr-valor .btn{margin-left:4px}
 .qr-ajuda{margin-top:6px}
 .vg-nota-pend{margin-top:6px;display:inline-flex}
+
+/* v43: gasto que guarda só a nota fiscal, sem itens */
+.so-nota .it-rap,.so-nota .it-limpar,.so-nota .it-editar{display:none!important}
+.nota-box{margin:6px 0}.nota-box .nota-ok{margin:0 0 6px;overflow-wrap:anywhere}.nota-box .btn{margin:2px 4px 2px 0}
+.pedir-itens-fld{display:flex;flex-wrap:wrap;gap:6px}
+.vg-nota-abrir{margin-top:6px;display:inline-flex}

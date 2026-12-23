@@ -742,7 +742,7 @@ const perfilDesc=cat=>{const n=norm(cat||'');if(pedeItens(cat))return['Onde comp
 function verGasto(x){
   const dlg=$('#dlg'),cr=isCredito(x.forma),parc=!!x.grupo&&x.parcelas>1,irm=x.grupo?rows('gastos').filter(g=>g.grupo===x.grupo):[],
     temIt=g=>Array.isArray(g.itens)&&g.itens.length>0,dono=temIt(x)?x:irm.find(temIt)||null,
-    itens=dono?dono.itens.filter(i=>i&&typeof i==='object'):[],nota=dono&&dono.nota||null,
+    itens=dono?dono.itens.filter(i=>i&&typeof i==='object'):[],nota=dono&&dono.nota||(x.nota&&typeof x.nota==='object'?x.nota:null),
     inteira=!x.grupo||irm.length===x.parcelas,total=x.grupo?sum(irm,g=>cents(g.valor)):cents(x.valor),soma=sum(itens,i=>cents(i.total)),dif=total-soma;
   if(!dlg.open){const k=chaveFoco(document.activeElement);if(k)dlg.addEventListener('close',()=>setTimeout(()=>voltarFoco(k),80),{once:true})}
   const fq=n=>Number(n).toLocaleString('pt-BR',{maximumFractionDigits:3,useGrouping:false});
@@ -756,8 +756,8 @@ function verGasto(x){
       parc&&inteira?h('small',{class:'num'},'compra de '+brl(total)+' no total'):null),
     h('div',{class:'vg-dados'},lin('Data',dataBR(x.data)),!cr&&programado(x)?lin('Situação','Programado: só sai do saldo em '+diaMes(x.data)):null,lin('Categoria',x.categoria),lin('Pagamento',(x.forma||'')+(x.cartao?' '+x.cartao:'')),
       cr?lin('Fatura',nomeMes(x.mes)):lin('Saiu de',localNome(x.local)),lin('Quem',x.quem),lin('Marcador',x.marcador),x.essencial?lin('Tipo','Gasto essencial'):null,
-      por&&por!==x.quem?lin('Lançado por',por):null,nota&&nota.loja?lin('Nota fiscal',nota.loja):null),
-    !itens.length&&!pedeItens(x.categoria)&&!x.notaPend?null:h('section',{class:'vg-itens','aria-label':'Itens da compra'},
+      por&&por!==x.quem?lin('Lançado por',por):null,nota&&(nota.loja||nota.chave)?lin('Nota fiscal',[nota.loja||'',(()=>{const c=nota.chave&&typeof Nota==='object'&&Nota.lerChave(nota.chave);return c&&c.numero?'nº '+c.numero:''})(),!itens.length&&nota.total>0?'total '+brl(cents(nota.total)):''].filter(Boolean).join(' · ')||'guardada'):null),
+    !itens.length&&!pedeItens(x.categoria)&&!x.notaPend&&!nota?null:h('section',{class:'vg-itens','aria-label':'Itens da compra'},
       h('div',{class:'itens-cab'},h('span',{class:'lbl'},'Itens da compra'),itens.length?h('span',{class:'num vg-soma'},itens.length+(itens.length===1?' item · ':' itens · ')+brl(soma)):null),
       itens.length?[h('div',{class:'itens-ler',role:'list'},itens.map(i=>h('div',{class:'item-ler',role:'listitem'},
           h('span',{class:'il-n'},h('span',null,i.nome||'(sem nome)'),h('small',{class:'num'},(i.produto&&norm(i.produto)!==norm(i.nome||'')?i.produto+' · ':'')+qtd(i))),h('b',{class:'num'},brl(cents(i.total)))))),
@@ -765,11 +765,12 @@ function verGasto(x){
           :inteira&&dif<0?h('p',{class:'note vg-dif'},'Os itens somam '+brl(soma)+': '+brl(-dif)+' a mais que o valor '+(x.grupo?'da compra':'do gasto')+' (desconto?).')
           :inteira?h('p',{class:'note vg-dif pos'},'A soma dos itens fecha com o valor '+(x.grupo?'da compra':'do gasto')+'.'):null,
         dono!==x?h('p',{class:'note'},'Itens da compra inteira, guardados na 1ª parcela.'):null]
+        :nota?[h('p',{class:'note'},'Este gasto guarda só a nota fiscal, sem os itens.'),typeof urlNotaPend==='function'&&urlNotaPend(dono||x,true)?h('a',{class:'btn small vg-nota-abrir',href:urlNotaPend(dono||x,true),target:'_blank',rel:'noopener noreferrer'},'Abrir a nota na Fazenda'):null]
         :x.notaPend&&typeof urlNotaPend==='function'&&urlNotaPend(x)?[h('p',{class:'note'},'A nota foi lida pelo QR code, mas a Fazenda ainda não tinha os itens (a loja envia depois). Tente de novo: se abrir, copie o texto e use "Colar nota" em Adicionar itens.'),
             h('a',{class:'btn small vg-nota-pend',href:urlNotaPend(x),target:'_blank',rel:'noopener noreferrer'},'Tentar abrir a nota na Fazenda')]
         :h('p',{class:'note'},'Esta compra ainda não tem itens. Adicione para saber o que formou esse valor e comparar preços.')),
     h('div',{class:'actions acoes-form'},
-      h('div',{class:'vg-sec'},typeof campoItens==='function'&&(itens.length||pedeItens(x.categoria)||x.notaPend)?h('button',{type:'button',class:'btn',onclick:editar(dono||(x.grupo&&irm.find(g=>g.parcela===1))||x,true)},itens.length?'Editar itens':'Adicionar itens'):null,
+      h('div',{class:'vg-sec'},typeof campoItens==='function'&&(itens.length||pedeItens(x.categoria)||x.notaPend||nota)?h('button',{type:'button',class:'btn',onclick:editar(dono||(x.grupo&&irm.find(g=>g.parcela===1))||x,true)},itens.length?'Editar itens':nota?'Nota e itens':'Adicionar itens'):null,
         h('button',{type:'button',class:'btn',onclick:()=>formGasto(null,x)},'Lançar de novo'),
         x.descricao?h('button',{type:'button',class:'btn',onclick:()=>formRegra(x)},'Criar regra'):null),
       h('button',{type:'button',class:'btn primary salvar vg-editar',onclick:editar(x)},'Editar gasto'))));
@@ -802,12 +803,15 @@ function formGasto(it,modelo,op){
   if(!it&&locais().length&&!isCredito(base0.forma))base0.local=localDaForma(base0.forma,base0.quem,base0.local,S.mes);
   let mexeuLocal=false,mexeuCat=false,mexeuPag=false,aplicando=false,regraTxt='',forcarItens=!!(op&&op.foco==='itens');
   /* a parte de itens aparece se a categoria pede, se a pessoa pediu ("Detalhar itens") ou se já há itens ou texto digitado ali */
-  const mostraItens=v=>forcarItens||pedeItens(v.categoria)||!!(it&&it.notaPend)||!!(v.itens&&(v.itens.n>0||v.itens.pend));
+  const mostraItens=v=>forcarItens||pedeItens(v.categoria)||!!(it&&(it.notaPend||it.nota))||!!(v.itens&&(v.itens.n>0||v.itens.pend||v.itens.nota));
   /* rótulo e exemplo da descrição conforme a categoria */
   const ajustaDesc=cat=>{const[r,ex]=perfilDesc(cat);rotuloCampo('descricao',r+' (opcional)',ex)};
   /* botão que aparece no lugar dos itens quando a categoria não pede: a opção continua a um toque */
-  const campoPedirItens=(val,api)=>{const bt=h('button',{type:'button',class:'btn small ghost pedir-itens',onclick(){forcarItens=true;aplicando=true;try{api.ctl.categoria.el.dispatchEvent(new Event('change'))}finally{aplicando=false}
-      const e=document.querySelector('#dlg .it-rapido');if(e){try{e.scrollIntoView({block:'center'})}catch(_){}e.focus()}}},'＋ Detalhar os itens desta compra'),wrap=h('div',{class:'fld pedir-itens-fld'},bt);
+  const campoPedirItens=(val,api)=>{const abre=nota=>{forcarItens=true;const w=api.ctl.itens&&api.ctl.itens.wrap;if(w&&w.modoNota)w.modoNota(nota);aplicando=true;try{api.ctl.categoria.el.dispatchEvent(new Event('change'))}finally{aplicando=false}return w};
+    /* dois caminhos: só ler a nota (guarda a nota, sem itens) ou detalhar item por item */
+    const btNota=h('button',{type:'button',class:'btn small ghost pedir-nota',onclick(){const w=abre(true);if(w){try{w.scrollIntoView({block:'center'})}catch(_){}}}},'📷 Ler a nota fiscal'),
+      bt=h('button',{type:'button',class:'btn small ghost pedir-itens',onclick(){abre(false);
+      const e=document.querySelector('#dlg .it-rapido');if(e){try{e.scrollIntoView({block:'center'})}catch(_){}e.focus()}}},'＋ Detalhar os itens desta compra'),wrap=h('div',{class:'fld pedir-itens-fld'},btNota,bt);
     return{wrap,el:bt,get:()=>null,atualizar(){}}};
   /* gasto novo: ao escrever a descrição, a regra dos Ajustes escolhe a categoria (e o pagamento, se a regra tiver); sem regra, a categoria da última vez
      que essa descrição foi lançada. Nunca troca o que a pessoa já escolheu à mão */
@@ -2364,7 +2368,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='42',MODULOS={};
+const VERSAO='43',MODULOS={};
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});

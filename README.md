@@ -277,3 +277,9 @@ A conta fixa com forma Crédito só soma no dia em que é cobrada no cartão (o 
 - O app abre o endereço do QR code como ele veio; a mensagem "Chave não encontrada" é da Fazenda e quer dizer que a nota ainda não chegou lá. O caso mais comum é nota emitida em contingência (a loja estava sem conexão e envia depois, em geral em até 24 horas).
 - `Nota.lerChave` reconhece a contingência pelo 35º número da chave (`tpEmis` 9) e `Nota.lerQr` pelos campos a mais do QR, que trazem o dia e o valor total. A tela avisa, explica o erro e oferece usar o valor do QR como valor do gasto.
 - Se o gasto for salvo com o QR lido e sem itens, guarda o endereço em `notaPend` ({chave,url}) e mostra "Tentar abrir a nota na Fazenda" ao ver e ao editar; ao salvar com itens, `notaPend` sai. Só endereço de órgão público (gov.br) vira link.
+
+## Só a nota fiscal, sem detalhar itens (versão 43)
+
+- Em categoria que não pede itens o formulário mostra dois botões: "Ler a nota fiscal" e "Detalhar os itens desta compra". O primeiro abre a câmera, a foto e o "Colar nota" sem o campo de itens.
+- Nesse modo (`st.soNota`) o gasto guarda só `nota` ({chave, cnpj, loja, total, url}) e nenhum item; o valor, a loja e o aviso de nota repetida funcionam igual. "Guardar também os N itens" passa para a lista de itens; em compra com itens lidos de nota, "Guardar só a nota, sem os itens" faz o caminho inverso.
+- Ao ver o gasto aparece a nota (loja, número, total) e "Abrir a nota na Fazenda" quando o endereço é de órgão público (gov.br).

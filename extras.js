@@ -332,6 +332,8 @@ function campoItens(val,api){
   const soLer=Array.isArray(api.soLer)?api.soLer:null;if(soLer)st.itens=soLer.map(x=>Object.assign({},x));
   /* gasto que já tem itens abre com a lista para ler; editar é um toque em "Editar itens" */
   st.editando=!soLer;
+  /* só a nota: o gasto guarda a nota fiscal (loja, chave, total, endereço) sem os itens. Vale para compra que não precisa detalhar */
+  st.soNota=!soLer&&!st.itens.length&&!!(st.nota&&(st.nota.chave||st.nota.loja));st.lidos=[];
   const wrap=h('div',{class:'fld itens-fld'}),corpo=h('div',{class:'itens-corpo'}),msg=h('p',{class:'note','aria-live':'polite'});
   let carregado=typeof Nota!=='undefined';
   const carregar=async qr=>{if(!carregado){await modulo('nota');carregado=true}if(qr&&typeof jsQR==='undefined')await modulo('jsQR')};
@@ -350,6 +352,11 @@ function campoItens(val,api){
     if(direto&&!r.itens.length){txt.value='';msg.textContent='O que está copiado não parece o texto de uma nota. Copie a nota (Selecionar tudo, Copiar) e toque em "Colar nota" de novo, ou cole na caixa abaixo.';return}
     /* sem itens: o texto fica para a pessoa conferir ou completar */
     if(!r.itens.length){msg.textContent='Não reconheci itens nesse texto. Confira se copiou a lista de produtos.';return}
+    if(st.soNota){txt.value='';/* o texto colado pode ter CPF: não fica guardado */
+      st.lidos=r.itens.slice(0,MAX_ITENS).map(x=>{const o=itemLimpo(x);if(x.conferir)o.conferir=true;return o});st.mexeu=true;
+      const ch=r.chave||(st.qr&&(!r.cnpj||r.cnpj===st.qr.cnpj)?st.qr.chave:''),n={};if(ch)n.chave=ch;if(r.cnpj)n.cnpj=r.cnpj;if(r.loja)n.loja=cortar(r.loja,80);
+      const tot=isFinite(r.total)&&r.total>0?r.total:r.soma;if(tot>0)n.total=cents(tot)/100;st.nota=Object.keys(n).length?n:null;
+      sugerir(r);areaColar.hidden=true;areaQr.hidden=true;pararCam();msg.textContent='Nota lida. Fica guardada só a nota, sem os itens.';desenhar();return}
     /* já há itens na lista (lidos antes ou digitados): só troca no segundo toque */
     if(st.itens.length&&!st.trocar){st.trocar=true;msg.textContent='Isso troca os '+st.itens.length+(st.itens.length===1?' item que já está':' itens que já estão')+' na lista. Toque em "Ler itens" de novo para trocar.';return}
     st.trocar=false;txt.value='';st.editando=true;/* o texto colado pode ter CPF: não fica guardado */
@@ -394,7 +401,7 @@ function campoItens(val,api){
       q.url?[h('a',{class:'btn primary qr-abrir',href:q.url,target:'_blank',rel:'noopener noreferrer'},'Abrir a nota na Fazenda'),h('p',null,'Endereço: '+(()=>{try{return new URL(q.url).hostname}catch(_){return''}})()),
         h('p',null,'Na página da Fazenda: toque e segure num texto, Selecionar tudo, Copiar. Volte aqui e toque em "Colar nota": o app lê o que foi copiado.'),
         h('p',{class:'note qr-ajuda'},'Apareceu "Chave não encontrada"? A nota ainda não chegou à Fazenda: acontece quando a loja envia depois (comum em farmácia e lanchonete). Salve o gasto assim mesmo: ele guarda o endereço da nota para você tentar de novo outro dia, ou digite os itens.')]:h('p',null,'Sem o endereço da Fazenda neste QR. Use "Colar nota" com o texto da nota.')));
-    try{qrRes.scrollIntoView({block:'nearest'})}catch(_){}
+    modoVis();try{qrRes.scrollIntoView({block:'nearest'})}catch(_){}
     return true};
   const btCam=h('button',{type:'button',class:'btn',async onclick(){
     pararCamAtual();pararCam();const g=gen,vale=()=>g===gen&&camPode();camAtual=pararCam;
@@ -451,7 +458,7 @@ function campoItens(val,api){
   const topoTxt=h('span',{class:'vi-txt num'}),topoBt=h('button',{type:'button',class:'btn small vi-bt',hidden:true,onclick(){usarSoma.click()}},'Usar a soma'),topo=h('div',{class:'valor-itens',hidden:true,role:'status'},topoTxt,topoBt);
   const usarSoma=h('button',{type:'button',class:'btn small it-usar',hidden:true,onclick(){const c=somaC();porValor(c);st.autoC=c;atualizarResumo()}},'Usar a soma como valor do gasto');
   const brlR=v=>brl(cents(v)),qtdTxt=it=>fmtN(it.qtd,3)+' '+String(it.un||'UN').toLowerCase()+(it.qtd!==1&&it.unit?' × '+brlR(it.unit):'');
-  const desenhar=()=>{lista.replaceChildren();duvidas.replaceChildren();alertas.replaceChildren();leitura.replaceChildren();
+  const desenhar=()=>{modoVis();lista.replaceChildren();duvidas.replaceChildren();alertas.replaceChildren();leitura.replaceChildren();
     const lendo=!st.editando&&st.itens.length>0;leitura.hidden=!lendo;lista.hidden=lendo;btEditar.hidden=!lendo||!!soLer;rapidoBox.hidden=lendo;
     if(lendo){/* a compra como foi: produto, quantidade e valor de cada item */
       if(st.nota&&st.nota.loja)leitura.append(h('p',{class:'note'},'Nota de '+st.nota.loja));
@@ -535,12 +542,24 @@ function campoItens(val,api){
     h('div',{class:'it-rap-dica'},h('p',null,'Escreva o item e o valor e toque em Adicionar. Exemplos:'),
       h('ul',null,[['arroz 12,90','um item de R$ 12,90'],['leite 3 x 4,50','3 unidades a R$ 4,50 cada'],['banana 0,5 x 7,00','meio quilo a R$ 7,00 o quilo']].map(([e,q])=>h('li',null,h('b',{class:'num'},e),h('span',null,q)))),
       h('p',null,'Para lançar vários de uma vez, separe com ponto e vírgula.')),msgR,avisoM);
-  const btEditar=h('button',{type:'button',class:'btn small',onclick(){st.editando=true;desenhar();carregar().then(desenhar,()=>{})}},'Editar itens');let btColar=null;
+  const btEditar=h('button',{type:'button',class:'btn small it-editar',onclick(){st.editando=true;desenhar();carregar().then(desenhar,()=>{})}},'Editar itens');let btColar=null;
   const leitura=h('div',{hidden:true}),sumario=h('span',{class:'mais-res num'});
+  const rotulo=h('span',{class:'lbl'},'Itens da compra'),notaRot=h('p',{class:'note it-nota-rot'}),notaBox=h('div',{class:'nota-box','aria-live':'polite'});
+  /* modo "só a nota": some o que é de item; aparece o que ficou guardado da nota */
+  function modoVis(){const n=!!st.soNota,nt=st.nota,q=st.qr;wrap.classList.toggle('so-nota',n);rotulo.textContent=n?'Nota fiscal':'Itens da compra';
+    notaRot.textContent=n?(nt||q?'Outra nota? Leia o QR code ou cole o texto dela:':'Leia o QR code da nota ou cole o texto dela. Fica guardada só a nota, sem detalhar os itens:'):'Tem nota fiscal? Ela traz os itens de uma vez:';
+    notaBox.replaceChildren();
+    if(n){const num=nt&&nt.chave&&Nota.lerChave(nt.chave)||q||null,partes=[nt&&nt.loja||'',num&&num.numero?'nº '+num.numero:'',nt&&nt.total>0?'total '+brl(cents(nt.total)):''].filter(Boolean);
+      if(nt||q)notaBox.append(...[h('p',{class:'nota-ok'},h('b',null,'Nota guardada neste gasto'),partes.length?' · '+partes.join(' · '):''),
+        nt&&nt.total>0&&api.ctl&&api.ctl.valor&&cents(nt.total)!==cents(api.vals().valor)?h('button',{type:'button',class:'btn small nota-usar',onclick(){st.autoC=null;porValor(cents(nt.total));modoVis()}},'Usar o total da nota ('+brl(cents(nt.total))+') como valor'):null].filter(Boolean));
+      notaBox.append(h('div',{class:'addline'},
+        h('button',{type:'button',class:'btn small nota-detalhar',onclick(){wrap.modoNota(false);if(!st.itens.length){try{rapido.focus()}catch(_){}}}},st.lidos.length?'Guardar também os '+st.lidos.length+(st.lidos.length===1?' item':' itens'):'Detalhar os itens'),
+        nt||q?h('button',{type:'button',class:'btn small ghost nota-tirar',onclick(){st.nota=null;st.qr=null;st.lidos=[];st.mexeu=true;qrRes.replaceChildren();msg.textContent='';modoVis()}},'Tirar a nota'):null))}
+    else if(!soLer&&st.itens.length&&st.nota&&!(api.it&&api.it.grupo))notaBox.append(h('button',{type:'button',class:'btn small ghost nota-so',onclick(){st.lidos=st.itens;st.itens=[];st.soNota=true;st.mexeu=true;if(st.nota&&!(st.nota.total>0)){const c=cents(api.vals().valor);if(c>0)st.nota.total=c/100}desenhar()}},'Guardar só a nota, sem os itens'))}
   /* à vista no formulário (não em "Mais opções"): ler a nota é o jeito de não digitar item por item */
-  wrap.append(h('div',{class:'itens-det'},h('div',{class:'itens-cab'},h('span',{class:'lbl'},'Itens da compra'),sumario),corpo));
+  wrap.append(h('div',{class:'itens-det'},h('div',{class:'itens-cab'},rotulo,sumario),corpo));
   if(soLer)corpo.append(leitura,h('p',{class:'note'},'Itens da compra inteira, lançados na 1ª parcela. Para mudar, abra a 1ª parcela.'),resumo);
-  else corpo.append(rapidoBox,leitura,lista,resumo,usarSoma,duvidas,alertas,h('p',{class:'note it-nota-rot'},'Tem nota fiscal? Ela traz os itens de uma vez:'),h('div',{class:'addline'},
+  else corpo.append(rapidoBox,leitura,lista,resumo,usarSoma,duvidas,alertas,notaRot,h('div',{class:'addline'},
       btColar=h('button',{type:'button',class:'btn small',async onclick(){areaQr.hidden=true;pararCam();
         /* um toque: pega o que foi copiado (o aparelho pede para confirmar) e já lê os itens. Sem permissão, sem suporte ou sem nada copiado: abre a caixa para colar à mão */
         if(areaColar.hidden&&navigator.clipboard&&typeof navigator.clipboard.readText==='function'){let t='';
@@ -550,12 +569,14 @@ function campoItens(val,api){
         areaColar.hidden=!areaColar.hidden;if(!areaColar.hidden){txt.focus();carregar().then(desenhar,()=>{})}}},st.itens.length?'Colar outra nota':'Colar nota'),
       h('button',{type:'button',class:'btn small',onclick(){areaColar.hidden=true;areaQr.hidden=!areaQr.hidden;if(areaQr.hidden)pararCam()}},'Ler QR code'),
       btEditar,limpar),
-    pendBox,areaColar,areaQr,msg);
+    notaBox,pendBox,areaColar,areaQr,msg);
+  wrap.modoNota=b=>{st.soNota=!!b&&!st.itens.length;if(!st.soNota&&st.lidos.length&&!st.itens.length){/* volta a detalhar: os itens lidos da nota entram na lista */st.itens=st.lidos;st.lidos=[];st.mexeu=true;st.editando=true;carregar().then(desenhar,()=>{})}
+    areaColar.hidden=true;areaQr.hidden=!st.soNota||!!(st.nota||st.qr);if(areaQr.hidden)pararCam();desenhar()};
   if(st.itens.length&&st.editando)carregar().then(desenhar,()=>{});
   desenhar();
   return{wrap,el:wrap,atualizar:atualizarResumo,
     /* leve: o formulário pede os valores a cada tecla; limpar os itens fica para a hora de salvar */
-    get(){return soLer?null:{st,n:st.itens.length,pend:rapido.value.trim()}}}}
+    get(){return soLer?null:{st,n:st.itens.length,pend:st.soNota?'':rapido.value.trim(),nota:!!(st.soNota&&(st.nota||st.qr))}}}}
 /* ao salvar o gasto: nota repetida pergunta antes; os itens vão só no gasto (ou na 1ª parcela) */
 function prepararItens(v,it){
   const c=v.itens,st=c&&c.st;delete v.itens;
@@ -564,16 +585,19 @@ function prepararItens(v,it){
   if(c.pend)throw{field:1,message:'"'+cortar(c.pend,40)+'" ficou escrito em Itens da compra e não entrou na lista. Toque em Adicionar (ou apague o texto) e salve de novo.'};
   /* digitados: só os produtos escritos à mão nesta vez (os já guardados no gasto não reescrevem o que foi mudado depois em outro lugar) */
   const iv={itens:itensLimpos(st),nota:st.itens.length?st.nota:null,apelidos:st.apelidos,digitados:digitadosDe(st),st};
+  /* só a nota, sem itens: guarda loja, chave, total e o endereço do QR code */
+  if(st.soNota&&!iv.itens.length){const q=st.qr&&st.qr.valida?st.qr:null,n=Object.assign({},st.nota||{});if(q&&(!n.chave||n.chave===q.chave)){n.chave=q.chave;if(q.url)n.url=q.url;if(!n.total&&q.valor>0)n.total=q.valor}
+    iv.nota=Object.keys(n).length?n:null;iv.soNota=!!iv.nota}
   /* QR lido mas a Fazenda ainda não tinha a nota ("Chave não encontrada"): o gasto guarda o endereço para tentar de novo outro dia */
-  iv.pend=iv.itens.length?null:st.qr&&st.qr.url?{chave:st.qr.chave,url:st.qr.url}:it&&it.notaPend&&typeof it.notaPend==='object'?it.notaPend:null;
+  iv.pend=iv.itens.length||iv.soNota?null:st.qr&&st.qr.url?{chave:st.qr.chave,url:st.qr.url}:it&&it.notaPend&&typeof it.notaPend==='object'?it.notaPend:null;
   const ch=iv.nota&&iv.nota.chave;
   /* só pergunta quando a nota é nova neste gasto (editar um gasto que já tinha essa nota não pergunta de novo) */
   if(ch&&iv.st.repetidaOk!==ch&&!(it&&it.nota&&it.nota.chave===ch)){const ja=rows('gastos').find(g=>g.nota&&g.nota.chave===ch&&!(it&&(g.id===it.id||it.grupo&&g.grupo===it.grupo)));
     if(ja){iv.st.repetidaOk=ch;throw{field:1,message:'Esta nota já foi lançada em '+dataBR(ja.data)+' ('+(ja.descricao||ja.categoria)+', '+brl(cents(ja.valor))+'). Toque em Salvar de novo para lançar assim mesmo.'}}}
   return iv}
-function aplicarItens(o,iv){if(iv.itens.length){o.itens=iv.itens;if(iv.nota)o.nota=iv.nota;else delete o.nota}else{delete o.itens;delete o.nota}if(iv.pend)o.notaPend=iv.pend;else delete o.notaPend;return o}
+function aplicarItens(o,iv){if(iv.itens.length){o.itens=iv.itens;if(iv.nota)o.nota=iv.nota;else delete o.nota}else if(iv.soNota){delete o.itens;o.nota=iv.nota}else{delete o.itens;delete o.nota}if(iv.pend)o.notaPend=iv.pend;else delete o.notaPend;return o}
 /* endereço guardado de uma nota ainda não disponível: só vira link se for de órgão público (gov.br) */
-const urlNotaPend=g=>{const u=g&&g.notaPend&&g.notaPend.url;if(typeof u!=='string'||/\s/.test(u))return'';try{const x=new URL(u);return(x.protocol==='https:'||x.protocol==='http:')&&!x.username&&!x.password&&/(^|\.)gov\.br$/i.test(x.hostname)?u:''}catch(_){return''}};
+const urlNotaPend=(g,daNota)=>{const u=daNota?g&&g.nota&&g.nota.url:g&&g.notaPend&&g.notaPend.url;if(typeof u!=='string'||/\s/.test(u))return'';try{const x=new URL(u);return(x.protocol==='https:'||x.protocol==='http:')&&!x.username&&!x.password&&/(^|\.)gov\.br$/i.test(x.hostname)?u:''}catch(_){return''}};
 /* respostas "é o mesmo produto?" e produtos corrigidos à mão ficam lembrados (config.apelidos) */
 function lembrarProdutos(iv){if(typeof Nota==='undefined')return;const novos=Object.assign({},iv.apelidos);
   for(const x of iv.digitados||[])novos[Nota.normalizar(x.nome)]=cortar(nomeLimpo(x.produto),60);
