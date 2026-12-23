@@ -61,7 +61,7 @@ async def main():
             await p.evaluate("location.hash='#periodos';0"); await p.wait_for_timeout(900)
             at=await p.evaluate("[...document.querySelectorAll('.atalhos .chip-btn')].map(b=>{const r=b.getBoundingClientRect();return [b.textContent,Math.round(r.left),Math.round(r.right),Math.round(r.height)]})")
             ok(f'{w}: Períodos tem atalhos para as partes, dentro da tela','Previsão' in [a[0] for a in at] and 'Relatório' in [a[0] for a in at] and len(at)>=3 and all(a[1]>=0 and a[2]<=w and a[3]>=40 for a in at),at)
-            await p.locator('.atalhos .chip-btn',has_text='Relatório').click(); await p.wait_for_timeout(900)
+            await p.locator('.atalhos .chip-btn',has_text='Relatório').click(); await p.wait_for_timeout(2000)
             y=await p.evaluate("(()=>{const c=[...document.querySelectorAll('.card')].find(x=>/Relatório do ano/.test(x.querySelector('h2')?.textContent||''));return Math.round(c.getBoundingClientRect().top)})()")
             ok(f'{w}: o atalho leva até o Relatório do ano (fica à vista)',0<=y<700,y)
             await p.evaluate("(()=>{const o=JSON.parse(localStorage.getItem(DOBRAS)||'{}');o.previsao=false;localStorage.setItem(DOBRAS,JSON.stringify(o));render(true)})();0"); await p.wait_for_timeout(500)

@@ -38,6 +38,7 @@ python3 testes/telas/ver_gasto_e_itens.py   # ou um só
 | `so_a_nota.py` | ler só a nota fiscal, sem detalhar itens, em qualquer gasto |
 | `programado.py` | lançamento com data futura só mexe no saldo do local no dia |
 | `gasto_por_comercio.py` | quadro de gasto por comércio, juntar e separar nomes, tela do comércio |
+| `avisos.py` | avisos no Início e em Períodos: assinaturas, ritmo, alertas, resumo e o campo Pergunte |
 | `conferencia_no_topo.py` | conferência dos itens junto do valor grande |
 | `marcador_e_regra_anos.py` | filtro por marcador em todos os tipos e regra aplicada a todos os anos |
 | `dados_aleatorios.py` | 40 conjuntos de dados aleatórios: abre todas as telas e confere as contas |
