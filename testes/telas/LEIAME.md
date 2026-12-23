@@ -36,6 +36,7 @@ python3 testes/telas/ver_gasto_e_itens.py   # ou um só
 | `formularios_por_tipo.py` | formulário do gasto conforme a categoria, e entrada, reserva e conta conforme o tipo |
 | `nota_nao_encontrada.py` | nota em contingência e endereço da nota guardado para tentar depois |
 | `so_a_nota.py` | ler só a nota fiscal, sem detalhar itens, em qualquer gasto |
+| `categoria_pela_nota.py` | categoria escolhida ou sugerida pela nota e categorias novas |
 | `programado.py` | lançamento com data futura só mexe no saldo do local no dia |
 | `gasto_por_comercio.py` | quadro de gasto por comércio, juntar e separar nomes, tela do comércio |
 | `avisos.py` | avisos no Início e em Períodos: assinaturas, ritmo, alertas, resumo e o campo Pergunte |
