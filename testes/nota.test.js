@@ -22,6 +22,18 @@ eq('QR v2 com barras', N.lerQr('http://www.fazenda.df.gov.br/nfce/qrcode?p=' + C
 eq('QR v1 chNFe', N.lerQr('http://x.gov.br/nfce?chNFe=' + CH + '&nVersao=100&tpAmb=1').chave, CH);
 eq('QR: só a chave com espaços', N.lerQr('5323 0205 9016 8800 0102 6500 2000 2174 9818 4963 9893').chave, CH);
 eq('QR: texto qualquer', N.lerQr('https://exemplo.com/promo'), null);
+/* nota em contingência: 35º número da chave é 9; o QR traz o dia e o valor total */
+{ const dv = c43 => { let s = 0, p = 2; for (let i = 42; i >= 0; i--) { s += Number(c43[i]) * p; p = p === 9 ? 2 : p + 1; } const r = 11 - (s % 11); return r >= 10 ? 0 : r; };
+  const base = CH.slice(0, 34) + '9' + CH.slice(35, 43), CH9 = base + dv(base);
+  eq('chave normal: não é contingência', [N.lerChave(CH).tpEmis, N.lerChave(CH).contingencia], [Number(CH[34]), false]);
+  eq('chave com 9 na posição 35: contingência', [N.lerChave(CH9).valida, N.lerChave(CH9).tpEmis, N.lerChave(CH9).contingencia], [true, 9, true]);
+  const q = N.lerQr('http://www.fazenda.df.gov.br/nfce/qrcode?p=' + CH9 + '|2|1|07|45.90|6b2f4a7a2d3142675a6f6d6d6a4f5a31|1|ABCDEF0123');
+  eq('QR em contingência traz o valor e o dia', [q.chave, q.contingencia, q.valor, q.data, !!q.url], [CH9, true, 45.9, q.mes + '-07', true]);
+  const q2 = N.lerQr('http://www.fazenda.df.gov.br/nfce/qrcode?p=' + CH + '|2|1|1|ABCDEF');
+  eq('QR normal não traz valor nem dia', [q2.contingencia, q2.valor, q2.data], [false, undefined, undefined]);
+  const q3 = N.lerQr('http://www.fazenda.df.gov.br/nfce/qrcode?p=' + CH + '|2|1|40|abc|x|1|ABC');
+  eq('campos estranhos no QR não viram valor nem data', [q3.valor, q3.data], [undefined, undefined]);
+  eq('endereço da Fazenda: só gov.br', [N.enderecoFazenda('http://www.fazenda.df.gov.br/nfce/qrcode?p=1'), N.enderecoFazenda('https://exemplo.com/gov.br'), N.enderecoFazenda('javascript:alert(1)')], [true, false, false]); }
 
 /* ---- página da Fazenda (formato real do visualizador do DF; produtos e valores fictícios) ---- */
 const FAZ = `Data/Hora da Consulta: 21/12/2026 18:40:12
