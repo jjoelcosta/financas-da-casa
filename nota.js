@@ -40,9 +40,12 @@
     var o = {
       chave: c, uf: UF[Number(c.substr(0, 2))] || '', mes: '20' + c.substr(2, 2) + '-' + c.substr(4, 2),
       cnpj: c.substr(6, 14), modelo: c.substr(20, 2), serie: Number(c.substr(22, 3)), numero: Number(c.substr(25, 9)),
-      valida: dvChave(c.substr(0, 43)) === Number(c[43]) && mes >= 1 && mes <= 12
+      valida: dvChave(c.substr(0, 43)) === Number(c[43]) && mes >= 1 && mes <= 12,
+      /* 35º número da chave: como a nota foi emitida. 9 = contingência (a loja estava sem conexão e envia a nota à Fazenda depois) */
+      tpEmis: Number(c[34])
     };
     o.nfce = o.modelo === '65';
+    o.contingencia = o.tpEmis === 9;
     return o;
   }
 
@@ -51,12 +54,21 @@
     var t = String(texto || '').trim(), bruto = t, m;
     try { bruto = decodeURIComponent(t); } catch (e) { /* fica como veio */ }
     var cand = null;
-    if ((m = /[?&]p=([^&#\s]+)/i.exec(bruto))) cand = m[1].split('|')[0];
+    var partes = null;
+    if ((m = /[?&]p=([^&#\s]+)/i.exec(bruto))) { partes = m[1].split('|'); cand = partes[0]; }
     else if ((m = /[?&]chNFe=(\d{44})/i.exec(bruto))) cand = m[1];
     else if ((m = /(?:^|\D)((?:\d[\s.]?){44})(?:\D|$)/.exec(bruto))) cand = m[1];
     var ch = cand ? lerChave(cand) : null;
     if (!ch) return null;
     ch.url = ch.valida && enderecoFazenda(t) ? t : '';
+    /* QR de nota em contingência (versão 2) traz mais campos: chave|2|ambiente|dia|valor total|resumo|token|hash.
+       O valor e o dia vêm no próprio QR, sem precisar da Fazenda */
+    if (partes && partes.length >= 8 && /^\d{1,2}$/.test(partes[3]) && /^\d+(\.\d{1,2})?$/.test(partes[4])) {
+      var dia = Number(partes[3]), vq = Number(partes[4]);
+      ch.contingencia = true;
+      if (vq > 0 && vq < 1e7) ch.valor = vq;
+      if (dia >= 1 && dia <= 31) ch.data = ch.mes + '-' + (dia < 10 ? '0' : '') + dia;
+    }
     return ch;
   }
 
@@ -540,7 +552,7 @@
     return { itens: itens, recusados: recusados };
   }
 
-  var api = { lerItemRapido: lerItemRapido, lerItensRapidos: lerItensRapidos, numero: numero, lerChave: lerChave, lerQr: lerQr, eanValido: eanValido, lerNotaTexto: lerNotaTexto,
+  var api = { lerItemRapido: lerItemRapido, lerItensRapidos: lerItensRapidos, numero: numero, lerChave: lerChave, lerQr: lerQr, enderecoFazenda: enderecoFazenda, eanValido: eanValido, lerNotaTexto: lerNotaTexto,
     normalizar: normalizar, padronizar: padronizar, conferir: conferir, tamanho: tamanho, habitos: habitos, comoMede: comoMede, resumoProdutos: resumoProdutos, consumoMensal: consumoMensal, alertasPreco: alertasPreco, compararMercados: compararMercados };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Nota = api;
 })(typeof window !== 'undefined' ? window : this);

@@ -1372,3 +1372,19 @@ dialog::backdrop{touch-action:none}
 .com-juntar select{flex:1;min-width:0}
 .ver-comercio>*{min-width:0}
 .com-separar{margin-top:6px}
+
+/* v42: formulário do gasto conforme a categoria */
+.pedir-itens-fld{margin:-2px 0}
+.pedir-itens{min-height:44px;justify-content:flex-start;color:var(--accent);padding:0 2px;border:0;background:none;font-size:14px;width:auto}
+.cat-itens{display:flex;flex-wrap:wrap;gap:6px}
+.cat-itens .chip-btn[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+
+/* v42: lançamento programado (data futura) fica à parte até o dia */
+.loc-prog{color:var(--warn);font-weight:600}
+.hero-prog{opacity:.95}
+
+/* v42: nota em contingência e nota ainda não disponível na Fazenda */
+.qr-cont{margin:6px 0}
+.qr-valor .btn{margin-left:4px}
+.qr-ajuda{margin-top:6px}
+.vg-nota-pend{margin-top:6px;display:inline-flex}

@@ -256,3 +256,24 @@ A conta fixa com forma Crédito só soma no dia em que é cobrada no cartão (o 
 - Aba Períodos, quadro "Gasto por comércio" (`quadroComercios` em `extras.js`; agrupamento em `comercio.js`, testes em `testes/comercio.test.js`): cada comércio do período com total, número de compras, valor médio e a parte dele nos gastos. O comércio é a descrição do gasto ou, sem ela, a loja da nota.
 - Nomes escritos de jeitos diferentes viram um só (acento, maiúscula, "LTDA", prefixo de maquininha, data no fim). Quando um nome contém o outro, o app pergunta se é o mesmo lugar; a resposta fica em `config.comercios` (`apelidos` e `diferentes`) e entra na cópia de segurança.
 - Tocar abre o comércio em todos os meses (`dlgComercio`): mês a mês, produtos comprados lá (das compras com itens), as compras e as opções de juntar com outro nome ou separar. Juntar não altera os lançamentos.
+
+## Formulário do gasto conforme a categoria (versão 42)
+
+- A parte de itens e nota fiscal só aparece quando a categoria pede (`pedeItens` em `app.js`): compra de produtos (mercado, padaria, farmácia, vestuário, casa, móveis, eletrônicos, compras online, pets, presentes, material, beleza, filhos). Em serviço (Uber, restaurante, plano de saúde, assinatura…) fica no botão "Detalhar os itens desta compra". Se o gasto já tem itens, a parte aparece sempre.
+- A lista padrão vem do nome da categoria (`RE_COM_ITENS`); a pessoa troca em Ajustes, quadro "Categorias com itens da compra" (`config.catItens`, que entra na cópia de segurança).
+- A parte de itens passou para logo abaixo da categoria, para a tela não pular debaixo do dedo ao escolher a categoria.
+- O rótulo e o exemplo da descrição mudam com a categoria (`perfilDesc`): "Onde comprou", "Trajeto ou motivo", "Posto", "Onde foi", "Médico, clínica ou plano"…
+- Na tela de ver o gasto, a seção de itens e o botão "Adicionar itens" só aparecem quando a categoria pede ou a compra já tem itens. Na reserva, "Conta para a meta" só aparece se existir meta.
+- Outros formulários também se adaptam (`rotuloCampo`): na entrada, a descrição muda com o tipo (`perfilEntrada`); na reserva, o local diz "De onde saiu o dinheiro" no aporte e "Para onde o dinheiro voltou" no resgate; na conta fixa nova, o dia vira "Dia da cobrança no cartão" no crédito e some no desconto em folha.
+
+## Lançamento programado: data futura só soma no dia (versão 42)
+
+- Entrada, gasto (fora do crédito), reserva ou transferência do mês de hoje com data depois de hoje não mexe no saldo do local até o dia marcado (`corte` e `previsto` em `saldosLocais0`). Até lá aparece à parte: "A receber" e "Programado para sair" no topo do Início, no quadro de locais e na previsão de caixa, e com a etiqueta "programado para dd/mm" em Lançamentos.
+- Os totais do mês (entradas, gastos, resultado) continuam contando o lançamento: eles são o mês inteiro. O que muda é só o dinheiro que está nos locais hoje.
+- Em mês passado ou futuro a regra não se aplica. Conta fixa e pagamento de fatura seguem a regra própria (data do pagamento).
+
+## Nota que a Fazenda ainda não tem: "Chave não encontrada" (versão 42)
+
+- O app abre o endereço do QR code como ele veio; a mensagem "Chave não encontrada" é da Fazenda e quer dizer que a nota ainda não chegou lá. O caso mais comum é nota emitida em contingência (a loja estava sem conexão e envia depois, em geral em até 24 horas).
+- `Nota.lerChave` reconhece a contingência pelo 35º número da chave (`tpEmis` 9) e `Nota.lerQr` pelos campos a mais do QR, que trazem o dia e o valor total. A tela avisa, explica o erro e oferece usar o valor do QR como valor do gasto.
+- Se o gasto for salvo com o QR lido e sem itens, guarda o endereço em `notaPend` ({chave,url}) e mostra "Tentar abrir a nota na Fazenda" ao ver e ao editar; ao salvar com itens, `notaPend` sai. Só endereço de órgão público (gov.br) vira link.

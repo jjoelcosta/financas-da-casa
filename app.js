@@ -149,6 +149,7 @@ const DEF={
   vencCartao:{},
   limiteCartao:{},
   comercios:{apelidos:{},diferentes:[]},
+  catItens:{},
   divisao:'nao',
   locais:[]
 };
@@ -637,14 +638,17 @@ function formEntrada(it){
   openForm({title:it?'Editar entrada':'Nova entrada de '+nomeMes(S.mes),
     values:it?Object.assign({},it,{local:localValido(it.local)}):{tipo:t0,data:dataDefault(),quem:q0,local:locais().length?localDaEntrada(t0,q0,localDefault(),S.mes):localDefault()},
     aoMudar(nome,ctl,vals){if(nome==='local'){mexeuLocal=true;return}
+      if(nome==='tipo'){const[r,ex]=perfilEntrada(vals().tipo);rotuloCampo('descricao',r+' (opcional)',ex)}
       if(nome==='tipo'&&!it&&!mexeuLocal&&ctl.local){const v=vals(),mes=mesDaData(v.data,S.mes);ctl.local.el.value=localDaEntrada(v.tipo,v.quem,entradaVale(v.tipo)?'':ctl.local.el.value,mes)}},
     salvarTexto:it?'Salvar alterações':'Salvar entrada',
     fields:[{name:'valor',label:'Valor',type:'money',required:true,grande:true},{name:'tipo',label:'Tipo',type:'select',options:cfg().tiposEntrada},
-      {name:'descricao',label:'Descrição (opcional)'},{name:'data',label:'Data',type:'date',required:true,half:true},quemField()].concat(localCampo('Onde o valor entrou'),[Object.assign(campoMarcador(),{hint:'Reembolso ou ajuda de custo de uma viagem: abate do total dela.'})]),
+      {name:'descricao',label:'Descrição (opcional)'},{name:'data',label:'Data',type:'date',required:true,half:true},quemField(),
+      {name:'progTxt',type:'info',text:v=>v.data&&v.data>hoje()?'Data futura: o valor só entra no saldo em '+diaMes(v.data)+'. Até lá aparece como "a receber".':''}].concat(localCampo('Onde o valor entrou'),[Object.assign(campoMarcador(),{hint:'Reembolso ou ajuda de custo de uma viagem: abate do total dela.'})]),
     async onSave(v){const mes=mesDaData(v.data,it?it.mes:S.mes);exigirLocalAtivo(v.local,mes,!!it&&(it.local||'')===(v.local||'')&&it.data===v.data);lsSet(quemKey(),v.quem);localLembrar(v.local);
       v.marcador=marcadorLimpo(v.marcador);const oE=Object.assign({},it,v,{mes,ano:anoDe(mes),criado:it?it.criado:Date.now()});if(!oE.marcador)delete oE.marcador;
       await put('entradas',oE);avisoMes(mes)},
     onDelete:it&&(()=>apagarComDesfazer('entradas',[it],'Entrada excluída.'))});
+  {const[r,ex]=perfilEntrada(it?it.tipo:t0);rotuloCampo('descricao',r+' (opcional)',ex)}
 }
 /* editar a partir da tela de ver: o formulário abre sem focar um campo (no iPhone, o teclado não sobe sozinho) */
 let semFocoProx=false;const semFoco=fn=>()=>{semFocoProx=true;try{fn()}finally{semFocoProx=false}};
@@ -654,7 +658,7 @@ function verRegistro(col,x){
   const dlg=$('#dlg'),por=x.lancadoPor?nomeDe(x.lancadoPor):'',L=[];let titulo='',rot='',valor=0,bts=[];
   const lin=(r,v)=>{if(v)L.push(h('div',{class:'vg-lin'},h('span',null,r),h('b',null,v)))};
   if(col==='entradas'){titulo=x.descricao||x.tipo||'Entrada';rot='Entrada';valor=cents(x.valor);
-    lin('Data',dataBR(x.data));lin('Tipo',x.tipo);lin('Entrou em',localNome(x.local));lin('Quem',x.quem);lin('Marcador',x.marcador);
+    lin('Data',dataBR(x.data));if(programado(x))lin('Situação','Programada: só entra no saldo em '+diaMes(x.data));lin('Tipo',x.tipo);lin(programado(x)?'Vai entrar em':'Entrou em',localNome(x.local));lin('Quem',x.quem);lin('Marcador',x.marcador);
     bts=[['Editar entrada',semFoco(()=>formEntrada(x)),1]]}
   else if(col==='contas'){const cr=contaCredito(x),fo=contaFolha(x),quit=contaQuitada(x);let st=null;try{st=situacaoConta(x)}catch(_){}
     titulo=x.nome||'Conta fixa';rot='Conta fixa de '+nomeMes(x.mes);valor=contaValor(x);
@@ -711,6 +715,29 @@ function formRegra(x){const c=cfg(),pag=x.forma&&c.formas.includes(x.forma)?x.fo
       for(let i=0;i<mud.length;i+=300)await putMany('gastos',mud.slice(i,i+300).map(g=>Object.assign({},g,{categoria:v.c})));
       toast('Regra salva: "'+t+'" vai para '+v.c+(regraPag(r)?', '+regraPag(r):'')+(mud.length?'. '+mud.length+(mud.length===1?' gasto acertado.':' gastos acertados.'):'.'))}})}
 
+/* lançamento programado: com data depois de hoje, só mexe no saldo do local no dia marcado */
+const programado=x=>!!(x&&x.data&&x.data>hoje());
+const chipProg=x=>programado(x)?chip('programado para '+diaMes(x.data),'late'):null;
+
+/* troca o rótulo (e o exemplo) de um campo do formulário aberto: os formulários se adaptam ao que a pessoa escolheu */
+function rotuloCampo(nome,rotulo,exemplo){const lb=document.querySelector('#dlg label[for="f-'+nome+'"]'),el=document.getElementById('f-'+nome);if(lb)lb.textContent=rotulo;if(el&&exemplo!=null&&'placeholder' in el)el.placeholder=exemplo}
+/* o que escrever na descrição de uma entrada, conforme o tipo */
+const perfilEntrada=tipo=>{const n=norm(tipo||'');return /salario|adiantamento|13|decimo|ferias|bonus|pro.?labore/.test(n)?['De onde vem','Ex.: nome da empresa']:/beneficio|auxilio|vale/.test(n)?['Qual benefício','Ex.: vale-alimentação']
+  :/rendimento|juros|dividendo|aluguel/.test(n)?['De onde vem','Ex.: poupança, CDB, aluguel']:['O que foi','Ex.: venda, reembolso, presente']};
+
+/* ---------- o formulário do gasto muda conforme a categoria ----------
+   Compra de produtos (mercado, farmácia, roupas…) pede os itens e a nota; serviço (Uber, restaurante, plano de saúde…) não mostra essa parte.
+   A pessoa pode trocar categoria por categoria em Ajustes (config.catItens); o que ela não mexeu segue esta lista pelo nome. */
+const RE_COM_ITENS=/mercado|supermerc|atacad|mercearia|padaria|lanche|farmac|drogar|feira|hortifruti|acougue|vestuario|calcado|roupa|casa e manut|moveis|eletrodom|eletronic|compras online|\bpets?\b|presente|material|papelaria|beleza|cuidados pessoais|filhos|bebe\b|construc|ferrament|limpeza|higiene/;
+const pedeItens=cat=>{const o=cfg().catItens||{};return Object.prototype.hasOwnProperty.call(o,cat)?!!o[cat]:RE_COM_ITENS.test(norm(cat||''))};
+/* o que escrever na descrição, conforme a categoria: [quando, rótulo, exemplo] */
+const PERFIS_DESC=[[/uber|taxi|apps? de transporte/,'Trajeto ou motivo','Ex.: casa ao trabalho'],[/transporte publico|onibus|metro\b|passagem/,'Trajeto ou motivo','Ex.: recarga do cartão'],
+  [/combust|gasolina|etanol|\bposto\b/,'Posto','Ex.: Posto da esquina'],[/estacionamento|pedagio/,'Onde foi','Ex.: shopping'],[/manutencao do carro|oficina|mecanic/,'Oficina ou serviço','Ex.: troca de óleo'],
+  [/restaurante|delivery|\bbar\b|pizzar/,'Onde foi','Ex.: pizzaria, iFood'],[/saude|medic|consulta|exame|dentista|plano/,'Médico, clínica ou plano','Ex.: consulta com dentista'],
+  [/faculdade|curso|escola|educa/,'Curso ou escola','Ex.: mensalidade'],[/assinatura|streaming|academia|\besporte|\bseguro/,'Qual serviço','Ex.: Netflix'],[/doac|dizimo|oferta/,'Para quem','Ex.: igreja'],
+  [/imposto|taxa|tarifa|divida|emprestimo|juros/,'Qual','Ex.: IPVA, parcela do empréstimo'],[/viage|ferias|lazer/,'O que foi','Ex.: cinema, hotel, passagem']];
+const perfilDesc=cat=>{const n=norm(cat||'');if(pedeItens(cat))return['Onde comprou','Ex.: nome do mercado ou da loja'];const p=PERFIS_DESC.find(x=>x[0].test(n));return p?[p[1],p[2]]:['Descrição','']};
+
 /* tocar num gasto abre primeiro a compra para ver: valor, dados e os itens que formam esse valor. Editar é um botão aqui dentro */
 function verGasto(x){
   const dlg=$('#dlg'),cr=isCredito(x.forma),parc=!!x.grupo&&x.parcelas>1,irm=x.grupo?rows('gastos').filter(g=>g.grupo===x.grupo):[],
@@ -727,10 +754,10 @@ function verGasto(x){
     h('div',{class:'form-top'},h('span',{class:'alca','aria-hidden':'true'}),h('h2',{id:'dlg-title'},x.descricao||x.categoria||'Gasto'),h('button',{type:'button',class:'fechar','aria-label':'Fechar',onclick:()=>dlg.close()},svgIco('fechar',20))),
     h('div',{class:'vg-valor'},h('span',null,parc?'Parcela '+x.parcela+' de '+x.parcelas:'Valor do gasto'),h('b',{class:'num'},brl(cents(x.valor))),
       parc&&inteira?h('small',{class:'num'},'compra de '+brl(total)+' no total'):null),
-    h('div',{class:'vg-dados'},lin('Data',dataBR(x.data)),lin('Categoria',x.categoria),lin('Pagamento',(x.forma||'')+(x.cartao?' '+x.cartao:'')),
+    h('div',{class:'vg-dados'},lin('Data',dataBR(x.data)),!cr&&programado(x)?lin('Situação','Programado: só sai do saldo em '+diaMes(x.data)):null,lin('Categoria',x.categoria),lin('Pagamento',(x.forma||'')+(x.cartao?' '+x.cartao:'')),
       cr?lin('Fatura',nomeMes(x.mes)):lin('Saiu de',localNome(x.local)),lin('Quem',x.quem),lin('Marcador',x.marcador),x.essencial?lin('Tipo','Gasto essencial'):null,
       por&&por!==x.quem?lin('Lançado por',por):null,nota&&nota.loja?lin('Nota fiscal',nota.loja):null),
-    h('section',{class:'vg-itens','aria-label':'Itens da compra'},
+    !itens.length&&!pedeItens(x.categoria)&&!x.notaPend?null:h('section',{class:'vg-itens','aria-label':'Itens da compra'},
       h('div',{class:'itens-cab'},h('span',{class:'lbl'},'Itens da compra'),itens.length?h('span',{class:'num vg-soma'},itens.length+(itens.length===1?' item · ':' itens · ')+brl(soma)):null),
       itens.length?[h('div',{class:'itens-ler',role:'list'},itens.map(i=>h('div',{class:'item-ler',role:'listitem'},
           h('span',{class:'il-n'},h('span',null,i.nome||'(sem nome)'),h('small',{class:'num'},(i.produto&&norm(i.produto)!==norm(i.nome||'')?i.produto+' · ':'')+qtd(i))),h('b',{class:'num'},brl(cents(i.total)))))),
@@ -738,9 +765,11 @@ function verGasto(x){
           :inteira&&dif<0?h('p',{class:'note vg-dif'},'Os itens somam '+brl(soma)+': '+brl(-dif)+' a mais que o valor '+(x.grupo?'da compra':'do gasto')+' (desconto?).')
           :inteira?h('p',{class:'note vg-dif pos'},'A soma dos itens fecha com o valor '+(x.grupo?'da compra':'do gasto')+'.'):null,
         dono!==x?h('p',{class:'note'},'Itens da compra inteira, guardados na 1ª parcela.'):null]
+        :x.notaPend&&typeof urlNotaPend==='function'&&urlNotaPend(x)?[h('p',{class:'note'},'A nota foi lida pelo QR code, mas a Fazenda ainda não tinha os itens (a loja envia depois). Tente de novo: se abrir, copie o texto e use "Colar nota" em Adicionar itens.'),
+            h('a',{class:'btn small vg-nota-pend',href:urlNotaPend(x),target:'_blank',rel:'noopener noreferrer'},'Tentar abrir a nota na Fazenda')]
         :h('p',{class:'note'},'Esta compra ainda não tem itens. Adicione para saber o que formou esse valor e comparar preços.')),
     h('div',{class:'actions acoes-form'},
-      h('div',{class:'vg-sec'},typeof campoItens==='function'?h('button',{type:'button',class:'btn',onclick:editar(dono||(x.grupo&&irm.find(g=>g.parcela===1))||x,true)},itens.length?'Editar itens':'Adicionar itens'):null,
+      h('div',{class:'vg-sec'},typeof campoItens==='function'&&(itens.length||pedeItens(x.categoria)||x.notaPend)?h('button',{type:'button',class:'btn',onclick:editar(dono||(x.grupo&&irm.find(g=>g.parcela===1))||x,true)},itens.length?'Editar itens':'Adicionar itens'):null,
         h('button',{type:'button',class:'btn',onclick:()=>formGasto(null,x)},'Lançar de novo'),
         x.descricao?h('button',{type:'button',class:'btn',onclick:()=>formRegra(x)},'Criar regra'):null),
       h('button',{type:'button',class:'btn primary salvar vg-editar',onclick:editar(x)},'Editar gasto'))));
@@ -771,7 +800,15 @@ function formGasto(it,modelo,op){
     const n=it?1:Math.min(Math.max(v.parcelas||1,1),48),vc=diaVencCartao(v.cartao);
     return(v.cartao||'O cartão')+' fecha dia '+diaFechamento(v.cartao)+(vc?' e vence dia '+vc:'')+': '+(n>1?'a 1ª parcela':'esta compra')+' entra na fatura '+(vc?'que vence em ':'de ')+nomeMes(addMes(v.data.slice(0,7),r))+'.'};
   if(!it&&locais().length&&!isCredito(base0.forma))base0.local=localDaForma(base0.forma,base0.quem,base0.local,S.mes);
-  let mexeuLocal=false,mexeuCat=false,mexeuPag=false,aplicando=false,regraTxt='';
+  let mexeuLocal=false,mexeuCat=false,mexeuPag=false,aplicando=false,regraTxt='',forcarItens=!!(op&&op.foco==='itens');
+  /* a parte de itens aparece se a categoria pede, se a pessoa pediu ("Detalhar itens") ou se já há itens ou texto digitado ali */
+  const mostraItens=v=>forcarItens||pedeItens(v.categoria)||!!(it&&it.notaPend)||!!(v.itens&&(v.itens.n>0||v.itens.pend));
+  /* rótulo e exemplo da descrição conforme a categoria */
+  const ajustaDesc=cat=>{const[r,ex]=perfilDesc(cat);rotuloCampo('descricao',r+' (opcional)',ex)};
+  /* botão que aparece no lugar dos itens quando a categoria não pede: a opção continua a um toque */
+  const campoPedirItens=(val,api)=>{const bt=h('button',{type:'button',class:'btn small ghost pedir-itens',onclick(){forcarItens=true;aplicando=true;try{api.ctl.categoria.el.dispatchEvent(new Event('change'))}finally{aplicando=false}
+      const e=document.querySelector('#dlg .it-rapido');if(e){try{e.scrollIntoView({block:'center'})}catch(_){}e.focus()}}},'＋ Detalhar os itens desta compra'),wrap=h('div',{class:'fld pedir-itens-fld'},bt);
+    return{wrap,el:bt,get:()=>null,atualizar(){}}};
   /* gasto novo: ao escrever a descrição, a regra dos Ajustes escolhe a categoria (e o pagamento, se a regra tiver); sem regra, a categoria da última vez
      que essa descrição foi lançada. Nunca troca o que a pessoa já escolheu à mão */
   const aplicarRegra=(ctl,vals)=>{const d=vals().descricao||'',r=regraDe(d);regraTxt='';
@@ -785,6 +822,7 @@ function formGasto(it,modelo,op){
   openForm({title:it?'Editar gasto':'Novo gasto de '+nomeMes(S.mes),focus:it?null:'valor',semFoco:!!it,maisAberto:!!it,
     /* gasto novo: trocar a forma leva o local junto (vale, dinheiro), a não ser que a pessoa já tenha escolhido o local à mão */
     aoMudar(nome,ctl,vals){if(!aplicando){if(nome==='categoria')mexeuCat=true;if(nome==='forma'||nome==='cartao')mexeuPag=true}
+      if(nome==='categoria')ajustaDesc(vals().categoria);
       if(nome==='descricao'&&!it&&!aplicando)aplicarRegra(ctl,vals);
       if(nome==='local')mexeuLocal=true;else if(nome==='forma'&&!it&&!mexeuLocal&&ctl.local){const v=vals();if(!isCredito(v.forma))ctl.local.el.value=localDaForma(v.forma,v.quem,ctl.local.el.value,S.mes)}},
     maisResumo:v=>[dataResumo(v.data),v.quem?'lançado por '+v.quem:'',cred(v)&&!it&&(v.parcelas||1)>1?v.parcelas+' parcelas':'',v.essencial?'essencial':'',v.marcador?v.marcador:''].filter(Boolean).join(' · '),
@@ -792,9 +830,10 @@ function formGasto(it,modelo,op){
     top:rap.length?h('div',{class:'rapidos no-form'},h('span',{class:'note'},'Repetir:'),rap.map(x=>h('button',{class:'chip-btn',type:'button',title:x.categoria+' · '+x.forma+(x.cartao?' '+x.cartao:''),onclick:()=>formGasto(null,x)},rotFreq(x,rap)))):null,
     values:it?Object.assign({},it,{local:localValido(it.local)||(isCredito(it.forma)?localDefault():'')}):base0,
     fields:[{name:'valor',label:it?'Valor':'Valor total',type:'money',required:true,grande:true},
-      /* itens da compra logo abaixo do valor: a soma deles aparece no valor enquanto a pessoa lança; nas outras parcelas, só para ler */
-      ...(comItens?[{name:'itens',type:'custom',it:it||null,dataInicial:base0.data,render:campoItens}]:p1?[{name:'itens',type:'custom',it:p1,soLer:p1.itens,render:campoItens}]:[]),
       {name:'categoria',label:'Categoria',type:'cats',options:c.categorias,destaques},
+      /* itens da compra logo abaixo da categoria, só quando ela pede (mercado, farmácia…): escolher a categoria não empurra o que está acima do dedo.
+         Nas outras parcelas de uma compra com itens, só para ler */
+      ...(comItens?[{name:'itens',type:'custom',it:it||null,dataInicial:base0.data,render:campoItens,showIf:mostraItens},{name:'pedirItens',type:'custom',render:campoPedirItens,showIf:v=>!mostraItens(v)}]:p1?[{name:'itens',type:'custom',it:p1,soLer:p1.itens,render:campoItens}]:[]),
       {name:'forma',label:'Forma de pagamento',type:'select',options:c.formas,seg:true},
       {name:'cartao',label:'Cartão',type:'select',options:[['','Sem cartão definido']].concat(c.cartoes.map(x=>[x,x])),showIf:v=>cred(v)&&c.cartoes.length>0}]
       .concat(localCampo('De onde saiu o dinheiro',{showIf:v=>!cred(v),seg:true}),[
@@ -803,6 +842,7 @@ function formGasto(it,modelo,op){
       {name:'viagemTxt',type:'info',text:v=>{const t=viagemNa(v);return t?'Viagem: '+t.nome+' ('+periodoViagem(t)+')':''}},
       {name:'naViagem',label:'Faz parte da viagem',type:'check',showIf:v=>!!viagemNa(v)},
       {name:'fatura',type:'info',text:textoFatura},
+      {name:'progTxt',type:'info',text:v=>!cred(v)&&v.data&&v.data>hoje()?'Data futura: o valor só sai do saldo em '+diaMes(v.data)+'. Até lá aparece como programado.':''},
       {name:'data',label:'Data da compra',type:'date',required:true,half:true,mais:true},Object.assign(quemField(),{mais:true}),
       {name:'parcelas',label:'Número de parcelas',type:'number',hint:'Cada parcela entra em um mês, a partir do mês escolhido.',showIf:v=>cred(v)&&!it,mais:true},
       {name:'proximo',label:'Primeira parcela na fatura do mês seguinte',type:'check',showIf:v=>cred(v)&&!it&&regra(v)==null,mais:true},
@@ -810,7 +850,7 @@ function formGasto(it,modelo,op){
       {name:'marcador',label:'Marcador (opcional)',max:30,lista:marcadores().map(x=>x.nome),hint:'Junta gastos de categorias e meses diferentes: "Viagem a Natal", "Reforma".',mais:true}]
 ),
     async onSave(v){{const t=v.naViagem?viagemNa(v):null;delete v.naViagem;if(t)v.marcador=t.nome}
-      const iv=comItens?prepararItens(v,it):null;delete v.itens;
+      const iv=comItens?prepararItens(v,it):null;delete v.itens;delete v.pedirItens;
       lsSet(quemKey(),v.quem);v.descricao=v.descricao||'';v.marcador=marcadorLimpo(v.marcador);if(!it)lsSet(ultKey(v.quem),JSON.stringify({forma:v.forma,cartao:isCredito(v.forma)?v.cartao||'':''}));
       const credito=isCredito(v.forma);if(!credito)v.cartao='';
       /* no crédito o dinheiro só sai do local quando a fatura é paga */
@@ -850,6 +890,7 @@ function formGasto(it,modelo,op){
         S.wseq++;const{error}=await sb.from('registros').delete().eq('col','gastos').eq('dados->>grupo',it.grupo);if(error){writeErr(error);throw error}S.wseq++}
       for(const g of rows('gastos').filter(g=>g.grupo===it.grupo))removeLocal('gastos',g.id);schedule();
       oferecerDesfazer('gastos',grupo,grupo.length+' parcelas excluídas.','Parcelas restauradas.')}}]:[]});
+  ajustaDesc((it||base0).categoria);
   if(op&&op.foco==='itens'){const e=document.querySelector('#dlg .it-rapido');if(e){try{e.scrollIntoView({block:'center'})}catch(_){}e.focus()}}
 }
 /* marcando: veio da caixa "paga" da lista; aí sugere o local pelo mês de hoje */
@@ -884,11 +925,12 @@ function formConta(it,marcando){
   const segAbrir=novo?[]:contasSeguintes(it,it.ate);
   const vAtual=it?contaValor(it)/100:null;
   openForm({title:it?'Editar conta':'Nova conta fixa',
-    aoMudar(nome,ctl){if(nome==='pago'&&ctl.pago&&ctl.pago.el.checked&&ctl.dataPago&&!ctl.dataPago.el.value)ctl.dataPago.el.value=hoje()},
+    aoMudar(nome,ctl,vs){if(nome==='pago'&&ctl.pago&&ctl.pago.el.checked&&ctl.dataPago&&!ctl.dataPago.el.value)ctl.dataPago.el.value=hoje();
+      if(novo&&nome==='forma')rotuloCampo('dia',cred(vs())?'Dia da cobrança no cartão':'Dia do vencimento')},
     values:it?Object.assign({},it,{valorC:vAtual,forma:it.forma||'',cartao:it.cartao||(contaCredito(it)?'':conf.cartoes[0]||''),ate:it.ate||'',quem:(it.pago||contaCredito(it)||contaFolha(it))&&it.quem?it.quem:quemDefault(),local:localValido(it.local)||(it.pago&&!marcando?'':localConta(it.forma,quemDefault(),localDefault(marcando||!it.pago?hoje().slice(0,7):null),hoje().slice(0,7)))}):{meses:mesF,forma:formaPadrao,cartao:conf.cartoes[0]||'',quem:quemDefault()},
     fields:[{name:'nome',label:'Nome',required:true,lista:novo?[...new Set(rows('contas').map(c=>c.nome))].sort((a,b)=>a.localeCompare(b,'pt-BR')):null},
       {name:'valorC',label:it&&it.pago?'Valor pago':'Valor',type:'money',required:true,half:true,hint:novo?'Muda todo mês (água, luz, gás)? Use uma estimativa: ao pagar você informa o valor real.':null},
-      {name:'dia',label:'Dia do vencimento',type:'number',min:1,max:31,half:true,hint:'Opcional.'},
+      {name:'dia',label:'Dia do vencimento',type:'number',min:1,max:31,half:true,hint:'Opcional.',showIf:v=>!(novo&&fol(v))},
       segAbrir.length?{name:'proximos',label:'Aplicar também aos próximos meses',type:'check'}:null,
       segAbrir.length?{name:'avisoProx',type:'info',text:v=>v.proximos?'Também em '+segAbrir.length+(segAbrir.length===1?' mês':' meses')+' ('+faixaMeses(segAbrir)+'): nome, valor, forma de pagamento, cartão e dia. Os meses já pagos ficam como estão.':''}:null,
       novo?{name:'forma',label:'Como paga',type:'select',options:formas}:null,
@@ -952,11 +994,13 @@ function formConta(it,marcando){
 function formReserva(it){
   const metas=rows('metas');
   const vals=it?Object.assign({},it,{valor:Math.abs(it.valor),mov:it.valor<0?'resgate':'aporte',metaId:metas.some(m=>m.id===it.metaId)?it.metaId:'',local:localValido(it.local)}):{tipo:cfg().tiposReserva[0],mov:'aporte',data:dataDefault(),quem:quemDefault(),metaId:'',local:localDefault()};
+  const rotLocal=mov=>rotuloCampo('local',mov==='resgate'?'Para onde o dinheiro voltou':'De onde saiu o dinheiro');
   openForm({title:it?'Editar reserva ou investimento':'Nova reserva ou investimento de '+nomeMes(S.mes),values:vals,
+    aoMudar(nome,ctl,vs){if(nome==='mov')rotLocal(vs().mov)},
     fields:[{name:'nome',label:'Nome',required:true},{name:'tipo',label:'Tipo',type:'select',options:cfg().tiposReserva,half:true},
       {name:'mov',label:'Movimento',type:'select',options:[['aporte','Aporte (guardei)'],['resgate','Resgate (retirei)']],half:true},
       {name:'valor',label:'Valor',type:'money',required:true,half:true},{name:'data',label:'Data',type:'date',required:true,half:true},
-      {name:'metaId',label:'Conta para a meta',type:'select',options:[['','Nenhuma']].concat(metas.map(m=>[m.id,m.nome])),half:true},quemField()].concat(localCampo('Local de onde saiu (ou para onde voltou, no resgate)')),
+      {name:'metaId',label:'Conta para a meta',type:'select',options:[['','Nenhuma']].concat(metas.map(m=>[m.id,m.nome])),half:true,showIf:()=>metas.length>0||!!(it&&it.metaId)},quemField()].concat(localCampo(vals.mov==='resgate'?'Para onde o dinheiro voltou':'De onde saiu o dinheiro')),
     async onSave(v){const mes=mesDaData(v.data,it?it.mes:S.mes);exigirLocalAtivo(v.local,mes,!!it&&(it.local||'')===(v.local||'')&&it.data===v.data);
       /* resgate de uma meta: não pode tirar mais do que ela tem guardado até o mês do resgate (sem contar este lançamento, ao editar) */
       if(v.mov==='resgate'&&v.metaId){const mt=metas.find(z=>z.id===v.metaId),tem=sum(rows('reservas').filter(r=>r.metaId===v.metaId&&r.mes<=mes&&(!it||r.id!==it.id)),r=>cents(r.valor));
@@ -1206,7 +1250,8 @@ function heroSaldo(c,m,s){
   const dia=porDia(c,m,livre-pc-pf-P.cartao,!tem,'');
   return h('section',{class:'hero hero2'+(livre<0?' neg':''),'aria-label':'Saldo disponível'},
     h('div',{class:'hero-top'},h('span',null,livre<0?'Saldo negativo':'Saldo disponível'),h('strong',{class:'num'},brl(livre<0?-livre:livre)),
-      h('span',{class:'hero-apagar num'},tem?['Ainda a pagar: ',h('b',null,brl(aPagar)),' em contas e faturas']:'Nada a pagar em contas e faturas')),
+      h('span',{class:'hero-apagar num'},tem?['Ainda a pagar: ',h('b',null,brl(aPagar)),' em contas e faturas']:'Nada a pagar em contas e faturas'),
+      s.previsto&&s.previsto.itens.length?h('span',{class:'hero-apagar hero-prog num'},[s.previsto.entra?['A receber: ',h('b',null,brl(s.previsto.entra))]:null,s.previsto.entra&&s.previsto.sai?' · ':null,s.previsto.sai?['Programado para sair: ',h('b',null,brl(s.previsto.sai))]:null,' (entra no saldo na data)']):null),
     locaisTopo(s),
     s.sem.n?h('button',{type:'button',class:'hero-fora',onclick:()=>abrirDetalhesSaldo(c,m)},svgIco('alerta',16),s.sem.n+(s.sem.n===1?' lançamento fora dos saldos':' lançamentos fora dos saldos')):null,
     /* no PDF sai como antes: o que falta pagar e a explicação */
@@ -1330,7 +1375,9 @@ function valoresPagamentos(lista,totalCompras){const comValor=sum(lista.filter(x
    Crédito só sai do local quando a fatura é paga; conta fixa e fatura saem no mês da data do pagamento;
    reserva sai da conta e resgate volta. Também devolve o que ainda falta pagar (inclusive de meses anteriores). */
 let memoSaldos=null;
-function saldosLocais(m){if(!memoSaldos)return saldosLocais0(m);if(!memoSaldos.has(m))memoSaldos.set(m,saldosLocais0(m));return memoSaldos.get(m)}
+/* os saldos dependem do dia (lançamento programado entra na data): virou o dia com o app aberto, refaz a conta */
+let memoDia='';
+function saldosLocais(m){if(memoSaldos&&memoDia!==hoje()){memoSaldos.clear();memoDia=hoje()}if(!memoSaldos)return saldosLocais0(m);if(!memoSaldos.has(m))memoSaldos.set(m,saldosLocais0(m));return memoSaldos.get(m)}
 function saldosLocais0(m){
   const L=locais();if(!L.length)return null;
   const primeiro=L.reduce((a,l)=>(l.desde||m)<a?(l.desde||m):a,m);
@@ -1339,13 +1386,18 @@ function saldosLocais0(m){
   const chaves=['movs','reservas'],anos=new Set(S.mode==='cloud'?S.anos:[]);anos.add(anoDe(m));
   for(const y of anos){ensureYear(y);for(const c of YEARLY)chaves.push(keyOf(c,y))}
   const falta=faltando(chaves);if(falta.length)return{falta};
-  const mapa=new Map(L.map(l=>[l.id,{l,ativo:(l.desde||m)<=m,novo:(l.desde||m)===m,vindo:cents(l.inicial),entrou:0,saiu:0}]));
+  const mapa=new Map(L.map(l=>[l.id,{l,ativo:(l.desde||m)<=m,novo:(l.desde||m)===m,vindo:cents(l.inicial),entrou:0,saiu:0,aEntrar:0,aSair:0}]));
+  /* programado: entrada, gasto, reserva ou transferência do mês de hoje com data depois de hoje. Só entra (ou sai) do local no dia marcado;
+     até lá fica à parte, como "a receber" ou "programado para sair". Em mês passado ou futuro a regra não se aplica: o mês é visto inteiro */
+  const corte=m===S.mesHoje?hoje():null,previsto={entra:0,sai:0,itens:[]};
   const temAtivo=[...mapa.values()].some(x=>x.ativo),sem={entrou:0,saiu:0,n:0,itens:[]};
   const conta=(id,mes)=>{const x=id?mapa.get(id):null;return!!x&&!!mes&&mes>=(x.l.desde||mes)};
   /* v > 0 entra no local, v < 0 sai */
   const fora=ref=>{if(ref&&!sem.itens.some(r=>r[1].id===ref[1].id))sem.itens.push(ref)};
-  const mov=(id,mes,v,ref)=>{
+  const mov=(id,mes,v,ref,data,interno)=>{
     if(!v||!mes||mes>m)return;const x=id?mapa.get(id):null;
+    if(corte&&data&&data>corte&&mes===m){if(x&&mes>=(x.l.desde||mes)){if(v>0)x.aEntrar+=v;else x.aSair-=v}
+      if(!interno){if(v>0)previsto.entra+=v;else previsto.sai-=v}if(ref&&!previsto.itens.some(r=>r.ref[1].id===ref[1].id))previsto.itens.push({ref,data,v:interno?0:v});return}
     if(!x){if(mes===m&&temAtivo){sem.n++;if(v>0)sem.entrou+=v;else sem.saiu-=v;fora(ref)}return}
     /* antes do início do local: não mexe no saldo (o saldo inicial já cobre); no mês aberto, entra no aviso para não sumir calado */
     if(mes<(x.l.desde||mes)){if(mes===m&&temAtivo){sem.n++;if(v>0)sem.entrou+=v;else sem.saiu-=v;fora(ref)}return}
@@ -1353,22 +1405,22 @@ function saldosLocais0(m){
   /* fatura do mês anterior ao início ainda sem pagamento também entra no "a pagar" (ex.: fatura de novembro paga em dezembro) */
   const janela=addMes(primeiro,-1);
   const fat={},aPagar={contas:0,contasAnt:0,fat:0,fatAnt:0,cartao:0},contasAnt=[],futuro={},ateM={};
-  for(const e of rows('entradas'))mov(e.local,e.mes,cents(e.valor),['entradas',e]);
+  for(const e of rows('entradas'))mov(e.local,e.mes,cents(e.valor),['entradas',e],e.data);
   for(const g of rows('gastos')){if(isCredito(g.forma)){const k=g.mes+'|'+cartaoKey(g);fat[k]=(fat[k]||0)+cents(g.valor);
       if(g.mes>m&&mesDaData(g.data,g.mes)<=m){ateM[k]=(ateM[k]||0)+cents(g.valor);/* parcela 2 em diante só conta quando está na próxima fatura a pagar (vence até o mês seguinte): as mais distantes ainda não pesam */
         if(!(nParc(g)>1)||mesVencFatura(g.mes,cartaoKey(g))<=addMes(m,1))futuro[k]=(futuro[k]||0)+cents(g.valor)}}
-    else mov(g.local,g.mes,-cents(g.valor),['gastos',g])}
+    else mov(g.local,g.mes,-cents(g.valor),['gastos',g],g.data)}
   for(const c of rows('contas')){if(contaFolha(c))continue;
     if(contaCredito(c)){if(!contaCobrada(c))continue;const mf=mesFaturaConta(c),k=mf+'|'+cartaoKey(c),v=contaValor(c);fat[k]=(fat[k]||0)+v;
       if(mf>m&&c.mes<=m){ateM[k]=(ateM[k]||0)+v;futuro[k]=(futuro[k]||0)+v}continue}
     const mp=c.pago?mesDaData(c.dataPago,c.mes):null;
     if(c.pago)mov(c.local,mp,-contaValor(c),['contas',c]);
     if(c.mes<=m&&c.mes>=primeiro&&(!c.pago||mp>m)){if(c.mes===m)aPagar.contas+=contaValor(c);else{aPagar.contasAnt+=contaValor(c);contasAnt.push(c)}}}
-  for(const r of rows('reservas'))mov(r.local,r.mes,-cents(r.valor),['reservas',r]);
+  for(const r of rows('reservas'))mov(r.local,r.mes,-cents(r.valor),['reservas',r],r.data);
   /* uma fatura (mês + cartão) pode ser paga em mais de uma vez: cada pagamento sai do local na data dele */
   const pagosL=new Map();let interno=0;
   for(const x of rows('movs')){
-    if(x.tipo==='transf'){const v=Math.abs(cents(x.valor));mov(x.de,x.mes,-v,['movs',x]);mov(x.para,x.mes,v,['movs',x]);if(x.mes===m&&conta(x.de,x.mes)&&conta(x.para,x.mes))interno+=v}
+    if(x.tipo==='transf'){const v=Math.abs(cents(x.valor));mov(x.de,x.mes,-v,['movs',x],x.data,true);mov(x.para,x.mes,v,['movs',x],x.data,true);if(x.mes===m&&conta(x.de,x.mes)&&conta(x.para,x.mes)&&!(corte&&x.data&&x.data>corte))interno+=v}
     else if(x.tipo==='fatura'&&x.cartao&&x.mes){const k=x.mes+'|'+x.cartao;if(!pagosL.has(k))pagosL.set(k,[]);pagosL.get(k).push(x)}}
   const pagos=new Map(),valPg=new Map();
   for(const[k,l]of pagosL){const lista=listaPagamentos(l);pagos.set(k,lista);for(const[x,v]of valoresPagamentos(lista,fat[k]||0))valPg.set(x,v)}
@@ -1402,7 +1454,8 @@ function saldosLocais0(m){
   contasAnt.sort((a,b)=>a.mes.localeCompare(b.mes)||a.criado-b.criado);
   /* uma transferência mexe em dois locais, mas é um lançamento só */
   if(sem.itens.length)sem.n=sem.itens.length;
-  return{linhas,sem,total,faturas,transf,aPagar,usoCartao,contasAnt,primeiro,temAtivo,inicio:L.reduce((a,l)=>!a||(l.desde&&l.desde<a)?l.desde||a:a,''),livre:total.fim-aPagar.contas-aPagar.contasAnt-aPagar.fat-aPagar.fatAnt-aPagar.cartao,temAnterior:at.some(x=>!x.novo)};
+  previsto.itens.sort((a,b)=>a.data.localeCompare(b.data));
+  return{linhas,sem,total,previsto,faturas,transf,aPagar,usoCartao,contasAnt,primeiro,temAtivo,inicio:L.reduce((a,l)=>!a||(l.desde&&l.desde<a)?l.desde||a:a,''),livre:total.fim-aPagar.contas-aPagar.contasAnt-aPagar.fat-aPagar.fatAnt-aPagar.cartao,temAnterior:at.some(x=>!x.novo)};
 }
 /* limite de cada cartão (Ajustes): quanto está usado hoje e quanto sobra. Usado = compras já feitas e ainda não pagas, com as parcelas
    que ainda vão vencer. Com locais cadastrados vale o pagamento de fatura registrado; sem locais não há esse registro, então a fatura
@@ -1738,7 +1791,8 @@ function cardLocais(c,m){
     if(!x.ativo)return h('div',{class:'loc inativo'},h('div',{class:'loc-top'},h('span',{class:'t'},svgIco(ICO_LOCAL[x.l.tipo]||'generico',18),' '+localRot(x.l)),h('span',{class:'note'},'começa em '+nomeMes(x.l.desde))));
     return h('div',{class:'loc'},
       h('div',{class:'loc-top'},h('span',{class:'t'},svgIco(ICO_LOCAL[x.l.tipo]||'generico',18),' '+localRot(x.l)),h('strong',{class:'num'+(x.fim<0?' neg':'')},brl(x.fim))),
-      h('div',{class:'loc-det num'},h('span',null,(x.novo?'Saldo inicial: ':'Veio de '+ant+': ')+brl(x.vindo)),h('span',null,'↑ Entrou: '+brl(x.entrou)),h('span',null,'↓ Saiu: '+brl(x.saiu))))};
+      h('div',{class:'loc-det num'},h('span',null,(x.novo?'Saldo inicial: ':'Veio de '+ant+': ')+brl(x.vindo)),h('span',null,'↑ Entrou: '+brl(x.entrou)),h('span',null,'↓ Saiu: '+brl(x.saiu)),
+        x.aEntrar?h('span',{class:'loc-prog'},'⏳ A receber: '+brl(x.aEntrar)):null,x.aSair?h('span',{class:'loc-prog'},'⏳ Programado para sair: '+brl(x.aSair)):null))};
   const leg=(a,b,cls)=>h('div',{class:cls},h('span',null,a),h('span',{class:'num'},b));
   /* primeiro o total de todos os locais, depois cada um */
   const geral=h('div',{class:'loc geral'},
@@ -1749,7 +1803,9 @@ function cardLocais(c,m){
     +' (entrou '+brl(s.sem.entrou)+', saiu '+brl(s.sem.saiu)+'). Esses valores não estão nos saldos acima: abra cada um e escolha o local. Pode ser uma conta de outro mês paga neste.'));
   corpo.push(h('div',{class:'legend loc-total'},
     s.temAnterior?leg('Saldo vindo de '+ant,brl(sum(s.linhas.filter(x=>x.ativo&&!x.novo),x=>x.vindo))):null,
-    leg('Total nos locais no fim de '+nomeMes(m),brl(s.total.fim),'hl'),
+    leg(s.previsto.itens.length?'Total nos locais hoje':'Total nos locais no fim de '+nomeMes(m),brl(s.total.fim),'hl'),
+    s.previsto.entra?leg('A receber até o fim do mês (ainda não somado)',brl(s.previsto.entra)):null,
+    s.previsto.sai?leg('Programado para sair até o fim do mês (ainda não descontado)',brl(s.previsto.sai)):null,
     leg('Contas fixas ainda a pagar',brl(P.contas)),
     P.contasAnt?leg('Contas de meses anteriores não pagas',brl(P.contasAnt)):null,
     s.faturas.some(f=>!f.antiga)?leg('Faturas do cartão ainda a pagar',brl(P.fat)):null,
@@ -1980,15 +2036,15 @@ function listaLancamentos(c,m,metas,allR){
   const hj=hoje(),ontem=addDias(hj,-1),cores=coresCategorias(m),itens=[];
   const metaNome=id=>{const mt=metas.find(z=>z.id===id);return mt?mt.nome:''};
   for(const x of c.E){const v=cents(x.valor);itens.push({tipo:'entradas',x,data:x.data||'',v,sinal:1,t:x.descricao?x.tipo+' · '+x.descricao:x.tipo,ico:icq(x.tipo,'ok'),
-    det:['Entrada',pct(v,c.entradas)+' do total',x.quem,localNome(x.local)],chips:[porChip(x)],abrir:()=>verRegistro('entradas',x),txt:[x.tipo,x.descricao,x.quem,localNome(x.local)]})}
+    det:['Entrada',pct(v,c.entradas)+' do total',x.quem,localNome(x.local)],chips:[chipProg(x),porChip(x)],abrir:()=>verRegistro('entradas',x),txt:[x.tipo,x.descricao,x.quem,localNome(x.local)]})}
   for(const x of c.G){const v=cents(x.valor),cr=isCredito(x.forma);itens.push({tipo:'gastos',x,data:x.data||'',v,sinal:-1,t:x.descricao||x.categoria,ico:icq(x.categoria,'s'+(cores[x.categoria||'Outros']||0)),
     det:[x.descricao?x.categoria:'',x.forma+(x.cartao?' '+x.cartao:''),x.quem,cr?'':localNome(x.local),cr&&x.mes!==m?'fatura de '+mesAbr(x.mes):''],
-    chips:[x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.marcador?chipMarc(x.marcador):null,x.essencial?chip('Essencial','ok'):null,Array.isArray(x.itens)&&x.itens.length?chip(x.itens.length+(x.itens.length===1?' item':' itens')):null,porChip(x)],abrir:()=>verGasto(x),
+    chips:[x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.marcador?chipMarc(x.marcador):null,x.essencial?chip('Essencial','ok'):null,Array.isArray(x.itens)&&x.itens.length?chip(x.itens.length+(x.itens.length===1?' item':' itens')):null,!isCredito(x.forma)?chipProg(x):null,porChip(x)],abrir:()=>verGasto(x),
     txt:[x.descricao,x.categoria,x.forma,x.cartao,x.quem,dataBR(x.data),x.marcador]})}
   for(const x of c.C.filter(x=>contaQuitada(x)&&contaCobrada(x))){const v=contaValor(x),cr=contaCredito(x);itens.push({tipo:'contas',x,data:cr?dataItem(x):(x.dataPago||''),v,sinal:-1,t:x.nome,ico:icq(x.nome),
     det:[cr?'Conta fixa no cartão':'Conta fixa paga',cr?(x.cartao||''):x.forma,cr?'':localNome(x.local)],chips:[porChip(x)],abrir:()=>verRegistro('contas',x),txt:[x.nome,x.forma,x.cartao,localNome(x.local)]})}
   for(const x of c.R){const v=cents(x.valor);itens.push({tipo:'reservas',x,data:x.data||'',v:Math.abs(v),sinal:v<0?1:-1,t:x.nome,ico:icq(x.tipo,'s3'),
-    det:[x.tipo,x.metaId&&metaNome(x.metaId)?'meta '+metaNome(x.metaId):'',x.quem,localNome(x.local)],chips:[v<0?chip('Resgate'):null,porChip(x)],abrir:()=>verRegistro('reservas',x),txt:[x.nome,x.tipo,x.quem,localNome(x.local),metaNome(x.metaId)]})}
+    det:[x.tipo,x.metaId&&metaNome(x.metaId)?'meta '+metaNome(x.metaId):'',x.quem,localNome(x.local)],chips:[v<0?chip('Resgate'):null,chipProg(x),porChip(x)],abrir:()=>verRegistro('reservas',x),txt:[x.nome,x.tipo,x.quem,localNome(x.local),metaNome(x.metaId)]})}
   for(const it of itens)it.txt.push(brl(it.v));
   /* mais recente primeiro; sem data no fim */
   itens.sort((a,b)=>(!a.data)-(!b.data)||b.data.localeCompare(a.data)||(b.x.criado||0)-(a.x.criado||0));
@@ -2279,6 +2335,13 @@ function cardOrcamento(c){
     h('form',{class:'addline orc',onsubmit:salvar},cat,val,h('button',{class:'btn',type:'submit'},'Definir')));
 }
 
+/* quais categorias mostram a parte de itens e nota no gasto: um toque liga ou desliga */
+function cardCatItens(c){const o=c.catItens||{};
+  return cardDobra('catItens',false,'Categorias com itens da compra',null,null,
+    h('p',{class:'note',style:'margin-bottom:8px'},'Nas categorias marcadas, o gasto mostra a parte de itens e nota fiscal (mercado, farmácia). Nas outras ela fica guardada atrás do botão "Detalhar os itens desta compra". Toque para marcar ou desmarcar.'),
+    h('div',{class:'cat-itens',role:'group','aria-label':'Categorias com itens'},c.categorias.map(k=>h('button',{type:'button',class:'chip-btn','aria-pressed':String(pedeItens(k)),
+      onclick:()=>saveConfig(f=>{const n=Object.assign({},f.catItens||{}),novo=!pedeItens(k);if(novo===RE_COM_ITENS.test(norm(k)))delete n[k];else n[k]=novo;return Object.assign({},f,{catItens:n})})},k))),
+    Object.keys(o).length?h('button',{type:'button',class:'btn small ghost',style:'margin-top:8px',onclick:()=>saveConfig(f=>Object.assign({},f,{catItens:{}}))},'Voltar ao padrão'):null)}
 /* regras automáticas: "descrição que contém X → categoria Y" e, se quiser, o pagamento; valem no gasto novo e na importação do extrato e da fatura */
 function cardRegras(c){
   const regras=(c.regrasCat||[]).filter(r=>r&&r.t&&r.c);
@@ -2301,7 +2364,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='41',MODULOS={};
+const VERSAO='42',MODULOS={};
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});
@@ -2355,7 +2418,7 @@ function viewAjustes(){
   out.push(cardFechamento(c));
   out.push(cardDivisao(c));
   out.push(cardAparencia());
-  out.push(cardOrcamento(c));out.push(cardRegras(c));if(typeof cardPadroes==='function')out.push(cardPadroes());
+  out.push(cardOrcamento(c));out.push(cardCatItens(c));out.push(cardRegras(c));if(typeof cardPadroes==='function')out.push(cardPadroes());
   out.push(cardBackup());
   out.push(h('p',{class:'note'},'Remover um item de uma lista não altera os lançamentos já feitos com ele.'));
   /* número da versão: para conferir se o aparelho já pegou a atualização */

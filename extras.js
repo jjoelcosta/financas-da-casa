@@ -373,6 +373,11 @@ function campoItens(val,api){
   const camPode=()=>{if(document.hidden||!wrap.isConnected)return false;if(stream&&!camTela.open)return false;
     /* sobe até o documento: área escondida, "Mais opções" ou "Itens da compra" fechados ou diálogo fechado desligam */
     for(let p=areaQr;p;p=p.parentElement){if(p.hidden)return false;if((p.tagName==='DETAILS'||p.tagName==='DIALOG')&&!p.open)return false}return true};
+  /* gasto salvo com QR lido e sem itens: oferece tentar a Fazenda de novo */
+  const pendBox=h('div',{class:'note',hidden:true});
+  if(!soLer&&!st.itens.length&&urlNotaPend(g0)){pendBox.hidden=false;pendBox.append(h('div',{class:'qr-ok qr-pend'},h('p',null,h('b',null,'Nota lida pelo QR code, ainda sem os itens')),
+    h('a',{class:'btn primary qr-abrir',href:urlNotaPend(g0),target:'_blank',rel:'noopener noreferrer'},'Tentar abrir a nota na Fazenda'),
+    h('p',null,'Se abrir: Selecionar tudo, Copiar, voltar aqui e tocar em "Colar nota". Se ainda disser "Chave não encontrada", a loja não enviou a nota: tente outro dia ou digite os itens.')))}
   const ler=(fonte,w,h0,max,parte)=>{if(!(w>0&&h0>0))return'';const p=parte||[0,0,1],sx=Math.round(w*p[0]),sy=Math.round(h0*p[1]),sw=Math.round(w*p[2]),sh=Math.round(h0*p[2]);
     const esc=Math.min(1,max/Math.max(sw,sh));cv.width=Math.max(1,Math.round(sw*esc));cv.height=Math.max(1,Math.round(sh*esc));const cx=cv.getContext('2d',{willReadFrequently:true});if(!cx)return'';
     cx.drawImage(fonte,sx,sy,sw,sh,0,0,cv.width,cv.height);const d=cx.getImageData(0,0,cv.width,cv.height),r=jsQR(d.data,d.width,d.height,{inversionAttempts:'dontInvert'});cv.width=1;cv.height=1;return r&&r.data?r.data:''};
@@ -383,8 +388,12 @@ function campoItens(val,api){
     /* tudo dentro de um h(): ele ignora o que é nulo e abre as listas (o append do navegador escrevia "null" e "[object ...]" na tela) */
     qrRes.append(h('div',{class:'qr-ok'},h('p',null,h('b',null,'Nota reconhecida'),' · '+(q.uf||'')+' · '+q.mes.slice(5)+'/'+q.mes.slice(0,4)+' · nº '+q.numero),
       ja?h('p',{class:'neg'},'Esta nota já foi lançada em '+dataBR(ja.data)+' ('+(ja.descricao||ja.categoria)+').'):null,
+      /* contingência: a loja emitiu sem conexão e ainda vai enviar a nota; até lá a Fazenda responde "Chave não encontrada" */
+      q.contingencia?h('p',{class:'banner aviso qr-cont',role:'status'},'Esta nota foi emitida em contingência: a loja estava sem conexão com a Fazenda e ainda vai enviar a nota. Ela só abre no site depois disso, o que costuma levar até 24 horas. Se aparecer "Chave não encontrada", é isso: tente de novo mais tarde.'):null,
+      q.valor&&api.ctl&&api.ctl.valor?h('p',{class:'qr-valor'},'O QR code traz o total da nota: ',h('b',{class:'num'},brl(cents(q.valor))),' ',h('button',{type:'button',class:'btn small',onclick(){st.auto=true;st.autoC=cents(q.valor);porValor(cents(q.valor))}},'Usar como valor do gasto')):null,
       q.url?[h('a',{class:'btn primary qr-abrir',href:q.url,target:'_blank',rel:'noopener noreferrer'},'Abrir a nota na Fazenda'),h('p',null,'Endereço: '+(()=>{try{return new URL(q.url).hostname}catch(_){return''}})()),
-        h('p',null,'Na página da Fazenda: toque e segure num texto, Selecionar tudo, Copiar. Volte aqui e toque em "Colar nota": o app lê o que foi copiado.')]:h('p',null,'Sem o endereço da Fazenda neste QR. Use "Colar nota" com o texto da nota.')));
+        h('p',null,'Na página da Fazenda: toque e segure num texto, Selecionar tudo, Copiar. Volte aqui e toque em "Colar nota": o app lê o que foi copiado.'),
+        h('p',{class:'note qr-ajuda'},'Apareceu "Chave não encontrada"? A nota ainda não chegou à Fazenda: acontece quando a loja envia depois (comum em farmácia e lanchonete). Salve o gasto assim mesmo: ele guarda o endereço da nota para você tentar de novo outro dia, ou digite os itens.')]:h('p',null,'Sem o endereço da Fazenda neste QR. Use "Colar nota" com o texto da nota.')));
     try{qrRes.scrollIntoView({block:'nearest'})}catch(_){}
     return true};
   const btCam=h('button',{type:'button',class:'btn',async onclick(){
@@ -541,7 +550,7 @@ function campoItens(val,api){
         areaColar.hidden=!areaColar.hidden;if(!areaColar.hidden){txt.focus();carregar().then(desenhar,()=>{})}}},st.itens.length?'Colar outra nota':'Colar nota'),
       h('button',{type:'button',class:'btn small',onclick(){areaColar.hidden=true;areaQr.hidden=!areaQr.hidden;if(areaQr.hidden)pararCam()}},'Ler QR code'),
       btEditar,limpar),
-    areaColar,areaQr,msg);
+    pendBox,areaColar,areaQr,msg);
   if(st.itens.length&&st.editando)carregar().then(desenhar,()=>{});
   desenhar();
   return{wrap,el:wrap,atualizar:atualizarResumo,
@@ -555,12 +564,16 @@ function prepararItens(v,it){
   if(c.pend)throw{field:1,message:'"'+cortar(c.pend,40)+'" ficou escrito em Itens da compra e não entrou na lista. Toque em Adicionar (ou apague o texto) e salve de novo.'};
   /* digitados: só os produtos escritos à mão nesta vez (os já guardados no gasto não reescrevem o que foi mudado depois em outro lugar) */
   const iv={itens:itensLimpos(st),nota:st.itens.length?st.nota:null,apelidos:st.apelidos,digitados:digitadosDe(st),st};
+  /* QR lido mas a Fazenda ainda não tinha a nota ("Chave não encontrada"): o gasto guarda o endereço para tentar de novo outro dia */
+  iv.pend=iv.itens.length?null:st.qr&&st.qr.url?{chave:st.qr.chave,url:st.qr.url}:it&&it.notaPend&&typeof it.notaPend==='object'?it.notaPend:null;
   const ch=iv.nota&&iv.nota.chave;
   /* só pergunta quando a nota é nova neste gasto (editar um gasto que já tinha essa nota não pergunta de novo) */
   if(ch&&iv.st.repetidaOk!==ch&&!(it&&it.nota&&it.nota.chave===ch)){const ja=rows('gastos').find(g=>g.nota&&g.nota.chave===ch&&!(it&&(g.id===it.id||it.grupo&&g.grupo===it.grupo)));
     if(ja){iv.st.repetidaOk=ch;throw{field:1,message:'Esta nota já foi lançada em '+dataBR(ja.data)+' ('+(ja.descricao||ja.categoria)+', '+brl(cents(ja.valor))+'). Toque em Salvar de novo para lançar assim mesmo.'}}}
   return iv}
-function aplicarItens(o,iv){if(iv.itens.length){o.itens=iv.itens;if(iv.nota)o.nota=iv.nota;else delete o.nota}else{delete o.itens;delete o.nota}return o}
+function aplicarItens(o,iv){if(iv.itens.length){o.itens=iv.itens;if(iv.nota)o.nota=iv.nota;else delete o.nota}else{delete o.itens;delete o.nota}if(iv.pend)o.notaPend=iv.pend;else delete o.notaPend;return o}
+/* endereço guardado de uma nota ainda não disponível: só vira link se for de órgão público (gov.br) */
+const urlNotaPend=g=>{const u=g&&g.notaPend&&g.notaPend.url;if(typeof u!=='string'||/\s/.test(u))return'';try{const x=new URL(u);return(x.protocol==='https:'||x.protocol==='http:')&&!x.username&&!x.password&&/(^|\.)gov\.br$/i.test(x.hostname)?u:''}catch(_){return''}};
 /* respostas "é o mesmo produto?" e produtos corrigidos à mão ficam lembrados (config.apelidos) */
 function lembrarProdutos(iv){if(typeof Nota==='undefined')return;const novos=Object.assign({},iv.apelidos);
   for(const x of iv.digitados||[])novos[Nota.normalizar(x.nome)]=cortar(nomeLimpo(x.produto),60);
@@ -632,7 +645,7 @@ function dadosPrevisao(n){const H=S.mesHoje;if(S.mode==='cloud'&&!S.anosOk)retur
   {/* resto do mês de hoje: o que ainda falta pagar (contas e faturas, inclusive atrasadas) */
     /* faturas pela data em que vencem (as que já venceram e as que vencem até o fim deste mês), para não contar de novo a que vence no mês seguinte */
     const fats=[];for(let i=12;i>=0;i--)fats.push(...faturasVencem(addMes(H,-i)));const pend=C.filter(c=>c.mes<=H&&c.mes>=addMes(H,-12)&&!contaQuitada(c));
-    linhas.push({mes:H,hoje:true,entradas:0,contas:sum(pend,contaValor),faturas:sum(fats,f=>f.valor),outros:0,variavel:0,
+    linhas.push({mes:H,hoje:true,entradas:s&&s.previsto?s.previsto.entra:0,contas:sum(pend,contaValor),faturas:sum(fats,f=>f.valor),outros:s&&s.previsto?s.previsto.sai:0,variavel:0,
       det:{contas:pend.map(c=>({nome:c.nome+(c.mes<H?' · '+mesAbr(c.mes):''),valor:contaValor(c)})),fats}})}
   for(let i=1;i<=n;i++){const M=addMes(H,i),entL=sum(E.filter(e=>e.mes===M),e=>cents(e.valor)),semSal=!sal(M)&&mediaSal>0,doMes=fixas(M),rep=!doMes.length&&!!base;
     const lista=(rep?fixas(base).filter(c=>!c.ate||c.ate>=M):doMes).filter(c=>!contaCredito(c)&&!(c.pago&&!rep));
@@ -682,7 +695,7 @@ function quadroPrevisao(){if(typeof Previsao==='undefined')return null;if(!rows(
     h('div',{class:'prev-lista'},pr.linhas.map(l=>{const sai=l.saidas+(comM?l.variavel:0);
       return h('button',{type:'button',class:'prev-lin',onclick:()=>dlgPrevisaoMes(l,comM),'aria-label':'Ver a previsão de '+nomeMes(l.mes)},
         h('span',{class:'pl-m'},h('b',null,mesAbr(l.mes)),l.hoje?h('small',null,'resto do mês'):null),
-        h('span',{class:'pl-d num'},l.hoje?h('span',null,'a pagar '+brl(sai)):[h('span',{class:'pos'},'+ '+brl(l.entradas)+(l.entEst?' (média)':'')),h('span',null,'− '+brl(sai)+(l.contasEst?' (contas repetidas)':''))]),
+        h('span',{class:'pl-d num'},l.hoje?[l.entradas?h('span',{class:'pos'},'a receber '+brl(l.entradas)):null,h('span',null,'a pagar '+brl(sai))]:[h('span',{class:'pos'},'+ '+brl(l.entradas)+(l.entEst?' (média)':'')),h('span',null,'− '+brl(sai)+(l.contasEst?' (contas repetidas)':''))]),
         h('span',{class:'pl-s num'+(l[k]<0?' neg':'')},brl(l[k]),h('small',{class:'so-tela'},'ver ›')))})),
     comoCalc('Começa no dinheiro que está hoje nos locais. Em cada mês soma as entradas (as já lançadas; sem lançamento, a média dos últimos salários) e tira as contas fixas (as lançadas; sem lançamento, repete as do último mês) e as faturas que vencem no mês (só o que já está lançado: compras, parcelas e contas no cartão). ',
       '"Com a média do dia a dia" tira também a média do que foi gasto fora de parcelas nos últimos três meses'+(d.mediaVar?' ('+brl(d.mediaVar)+' por mês)':'')+'. É uma estimativa: serve para ver a tendência, não o centavo.'))}
