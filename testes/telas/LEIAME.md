@@ -33,6 +33,9 @@ python3 testes/telas/ver_gasto_e_itens.py   # ou um só
 | `layout_aparencia.py` | Início recolhido, limite junto do cartão, atalhos, gráfico, filtros, tema e cores |
 | `pagina_parada.py` | página de trás parada com uma folha aberta |
 | `revisao_v38.py` | correções da revisão do código |
+| `formularios_por_tipo.py` | formulário do gasto conforme a categoria, e entrada, reserva e conta conforme o tipo |
+| `nota_nao_encontrada.py` | nota em contingência e endereço da nota guardado para tentar depois |
+| `programado.py` | lançamento com data futura só mexe no saldo do local no dia |
 | `gasto_por_comercio.py` | quadro de gasto por comércio, juntar e separar nomes, tela do comércio |
 | `conferencia_no_topo.py` | conferência dos itens junto do valor grande |
 | `marcador_e_regra_anos.py` | filtro por marcador em todos os tipos e regra aplicada a todos os anos |

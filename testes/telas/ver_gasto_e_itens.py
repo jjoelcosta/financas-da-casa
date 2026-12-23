@@ -33,7 +33,7 @@ async def main():
             await p.get_by_role('button',name='Editar gasto').click(); await p.wait_for_timeout(500)
             ok(f'{w}: Editar gasto abre o formulário com os dados, sem abrir o teclado',await p.evaluate("document.querySelector('#dlg h2').textContent")=='Editar gasto' and await p.evaluate(VAL)=='R$ 84,00' and await p.evaluate("document.activeElement.tagName")=='H2' and await p.input_value('#f-descricao')=='Feira')
             ordem=await p.evaluate("(()=>{const y=s=>document.querySelector(s).getBoundingClientRect().top;return [y('#f-valor'),y('#dlg .itens-fld'),y('#dlg .cats')]})()")
-            ok(f'{w}: os itens ficam logo abaixo do valor, antes da categoria',ordem[0]<ordem[1]<ordem[2],ordem)
+            ok(f'{w}: a ordem é valor, categoria e, logo abaixo, os itens',ordem[0]<ordem[2]<ordem[1],ordem)
             ok(f'{w}: itens em linhas prontas para mexer, com o campo de digitar',await p.locator('#dlg .itens-lista .item-cmp').count()==3 and await p.locator('#dlg .it-rapido').is_visible())
             # valor guardado diferente da soma: não troca, mostra a diferença e oferece usar a soma
             r=p.locator('#dlg .it-rapido'); await r.fill('alface 3,00'); await r.press('Enter'); await p.wait_for_timeout(400)
@@ -90,7 +90,7 @@ async def main():
             await p.evaluate("formGasto();0"); await p.wait_for_timeout(500)
             ok(f'{w}: gasto novo abre com o cursor no valor',await p.evaluate("document.activeElement.id")=='f-valor')
             ordem=await p.evaluate("(()=>{const y=s=>document.querySelector(s).getBoundingClientRect().top;return [y('#f-valor'),y('#dlg .itens-fld'),y('#dlg .cats')]})()")
-            ok(f'{w}: gasto novo: itens logo abaixo do valor',ordem[0]<ordem[1]<ordem[2],ordem)
+            ok(f'{w}: gasto novo: valor, categoria e, logo abaixo, os itens',ordem[0]<ordem[2]<ordem[1],ordem)
             alt=await p.evaluate("Math.round(document.querySelector('#dlg .itens-fld').getBoundingClientRect().height)")
             ok(f'{w}: sem itens, o quadro de itens é curto',alt<=(200 if w>=390 else 230),alt)
             r=p.locator('#dlg .it-rapido')
