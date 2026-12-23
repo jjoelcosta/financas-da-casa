@@ -330,3 +330,7 @@ Tudo é calculado no próprio aparelho, com regras fixas, em `avisos.js` (só fu
 - Fatura: a de antes do início dos saldos não oferece "Ver o pagamento" sem pagamento; sem dia de fechamento não aparece "Pago antes do fechamento"; a situação "Paga" é a mesma no Início e na fatura (com conta no cartão ainda programada, a fatura aberta não fica paga e a conta não fica riscada antes do dia da cobrança).
 - Filtro de marcador junta "Viagem" e "viagem". Item vazio guardado por engano não quebra mais a tela de itens.
 - Textos: linha do programado só com valor; "faltam" uma vez só no cartão do Início; o Pergunte avisa quando o nome é de uma conta fixa ainda não paga; gasto só com a nota mostra "Nota fiscal". Gráfico da previsão montado sem innerHTML.
+
+## Renomear categoria (versão 48)
+
+Em Ajustes › Categorias de gasto, toque no nome de uma categoria para renomear. O nome novo vale na lista (no mesmo lugar), nos gastos já lançados de todos os anos, nas regras automáticas e no limite da categoria; o aviso tem Desfazer. Nome igual ao de outra categoria é recusado. A lista padrão (para quem começa agora) troca "Doações e dízimo", "Dízimo" e "Ofertas" por "Dízimos e ofertas" e "Doações": só "Dízimos e ofertas" entra no quadro de dízimos.

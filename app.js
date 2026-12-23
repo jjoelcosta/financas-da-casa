@@ -140,7 +140,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v)}catch(_){}}
 const DEF={
   pessoas:['Pessoa 1','Pessoa 2'],
   tiposEntrada:['Salário','Adiantamento','Benefícios','Auxílio-alimentação','13º salário','Férias','Bônus anual','Extra','Rendimentos','Outros'],
-  categorias:Categoria.comNovas(['Mercado','Padaria e lanches','Restaurante e delivery','Farmácia','Saúde (consultas e exames)','Plano de saúde','Faculdade','Cursos','Escola e material','Transporte público','Uber e apps de transporte','Combustível','Manutenção do carro','Estacionamento e pedágio','Lazer','Viagens','Férias','Assinaturas e streaming','Vestuário e calçados','Beleza e cuidados pessoais','Academia e esportes','Casa e manutenção','Móveis e eletrodomésticos','Eletrônicos','Compras online','Filhos','Pets','Presentes','Doações e dízimo','Dízimo','Ofertas','Seguros','Impostos e taxas','Dívidas e empréstimos','Tarifas bancárias e juros','Outros']),catsV:46,
+  categorias:Categoria.comNovas(['Mercado','Padaria e lanches','Restaurante e delivery','Farmácia','Saúde (consultas e exames)','Plano de saúde','Faculdade','Cursos','Escola e material','Transporte público','Uber e apps de transporte','Combustível','Manutenção do carro','Estacionamento e pedágio','Lazer','Viagens','Férias','Assinaturas e streaming','Vestuário e calçados','Beleza e cuidados pessoais','Academia e esportes','Casa e manutenção','Móveis e eletrodomésticos','Eletrônicos','Compras online','Filhos','Pets','Presentes','Dízimos e ofertas','Doações','Seguros','Impostos e taxas','Dívidas e empréstimos','Tarifas bancárias e juros','Outros']),catsV:46,
   formas:['Débito','Crédito','Pix','Dinheiro','Vale-alimentação'],
   cartoes:[],
   tiposReserva:['Reserva de emergência','Meta','Renda fixa','Renda variável','Previdência','Caixinha'],
@@ -723,6 +723,30 @@ function formRegra(x){const c=cfg(),pag=x.forma&&c.formas.includes(x.forma)?x.fo
       const mud=v.todos?iguais(t).filter(g=>g.categoria!==v.c):[];
       for(let i=0;i<mud.length;i+=300)await putMany('gastos',mud.slice(i,i+300).map(g=>Object.assign({},g,{categoria:v.c})));
       toast('Regra salva: "'+t+'" vai para '+v.c+(regraPag(r)?', '+regraPag(r):'')+(mud.length?'. '+mud.length+(mud.length===1?' gasto acertado.':' gastos acertados.'):'.'))}})}
+
+/* renomear categoria: a lista, os gastos já lançados (todos os anos), as regras e o limite passam para o nome novo; Desfazer volta tudo */
+async function renomearCat(velho,novo){
+  const G=rows('gastos').filter(g=>g.categoria===velho);
+  const ok=await saveConfig(f=>{const base=(f.catsV>=46?f.categorias:Categoria.comNovas(f.categorias))||[];if(!base.includes(velho))return null;
+    const o=Object.assign({},f.orcamentos||{});if(velho in o){o[novo]=o[velho];delete o[velho]}
+    return Object.assign({},f,{categorias:base.map(z=>z===velho?novo:z),catsV:Math.max(f.catsV||0,46),orcamentos:o,regrasCat:(f.regrasCat||[]).map(r=>r&&r.c===velho?Object.assign({},r,{c:novo}):r)})});
+  if(!ok)throw{field:1,message:'Não foi possível salvar agora. Tente de novo.'};
+  for(let i=0;i<G.length;i+=300)await putMany('gastos',G.slice(i,i+300).map(g=>Object.assign({},g,{categoria:novo})));
+  return G.length}
+function formRenomearCat(velho){
+  const faltaAnos=()=>typeof anosTodos==='function'?anosTodos().length>0:false;faltaAnos();
+  const n=()=>rows('gastos').filter(g=>g.categoria===velho).length;
+  openForm({title:'Renomear categoria',salvarTexto:'Renomear',values:{nome:velho},
+    fields:[{name:'nome',label:'Novo nome',required:true},
+      {name:'qtd',type:'info',text:()=>(n()?n()+(n()===1?' gasto já lançado passa':' gastos já lançados passam')+' para o nome novo, em todos os anos.':'Nenhum gasto lançado nesta categoria.')+' As regras e o limite desta categoria também mudam.'+(faltaAnos()?' Ainda carregando os outros anos…':'')}],
+    async onSave(v){const novo=String(v.nome||'').replace(/\s+/g,' ').trim().slice(0,40);
+      if(!novo)throw{field:1,message:'Escreva o nome novo.'};if(novo===velho)return;
+      const ja=cfg().categorias.find(z=>z!==velho&&norm(z)===norm(novo));
+      if(ja)throw{field:1,message:'Já existe a categoria "'+ja+'". Escolha outro nome.'};
+      if(faltaAnos())throw{field:1,message:'Ainda carregando os lançamentos de todos os anos. Tente de novo em instantes.'};
+      const q=await renomearCat(velho,novo);
+      toastAcao('"'+velho+'" agora é "'+novo+'"'+(q?': '+q+(q===1?' gasto acertado.':' gastos acertados.'):'.'),
+        [['Desfazer',()=>renomearCat(novo,velho).then(()=>toast('Voltou para "'+velho+'".'),()=>toast('Não foi possível desfazer agora.'))]])}})}
 
 /* lançamento programado: com data depois de hoje, só mexe no saldo do local no dia marcado */
 const programado=x=>!!(x&&x.data&&x.data>hoje());
@@ -2384,7 +2408,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='47',MODULOS={};
+const VERSAO='48',MODULOS={};
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});
@@ -2432,7 +2456,7 @@ function viewAjustes(){
       if(k==='cartoes'&&norm(v)==='credito'){toast('"Crédito" é o nome usado para compras sem cartão definido. Use o nome do banco ou do cartão, como "Nubank".');return}inp.value='';
       saveConfig(f=>f[k].some(x=>norm(x)===norm(v))?null:Object.assign({},f,{[k]:f[k].concat(v)}))};
     return cardDobra('cfg-'+k,false,CFG_LABELS[k][0],c[k].length+(c[k].length===1?' item':' itens'),null,CFG_LABELS[k][1]&&h('p',{class:'note',style:'margin-bottom:8px'},CFG_LABELS[k][1]),
-      h('div',{class:'tags'},c[k].length?c[k].map(x=>h('span',{class:'tag'},x,h('button',{type:'button','aria-label':'Remover '+x,onclick:()=>{if(k!=='cartoes'&&c[k].length<=1){toast('Mantenha pelo menos um item.');return}
+      h('div',{class:'tags'},c[k].length?c[k].map(x=>h('span',{class:'tag'},k==='categorias'?h('button',{type:'button',class:'tag-txt','aria-label':'Renomear '+x,onclick:()=>formRenomearCat(x)},x):x,h('button',{type:'button','aria-label':'Remover '+x,onclick:()=>{if(k!=='cartoes'&&c[k].length<=1){toast('Mantenha pelo menos um item.');return}
         saveConfig(f=>{if(k!=='cartoes'&&f[k].filter(z=>z!==x).length<1){toast('Mantenha pelo menos um item.');return null}return Object.assign({},f,{[k]:f[k].filter(z=>z!==x)})})}},'×'))):h('span',{class:'note'},'Nenhum item.')),
       h('form',{class:'addline',onsubmit(ev){ev.preventDefault();add()}},inp,h('button',{class:'btn',type:'submit'},'Adicionar')))})));
   out.push(cardFechamento(c));

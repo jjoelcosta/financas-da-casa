@@ -1461,3 +1461,6 @@ dialog::backdrop{touch-action:none}
 /* v46: categoria sugerida pela nota */
 .sug-cat{margin-top:8px;background:var(--accent-soft);border-radius:12px;padding:10px 12px;font-size:14px}
 .sug-cat p{margin:0;overflow-wrap:anywhere}.sug-cat .addline{margin-top:8px;flex-wrap:wrap}.sug-cat .btn{background:var(--surface);white-space:normal;min-height:40px}
+/* v48: nome da categoria em Ajustes abre "Renomear" */
+.tag button.tag-txt{font:inherit;font-size:inherit;color:inherit;min-width:0;padding:4px 2px;text-align:left;text-decoration:underline dotted;text-underline-offset:3px}
+.tag button.tag-txt:hover{color:var(--accent)}
