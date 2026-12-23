@@ -311,3 +311,10 @@ Tudo é calculado no próprio aparelho, com regras fixas, em `avisos.js` (só fu
 
 - A caixa abre no próprio toque; o texto copiado é pedido depois (no iPhone a resposta só vem quando a pessoa toca no balão "Colar"). Tocar de novo não fecha a caixa.
 - Colar à mão na caixa já lê a nota. O leitor (`nota.js`) carrega assim que o formulário abre.
+
+## Categoria pela nota e mais categorias de compra (versão 46)
+
+- `categoria.js` (global `Categoria`, testes em `testes/categoria.test.js`) descobre a categoria pelo nome da loja e pelos itens da nota, só com palavras escritas no próprio arquivo. Cesta com vários grupos (carne, limpeza, verdura) é Mercado; remédio com higiene é Farmácia.
+- Ordem: regra dos Ajustes ou descrição já usada; a categoria da última compra na mesma loja (CNPJ ou nome); depois loja e itens. Com certeza alta entra sozinha em gasto novo; com pouca pista só sugere, com botões. Nunca troca o que a pessoa escolheu à mão, nem gasto já lançado.
+- 18 categorias novas de compra (`Categoria.NOVAS`). Quem já tinha a lista gravada ganha as novas uma vez (`config.catsV`); dá para tirar em Ajustes. A lista completa aparece em grupos.
+- "Colar nota": a caixa é desenhada antes de pedir o que foi copiado, porque no iPhone o pedido trava a tela até a pessoa responder.

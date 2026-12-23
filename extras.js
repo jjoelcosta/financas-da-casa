@@ -360,15 +360,15 @@ function campoItens(val,api){
       st.lidos=r.itens.slice(0,MAX_ITENS).map(x=>{const o=itemLimpo(x);if(x.conferir)o.conferir=true;return o});st.mexeu=true;
       const ch=r.chave||(st.qr&&(!r.cnpj||r.cnpj===st.qr.cnpj)?st.qr.chave:''),n={};if(ch)n.chave=ch;if(r.cnpj)n.cnpj=r.cnpj;if(r.loja)n.loja=cortar(r.loja,80);
       const tot=isFinite(r.total)&&r.total>0?r.total:r.soma;if(tot>0)n.total=cents(tot)/100;st.nota=Object.keys(n).length?n:null;
-      sugerir(r);areaColar.hidden=true;areaQr.hidden=true;pararCam();msg.textContent='Nota lida. Fica guardada só a nota, sem os itens.';desenhar();return}
+      sugerir(r);const tc=catPelaNota(st.nota||{},st.lidos);areaColar.hidden=true;areaQr.hidden=true;pararCam();msg.textContent='Nota lida. Fica guardada só a nota, sem os itens.'+tc;desenhar();return}
     /* já há itens na lista (lidos antes ou digitados): só troca no segundo toque */
     if(st.itens.length&&!st.trocar){st.trocar=true;msg.textContent='Isso troca os '+st.itens.length+(st.itens.length===1?' item que já está':' itens que já estão')+' na lista. Toque em "Ler itens" de novo para trocar.';return}
     st.trocar=false;txt.value='';st.editando=true;/* o texto colado pode ter CPF: não fica guardado */
     const lidos=r.itens.slice(0,MAX_ITENS).map(x=>{const o=itemLimpo(x);if(x.conferir)o.conferir=true;return o});st.itens=lidos;st.mexeu=true;st.tocados=new Set();
     const ch=r.chave||(st.qr&&(!r.cnpj||r.cnpj===st.qr.cnpj)?st.qr.chave:'');
     st.nota={};if(ch)st.nota.chave=ch;if(r.cnpj)st.nota.cnpj=r.cnpj;if(r.loja)st.nota.loja=cortar(r.loja,80);if(!Object.keys(st.nota).length)st.nota=null;
-    sugerir(r);areaColar.hidden=true;
-    msg.textContent=lidos.length+(lidos.length===1?' item lido':' itens lidos')+(r.itens.length>MAX_ITENS?' (só os '+MAX_ITENS+' primeiros)':'')+'. Confira abaixo.';desenhar()}},'Ler itens');
+    sugerir(r);const tc=catPelaNota(st.nota||{},lidos);areaColar.hidden=true;
+    msg.textContent=lidos.length+(lidos.length===1?' item lido':' itens lidos')+(r.itens.length>MAX_ITENS?' (só os '+MAX_ITENS+' primeiros)':'')+'. Confira abaixo.'+tc;desenhar()}},'Ler itens');
   const areaColar=h('div',{class:'itens-area',hidden:true},dicaCola,txt,h('div',{class:'addline'},btLer,
     h('button',{type:'button',class:'btn ghost',onclick(){txt.value='';pedeCopia++;areaColar.hidden=true}},'Cancelar')));
   /* área do QR code: câmera ou foto */
@@ -405,6 +405,8 @@ function campoItens(val,api){
       q.url?[h('a',{class:'btn primary qr-abrir',href:q.url,target:'_blank',rel:'noopener noreferrer'},'Abrir a nota na Fazenda'),h('p',null,'Endereço: '+(()=>{try{return new URL(q.url).hostname}catch(_){return''}})()),
         h('p',null,'Na página da Fazenda: toque e segure num texto, Selecionar tudo, Copiar. Volte aqui e toque em "Colar nota": o app lê o que foi copiado.'),
         h('p',{class:'note qr-ajuda'},'Apareceu "Chave não encontrada"? A nota ainda não chegou à Fazenda: acontece quando a loja envia depois (comum em farmácia e lanchonete). Salve o gasto assim mesmo: ele guarda o endereço da nota para você tentar de novo outro dia, ou digite os itens.')]:h('p',null,'Sem o endereço da Fazenda neste QR. Use "Colar nota" com o texto da nota.')));
+    /* só o QR: não traz a loja nem os itens, mas o CNPJ já diz a categoria se essa loja foi lançada antes */
+    catPelaNota({cnpj:q.cnpj},[]);
     modoVis();try{qrRes.scrollIntoView({block:'nearest'})}catch(_){}
     return true};
   const btCam=h('button',{type:'button',class:'btn',async onclick(){
@@ -435,6 +437,18 @@ function campoItens(val,api){
   if(!camDlgOk){camDlgOk=true;$('#dlg').addEventListener('close',pararCamAtual)}
   /* sugestões da nota num gasto novo: valor, descrição e data, sem sobrescrever o que a pessoa digitou */
   /* o total da nota (com desconto, se houver) só entra no valor vazio ou no que o próprio app tinha posto; se ele não for a soma dos itens, fica fixo */
+  /* categoria pela nota: 1º o que a pessoa escolheu da última vez nessa loja (CNPJ ou nome), 2º o nome da loja e os itens. Sozinha só quando há certeza; senão, sugere */
+  const sugCat=h('div',{class:'sug-cat','aria-live':'polite',hidden:true});let sugAtual=null;
+  const mostraSug=()=>{sugCat.replaceChildren();sugCat.hidden=!sugAtual;if(!sugAtual)return;const x=sugAtual,sel=api.ctl.categoria.el,igual=sel.value===x.cat,ops=[x.cat].concat(x.outras).filter(k=>k!==sel.value).slice(0,3);
+    sugCat.append(h('p',null,igual?'Categoria escolhida: ':x.certeza==='alta'?'Pela nota parece ser: ':'Talvez seja: ',h('b',null,x.cat),' ('+x.motivo+').'+(ops.length&&igual?' Se não for, toque em outra:':'')));
+    if(ops.length)sugCat.append(h('div',{class:'addline'},ops.map(k=>h('button',{type:'button',class:'btn small',onclick(){sel.value=k;sel.dispatchEvent(new Event('change'))}},k))))};
+  const catPelaNota=(n,itens)=>{if(soLer||!api.ctl||!api.ctl.categoria||!api.extra)return'';const L=cfg().categorias,ch=n.loja?Comercio.chave(n.loja):'';
+    const cnpjDe=o=>o&&(o.cnpj||/^\d{44}$/.test(o.chave||'')&&o.chave.slice(6,20))||'',cn=cnpjDe(n);
+    const ant=rows('gastos').filter(g=>(g.nota||g.notaPend)&&L.includes(g.categoria)&&!(api.it&&g.id===api.it.id)&&(cn&&(cnpjDe(g.nota)||cnpjDe(g.notaPend))===cn||ch&&g.nota&&g.nota.loja&&Comercio.chave(g.nota.loja)===ch)).sort((a,b)=>(b.criado||0)-(a.criado||0))[0];
+    const d=Categoria.daNota({loja:n.loja,itens,categorias:L});
+    sugAtual=ant?{cat:ant.categoria,certeza:'alta',motivo:'a mesma da última compra nesta loja',outras:d?[d.cat].concat(d.outras).filter(k=>k!==ant.categoria).slice(0,3):[]}:d;
+    const box=api.ctl.categoria.wrap;if(!sugCat.isConnected){box.append(sugCat);api.ctl.categoria.el.addEventListener('change',mostraSug)}
+    const pos=sugAtual&&sugAtual.certeza==='alta'&&api.extra.podeCat()&&api.extra.porCat(api.ctl,sugAtual.cat);mostraSug();return pos?' Categoria: '+sugAtual.cat+'.':sugAtual&&api.ctl.categoria.el.value!==sugAtual.cat?' Veja a sugestão de categoria acima.':''};
   const sugerir=r=>{if(segue()){const t=isFinite(r.total)&&r.total>0?r.total:r.soma;if(t>0){const c=cents(t);porValor(c);st.autoC=c===somaC()?c:null}}
     if(api.it)return;const ctl=api.ctl,v=api.vals();
     if(ctl.descricao&&!v.descricao&&r.loja){ctl.descricao.el.value=cortar(r.loja,80);ctl.descricao.el.dispatchEvent(new Event('change'))}
@@ -571,6 +585,8 @@ function campoItens(val,api){
         areaColar.hidden=false;msg.textContent='';const g=++pedeCopia;carregar().then(desenhar,()=>{});
         if(!(navigator.clipboard&&typeof navigator.clipboard.readText==='function')){dicaCola.textContent=DICA_MAO;txt.focus();return}
         dicaCola.textContent='Se aparecer "Colar" na tela, toque nele: o app lê a nota sozinho.';
+        /* no iPhone o pedido trava a tela até a resposta: espera a caixa ser desenhada antes de pedir (o toque continua valendo por 1 segundo) */
+        await new Promise(r=>setTimeout(r,120));if(g!==pedeCopia||!wrap.isConnected||areaColar.hidden||txt.value.trim())return;
         let t='';try{t=await navigator.clipboard.readText()}catch(_){t=''}
         if(g!==pedeCopia||!wrap.isConnected||areaColar.hidden||txt.value.trim())return;
         if(t&&t.trim().length>=8){dicaCola.textContent='Lendo a nota…';txt.value=t.slice(0,200000);doCopiado=true;btLer.click();return}

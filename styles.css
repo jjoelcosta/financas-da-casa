@@ -1457,3 +1457,7 @@ dialog::backdrop{touch-action:none}
 @media screen and (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){--gf:#e2e8f0;--gf-on:#111827;--gf-line:#475569;--dest-bg:#1e293b;--dest-ink:#f1f5f9;--dest-ico:#5eead4;--dest-neg:#ff8a7a;--dest-neg-bg:#3d1a16}
 }
+
+/* v46: categoria sugerida pela nota */
+.sug-cat{margin-top:8px;background:var(--accent-soft);border-radius:12px;padding:10px 12px;font-size:14px}
+.sug-cat p{margin:0;overflow-wrap:anywhere}.sug-cat .addline{margin-top:8px;flex-wrap:wrap}.sug-cat .btn{background:var(--surface);white-space:normal;min-height:40px}

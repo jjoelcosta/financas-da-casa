@@ -108,7 +108,9 @@ const ICONES=[['plano de saude','coracao'],['emprestimo','cartao'],['financiamen
   ['wellhub','haltere'],['gympass','haltere'],['natacao','estrela'],['resort','aviao'],['aluguel','casa'],['condominio','predio'],['casa','casa'],['moveis','sofa'],['eletronico','telefone'],['compras online','pacote'],['filhos','pessoa'],
   ['pets','pata'],['presente','presente'],['doac','coracao'],['dizimo','coracao'],['seguro','escudo'],['imposto','recibo'],['iptu','recibo'],['ipva','recibo'],['cartao','cartao'],['tarifa','banco'],['juros','banco'],
   ['internet','globo'],['luz','energia'],['energia','energia'],['agua','gota'],['gas','fogo'],['telefone','telefone'],['celular','telefone'],['salario','maleta'],['beneficio','cartao'],['alimentacao','talheres'],['13','maleta'],
-  ['bonus','estrela'],['ferias','maleta'],['rendimento','grafico'],['reserva','escudo'],['renda fixa','grafico'],['renda variavel','grafico'],['previdencia','pessoa'],['caixinha','porquinho'],['meta','alvo']];
+  ['bonus','estrela'],['ferias','maleta'],['rendimento','grafico'],['reserva','escudo'],['renda fixa','grafico'],['renda variavel','grafico'],['previdencia','pessoa'],['caixinha','porquinho'],['meta','alvo'],
+  ['feira','carrinho'],['acougue','carrinho'],['bebida','talheres'],['limpeza','casa'],['suplemento','farmacia'],['otica','estrela'],['brinquedo','presente'],['livro','livro'],['construcao','predio'],['ferramenta','casa'],
+  ['cama, mesa','casa'],['utensilio','sofa'],['joia','estrela'],['esportivo','haltere'],['lavanderia','roupa'],['festa','presente'],['bebe','pessoa']];
 /* nome curto da categoria para os botões: "Uber e apps de transporte" → "Uber", "Saúde (consultas e exames)" → "Saúde" */
 const nomeCurto=k=>{const c=String(k).replace(/\s*\(.*\)\s*/,' ').trim().split(/ e /)[0].trim();return c.length>=3?c:k};
 const iconeKey=nome=>{const n=norm(nome);for(const[k,i]of ICONES)if(n.includes(k))return i;return 'generico'};
@@ -138,7 +140,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v)}catch(_){}}
 const DEF={
   pessoas:['Pessoa 1','Pessoa 2'],
   tiposEntrada:['Salário','Adiantamento','Benefícios','Auxílio-alimentação','13º salário','Férias','Bônus anual','Extra','Rendimentos','Outros'],
-  categorias:['Mercado','Padaria e lanches','Restaurante e delivery','Farmácia','Saúde (consultas e exames)','Plano de saúde','Faculdade','Cursos','Escola e material','Transporte público','Uber e apps de transporte','Combustível','Manutenção do carro','Estacionamento e pedágio','Lazer','Viagens','Férias','Assinaturas e streaming','Vestuário e calçados','Beleza e cuidados pessoais','Academia e esportes','Casa e manutenção','Móveis e eletrodomésticos','Eletrônicos','Compras online','Filhos','Pets','Presentes','Doações e dízimo','Dízimo','Ofertas','Seguros','Impostos e taxas','Dívidas e empréstimos','Tarifas bancárias e juros','Outros'],
+  categorias:Categoria.comNovas(['Mercado','Padaria e lanches','Restaurante e delivery','Farmácia','Saúde (consultas e exames)','Plano de saúde','Faculdade','Cursos','Escola e material','Transporte público','Uber e apps de transporte','Combustível','Manutenção do carro','Estacionamento e pedágio','Lazer','Viagens','Férias','Assinaturas e streaming','Vestuário e calçados','Beleza e cuidados pessoais','Academia e esportes','Casa e manutenção','Móveis e eletrodomésticos','Eletrônicos','Compras online','Filhos','Pets','Presentes','Doações e dízimo','Dízimo','Ofertas','Seguros','Impostos e taxas','Dívidas e empréstimos','Tarifas bancárias e juros','Outros']),catsV:46,
   formas:['Débito','Crédito','Pix','Dinheiro','Vale-alimentação'],
   cartoes:[],
   tiposReserva:['Reserva de emergência','Meta','Renda fixa','Renda variável','Previdência','Caixinha'],
@@ -161,7 +163,11 @@ const S={mode:'connecting',store:{},subs:new Set(),loaded:new Set(),slow:false,c
 /* telas: as três primeiras são do mês (mesma montagem, cada uma mostra a sua parte) */
 const VISTAS=['mes','lancamentos','contas','periodos','ajustes'],vistaMes=()=>S.view==='mes'||S.view==='lancamentos'||S.view==='contas';
 const marcado=e=>{if(e&&typeof e==='object')e.shown=true;return e};
-const cfg=()=>Object.assign({},DEF,S.config||{});
+/* ajustes gravados antes da versão 46: a lista de categorias ganha as novas (uma vez só; depois de gravada com catsV, vale o que a pessoa deixar) */
+let memoCats=null;
+const comCatsNovas=c=>{if(!c||!Array.isArray(c.categorias)||c.catsV>=46)return c;if(memoCats&&memoCats[0]===c)return memoCats[1];
+  const n=Object.assign({},c,{categorias:Categoria.comNovas(c.categorias),catsV:46});memoCats=[c,n];return n};
+const cfg=()=>Object.assign({},DEF,comCatsNovas(S.config)||{});
 /* quem está logado: e-mail da sessão e o nome que a pessoa escolheu em Ajustes */
 const nomeDe=email=>{if(!email)return'';const u=(cfg().usuarios||{})[String(email).toLowerCase()];return u||String(email).split('@')[0]};
 const euNome=()=>S.email?nomeDe(S.email):'';
@@ -347,7 +353,7 @@ async function saveConfig(fn){
   try{
     let base=S.config;
     if(S.mode==='cloud'){const{data,error}=await sb.from('registros').select('dados').eq('id','geral').maybeSingle();if(error){writeErr(error);return false}base=data?data.dados:null}
-    const next=fn(Object.assign({},DEF,base||{}));if(!next)return false;
+    const next=fn(Object.assign({},DEF,comCatsNovas(base)||{}));if(!next)return false;
     if(S.mode==='cloud'){S.wseq++;const{error}=await sb.from('registros').upsert({id:'geral',col:'config',ano:null,dados:next});if(error){writeErr(error);return false}S.wseq++}
     S.config=next;render(true);return true;
   }catch(e){if(!(e&&e.shown))aviso('Não foi possível salvar os ajustes. Tente de novo.');return false}
@@ -510,7 +516,7 @@ function openForm(o){
     const id='f-'+f.name;let el;const val=o.values&&o.values[f.name];
     if(f.type==='info'){el=h('p',{class:'note info-campo',id,'aria-live':'polite'});const wrap=h('div',{class:'fld'},el);ctl[f.name]={el,wrap};return wrap}
     /* campo montado por quem chama (itens da compra): devolve {wrap, get, atualizar} */
-    if(f.type==='custom'){const r=f.render(val,{ctl,vals:()=>vals(),it:f.it||null,dataInicial:f.dataInicial,soLer:f.soLer||null});ctl[f.name]={el:r.el,wrap:r.wrap,get:r.get,sync:r.atualizar};return r.wrap}
+    if(f.type==='custom'){const r=f.render(val,{ctl,vals:()=>vals(),it:f.it||null,dataInicial:f.dataInicial,soLer:f.soLer||null,extra:f.extra||null});ctl[f.name]={el:r.el,wrap:r.wrap,get:r.get,sync:r.atualizar};return r.wrap}
     /* meses de uma conta nova: só este, alguns escolhidos ou os 12 a partir deste; o valor é a lista "AAAA-MM,AAAA-MM" */
     if(f.type==='meses'){const ms=Array.from({length:12},(_,i)=>addMes(f.inicio,i)),sel=new Set([f.inicio]),K=['um','escolher','ano'];let modo='um';
       el=h('input',{id,type:'hidden',value:f.inicio});const info=h('small',{class:'num meses-info','aria-live':'polite'});
@@ -522,7 +528,9 @@ function openForm(o){
       const grade=h('div',{class:'mes-grade',role:'group','aria-label':'Meses'},chips);atualiza();
       const wrap=h('div',{class:'fld'},h('span',{class:'lbl'},f.label),h('div',{class:'seg seg-meses',role:'group','aria-label':f.label},modos),grade,info,el);
       ctl[f.name]={el,wrap};return wrap}
-    if(f.type==='select'||f.type==='cats'){el=h('select',{id},f.options.map(op=>{const[v,l]=Array.isArray(op)?op:[op,op];return h('option',{value:v},l)}));
+    if(f.type==='select'||f.type==='cats'){const opc=op=>{const[v,l]=Array.isArray(op)?op:[op,op];return h('option',{value:v},l)};
+      /* a lista completa de categorias vem em grupos (Alimentação, Casa, Compras...) */
+      el=h('select',{id},f.type==='cats'?Categoria.agrupar(f.options).map(g=>h('optgroup',{label:g.nome},g.itens.map(opc))):f.options.map(opc));
       if(val!=null&&val!==''){if(![...el.options].some(x=>x.value===String(val)))el.append(h('option',{value:val},val));el.value=val}}
     /* categoria em botões grandes (as mais usadas) e a lista completa embaixo */
     if(f.type==='cats'){const bts=f.destaques.map(k=>h('button',{type:'button',class:'cat-btn','data-k':k,onclick(){el.value=k;el.dispatchEvent(new Event('change'))}},h('span',{class:'ci','aria-hidden':'true'},icone(k)),h('span',{class:'cn',title:k},nomeCurto(k))));
@@ -729,7 +737,7 @@ const perfilEntrada=tipo=>{const n=norm(tipo||'');return /salario|adiantamento|1
 /* ---------- o formulário do gasto muda conforme a categoria ----------
    Compra de produtos (mercado, farmácia, roupas…) pede os itens e a nota; serviço (Uber, restaurante, plano de saúde…) não mostra essa parte.
    A pessoa pode trocar categoria por categoria em Ajustes (config.catItens); o que ela não mexeu segue esta lista pelo nome. */
-const RE_COM_ITENS=/mercado|supermerc|atacad|mercearia|padaria|lanche|farmac|drogar|feira|hortifruti|acougue|vestuario|calcado|roupa|casa e manut|moveis|eletrodom|eletronic|compras online|\bpets?\b|presente|material|papelaria|beleza|cuidados pessoais|filhos|bebe\b|construc|ferrament|limpeza|higiene/;
+const RE_COM_ITENS=/mercado|supermerc|atacad|mercearia|padaria|lanche|farmac|drogar|feira|hortifruti|acougue|vestuario|calcado|roupa|casa e manut|moveis|eletrodom|eletronic|compras online|\bpets?\b|presente|material|papelaria|beleza|cuidados pessoais|filhos|bebe\b|construc|ferrament|limpeza|higiene|bebidas|suplement|\botica|brinquedo|livros|cama, mesa|utensilio|joias|artigos esport|pecas e acess|festas/;
 const pedeItens=cat=>{const o=cfg().catItens||{};return Object.prototype.hasOwnProperty.call(o,cat)?!!o[cat]:RE_COM_ITENS.test(norm(cat||''))};
 /* o que escrever na descrição, conforme a categoria: [quando, rótulo, exemplo] */
 const PERFIS_DESC=[[/uber|taxi|apps? de transporte/,'Trajeto ou motivo','Ex.: casa ao trabalho'],[/transporte publico|onibus|metro\b|passagem/,'Trajeto ou motivo','Ex.: recarga do cartão'],
@@ -823,6 +831,8 @@ function formGasto(it,modelo,op){
       if(fez.length)regraTxt='Regra "'+r.t+'": '+fez.join(' · ');return}
     if(mexeuCat||!norm(d))return;const ult=rows('gastos').filter(g=>g.descricao&&norm(g.descricao)===norm(d)&&c.categorias.includes(g.categoria)).sort((a,b)=>(b.criado||0)-(a.criado||0))[0];
     if(ult){por('categoria',ult.categoria);regraTxt='Categoria da última vez que você lançou "'+ult.descricao+'": '+ult.categoria}};
+  /* categoria descoberta pela nota: só entra sozinha em gasto novo, quando a pessoa não escolheu outra e nenhuma regra dela já decidiu */
+  const extraNota={podeCat:()=>!it&&!mexeuCat&&!regraTxt,porCat(ctl,k){const el=ctl.categoria&&ctl.categoria.el;if(!el||![...el.options].some(o=>o.value===k))return false;aplicando=true;try{el.value=k;el.dispatchEvent(new Event('change'))}finally{aplicando=false}return true}};
   const rap=!it&&!modelo?frequentes():[];
   openForm({title:it?'Editar gasto':'Novo gasto de '+nomeMes(S.mes),focus:it?null:'valor',semFoco:!!it,maisAberto:!!it,
     /* gasto novo: trocar a forma leva o local junto (vale, dinheiro), a não ser que a pessoa já tenha escolhido o local à mão */
@@ -838,7 +848,7 @@ function formGasto(it,modelo,op){
       {name:'categoria',label:'Categoria',type:'cats',options:c.categorias,destaques},
       /* itens da compra logo abaixo da categoria, só quando ela pede (mercado, farmácia…): escolher a categoria não empurra o que está acima do dedo.
          Nas outras parcelas de uma compra com itens, só para ler */
-      ...(comItens?[{name:'itens',type:'custom',it:it||null,dataInicial:base0.data,render:campoItens,showIf:mostraItens},{name:'pedirItens',type:'custom',render:campoPedirItens,showIf:v=>!mostraItens(v)}]:p1?[{name:'itens',type:'custom',it:p1,soLer:p1.itens,render:campoItens}]:[]),
+      ...(comItens?[{name:'itens',type:'custom',it:it||null,dataInicial:base0.data,extra:extraNota,render:campoItens,showIf:mostraItens},{name:'pedirItens',type:'custom',render:campoPedirItens,showIf:v=>!mostraItens(v)}]:p1?[{name:'itens',type:'custom',it:p1,soLer:p1.itens,render:campoItens}]:[]),
       {name:'forma',label:'Forma de pagamento',type:'select',options:c.formas,seg:true},
       {name:'cartao',label:'Cartão',type:'select',options:[['','Sem cartão definido']].concat(c.cartoes.map(x=>[x,x])),showIf:v=>cred(v)&&c.cartoes.length>0}]
       .concat(localCampo('De onde saiu o dinheiro',{showIf:v=>!cred(v),seg:true}),[
@@ -2369,7 +2379,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='45',MODULOS={};
+const VERSAO='46',MODULOS={};
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});
