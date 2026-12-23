@@ -281,7 +281,7 @@ function quadroComparar(){
       :h('p',{class:'empty'},'Nada lançado nesses dois meses.'))}
 /* todos os quadros novos de Períodos */
 function quadrosEvolucao(P){
-  const out=[],vg=cardViagens();{const pv=quadroPrevisao();if(pv)out.push(pv)}if(vg)out.push(vg);
+  const out=[],vg=cardViagens();{const pv=quadroPrevisao();if(pv)out.push(pv)}if(vg)out.push(vg);out.push(...quadrosAvisos());
   if(!temEvolucao()){const rl=quadroRelatorio();if(rl)out.push(rl);return out}
   if(!P.semana){const ms=mesesEvo(P);
     if(ms.length<2)out.push(card('Evolução',null,null,h('p',{class:'empty'},'Ainda não há meses fechados suficientes para comparar.')));
@@ -836,3 +836,127 @@ function dlgComercio(k){const falta=anosTodos().length>0,cc=cfgComercios(),R=Com
       h('p',{class:'note'},'Juntar não muda os lançamentos: só soma os dois nomes nas estatísticas.')]),
     h('div',{class:'actions acoes-form'},h('button',{type:'button',class:'btn primary salvar',onclick:()=>dlg.close()},'Fechar'))));
   mostraDlg(dlg);dlg.scrollTop=0}
+
+/* ================= avisos (v44): assinaturas, ritmo, resumo, alertas e perguntas prontas ================= */
+/* as contas estão em avisos.js, que só recebe números e textos; aqui ficam a leitura dos lançamentos e as telas */
+const temAvisos=()=>typeof Avisos!=='undefined'&&typeof Comercio!=='undefined';
+const cfgAvisos=()=>Avisos.limpar(cfg().avisos,S.mesHoje);
+const salvarAvisos=fn=>saveConfig(f=>Object.assign({},f,{avisos:Avisos.limpar(fn(Avisos.limpar(f.avisos,S.mesHoje)),S.mesHoje)}));
+/* gastos no formato do avisos.js; nomes juntados à mão em "Gasto por comércio" contam como um comércio só */
+function gastosAvisos(){const ap=cfgComercios().apelidos,memo={},destino=nome=>{if(memo[nome]!=null)return memo[nome];let k=nome?Comercio.chave(nome):'';const v=new Set();while(ap[k]&&!v.has(k)){v.add(k);k=ap[k]}return memo[nome]=k};
+  return rows('gastos').map(g=>{const n=nParc(g),nome=comercioDe(g);
+    return{id:g.id,data:g.data||'',mes:mesVisto(g),valor:cents(g.valor),categoria:g.categoria||'Outros',nome,chave:destino(nome),nParc:n,parc:!!g.grupo||g.parcelas>1||n>1||!!(g.importado&&parcelaNaDesc(g.descricao||'')),marcador:g.marcador||'',nota:g.nota&&g.nota.chave||'',ref:g}})}
+const entradasAvisos=()=>rows('entradas').map(e=>({id:e.id,data:e.data||'',mes:e.mes,valor:cents(e.valor),categoria:e.tipo||'',nome:nomeLimpo(e.descricao),chave:'',quem:e.quem||'',marcador:e.marcador||'',ref:e}));
+const contasAvisos=()=>rows('contas').filter(c=>contaQuitada(c)&&!contaFolha(c)&&contaCobrada(c)).map(c=>({id:c.id,data:c.pago&&c.dataPago||dataItem(c),mes:c.mes,valor:contaValor(c),categoria:'',nome:nomeLimpo(c.nome),chave:'',ref:c}));
+/* o que ainda falta carregar para as contas dos avisos: um ano para trás e a fatura de até dois meses à frente */
+function faltaAvisos(m){if(S.mode!=='cloud')return[];const ys=[...new Set([addMes(m,-12),m,addMes(m,2)].map(anoDe))];ys.forEach(ensureYear);return faltando(ys.flatMap(y=>YEARLY.map(c=>keyOf(c,y))))}
+const contasParaAvisos=()=>{const de=addMes(S.mesHoje,-5),o={};for(const c of rows('contas'))if(c.mes>=de)o[norm(nomeLimpo(c.nome))]={nome:nomeLimpo(c.nome),valor:contaValor(c)};return Object.values(o)};
+const assinAvisos=G=>Avisos.assinaturas(G,{hoje:hoje(),ignorar:cfgAvisos().ignorar,contas:contasParaAvisos()});
+const alertasAvisos=G=>Avisos.alertas(G,hoje(),cfgAvisos().vistos[S.mesHoje]);
+const plural=(n,um,varios)=>n+' '+(n===1?um:varios);
+
+/* lista de gastos tocáveis (cada linha abre o lançamento) */
+const linhaAviso=x=>{const col='tipo' in x&&!('categoria' in x)?'entradas':'planejado' in x?'contas':'gastos',d=col==='contas'?x.pago&&x.dataPago||dataItem(x):x.data;
+  return h('button',{type:'button',class:'fat-item av-lanc',onclick:()=>col==='gastos'?verGasto(x):verRegistro(col,x)},h('span',{class:'fd num'},dataBR(d)?diaMes(d)+'/'+d.slice(2,4):'sem data'),
+    h('span',{class:'ft'},x.descricao||x.nome||x.categoria||x.tipo||'Lançamento',h('small',null,[col==='gastos'?x.categoria||'Outros':col==='contas'?'Conta fixa':x.tipo,x.parcelas>1?'parcela '+x.parcela+' de '+x.parcelas:'',x.quem].filter(Boolean).join(' · '))),
+    h('b',{class:'num'},brl(col==='contas'?contaValor(x):cents(x.valor))))};
+function dlgListaAviso(titulo,nota,refs){const dlg=$('#dlg');if(!dlg.open){const k=chaveFoco(document.activeElement);if(k)dlg.addEventListener('close',()=>setTimeout(()=>voltarFoco(k),80),{once:true})}
+  dlg.replaceChildren(h('div',{class:'folha ver-gasto ver-cartao ver-aviso'},
+    h('div',{class:'form-top'},h('span',{class:'alca','aria-hidden':'true'}),h('h2',{id:'dlg-title'},titulo),h('button',{type:'button',class:'fechar','aria-label':'Fechar',onclick:()=>dlg.close()},svgIco('fechar',20))),
+    h('p',{class:'note'},nota),h('div',{class:'fat-lista'},refs.map(linhaAviso)),
+    h('div',{class:'actions acoes-form'},h('button',{type:'button',class:'btn primary salvar',onclick:()=>dlg.close()},'Fechar'))));
+  mostraDlg(dlg);dlg.scrollTop=0}
+
+/* alertas: tocar abre o gasto ou a lista; "Já vi" tira o alerta até o mês virar */
+const abrirAlerta=a=>a.tipo==='categoria'?abrirCategoria(a.categoria,S.mesHoje):a.tipo==='compra'?verGasto(a.ref):dlgListaAviso(a.titulo,a.texto+' Se for a mesma compra, abra uma delas, toque em Editar gasto e exclua.',a.refs);
+const marcarVisto=a=>salvarAvisos(c=>{(c.vistos[S.mesHoje]=c.vistos[S.mesHoje]||[]).push(a.id);return c}).then(ok=>{if(ok)toast('Certo: este alerta não volta neste mês.')});
+function corpoAlertas(al,max){const L=max?al.ativos.slice(0,max):al.ativos;
+  return[L.length?h('div',{class:'av-lista'},L.map(a=>h('div',{class:'av-alerta'},
+      h('button',{type:'button',class:'av-abre',onclick:()=>abrirAlerta(a)},h('b',null,a.titulo),h('small',{class:'num'},a.texto)),
+      h('button',{type:'button',class:'btn small av-visto',onclick:()=>marcarVisto(a),'aria-label':'Já vi: '+a.titulo},'Já vi'))))
+    :h('p',{class:'note av-nada'},al.vistos.length?'Nenhum alerta novo neste mês.':'Nada fora do padrão neste mês.'),
+    al.ativos.length>L.length?h('button',{type:'button',class:'btn small ghost',onclick:irAvisos},'Ver todos os alertas ('+al.ativos.length+')'):null]}
+
+/* ritmo: até hoje, até o mesmo dia do mês passado e a média, com a estimativa de fechamento */
+function corpoRitmo(r){const d=r.hoje.slice(8),abr=mesAbr(r.ateAnterior.slice(0,7));
+  const L=[['Este mês, até '+diaMes(r.hoje),r.atual,'']];
+  if(!r.semBase){if(r.mesAnterior!=null)L.push(['Mês passado, até '+diaMes(r.ateAnterior),r.mesAnterior,'plan']);L.push([r.nMeses===1?'Único mês de base, até o dia '+d:'Média de '+r.nMeses+' meses, até o dia '+d,r.media,'plan'])}
+  const mx=Math.max(1,...L.map(x=>x[1])),df=r.semBase?0:r.atual-r.media;
+  return[h('div',{class:'hb av-ritmo'},L.map(([t,v,c])=>h('div',{class:'hb-row'},h('div',{class:'lab'},h('span',null,t),h('span',{class:'num'},brl(v))),h('div',{class:'track'},h('i',{class:c||null,style:'width:'+(Math.max(0,v)/mx*100)+'%'}))))),
+    r.semBase?h('p',{class:'note'},'Ainda não há base para comparar: não achei gastos nos três meses anteriores.')
+      :[h('p',{class:'num av-proj'},'Se continuar como nos meses anteriores, o mês fecha em cerca de ',h('b',null,brl(r.projecao)),'.'),
+        h('p',{class:'note num'},(df?brl(Math.abs(df))+(df>0?' acima':' abaixo')+' da média até este dia.':'Igual à média até este dia.')+(r.mesAnterior==null?' Em '+abr+' não há gastos lançados.':'')+(r.restoMedio?' Do dia seguinte até o fim do mês, a média foi '+brl(r.restoMedio)+'.':''))],
+    r.programado?h('p',{class:'note num'},'Fora da conta: '+brl(r.programado)+' lançados com data depois de hoje.'):null]}
+
+/* cartão do Início (um só, recolhível). Fora do mês de hoje mostra só o resumo daquele mês */
+function irAvisos(){const vai=()=>{const el=document.querySelector('.av-tit');if(el)el.scrollIntoView({block:'start'})};if(S.view==='periodos'){vai();return}
+  addEventListener('hashchange',()=>setTimeout(vai,60),{once:true});location.hash='periodos'}
+function cardAvisos(m){if(!temAvisos()||m>S.mesHoje)return null;
+  const atual=m===S.mesHoje,falta=faltaAvisos(m);
+  if(falta.length)return cardDobra('avisos',false,'Avisos','…',null,falta.some(k=>S.falhas.has(k))?aguardando(falta,'os meses anteriores'):h('p',{class:'note'},'Carregando os meses anteriores…'));
+  const G=gastosAvisos();if(!G.length)return atual?h('p',{class:'note av-linha'},'Avisos: ainda não há gastos para comparar.'):null;
+  const fr=Avisos.resumo({gastos:G,entradas:entradasAvisos(),contas:calc(m).contasPagas},m,hoje());
+  const parte=(t,...c)=>h('section',{class:'av-parte'},h('h3',null,t),c);
+  const frases=fr.length?parte('Resumo',h('ul',{class:'av-frases num'},fr.map(f=>h('li',null,f.texto)))):null;
+  if(!atual)return fr.length?cardDobra('avisos',false,'Avisos','resumo do mês',null,frases):null;
+  const al=alertasAvisos(G),as=assinAvisos(G),r=Avisos.ritmo(G,hoje()),n=al.ativos.length,nr=as.lista.filter(x=>x.aumentou||x.faltouEsteMes).length;
+  if(!fr.length&&!n&&!as.lista.length)return h('p',{class:'note av-linha'},'Avisos: nada fora do padrão neste mês.');
+  const c=cardDobra('avisos',false,'Avisos',n?plural(n,'alerta','alertas'):'sem alertas',null,
+    parte('Alertas',corpoAlertas(al,4)),frases,parte('Ritmo do mês',corpoRitmo(r)),
+    h('button',{type:'button',class:'av-assin',onclick:irAvisos},h('span',null,h('b',null,as.lista.length?plural(as.lista.length,'assinatura ou cobrança repetida','assinaturas e cobranças repetidas'):'Nenhuma assinatura encontrada'),
+      h('small',{class:'num'},as.lista.length?brl(as.totalMes)+' por mês'+(nr?' · '+plural(nr,'mudou ou não veio','mudaram ou não vieram'):''):'Ver assinaturas e fazer perguntas')),svgIco('dir',16)));
+  c.classList.add('av-card');return c}
+
+/* quadro das assinaturas */
+function corpoAssinaturas(as){
+  const recusar=x=>salvarAvisos(c=>{c.ignorar.push(x.id);return c}).then(ok=>{if(ok)toast('"'+x.nome+'" saiu da lista. Para voltar, abra "Tiradas da lista", no fim do quadro.')}),
+    voltar=x=>salvarAvisos(c=>{c.ignorar=c.ignorar.filter(k=>k!==x.id&&k!==x.chave);return c});
+  const lin=x=>h('div',{class:'av-as'+(x.aumentou?' subiu':'')+(x.faltou?' faltou':'')},
+    h('button',{type:'button',class:'av-abre',onclick:()=>dlgListaAviso(x.nome,plural(x.refs.length,'cobrança','cobranças')+' nos últimos 6 meses. Toque numa delas para abrir.',x.refs.slice().reverse()),'aria-label':'Ver as cobranças de '+x.nome},
+      h('b',null,x.nome),h('small',{class:'num'},x.programada?'programada para '+diaMes(x.programada):'última em '+diaMes(x.ultima)+' · '+plural(x.meses,'mês','meses')),
+      x.aumentou?h('small',{class:'num av-subiu'},'Aumentou '+brl(x.dif)+' (era '+brl(x.anterior)+')'):null,
+      x.faltou?h('small',{class:'num av-faltou'},(x.faltouEsteMes?'Não veio este mês':'Não veio em '+mesAbr(x.esperada.slice(0,7)))+' (esperada por volta de '+diaMes(x.esperada)+')'):null),
+    h('span',{class:'av-val num'},h('b',null,brl(x.valor)),h('small',null,'por mês')),
+    h('button',{type:'button',class:'btn small ghost av-nao',onclick:()=>recusar(x),'aria-label':'Não é assinatura: '+x.nome},'Não é assinatura'));
+  return[as.lista.length?[h('div',{class:'av-tot num'},h('div',null,h('small',null,'Por mês'),h('b',null,brl(as.totalMes))),h('div',null,h('small',null,'Em 12 meses, nesse valor'),h('b',null,brl(as.totalAno)))),
+      h('div',{class:'av-lista'},as.lista.map(lin))]:h('p',{class:'note'},'Nenhuma cobrança repetida encontrada nos últimos 6 meses.'),
+    as.nasContas.length?h('p',{class:'note num av-contas'},'Já cadastrado em Contas fixas, por isso fora desta soma: '+as.nasContas.map(x=>x.nome+' ('+brl(x.valor)+')').join(', ')+'.'):null,
+    as.ignoradas.length?h('details',{class:'como so-tela av-tiradas'},h('summary',null,'Tiradas da lista ('+as.ignoradas.length+')'),as.ignoradas.map(x=>h('div',{class:'av-volta'},h('span',null,x.nome+' · '+brl(x.valor)),h('button',{type:'button',class:'btn small',onclick:()=>voltar(x)},'Voltar para a lista')))):null,
+    comoCalc('Entra o comércio com valor parecido (diferença de até 15%) em pelo menos 3 dos últimos 6 meses, cerca de uma vez por mês. Compra parcelada não entra, nem o que já está em Contas fixas.',
+      '"Aumentou": o último valor ficou 5% ou mais acima do anterior. "Não veio": passaram mais de 3 dias da data de costume. Depois de um mês e meio sem cobrança, sai da lista.')]}
+
+/* campo "Pergunte": frases simples, respondidas com os lançamentos de todos os anos */
+const dadosPergunta=()=>({gastos:gastosAvisos(),entradas:entradasAvisos(),contas:contasAvisos(),categorias:cfg().categorias,tiposEntrada:cfg().tiposEntrada});
+function respostaPergunta(q,d){const r=Avisos.responder(q,d,hoje()),p=(...t)=>h('p',{class:'note'},t);
+  if(!r.ok)return h('div',{class:'av-resp nao'},h('b',null,'Não entendi a pergunta.'),p(r.motivo==='assunto'?'Não achei "'+r.termo+'" nas categorias, nos comércios, nos marcadores nem nos tipos de entrada.'
+    :r.motivo==='periodo'?'Não reconheci o período. Use um de cada vez: "este mês", "mês passado", "em novembro", "em 2025" ou "nos últimos 3 meses".':'Comece com "Quanto gastei", "Quanto recebi", "Qual o maior gasto" ou "Quantas vezes fui em".'),p('Toque num dos exemplos para ver como perguntar.'));
+  const a=r.assunto,ent=r.intencao==='recebi',conta=a&&a.tipo==='conta',per=r.periodo.rot,Per=per[0].toUpperCase()+per.slice(1),TIP={categoria:['Categoria','Categorias'],marcador:['Marcador','Marcadores'],comercio:['Comércio','Comércios'],conta:['Conta fixa','Contas fixas']},
+    nomes=a?(TIP[a.tipo]||[a.tipo[0].toUpperCase()+a.tipo.slice(1),a.tipo[0].toUpperCase()+a.tipo.slice(1)])[a.nomes.length>1?1:0]+': '+a.nomes.slice(0,4).join(', ')+(a.nomes.length>4?' e mais '+(a.nomes.length-4):''):'';
+  const maior=r.intencao==='maior',grande=r.intencao==='vezes'?plural(r.n,'vez','vezes'):brl(maior&&r.n?r.lista[0].valor:r.total),MAX=10,cx=h('div',{class:'fat-lista'}),pinta=todos=>cx.replaceChildren(...(todos?r.lista.slice(0,300):r.lista.slice(0,MAX)).map(x=>linhaAviso(x.ref)));pinta(false);
+  const mais=r.n>MAX?h('button',{type:'button',class:'btn small ghost',onclick(){pinta(true);mais.remove()}},r.n>300?'Ver os 300 primeiros de '+r.n:'Ver todos ('+r.n+')'):null;
+  const nd=[r.intencao==='vezes'?'total '+brl(r.total):plural(r.n,'lançamento','lançamentos'),'média '+brl(r.media)+' cada',r.mediaMes&&!maior?brl(r.mediaMes)+' por mês':''].filter(Boolean).join(' · ');
+  return h('div',{class:'av-resp'},h('small',null,(ent?'Recebido ':maior?'Maior gasto ':r.intencao==='vezes'?'Compras ':'Gasto ')+per),r.n?h('b',{class:'num av-grande'},grande):h('b',{class:'av-grande vazio'},ent?'Nenhuma entrada':conta?'Nenhuma conta paga':'Nenhum gasto'),
+    nomes?h('p',{class:'av-ass'},nomes):null,r.n?p(maior?plural(r.n,'gasto','gastos')+' no período, do maior para o menor.':nd+'.'):null,
+    r.periodo.suposto?p('A pergunta não dizia o período: usei este mês.'):null,
+    r.programados?p(plural(r.programados,'lançamento','lançamentos')+' com data depois de hoje '+(r.programados===1?'ficou':'ficaram')+' de fora.'):null,
+    a&&a.tambem?p('Contei '+(a.tipo==='categoria'?'a categoria inteira':'o marcador inteiro')+'. Para um lugar só, escreva "loja '+a.tambem+'".'):null,
+    !ent&&!conta&&!a?p('Contas fixas não entram nesta conta.'):null,r.n?[cx,mais]:null)}
+function quadroPergunte(){const falta=anosTodos();
+  if(falta.length)return cardDobra('av-pergunte',true,'Pergunte',null,null,aguardando(falta,'os lançamentos de todos os anos'));
+  const d=dadosPergunta(),saida=h('div',{'aria-live':'polite'}),campo=h('input',{type:'text',id:'av-q',class:'av-q',maxlength:'160',autocomplete:'off',enterkeyhint:'search',placeholder:'Quanto gastei com mercado este mês?','aria-label':'Sua pergunta',value:S.avTexto||'',oninput(){S.avTexto=campo.value}});
+  const responder=()=>{const q=campo.value.trim();S.avTexto=S.avPerg=q;saida.replaceChildren(...(q?[respostaPergunta(q,dadosPergunta())]:[]))};if(S.avPerg)saida.replaceChildren(respostaPergunta(S.avPerg,d));
+  return cardDobra('av-pergunte',true,'Pergunte',null,null,h('p',{class:'note'},'Escreva a pergunta ou toque num exemplo. A conta é feita aqui no aparelho.'),
+    h('form',{class:'av-form',onsubmit(ev){ev.preventDefault();campo.blur();responder()}},campo,h('button',{type:'submit',class:'btn primary'},'Perguntar')),saida,
+    h('div',{class:'av-ex',role:'group','aria-label':'Exemplos'},Avisos.exemplos(d,hoje()).map(q=>h('button',{type:'button',class:'chip-btn',onclick(){campo.value=q;responder()}},q))))}
+
+/* Períodos: os quadros completos. Valem sempre para hoje, qualquer que seja o período aberto */
+function quadrosAvisos(){const L=quadrosAvisos0();for(const c of L)if(c.classList.contains('card'))c.classList.add('av-quadro');return L}
+function quadrosAvisos0(){if(!temAvisos()||!rows('gastos').length&&!rows('entradas').length&&S.mode!=='cloud')return[];
+  const tit=h('h2',{class:'rot-secao av-tit alvo-atalho'},'Avisos'),falta=faltaAvisos(S.mesHoje);if(falta.length)return[tit,aguardando(falta,'os meses dos avisos')];
+  const G=gastosAvisos(),as=assinAvisos(G),al=alertasAvisos(G);
+  return[tit,quadroPergunte(),
+    cardDobra('av-alertas',true,'Alertas deste mês',al.ativos.length?String(al.ativos.length):null,null,corpoAlertas(al,0),
+      al.vistos.length?h('button',{type:'button',class:'btn small ghost av-rever',onclick:()=>salvarAvisos(c=>{delete c.vistos[S.mesHoje];return c})},'Mostrar de novo '+(al.vistos.length===1?'o que você já viu':'os '+al.vistos.length+' que você já viu')):null,
+      comoCalc('Categoria: 30% e R$ 50,00 ou mais acima do normal até este dia do mês, pela média dos 3 meses anteriores. Compra: 2 vezes ou mais o valor de costume no mesmo comércio, com pelo menos 3 compras antes. Cobrança em dobro: mesmo comércio e mesmo valor, com até 2 dias de diferença, sem contar parcelas.')),
+    cardDobra('av-assinaturas',true,'Assinaturas e cobranças repetidas',null,null,corpoAssinaturas(as)),
+    cardDobra('av-ritmo',true,'Ritmo de gastos',null,null,corpoRitmo(Avisos.ritmo(G,hoje())),comoCalc('Soma os gastos do mês até hoje e compara com o mesmo dia dos meses anteriores. A estimativa de fechamento junta ao gasto de hoje a média do que foi gasto do dia seguinte até o fim do mês, nos 3 meses anteriores. Contas fixas não entram.'))]}

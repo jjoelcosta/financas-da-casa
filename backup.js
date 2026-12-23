@@ -117,6 +117,8 @@ async function restaurarBackup(lido){
           /* comércios juntados à mão: entram os da cópia que ainda não existem aqui */
           {const bc=b.comercios&&typeof b.comercios==='object'?b.comercios:{},fc=f.comercios||{},curto=v=>typeof v==='string'&&!!v.trim()&&v.length<=120;
             o.comercios={apelidos:Object.assign({},obj(bc.apelidos,curto),fc.apelidos||{}),diferentes:[...new Set([].concat(fc.diferentes||[],txt(bc.diferentes).filter(curto)))].slice(-500)}}
+          /* avisos: assinaturas recusadas e alertas já vistos (só textos curtos; dos vistos, só o mês de hoje e o anterior) */
+          if(typeof Avisos!=='undefined')o.avisos=Avisos.juntar(f.avisos,b.avisos,S.mesHoje);
           /* locais do dinheiro: entram os que ainda não existem aqui (os atuais ficam como estão) */
           {const tem=new Set((f.locais||[]).map(x=>x&&x.id));
             const novos=(Array.isArray(b.locais)?b.locais:[]).filter(x=>x&&typeof x==='object'&&typeof x.id==='string'&&x.id&&x.id.length<=64&&!tem.has(x.id)

@@ -157,6 +157,7 @@ As contas de leitura de nota, de viagem e de evolução ficam em arquivos sem te
 node testes/nota.test.js
 node testes/viagem.test.js
 node testes/evolucao.test.js
+node testes/avisos.test.js
 ```
 
 Cada um termina dizendo quantas verificações passaram. Ao mudar um desses três arquivos, rodar o teste dele e acrescentar um caso para o que mudou. Os dados dos testes são fictícios.
@@ -283,3 +284,25 @@ A conta fixa com forma Crédito só soma no dia em que é cobrada no cartão (o 
 - Em categoria que não pede itens o formulário mostra dois botões: "Ler a nota fiscal" e "Detalhar os itens desta compra". O primeiro abre a câmera, a foto e o "Colar nota" sem o campo de itens.
 - Nesse modo (`st.soNota`) o gasto guarda só `nota` ({chave, cnpj, loja, total, url}) e nenhum item; o valor, a loja e o aviso de nota repetida funcionam igual. "Guardar também os N itens" passa para a lista de itens; em compra com itens lidos de nota, "Guardar só a nota, sem os itens" faz o caminho inverso.
 - Ao ver o gasto aparece a nota (loja, número, total) e "Abrir a nota na Fazenda" quando o endereço é de órgão público (gov.br).
+
+## Avisos (versão 44)
+
+Tudo é calculado no próprio aparelho, com regras fixas, em `avisos.js` (só funções puras, testes em `testes/avisos.test.js`); as telas ficam no fim de `extras.js`. Nenhum lançamento é enviado para outro serviço. Os limiares estão juntos em `LIM`, no começo de `avisos.js`.
+
+- **Onde aparece:** no Início, um cartão recolhível "Avisos" (vem fechado) com alertas, resumo, ritmo e o total das assinaturas; em mês passado, só o resumo daquele mês; em mês futuro, nada. Em Períodos, o atalho "Avisos" leva aos quadros completos, que valem sempre para hoje, qualquer que seja o período aberto.
+- **Assinaturas e cobranças repetidas:** mesmo comércio (`Comercio.chave` e os nomes juntados à mão), valor com diferença de até 15%, em pelo menos 3 meses distintos dos últimos 6 (contando o atual), cerca de uma vez por mês (no máximo 4 compras a cada 3 meses, com 18 dias ou mais entre uma cobrança e outra). Em comércio com mais compras que isso, só conta o que se repete com o mesmo valor, uma vez por mês e perto do mesmo dia. Parcela não entra.
+  - "Aumentou": último valor 5% ou mais acima do anterior; um salto de até 50% na última cobrança ainda é a mesma assinatura. "Não veio": passaram mais de 3 dias da data de costume; depois de 45 dias sai da lista.
+  - O que já está em Contas fixas (mesmo nome, ou um nome dentro do outro com valor parecido) é citado à parte e não soma no total. O total em 12 meses é o mensal vezes 12.
+- **Ritmo de gastos:** gastos do mês até hoje, até o mesmo dia do mês passado e na média dos 3 meses anteriores; em mês mais curto vale o último dia dele. Fechamento estimado = gasto até hoje + média do que foi gasto do dia seguinte até o fim do mês; no último dia do mês, nada é somado. Mês sem nenhum gasto não entra na média. Gasto com data futura aparece à parte. Contas fixas não entram. Parcela conta no mês em que aparece, no dia da compra.
+- **Resumo:** até 5 frases (sobra, 7 dias contra os 7 anteriores, categoria que mais subiu, a que mais caiu, maior gasto). Subir ou cair precisa de pelo menos R$ 10,00 de diferença. Frase sem dado não aparece.
+- **Alertas (só no mês atual):**
+  - Categoria 30% e R$ 50,00 ou mais acima do normal até o dia. O normal é o maior entre a média mensal proporcional ao dia e o que costuma estar gasto no mesmo dia. Não alerta uma compra só que cabe na média do mês inteiro, nem excesso que vem só de parcelas antigas.
+  - Compra com 2 vezes ou mais o valor de costume (mediana) do comércio, com 3 ou mais compras antes, nos últimos 12 meses.
+  - Possível cobrança em dobro: mesmo comércio e mesmo valor com até 2 dias de diferença. Ficam de fora parcelas, compras com notas fiscais diferentes e o valor que já se repetiu assim outras duas vezes (passagem, café).
+- **Pergunte:** entende "quanto gastei", "quanto recebi", "qual o maior gasto" e "quantas vezes fui ou comprei", com uma categoria, um comércio, um marcador ou uma conta fixa e um período (mês pelo nome, com ou sem ano; este mês ou mês passado; este ano, ano passado ou "em 2025"; últimos N meses, dias ou semanas). Mês sem ano é o mais recente que já começou. Sem período, usa este mês e avisa. Quando sobra qualquer palavra que não reconhece, diz que não entendeu e não mostra número. Espera os lançamentos de todos os anos carregarem.
+- **Escolhas guardadas:** `config.avisos` = `{ignorar:[...], vistos:{'aaaa-mm':[...]}}`. "Já vi" vale para o mês; ficam só os do mês atual e do anterior. As duas listas entram na cópia de segurança e são validadas ao restaurar (`Avisos.limpar` e `Avisos.juntar`).
+
+## Contas e cartões em destaque no Início (versão 44)
+
+- As caixas das contas e o quadro "Cartões de crédito" têm fundo branco e detalhes em grafite (`--gf`, `--dest-*` no fim do `styles.css`), iguais para qualquer cor escolhida em Ajustes; no tema escuro o fundo é grafite escuro.
+- Vermelho só para valor negativo e aviso (fatura vencida).

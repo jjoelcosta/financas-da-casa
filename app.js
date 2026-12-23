@@ -149,6 +149,7 @@ const DEF={
   vencCartao:{},
   limiteCartao:{},
   comercios:{apelidos:{},diferentes:[]},
+  avisos:{ignorar:[],vistos:{}},
   catItens:{},
   divisao:'nao',
   locais:[]
@@ -1529,7 +1530,7 @@ function cardFaturasInicio(m){const L=faturasInicio(m);if(!L.length)return null;
     comoCalc(vistos.size?'O limite é a conta de hoje pelas compras lançadas: as já feitas e ainda não pagas, com as parcelas que vão vencer. '+(u.estimado?'Cada fatura conta como paga quando o vencimento passa. ':'A fatura libera o limite quando é marcada como paga. ')+'Pode diferir do banco por juros e compras ainda não lançadas.':null,hojeM?'Para cada cartão, a fatura que está aberta hoje (o que já foi comprado nela) e as fechadas que ainda não foram pagas. O programado são contas fixas no cartão que ainda vão ser cobradas. Toque para ver as compras e os pagamentos.'
       :'Faturas de '+nomeMes(m)+' de cada cartão. Toque para ver as compras e os pagamentos.'));
   /* se todos os limites já apareceram aqui, o quadro separado de limite não precisa aparecer */
-  sec.limitesJuntos=lims.length>0&&lims.every(z=>[...vistos].some(k=>z.nome===nomeDoCartao(k)));return sec}
+  sec.limitesJuntos=lims.length>0&&lims.every(z=>[...vistos].some(k=>z.nome===nomeDoCartao(k)));sec.classList.add('cartoes-dest');return sec}
 /* a fatura de um cartão para ver: compras feitas, o que está programado para descontar e os pagamentos (antes ou depois do fechamento) */
 function verCartao(mes,k){const dlg=$('#dlg'),r=resumoFatura(mes,k),dv=vencFatura(mes,k);
   if(!dlg.open){const kf=chaveFoco(document.activeElement);if(kf)dlg.addEventListener('close',()=>setTimeout(()=>voltarFoco(kf),80),{once:true})}
@@ -1984,7 +1985,7 @@ function viewMes(){
   const lContas=abaContas(c,m,{prevTem,copiando,faltaCp,antC});
   const lanc=listaLancamentos(c,m,metas,allR);
   /* as três abas do mês (Mês, Lançamentos, Contas) saem da mesma montagem: cada aba mostra a sua parte e o PDF mostra tudo */
-  out.push(h('div',{class:'mes-corpo vista-'+S.view},h('div',{class:'so-resumo'},heroEl,typeof avisoViagem==='function'?avisoViagem(m):null,atEl,avisos,resumo),h('div',{class:'so-contas'},lContas),h('div',{class:'so-lanc'},lanc)));
+  out.push(h('div',{class:'mes-corpo vista-'+S.view},h('div',{class:'so-resumo'},heroEl,typeof avisoViagem==='function'?avisoViagem(m):null,atEl,avisos,typeof cardAvisos==='function'&&!vazioMes?cardAvisos(m):null,resumo),h('div',{class:'so-contas'},lContas),h('div',{class:'so-lanc'},lanc)));
   return out;
 }
 /* aba Contas: resumo (pagas, falta, barra), vencidas de meses anteriores, contas do mês como lista de tarefas e faturas */
@@ -2224,7 +2225,7 @@ function viewPeriodos(){
   if(typeof quadrosEvolucao==='function')out.push(...quadrosEvolucao(P));
   /* atalhos: a aba ficou comprida; cada botão rola até a parte e abre o quadro se estiver recolhido */
   {const tit=el=>el.getAttribute('data-titulo')||(el.matches('h2')?el.textContent:(el.querySelector('header h2')||{}).textContent)||'';
-    const alvos=[['Previsão',/^Previsão de caixa/],['Viagens',/^Viagens/],['Evolução',/^Evolução/],['Comércios',/^Gasto por comércio/],['Produtos',/produto/i],['Relatório',/^Relatório do ano/]]
+    const alvos=[['Previsão',/^Previsão de caixa/],['Viagens',/^Viagens/],['Avisos',/^Avisos$/],['Evolução',/^Evolução/],['Comércios',/^Gasto por comércio/],['Produtos',/produto/i],['Relatório',/^Relatório do ano/]]
       .map(([rot,re])=>[rot,out.find(el=>el&&el.nodeType===1&&re.test(tit(el)))]).filter(x=>x[1]);
     if(alvos.length>=2){for(const[,el]of alvos)el.classList.add('alvo-atalho');
       out.splice(2,0,h('nav',{class:'atalhos so-tela','aria-label':'Ir para'},h('span',{class:'note'},'Ir para:'),alvos.map(([rot,el])=>h('button',{type:'button',class:'chip-btn',onclick(){
@@ -2368,7 +2369,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='43',MODULOS={};
+const VERSAO='44',MODULOS={};
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});
