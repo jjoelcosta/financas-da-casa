@@ -267,11 +267,16 @@ function applyLocal(col,id,body){
   schedule();
 }
 function podeGravar(){if(S.mode!=='cloud'&&S.mode!=='local'){aviso('Entre na sua conta para lançar.');throw marcado(new Error('offline'))}}
+/* nome atual de uma categoria: se ela não está mais na lista e foi renomeada (Ajustes > renomes), segue para o nome novo */
+function catAtual(n){const c=S.config;if(!c||!Array.isArray(c.categorias)||c.categorias.includes(n))return n;const rn=c.renomes&&typeof c.renomes==='object'?c.renomes:{};
+  let x=n;for(let i=0;i<6;i++){const m=rn[norm(x)];if(typeof m!=='string'||m===x)break;x=m;if(c.categorias.includes(x))return x}return n}
 /* monta a linha do banco; preservar (restauração) mantém quem lançou, quem alterou e a versão da cópia */
 function linhaDe(col,obj,opts){
   const preservar=opts&&opts.preservar,novo=!obj.id||(opts&&opts.novo);
   const id=obj.id||newId(),body=Object.assign({},obj);delete body.id;
   for(const k in body)if(body[k]===undefined)delete body[k];
+  /* categoria renomeada enquanto o formulário estava aberto aqui ou no outro celular (ou vinda de uma cópia antiga): grava com o nome novo */
+  if((col==='gastos'||col==='contas')&&typeof body.categoria==='string')body.categoria=catAtual(body.categoria);
   if(preservar){if(!body.atualizado)body.atualizado=Date.now()}
   else{body.atualizado=Date.now();
     /* registra quem lançou (novo) ou quem alterou (edição) */
@@ -289,6 +294,7 @@ async function putMany(col,objs,opts){
     if(error){writeErr(error);throw error}
     S.wseq++;
     /* versoes (Map): quem chamou guarda a versão gravada de cada um, a da 1ª vez (com ignorar, gravar de novo não muda o que está no banco) */
+    for(const l of linhas)notarEnvio(l.id,l.dados.atualizado);
     if(opts&&opts.versoes)for(const l of linhas){const k=col+'|'+l.id;if(!opts.versoes.has(k))opts.versoes.set(k,l.dados.atualizado||0)}
     if(opts&&opts.ignorar){for(const l of linhas)notarAno(l.ano);recarregar([...new Set(linhas.map(l=>keyOf(col,l.ano)))]);return linhas.map(l=>l.id)}
   }
@@ -297,6 +303,22 @@ async function putMany(col,objs,opts){
 }
 const msgAlterado=()=>$('#dlg').open?'Este lançamento foi alterado em outro aparelho. Feche e abra de novo para ver a versão atual.'
   :'Este lançamento foi alterado em outro aparelho. A tela foi atualizada; confira e tente de novo.';
+/* versão que este aparelho mandou gravar em cada registro (mesmo que a resposta não tenha chegado): ao salvar de novo,
+   achar no banco a própria versão da tentativa anterior não é mudança do outro celular */
+const enviados=new Map(),meusEnvios=new Map();
+/* as últimas versões que este aparelho gravou em cada registro: o eco atrasado de uma delas não desfaz a seguinte na tela */
+function notarEnvio(id,v){const L=meusEnvios.get(id)||[];L.push(v);if(L.length>6)L.shift();meusEnvios.set(id,L);if(meusEnvios.size>3000)meusEnvios.delete(meusEnvios.keys().next().value)}
+/* gravação conferida de um registro: só grava se a versão no banco ainda for ver (ou a última que este aparelho enviou).
+   Devolve true, ou o registro como está no banco (null se foi apagado; undefined se nem a leitura funcionou) */
+async function gravaCond(l,ver){
+  const antes=enviados.get(l.id);enviados.set(l.id,l.dados.atualizado);notarEnvio(l.id,l.dados.atualizado);
+  const tenta=async v=>{let q=sb.from('registros').update({ano:l.ano,dados:l.dados}).eq('id',l.id);q=v!=null?q.eq('dados->>atualizado',String(v)):q.is('dados->atualizado',null);
+    S.wseq++;const{data,error}=await q.select('id');S.wseq++;if(error){writeErr(error);throw error}return!!(data&&data.length)};
+  if(await tenta(ver))return true;
+  const{data:atual}=await sb.from('registros').select('id,ano,dados').eq('id',l.id).maybeSingle().then(r=>r,()=>({data:undefined}));
+  if(atual&&antes!=null&&atual.dados&&atual.dados.atualizado===antes&&antes!==ver&&await tenta(antes))return true;
+  return atual}
+const daLinha=r=>Object.assign({},r.dados,{ano:r.ano!=null?r.ano:r.dados.ano});
 async function put(col,obj){
   if(!(obj.id&&S.mode==='cloud'))return(await putMany(col,[obj]))[0];
   podeGravar();
@@ -305,38 +327,43 @@ async function put(col,obj){
   if(!cur){aviso('Este lançamento foi excluído em outro aparelho.');throw marcado(new Error('apagado'))}
   if((cur.atualizado||0)!==(obj.atualizado||0)){aviso(msgAlterado());throw marcado(new Error('conflito'))}
   /* a mesma conferência no banco: só grava se a versão lá ainda for a que estava na tela */
-  const l=linhaDe(col,obj);S.wseq++;
-  let q=sb.from('registros').update({ano:l.ano,dados:l.dados}).eq('id',l.id);
-  q=obj.atualizado!=null?q.eq('dados->>atualizado',String(obj.atualizado)):q.is('dados->atualizado',null);
-  const{data,error}=await q.select('id');
-  if(error){writeErr(error);throw error}
-  S.wseq++;
-  if(!data||!data.length){
-    const{data:atual}=await sb.from('registros').select('id,ano,dados').eq('id',l.id).maybeSingle().then(r=>r,()=>({data:undefined}));
-    if(atual===null){removeLocal(col,l.id);schedule();aviso('Este lançamento foi excluído em outro aparelho.')}
-    else{if(atual)applyLocal(col,atual.id,Object.assign({},atual.dados,{ano:atual.ano!=null?atual.ano:atual.dados.ano}));
-      aviso(msgAlterado())}
+  const l=linhaDe(col,obj),r=await gravaCond(l,obj.atualizado);
+  if(r!==true){
+    if(r===null){removeLocal(col,l.id);schedule();aviso('Este lançamento foi excluído em outro aparelho.')}
+    else{if(r)applyLocal(col,r.id,daLinha(r));aviso(msgAlterado())}
     throw marcado(new Error('conflito'));
   }
   applyLocal(col,l.id,l.dados);return l.id;
 }
 /* gravação em lote que confere a versão: antes, lê no banco a versão atual de cada registro e só grava os que não mudaram desde que chegaram
    aqui (a mudança do outro celular cujo aviso ao vivo não chegou não é apagada); os que mudaram ficam como estão e a tela recebe a versão nova */
+/* cada um é gravado com a condição da versão (a leitura antes e a gravação depois deixavam uma brecha de uma ida e volta à rede).
+   Se a internet cair no meio, salvar de novo termina: o que este aparelho já gravou é reconhecido pela versão enviada */
 async function putManyConferido(col,objs){
   if(S.mode!=='cloud'){for(let i=0;i<objs.length;i+=300)await putMany(col,objs.slice(i,i+300));return{feitos:objs.length,pulados:0}}
-  let feitos=0,pulados=0;
-  for(let i=0;i<objs.length;i+=300){const L=objs.slice(i,i+300),{data,error}=await sb.from('registros').select('id,ano,dados').in('id',L.map(o=>o.id));
-    if(error){writeErr(error);throw error}
-    const no=new Map((data||[]).map(r=>[r.id,r])),ok=[];
-    for(const o of L){const r=no.get(o.id);if(r&&(r.dados.atualizado||0)===(o.atualizado||0)){ok.push(o);continue}pulados++;
-      if(r)applyLocal(col,r.id,Object.assign({},r.dados,{ano:r.ano!=null?r.ano:r.dados.ano}));else removeLocal(col,o.id)}
-    if(ok.length){await putMany(col,ok);feitos+=ok.length}}
-  if(pulados)schedule();
-  return{feitos,pulados}}
-async function del(col,id){
   podeGravar();
-  if(S.mode==='cloud'){S.wseq++;const{error}=await sb.from('registros').delete().eq('id',id);if(error){writeErr(error,'excluir');throw error}S.wseq++}
-  removeLocal(col,id);schedule();
+  let feitos=0,pulados=0,erro=null;const fila=objs.slice();
+  const um=async o=>{const l=linhaDe(col,o),r=await gravaCond(l,o.atualizado);
+    if(r===true){applyLocal(col,l.id,l.dados);feitos++;return}
+    pulados++;if(r)applyLocal(col,r.id,daLinha(r));else if(r===null)removeLocal(col,o.id)};
+  const trab=async()=>{while(fila.length&&!erro){const o=fila.shift();try{await um(o)}catch(e){erro=erro||e}}};
+  await Promise.all(Array.from({length:Math.min(6,fila.length)},trab));
+  if(feitos||pulados)schedule();
+  if(erro)throw erro;
+  return{feitos,pulados}}
+/* exclusão conferida: só apaga se a versão no banco ainda for ver. Devolve 'ok', 'sumiu' (já não existia) ou o registro como está no banco */
+async function delCond(id,ver){let q=sb.from('registros').delete().eq('id',id);q=ver!=null?q.eq('dados->>atualizado',String(ver)):q.is('dados->atualizado',null);
+  S.wseq++;const{data,error}=await q.select('id');S.wseq++;if(error){writeErr(error,'excluir');throw error}
+  if(data&&data.length)return'ok';
+  const{data:atual,error:e2}=await sb.from('registros').select('id,ano,dados').eq('id',id).maybeSingle();if(e2){writeErr(e2,'excluir');throw e2}
+  return atual||'sumiu'}
+/* exclui conferindo a versão (a da tela, ou ver): mudado no outro celular, não apaga — a tela recebe a versão nova e avisa (quieto: só recusa) */
+async function del(col,id,ver,quieto){
+  podeGravar();
+  if(S.mode==='cloud'){const cur=rows(col).find(x=>x.id===id);if(ver===undefined&&cur)ver=cur.atualizado==null?null:cur.atualizado;
+    if(ver===undefined){S.wseq++;const{error}=await sb.from('registros').delete().eq('id',id);S.wseq++;if(error){writeErr(error,'excluir');throw error}}
+    else{const r=await delCond(id,ver);if(r!=='ok'&&r!=='sumiu'){applyLocal(col,r.id,daLinha(r));if(!quieto)aviso(msgAlterado());throw marcado(new Error('conflito'))}}}
+  removeLocal(col,id);anotarApagados([id],false);schedule();
 }
 /* "Desfazer" das exclusões: exclusões seguidas, enquanto o aviso de Desfazer está na tela, entram no mesmo Desfazer.
    Se desfazer falhar (sem conexão), nada se perde: as exclusões ficam guardadas, a próxima exclusão se junta a elas
@@ -345,7 +372,7 @@ let pilhaDesfazer={grupos:[],toast:-1,falhou:false};
 async function restaurarPilha(){
   const grupos=pilhaDesfazer.grupos;pilhaDesfazer={grupos:[],toast:-1,falhou:false};if(!grupos.length)return;
   let k=0;
-  try{for(;k<grupos.length;k++){const[c,r]=grupos[k];await putMany(c,r,{preservar:true});for(const x of r)if(x.ano)ensureYear(x.ano)}
+  try{for(;k<grupos.length;k++){const[c,r]=grupos[k];await putMany(c,r,{preservar:true});anotarApagados(r.map(x=>x.id),true);for(const x of r)if(x.ano)ensureYear(x.ano)}
     toast(grupos.length>1?'Exclusões desfeitas.':(grupos[0][3]||'Exclusão desfeita.'))}
   catch(_){pilhaDesfazer.grupos=grupos.slice(k).concat(pilhaDesfazer.grupos);pilhaDesfazer.falhou=true;
     setTimeout(()=>{if(pilhaDesfazer.falhou&&pilhaDesfazer.grupos.length)pilhaDesfazer.toast=toastAcao('Não foi possível desfazer agora. Confira a internet.',[['Tentar de novo',restaurarPilha]],15000)},2600)}
@@ -380,11 +407,39 @@ let salvandoCfg=false;
 /* tirar um item dos Ajustes (o "×"): sai na hora e o aviso deixa Desfazer, que o põe de volta (no mesmo lugar, se ainda não voltou) */
 function tirarDosAjustes(msg,tirar,voltar){return saveConfig(tirar).then(ok=>{if(ok)toastAcao(msg,[['Desfazer',()=>saveConfig(voltar).then(v=>{if(v)toast('Desfeito.')})]],8000);return ok})}
 let envioAtual=null;
-async function saveConfig(fn){
+/* o que foi apagado, com a data (Ajustes > apagados): restaurar uma cópia mais antiga não traz de volta.
+   Itens de lista, locais, viagens, regras e limites: pela diferença entre o lido e o gravado em cada saveConfig (o que volta sai da anotação).
+   Lançamentos: anotados logo depois de excluir (e tirados no Desfazer), numa gravação discreta dos Ajustes */
+const APAG_MAX=1500,APAG_DIAS=400;
+function chavesCfg(c){const s=new Set();if(!c)return s;
+  for(const k of Object.keys(CFG_LABELS))for(const x of Array.isArray(c[k])?c[k]:[])if(typeof x==='string')s.add('l:'+k+':'+norm(x));
+  for(const x of Array.isArray(c.locais)?c.locais:[])if(x&&x.id)s.add('local:'+x.id);
+  for(const x of Array.isArray(c.viagens)?c.viagens:[])if(x&&x.id)s.add('viagem:'+x.id);
+  for(const r of Array.isArray(c.regrasCat)?c.regrasCat:[])if(r&&typeof r.t==='string')s.add('regra:'+norm(r.t));
+  for(const k of Object.keys(c.orcamentos&&typeof c.orcamentos==='object'?c.orcamentos:{}))s.add('orc:'+norm(k));
+  return s}
+function anotarCfg(base,next){
+  const a=Object.assign({},next.apagados&&typeof next.apagados==='object'&&!Array.isArray(next.apagados)?next.apagados:{}),agora=Date.now(),antes=chavesCfg(base),depois=chavesCfg(next);
+  for(const k of antes)if(!depois.has(k))a[k]=agora;
+  for(const k of depois)delete a[k];
+  for(const[k,v]of Object.entries(apagPend))if(v)a['reg:'+k]=v;else delete a['reg:'+k];
+  let L=Object.entries(a).filter(([k,v])=>Number.isFinite(v)&&agora-v<APAG_DIAS*864e5);
+  if(L.length>APAG_MAX)L=L.sort((x,y)=>y[1]-x[1]).slice(0,APAG_MAX);
+  const o=Object.assign({},next);o.apagados={};for(const[k,v]of L)o.apagados[k]=v;return o}
+let apagPend={},apagT=null,apagEnv=null;
+function anotarApagados(ids,voltou){if(S.mode!=='cloud'||!ids.length)return;const t=Date.now();for(const id of ids)apagPend[id]=voltou?0:t;clearTimeout(apagT);apagT=setTimeout(gravarApagados,1500)}
+async function gravarApagados(){if(!Object.keys(apagPend).length||S.mode!=='cloud')return;
+  if(salvandoCfg||!S.cfgConfirmed){clearTimeout(apagT);apagT=setTimeout(gravarApagados,3000);return}
+  const env=apagPend;apagEnv=env;
+  /* a anotação vai junto em qualquer gravação dos Ajustes (anotarCfg lê apagPend); esta só garante que ela aconteça */
+  const ok=await saveConfig(f=>f,{quieto:true});
+  if(ok){for(const k of Object.keys(env))if(apagPend[k]===env[k])delete apagPend[k]}
+  else{clearTimeout(apagT);apagT=setTimeout(gravarApagados,15000)}}
+async function saveConfig(fn,opts){
   /* chamado ao enviar um formulário da tela: o que foi digitado nele deixa de ser rascunho só quando salva de verdade */
-  const env=envioAtual;
-  if(S.mode==='cloud'&&!S.cfgConfirmed){aviso('Os ajustes ainda estão carregando. Tente de novo em instantes.');return false}
-  if(salvandoCfg){aviso('Aguarde: salvando os ajustes…');return false}
+  const env=envioAtual,quieto=!!(opts&&opts.quieto),avisa=t=>{if(!quieto)aviso(t)};
+  if(S.mode==='cloud'&&!S.cfgConfirmed){avisa('Os ajustes ainda estão carregando. Tente de novo em instantes.');return false}
+  if(salvandoCfg){avisa('Aguarde: salvando os ajustes…');return false}
   salvandoCfg=true;
   try{
     /* gravação conferida: cada gravação sobe a versão (cfgV) e só grava se a versão no banco ainda for a lida. Se o outro celular salvou
@@ -392,7 +447,7 @@ async function saveConfig(fn){
     let base=S.config,next;
     for(let tent=0;;tent++){
       if(S.mode==='cloud'){const{data,error}=await sb.from('registros').select('dados').eq('id','geral').maybeSingle();if(error){writeErr(error);return false}base=data?data.dados:null}
-      next=fn(Object.assign({},DEF,comCatsNovas(base)||{}));if(!next)return false;
+      const b0=Object.assign({},DEF,comCatsNovas(base)||{});next=fn(b0);if(!next)return false;next=anotarCfg(b0,next);
       if(S.mode!=='cloud')break;
       const v0=base&&base.cfgV!=null?Number(base.cfgV):null;next=Object.assign({},next,{cfgV:(v0||0)+1});
       S.wseq++;let gravou=false;
@@ -400,10 +455,11 @@ async function saveConfig(fn){
       else{let q=sb.from('registros').update({dados:next}).eq('id','geral');q=v0!=null?q.eq('dados->>cfgV',String(base.cfgV)):q.is('dados->cfgV',null);
         const{data,error}=await q.select('id');if(error){writeErr(error);return false}gravou=!!(data&&data.length)}
       S.wseq++;if(gravou)break;
-      if(tent>=2){aviso('Os ajustes estão sendo mudados no outro celular agora. Tente de novo em instantes.');return false}}
+      if(tent>=2){avisa('Os ajustes estão sendo mudados no outro celular agora. Tente de novo em instantes.');return false}}
     if(env)for(const[e,v]of env)if(e.value===v)delete e.dataset.sujo;
-    S.config=next;render(true);return true;
-  }catch(e){if(!(e&&e.shown))aviso('Não foi possível salvar os ajustes. Tente de novo.');return false}
+    {const ap=next.apagados||{};for(const k of Object.keys(apagPend))if(apagPend[k]?ap['reg:'+k]===apagPend[k]:!('reg:'+k in ap))delete apagPend[k]}
+    S.config=next;if(!quieto)render(true);return true;
+  }catch(e){if(!(e&&e.shown)&&!quieto)aviso('Não foi possível salvar os ajustes. Tente de novo.');return false}
   finally{salvandoCfg=false}
 }
 function entrar(){
@@ -417,9 +473,11 @@ function entrar(){
   if(!canal){const ch=canal=sb.channel('registros').on('postgres_changes',{event:'*',schema:'public',table:'registros'},p=>{
     S.wseq++;
     if(p.eventType==='DELETE'){if(p.old&&p.old.id)removeAny(p.old.id)}
-    else{const r=p.new;if(r.col==='config'){S.config=r.dados}
+    /* eco atrasado de uma gravação deste aparelho (chega depois da seguinte): não volta a tela para a versão anterior */
+    else{const r=p.new;if(r.col==='config'){const v=r.dados&&Number(r.dados.cfgV),a=S.config&&Number(S.config.cfgV);if(!(Number.isFinite(a)&&Number.isFinite(v)&&v<a))S.config=r.dados}
       else{const k=keyOf(r.col,r.ano),cur=S.loaded.has(k)&&S.store[k].find(x=>x.id===r.id);
         if(cur&&cur.atualizado&&r.dados&&cur.atualizado===r.dados.atualizado&&cur.local===r.dados.local&&cur.de===r.dados.de&&cur.para===r.dados.para)return;/* eco do que este aparelho já tem */
+        {const meus=meusEnvios.get(r.id);if(cur&&r.dados&&meus&&r.dados.atualizado!==cur.atualizado&&meus.includes(r.dados.atualizado)&&meus.includes(cur.atualizado)&&meus.indexOf(r.dados.atualizado)<meus.indexOf(cur.atualizado))return}
         removeAny(r.id);notarAno(r.ano);if(S.loaded.has(k))S.store[k].push(Object.assign({},r.dados,{id:r.id}))}}
     clearTimeout(rtT);rtT=setTimeout(schedule,120)}).subscribe(st=>{
       /* canal ao vivo caiu: mostra "Reconectando…" e, quando voltar, recarrega o que pode ter mudado nesse meio-tempo */
@@ -783,7 +841,10 @@ async function renomearCat(velho,novo){
        fica gravada quando o nome novo daria outra resposta ("Mercado" -> "Compras do mês") */
     const ci=Object.assign({},f.catItens||{}),meu=Object.prototype.hasOwnProperty.call(ci,velho),era=meu?!!ci[velho]:RE_COM_ITENS.test(norm(velho));delete ci[velho];
     if(meu||RE_COM_ITENS.test(norm(novo))!==era)ci[novo]=era;else delete ci[novo];
-    return Object.assign({},f,{catItens:ci,categorias:base.map(z=>z===velho?novo:z),catsV:Math.max(f.catsV||0,46),orcamentos:o,regrasCat:(f.regrasCat||[]).map(r=>r&&r.c===velho?Object.assign({},r,{c:novo}):r)})});
+    /* renomes: o gasto salvo depois com o nome antigo (formulário aberto antes, aqui ou no outro celular) vai para o nome novo */
+    const rn=Object.assign({},f.renomes&&typeof f.renomes==='object'?f.renomes:{});rn[norm(velho)]=novo;delete rn[norm(novo)];
+    {const ks=Object.keys(rn);if(ks.length>100)for(const k of ks.slice(0,ks.length-100))delete rn[k]}
+    return Object.assign({},f,{renomes:rn,catItens:ci,categorias:base.map(z=>z===velho?novo:z),catsV:Math.max(f.catsV||0,46),orcamentos:o,regrasCat:(f.regrasCat||[]).map(r=>r&&r.c===velho?Object.assign({},r,{c:novo}):r)})});
   if(!ok)throw{field:1,message:'Não foi possível salvar agora. Tente de novo.'};
   return trocaEmLote(()=>rows('gastos').filter(g=>g.categoria===velho),g=>Object.assign({},g,{categoria:novo}))}
 /* troca em lote que não apaga a mudança do outro celular: grava conferindo a versão; o que tinha mudado volta com a versão nova
@@ -979,8 +1040,8 @@ function formGasto(it,modelo,op){
           irm=rows('gastos').filter(g=>g.grupo===it.grupo&&g.id!==it.id).map(g=>ajusta(Object.assign({},g),Number(g.parcela)||1));
           if(credito){mes=mesDe(np);if(off)o.desloc=off;else delete o.desloc;
             const ms=irm.map(g=>g.mes).concat([mes]).sort();if(ms.join()!==rows('gastos').filter(g=>g.grupo===it.grupo).map(g=>g.mes).sort().join())mesesNovos=[ms[0],ms[ms.length-1]]}}
-        /* as outras parcelas primeiro, conferindo a versão de cada uma (a mudada no outro celular não é apagada); se a internet cair aqui,
-           nada da compra mudou e salvar de novo refaz tudo. Depois a parcela aberta, com a conferência de sempre */
+        /* as outras parcelas primeiro, cada uma gravada só se ainda for a versão da tela (a mudada no outro celular não é apagada); se a internet
+           cair no meio, salvar de novo termina (o que já foi gravado daqui é reconhecido). Depois a parcela aberta, com a conferência de sempre */
         let pulados=0;if(irm.length)pulados=(await putManyConferido('gastos',irm)).pulados;
         o.mes=mes;o.ano=anoDe(mes);await put('gastos',o);if(iv)lembrarProdutos(iv);if(!it.grupo)avisoGasto(o);
         else if(pulados)toast(plural(pulados,'parcela desta compra foi mudada','parcelas desta compra foram mudadas')+' no outro celular e '+(pulados===1?'ficou como estava':'ficaram como estavam')+'. Abra para conferir a data e o cartão.');
@@ -1003,11 +1064,17 @@ function formGasto(it,modelo,op){
       podeGravar();
       /* guarda todas as parcelas (inclusive de anos não abertos) para poder desfazer */
       let grupo=rows('gastos').filter(g=>g.grupo===it.grupo).map(g=>Object.assign({},g));
+      let mudadas=0;
       if(S.mode==='cloud'){const{data,error:e1}=await sb.from('registros').select('id,ano,dados').eq('col','gastos').eq('dados->>grupo',it.grupo);if(e1){writeErr(e1,'excluir');throw e1}
         grupo=(data||[]).map(r=>Object.assign({},r.dados,{id:r.id,ano:r.ano!=null?r.ano:r.dados.ano}));
-        S.wseq++;const{error}=await sb.from('registros').delete().eq('col','gastos').eq('dados->>grupo',it.grupo);if(error){writeErr(error,'excluir');throw error}S.wseq++}
-      for(const g of rows('gastos').filter(g=>g.grupo===it.grupo))removeLocal('gastos',g.id);schedule();
-      oferecerDesfazer('gastos',grupo,grupo.length+' parcelas excluídas.','Parcelas restauradas.')}}]:[]});
+        /* cada parcela só sai se ainda for a versão lida: a mudada no outro celular nesse meio-tempo fica (com a versão nova na tela) */
+        const feitas=[];
+        try{for(const g of grupo){const r=await delCond(g.id,g.atualizado==null?null:g.atualizado);if(r==='ok'||r==='sumiu')feitas.push(g);else{mudadas++;applyLocal('gastos',r.id,daLinha(r))}}}
+        catch(e){if(feitas.length){for(const g of feitas)removeLocal('gastos',g.id);anotarApagados(feitas.map(g=>g.id),false);schedule();oferecerDesfazer('gastos',feitas,feitas.length+' parcelas excluídas antes de a conexão cair.','Parcelas restauradas.')}throw e}
+        grupo=feitas;for(const g of grupo)removeLocal('gastos',g.id)}
+      else for(const g of rows('gastos').filter(g=>g.grupo===it.grupo))removeLocal('gastos',g.id);
+      anotarApagados(grupo.map(g=>g.id),false);schedule();
+      oferecerDesfazer('gastos',grupo,grupo.length+' parcelas excluídas.'+(mudadas?' '+mudadas+(mudadas===1?' parcela mudou no outro celular e ficou.':' parcelas mudaram no outro celular e ficaram.'):''),'Parcelas restauradas.')}}]:[]});
   ajustaDesc((it||base0).categoria);
   if(op&&op.foco==='itens'){const e=document.querySelector('#dlg .it-rapido');if(e){try{e.scrollIntoView({block:'center'})}catch(_){}e.focus()}}
 }
@@ -1203,6 +1270,8 @@ function estadoFatura(mes,k){const tot=totalFatura(mes,k),pg=pagamentosFatura(me
   const st=antes?{cls:'',txt:'Antes do início dos saldos'}:pg.length&&pagoHj>=tot&&(!aberta||pagoHj>=tot+prevV)?{cls:'ok',txt:'Paga'+(ult?' em '+diaMes(ult):'')}
     :prog.length&&pago>=tot?{cls:venceu?'vencida':'',txt:(venceu?(dv?'Vencida em '+diaMes(dv):'Vencida')+' · p':'P')+'agamento programado para '+diaMes(dProg)}
     :pg.length&&pago>=tot?{cls:'',txt:'Pago até hoje · '+brl(prevV)+' programado'}
+    /* fatura sem nada a pagar (sem compras, ou só com o que ainda não foi cobrado) não fica "vencida" */
+    :tot<=0&&!pg.length?{cls:'',txt:prevV>0?brl(prevV)+' programado':'Sem compras'}
     :venceu?{cls:'vencida',txt:(dv?'Vencida em '+diaMes(dv):'Vencida')+(pg.length?' · faltam '+brl(tot-pago):'')}
     :pg.length?{cls:'late',txt:'Faltam '+brl(tot-pago)}:{cls:dv&&diasAte(dv)<=3?'late':'',txt:dv?'Vence '+diaMes(dv):'A pagar'};
   return{tot,pago,pagoHj,prog,antes,st}}
@@ -1770,9 +1839,12 @@ function coresCategorias(m){const ano=m.slice(0,4),tot={};for(const g of rows('g
 function barraCategorias(catList,total,cores,abrir){if(!(total>0))return null;
   const com=catList.filter(x=>cores[x[0]]&&x[1]>0).sort((a,b)=>cores[a[0]]-cores[b[0]]),resto=catList.filter(x=>!cores[x[0]]&&x[1]>0),vr=sum(resto,x=>x[1]);
   const rot=(n,v)=>n+': '+brl(v)+' ('+pct(v,total)+')';
-  return h('div',{class:'cat-barra',role:'group','aria-label':'Divisão dos gastos do mês por categoria'},
-    com.map(([n,v])=>h('button',{type:'button',class:'s'+cores[n],style:'flex-grow:'+v,title:rot(n,v),'aria-label':rot(n,v),onclick:()=>abrir(n)})),
-    vr>0?h('span',{class:'s0',style:'flex-grow:'+vr,title:rot(resto.length===1?resto[0][0]:'Outras categorias ('+resto.length+')',vr),role:'img','aria-label':rot('Outras categorias',vr)}):null)}
+  /* a barra é um resumo para quem vê: os pedaços (alguns com poucos pixels) não entram na ordem do Tab nem no leitor de tela;
+     a lista ao lado (ou "Ver todas") tem as mesmas categorias com alvo de toque inteiro. O leitor lê a divisão inteira de uma vez */
+  const desc=com.concat(vr>0?[['Outras categorias',vr]]:[]).map(([n,v])=>n+' '+pct(v,total)).join(', ');
+  return h('div',{class:'cat-barra',role:'img','aria-label':'Divisão dos gastos por categoria: '+desc},
+    com.map(([n,v])=>h('button',{type:'button',class:'s'+cores[n],style:'flex-grow:'+v,title:rot(n,v),tabindex:'-1','aria-hidden':'true',onclick:()=>abrir(n)})),
+    vr>0?h('span',{class:'s0',style:'flex-grow:'+vr,title:rot(resto.length===1?resto[0][0]:'Outras categorias ('+resto.length+')',vr),'aria-hidden':'true'}):null)}
 /* orçamento da categoria: quanto resta e, no mês corrente, quanto dá por dia até o fim do mês */
 function textoOrc(lim,v,m){if(v>lim)return'⚠ passou '+brl(v-lim)+' do orçamento';const r=lim-v,hj=hoje(),mh=hj.slice(0,7);
   if(m===mh){const[y,mo,d]=hj.split('-').map(Number),dias=new Date(y,mo,0).getDate()-d+1;return'restam '+brl(r)+(r>0&&dias>1?' · '+brl(Math.floor(r/dias))+' por dia':'')}
@@ -2603,15 +2675,21 @@ function cardBackup(){
   let lido=backupPend?backupPend.lido:null;
   const confirmar=h('button',{class:'btn primary',type:'button',hidden:!lido,disabled:backupOcupado,async onclick(){
     if(!lido||backupOcupado)return;confirmar.disabled=true;backupOcupado=true;
-    try{await modulo('backup');await restaurarBackup(lido);
-      lido=null;backupPend=null;confirmar.hidden=true;msg.textContent='';arq.value='';
+    try{await modulo('backup');await restaurarBackup(lido,trazer.checked);
+      lido=null;backupPend=null;confirmar.hidden=true;trazerL.hidden=true;trazer.checked=false;msg.textContent='';arq.value='';
     }catch(e){if(!(e&&e.shown))toast('A restauração parou no meio. Pode repetir: nada fica duplicado.')}
     finally{confirmar.disabled=false;backupOcupado=false;schedule()}}},'Restaurar agora');
-  const preparar=async txt=>{lido=null;backupPend=null;confirmar.hidden=true;
-    try{await modulo('backup');lido=lerBackup(txt);
+  /* o que está na cópia mas foi apagado aqui depois dela: fica apagado, a não ser que marque */
+  const trazer=h('input',{type:'checkbox'}),trazerT=h('span',null),trazerL=h('label',{class:'restaurar-trazer',hidden:true},trazer,trazerT);
+  const mostrarApagados=()=>{const a=lido&&typeof apagadosDepois==='function'?apagadosDepois(lido):{n:0};trazerL.hidden=!a.n;
+    trazerT.textContent='Trazer de volta também '+(a.n===1?'1 item apagado':a.n+' itens apagados')+' aqui depois da cópia'};
+  setTimeout(mostrarApagados,0);
+  const preparar=async txt=>{lido=null;backupPend=null;confirmar.hidden=true;trazerL.hidden=true;trazer.checked=false;
+    try{await modulo('backup');lido=lerBackup(txt);mostrarApagados();
       const partes=COLS.filter(c=>lido.grupos[c]).map(c=>lido.grupos[c].length+' '+NOMES_COL[c][lido.grupos[c].length===1?0:1]);
       msg.textContent='Encontrado: '+(partes.length?partes.join(', ')+(lido.config?' e as listas de Ajustes':''):lido.config?'só as listas de Ajustes':'nada para restaurar')+'.'+(lido.ignorados?' '+lido.ignorados+(lido.ignorados===1?' registro inválido ou repetido será ignorado.':' registros inválidos ou repetidos serão ignorados.'):'')+
-        ' Lançamentos que já existem são atualizados com a versão da cópia, a não ser que tenham sido alterados aqui depois dela; nada é duplicado nem apagado.';
+        ' Lançamentos que já existem são atualizados com a versão da cópia, a não ser que tenham sido alterados aqui depois dela; nada é duplicado nem apagado.'+
+        (apagadosDepois(lido).n?' O que foi apagado aqui depois da cópia continua apagado.':'');
       confirmar.hidden=false;backupPend={lido,texto:msg.textContent}}catch(e){msg.textContent=e.message}};
   const arq=h('input',{type:'file',accept:'.json,.txt,application/json,text/plain','aria-label':'Arquivo da cópia de segurança',onchange(){const f=arq.files[0];if(!f)return;
     if(f.size>20e6){msg.textContent='Arquivo grande demais.';return}f.text().then(preparar,()=>msg.textContent='Não foi possível ler o arquivo.')}});
@@ -2620,7 +2698,7 @@ function cardBackup(){
     h('div',{class:'addline'},h('button',{class:'btn',type:'button',onclick(e){const b=e.currentTarget;modulo('backup').then(()=>exportar('baixar',b),er=>toast(er.message))}},'Baixar arquivo'),h('button',{class:'btn',type:'button',onclick(e){const b=e.currentTarget;modulo('backup').then(()=>exportar('copiar',b),er=>toast(er.message))}},'Copiar texto')),
     h('h3',{class:'sub'},'Restaurar uma cópia'),
     h('p',{class:'note',style:'margin-bottom:8px'},'Escolha o arquivo baixado antes. Você confere o que foi encontrado antes de restaurar.'),
-    arq,msg,confirmar);
+    arq,msg,trazerL,confirmar);
 }
 
 function viewAjustes(){
@@ -2746,8 +2824,10 @@ function render(force){
     if(L.length===1&&L[0].value!==v&&(L[0].tagName!=='SELECT'||[...L[0].options].some(o=>o.value===v))){L[0].value=v;L[0].dataset.sujo='1'}}}
   $('#sair').hidden=S.mode!=='cloud';
   const us=$('#usuario');us.hidden=S.mode!=='cloud'||!S.email;if(!us.hidden){us.replaceChildren(h('span',{class:'ola'},'Olá, '),h('b',null,euNome()));us.title='Conectado como '+S.email}document.querySelector('.tabs').hidden=S.mode==='login'||S.mode==='connecting'||S.mode==='falha';
-  if($('#nav-mais')){const dentro=S.mode==='cloud'||S.mode==='local',vm=vistaMes()&&dentro&&!S.naoMembro;
-    $('#nav-mais').style.visibility=vm&&S.mesPronto?'':'hidden';$('#nav-mais').disabled=!(vm&&S.mesPronto);
+  if($('#nav-mais')){const dentro=S.mode==='cloud'||S.mode==='local',vm=vistaMes()&&dentro&&!S.naoMembro,
+      /* Períodos e Ajustes: o "+" fica (sem o buraco no rodapé) e leva ao Mês para lançar */
+      fora=!vistaMes()&&dentro&&!S.naoMembro&&(S.view==='periodos'||S.view==='ajustes');
+    $('#nav-mais').style.visibility=vm&&S.mesPronto||fora?'':'hidden';$('#nav-mais').disabled=!(vm&&S.mesPronto||fora);
     $('#tela-tit').textContent=!dentro||S.naoMembro?'Finanças da casa':S.view==='mes'?MESES[Number(S.mes.slice(5))-1]:S.view==='lancamentos'?'Lançamentos':S.view==='contas'?'Contas':S.view==='periodos'?'Períodos':'Ajustes';
     $('#top-mes').replaceChildren(vm?pilulaMes():'');$('#top-aj').hidden=!dentro||S.naoMembro;
     if(S.view==='ajustes')$('#top-aj').setAttribute('aria-current','page');else $('#top-aj').removeAttribute('aria-current')}
@@ -2790,7 +2870,11 @@ addEventListener('hashchange',route);
 })();
 /* aba do mês lembrada durante a sessão */
 /* "+" do rodapé: abre o menu de lançar (Gasto é a primeira opção) */
-if($('#nav-mais')){$('#nav-mais').addEventListener('click',()=>menuLancar());try{sessionStorage.removeItem('fin.recarga')}catch(_){}}
+/* "+" fora do Mês: vai para o Mês e abre o menu quando o mês terminar de carregar (até 10 s) */
+async function lancarDeFora(){if(vistaMes()){if(S.mesPronto)menuLancar();return}
+  location.hash='#mes';for(let i=0;i<100&&!(vistaMes()&&S.mesPronto);i++)await new Promise(r=>setTimeout(r,100));
+  if(vistaMes()&&S.mesPronto&&!$('#dlg').open){const b=$('#nav-mais');if(b)try{b.focus({preventScroll:true})}catch(_){}menuLancar()}}
+if($('#nav-mais')){$('#nav-mais').addEventListener('click',()=>{if(vistaMes())menuLancar();else lancarDeFora()});try{sessionStorage.removeItem('fin.recarga')}catch(_){}}
 else{/* index.html antigo (guardado) com o app.js novo: busca a página de novo uma vez */
   try{if(!sessionStorage.getItem('fin.recarga')){sessionStorage.setItem('fin.recarga','1');location.reload()}}catch(_){}}
 /* página (index.html) guardada de antes da versão 23: o navegador guarda a página por até 10 min e ela não pede viagem.js,

@@ -456,7 +456,7 @@ Quatro agentes, cada um numa parte: código (nota 8), dinheiro e números (8,5),
 - Dinheiro:
   - **Conta fixa marcada como paga com data depois de hoje:** aparece "Pagamento programado para dd/mm" (e "Vencida em …" se já venceu), sem riscar; o resumo da aba Contas diz "1 conta programada"; vencida e programada continua em "Precisa de atenção".
   - Fatura com o pagamento marcado para depois do vencimento continua em "Precisa de atenção" ("vence 10/01 · pagamento programado para 15/01").
-  - **Editar uma parcela:** as outras parcelas são gravadas antes, conferindo a versão de cada uma; a mudada no outro celular fica como estava, com aviso. Se a internet cair, nada da compra muda e salvar de novo refaz tudo.
+  - **Editar uma parcela:** as outras parcelas são gravadas antes, cada uma só se ainda for a versão da tela; a mudada no outro celular fica como estava, com aviso. Se a internet cair no meio, salvar de novo termina.
   - **Ajustes salvos ao mesmo tempo nos dois celulares:** a gravação confere a versão (campo `cfgV` do config) e, se o outro salvou antes, lê de novo e refaz a mudança por cima da dele; as duas ficam.
 - Importação:
   - Parcela lançada à mão com a data até 3 dias diferente da do banco é reconhecida ("parece já lançado") e não cria as parcelas seguintes de novo.
@@ -465,8 +465,21 @@ Quatro agentes, cada um numa parte: código (nota 8), dinheiro e números (8,5),
   - "UBER TRIP 05/12" numa compra de 05/12 é a data, não "parcela 5 de 12" (sem "parc" escrito e com o número igual ao dia e ao mês da linha).
   - CSV com vírgula dentro da descrição sem aspas ("LOJA A, B") não perde a linha.
   - **Desfazer importação:** não apaga o que o outro celular mudou depois (nem o que ele mesmo tinha importado); a versão de cada registro é guardada logo depois de gravado, também quando a importação para no meio; conflito no meio do Desfazer não é mais descrito como falta de internet.
-- Não corrigido:
-  - A conferência de versão das trocas em lote (renomear categoria, regra "trocar também os já lançados") lê e depois grava sem condição; uma mudança do outro celular na mesma fração de segundo se perde. Resolver de vez pede uma função no banco (mudança no Supabase).
-  - Restaurar uma cópia antiga traz de volta o que foi apagado depois (categorias, locais, metas): a restauração soma, não sabe o que foi apagado.
-  - Avisos de meses passados mostram os alertas do mês de hoje; na Semana, a aba Evolução só tem o Relatório do ano.
+- Gravações e exclusões:
+  - **Trocas em lote** (renomear categoria, regra "trocar também os já lançados", outras parcelas): cada registro é gravado com a condição da versão no próprio banco (antes, a leitura e a gravação eram separadas e uma mudança do outro celular no meio se perdia).
+  - **Resposta perdida:** se a internet cai depois de o banco gravar e antes de a resposta chegar, salvar de novo reconhece a própria gravação (antes dava "alterado em outro aparelho").
+  - **Excluir** confere a versão: o lançamento mudado no outro celular não é apagado (a tela recebe a versão nova, com aviso). "Excluir todas as parcelas" confere parcela por parcela.
+  - **Tempo real:** o eco atrasado de uma gravação deste aparelho não volta a tela para a versão anterior; o dos Ajustes, idem (pela versão `cfgV`).
+  - **Categoria renomeada** com um formulário aberto antes (aqui ou no outro celular): o gasto é gravado com o nome novo (Ajustes > `renomes`, até 100).
+- Restaurar cópia:
+  - **O que foi apagado depois da cópia continua apagado:** lançamentos, itens das listas, locais, viagens, regras e limites ficam anotados com a data em Ajustes > `apagados` (até 1.500, por 400 dias). Na restauração, uma caixa "Trazer de volta também…" aparece quando há algo assim; marcada, volta tudo e sai da anotação. O aviso final diz quantos continuaram apagados.
+  - A cópia confere também `notaPend`, `nota.url`, `dataCartao`, `naFatura` e `faturaConferida`.
+- Telas:
+  - **Avisos** num período sem o dia de hoje: "Alertas de dezembro de 2026" e uma nota dizendo que os avisos olham sempre o mês de hoje.
+  - **Semana:** sem a aba Evolução (só teria o Relatório do ano, que fica no Resumo).
+  - **"+" em Períodos e Ajustes:** fica no rodapé (sem o buraco no meio) e leva ao Mês para lançar.
+  - A troca de aba é anunciada ao leitor de tela; a aba escolhida fica no tom de destaque; no celular, abas e linhas de categoria têm 44 px de altura.
+  - Barra das categorias: os pedaços (alguns com poucos pixels) saem da ordem do Tab e do leitor; o leitor lê a divisão inteira de uma vez, e a lista ao lado tem as mesmas categorias.
+  - Fatura sem compras e já vencida não aparece como "Vencida".
+- Fica como está: na transição, um celular ainda na versão 51 grava os Ajustes sem a conferência da versão; depois que os dois estiverem na 52, vale para os dois.
 

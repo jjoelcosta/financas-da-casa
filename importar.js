@@ -646,11 +646,13 @@ function revisar(r,opc){
       /* o que a importação criou: apaga, menos o que o outro celular mudou depois (ou que ele mesmo tinha importado: a versão não é a gravada aqui) */
       for(const col of['gastos','entradas','movs'])for(const id of[...sessao.criados[col]]){const cur=rows(col).find(q=>q.id===id),meu=sessao.depois.get(col+'|'+id);
         if(cur&&meu!=null&&(cur.atualizado||0)!==meu){pulou++;sessao.criados[col].delete(id);continue}
-        await del(col,id);sessao.criados[col].delete(id)}
+        /* apaga só se ainda for a versão gravada pela importação (a que ainda não chegou na tela também é conferida no banco) */
+        try{await del(col,id,meu!=null?meu:undefined,true)}catch(e){if(!(e&&e.message==='conflito'))throw e;pulou++}
+        sessao.criados[col].delete(id)}
       for(const col of['gastos','contas']){const M=sessao.antes[col];for(const[id,a]of[...M]){const cur=rows(col).find(q=>q.id===id);
         if(!cur){M.delete(id);continue}
         const meu=sessao.depois.get(col+'|'+id);if(meu!=null&&(cur.atualizado||0)!==meu){pulou++;M.delete(id);continue}
-        await put(col,Object.assign({},a,{atualizado:cur.atualizado}));M.delete(id)}}
+        try{await put(col,Object.assign({},a,{atualizado:cur.atualizado}))}catch(e){if(!(e&&e.message==='conflito'))throw e;pulou++}M.delete(id)}}
       toast('Importação desfeita.'+(pulou?' '+pulou+(pulou===1?' registro foi alterado no outro celular depois da importação e ficou como está.':' registros foram alterados no outro celular depois da importação e ficaram como estão.'):''))}
     /* sem conexão no meio: o que falta continua guardado; tentar de novo apaga o resto e volta as contas e parcelas */
     catch(e){const conf=!!e&&/conflito|apagado/.test(e.message||'');

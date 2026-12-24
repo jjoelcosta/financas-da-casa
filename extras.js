@@ -283,8 +283,11 @@ function quadroComparar(){
 function quadrosEvolucao(P){
   /* cada quadro diz a sua aba em Períodos (periodos.js); sem o arquivo, fica tudo junto como antes */
   const ab=(k,x)=>typeof naAba==='function'?naAba(k,x):x;
-  const out=[],vg=cardViagens();{const pv=quadroPrevisao();if(pv)out.push(ab('previsao',pv))}if(vg)out.push(ab('categorias',vg));out.push(...ab('avisos',quadrosAvisos()));
-  if(!temEvolucao()){const rl=quadroRelatorio();if(rl)out.push(ab('evolucao',rl));return out}
+  /* os avisos são sempre do mês de hoje: num período sem o dia de hoje, dizem isso. Na semana, o Relatório do ano fica no Resumo
+     (a aba Evolução teria só ele) */
+  const temHoje=P.semana?P.ini<=hoje()&&hoje()<=P.fim:P.meses.includes(S.mesHoje),abRel=P.semana?'resumo':'evolucao';
+  const out=[],vg=cardViagens();{const pv=quadroPrevisao();if(pv)out.push(ab('previsao',pv))}if(vg)out.push(ab('categorias',vg));out.push(...ab('avisos',quadrosAvisos(!temHoje)));
+  if(!temEvolucao()){const rl=quadroRelatorio();if(rl)out.push(ab(abRel,rl));return out}
   const n0=out.length;
   if(!P.semana){const ms=mesesEvo(P);
     if(ms.length<2)out.push(card('Evolução',null,null,h('p',{class:'empty'},'Ainda não há meses fechados suficientes para comparar.')));
@@ -301,7 +304,7 @@ function quadrosEvolucao(P){
   ab('evolucao',out.slice(n0));
   {const qc=quadroComercios(P);if(qc)out.push(ab('categorias',qc))}
   const pr=quadrosProdutos(P);if(pr)out.push(...ab('produtos',pr));
-  {const rl=quadroRelatorio();if(rl)out.push(ab('evolucao',rl))}
+  {const rl=quadroRelatorio();if(rl)out.push(ab(abRel,rl))}
   return out}
 
 /* =====================================================================================
@@ -1046,12 +1049,12 @@ function quadroPergunte(){const falta=anosTodos();
     h('div',{class:'av-ex',role:'group','aria-label':'Exemplos'},Avisos.exemplos(d,hoje()).map(q=>h('button',{type:'button',class:'chip-btn',onclick(){campo.value=q;responder()}},q))))}
 
 /* Períodos: os quadros completos. Valem sempre para hoje, qualquer que seja o período aberto */
-function quadrosAvisos(){const L=quadrosAvisos0();for(const c of L)if(c.classList.contains('card'))c.classList.add('av-quadro');return L}
-function quadrosAvisos0(){if(!temAvisos()||!rows('gastos').length&&!rows('entradas').length&&S.mode!=='cloud')return[];
+function quadrosAvisos(foraDeHoje){const L=quadrosAvisos0(foraDeHoje).filter(Boolean);for(const c of L)if(c.classList.contains('card'))c.classList.add('av-quadro');return L}
+function quadrosAvisos0(foraDeHoje){if(!temAvisos()||!rows('gastos').length&&!rows('entradas').length&&S.mode!=='cloud')return[];
   const tit=h('h2',{class:'rot-secao av-tit alvo-atalho'},'Avisos'),falta=faltaAvisos(S.mesHoje);if(falta.length)return[tit,aguardando(falta,'os meses dos avisos')];
   const G=gastosAvisos(),as=assinAvisos(G),al=alertasAvisos(G);
-  return[tit,quadroPergunte(),
-    cardDobra('av-alertas',true,'Alertas deste mês',al.ativos.length?String(al.ativos.length):null,null,corpoAlertas(al,0),
+  return[tit,foraDeHoje?h('p',{class:'note av-hoje'},'Os avisos olham sempre o mês de hoje ('+nomeMes(S.mesHoje)+'), qualquer que seja o período escolhido acima.'):null,quadroPergunte(),
+    cardDobra('av-alertas',true,foraDeHoje?'Alertas de '+nomeMes(S.mesHoje):'Alertas deste mês',al.ativos.length?String(al.ativos.length):null,null,corpoAlertas(al,0),
       al.vistos.length?h('button',{type:'button',class:'btn small ghost av-rever',onclick:()=>salvarAvisos(c=>{delete c.vistos[S.mesHoje];return c})},'Mostrar de novo '+(al.vistos.length===1?'o que você já viu':'os '+al.vistos.length+' que você já viu')):null,
       comoCalc('Categoria: 30% e R$ 50,00 ou mais acima do normal até este dia do mês, pela média dos 3 meses anteriores. Compra: 2 vezes ou mais o valor de costume no mesmo comércio, com pelo menos 3 compras antes. Cobrança em dobro: mesmo comércio e mesmo valor, com até 2 dias de diferença, sem contar parcelas.')),
     cardDobra('av-assinaturas',true,'Assinaturas e cobranças repetidas',null,null,corpoAssinaturas(as)),

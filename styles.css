@@ -521,6 +521,8 @@ details.mais{min-width:0}
 .s6{background:var(--s6)}
 .cat-barra{display:flex;gap:2px;height:30px;border-radius:8px;overflow:hidden;margin-bottom:12px}
 .cat-barra>*{flex-basis:0;min-width:5px;border:0;padding:0;border-radius:0;display:block}
+/* linha de categoria tocável: alvo de toque inteiro no celular */
+@media (pointer:coarse){button.hb-row{min-height:44px;align-content:center}}
 .cat-barra button{cursor:pointer}
 .cat-barra button:hover,.cat-barra button:focus-visible{filter:brightness(1.12);outline-offset:-2px}
 .cat-lin{width:100%;border:0;background:none;color:inherit;font:inherit;font-size:13.5px;text-align:left;padding:5px 0;cursor:pointer;border-radius:8px}
@@ -1498,6 +1500,10 @@ dialog::backdrop{touch-action:none}
 .abas-per,#app [data-aba]{scroll-margin-top:76px}
 .abas-per{padding-top:2px;padding-bottom:6px}
 .abas-per .pill{min-height:40px}
+/* aba escolhida no tom de destaque (como o Semana/Mês acima), mais leve que ele: dois níveis de escolha */
+.abas-per .pill[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.so-leitor{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (pointer:coarse){.abas-per .pill{min-height:44px}}
 @media (max-width:360px){.abas-per{gap:6px}.abas-per .pill{padding:0 12px;font-size:13.5px}}
 .meta-txt{font-weight:600;margin:6px 0 2px}
 .meta-de{margin:0 0 6px}
@@ -1507,3 +1513,7 @@ dialog::backdrop{touch-action:none}
 .metas-mes{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 10px}
 .metas-mes dt{color:var(--muted)}
 .metas-mes dd{margin:0;text-align:right;font-weight:600}
+/* restaurar: marcar para trazer de volta o que foi apagado depois da cópia (alvo de toque inteiro na linha) */
+.restaurar-trazer{display:flex;align-items:center;gap:10px;min-height:44px;margin:4px 0 8px;font-size:14px;cursor:pointer}
+.restaurar-trazer[hidden]{display:none}
+.restaurar-trazer input{width:22px;height:22px;flex:0 0 auto;margin:0}

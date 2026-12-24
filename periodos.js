@@ -40,9 +40,12 @@ function abasPeriodo(out){
   const guardada=abaPerGuardada(),atual=tem.some(a=>a[0]===guardada)?guardada:'resumo';
   const botoes=tem.map(([k,rot])=>h('button',{type:'button',class:'pill','data-aba-bt':k,'aria-pressed':String(k===atual),onclick(){
     escolherAbaPer(k);aplicar(k);
+    /* o leitor de tela anuncia a troca (os quadros mudam sem a página mudar) */
+    fala.textContent='';setTimeout(()=>{fala.textContent='Mostrando '+rot},60);
     /* a faixa fica à vista: se a pessoa rolou para baixo, volta para o começo das abas */
     const r=nav.getBoundingClientRect();if(r.top<0)nav.scrollIntoView({block:'start'})}},rot));
-  const nav=h('nav',{class:'abas-per pills so-tela','aria-label':'Partes de Períodos'},botoes);
+  const fala=h('span',{class:'so-leitor','aria-live':'polite'});
+  const nav=h('nav',{class:'abas-per pills so-tela','aria-label':'Partes de Períodos'},botoes,fala);
   /* caixas sem aba própria (a grade dos quadros) somem quando nada dentro delas é da aba: sem buraco no topo */
   const caixas=out.filter(el=>el&&el.nodeType===1&&!el.hasAttribute('data-aba')&&el.querySelector('[data-aba]'));
   const aplicar=k=>{for(const el of marcados)el.classList.toggle('fora-aba',el.getAttribute('data-aba')!==k);
