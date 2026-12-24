@@ -364,7 +364,10 @@ async function apagarComDesfazer(col,recs,msg,msgFeito){
 let salvandoCfg=false;
 /* tirar um item dos Ajustes (o "×"): sai na hora e o aviso deixa Desfazer, que o põe de volta (no mesmo lugar, se ainda não voltou) */
 function tirarDosAjustes(msg,tirar,voltar){return saveConfig(tirar).then(ok=>{if(ok)toastAcao(msg,[['Desfazer',()=>saveConfig(voltar).then(v=>{if(v)toast('Desfeito.')})]],8000);return ok})}
+let envioAtual=null;
 async function saveConfig(fn){
+  /* chamado ao enviar um formulário da tela: o que foi digitado nele deixa de ser rascunho só quando salva de verdade */
+  const env=envioAtual;
   if(S.mode==='cloud'&&!S.cfgConfirmed){aviso('Os ajustes ainda estão carregando. Tente de novo em instantes.');return false}
   if(salvandoCfg){aviso('Aguarde: salvando os ajustes…');return false}
   salvandoCfg=true;
@@ -373,6 +376,7 @@ async function saveConfig(fn){
     if(S.mode==='cloud'){const{data,error}=await sb.from('registros').select('dados').eq('id','geral').maybeSingle();if(error){writeErr(error);return false}base=data?data.dados:null}
     const next=fn(Object.assign({},DEF,comCatsNovas(base)||{}));if(!next)return false;
     if(S.mode==='cloud'){S.wseq++;const{error}=await sb.from('registros').upsert({id:'geral',col:'config',ano:null,dados:next});if(error){writeErr(error);return false}S.wseq++}
+    if(env)for(const[e,v]of env)if(e.value===v)delete e.dataset.sujo;
     S.config=next;render(true);return true;
   }catch(e){if(!(e&&e.shown))aviso('Não foi possível salvar os ajustes. Tente de novo.');return false}
   finally{salvandoCfg=false}
@@ -2550,8 +2554,9 @@ function viewAjustes(){
   out.push(h('div',{class:'cfg'},Object.keys(CFG_LABELS).map(k=>{
     const inp=h('input',{type:'text',id:'cfg-'+k,placeholder:'Novo item',maxLength:40,'aria-label':'Novo item em '+CFG_LABELS[k][0]});
     const add=()=>{const v=inp.value.trim();if(!v)return;if(c[k].some(x=>norm(x)===norm(v))){toast('Esse item já existe.');return}
-      if(k==='cartoes'&&norm(v)==='credito'){toast('"Crédito" é o nome usado para compras sem cartão definido. Use o nome do banco ou do cartão, como "Nubank".');return}inp.value='';
-      saveConfig(f=>f[k].some(x=>norm(x)===norm(v))?null:Object.assign({},f,{[k]:f[k].concat(v)}))};
+      if(k==='cartoes'&&norm(v)==='credito'){toast('"Crédito" é o nome usado para compras sem cartão definido. Use o nome do banco ou do cartão, como "Nubank".');return}
+      /* o campo só esvazia depois de salvar: sem internet ou com outro ajuste salvando, o texto fica para tentar de novo */
+      saveConfig(f=>f[k].some(x=>norm(x)===norm(v))?null:Object.assign({},f,{[k]:f[k].concat(v)})).then(ok=>{if(ok)inp.value=''})};
     return cardDobra('cfg-'+k,false,CFG_LABELS[k][0],c[k].length+(c[k].length===1?' item':' itens'),null,CFG_LABELS[k][1]&&h('p',{class:'note',style:'margin-bottom:8px'},CFG_LABELS[k][1]),
       (k==='categorias'&&c[k].length>12&&typeof Categoria==='object'?(tags=>Categoria.agrupar(c[k]).map(g=>h('div',{class:'cat-grupo'},h('p',{class:'cat-gr-t'},g.nome+' · '+g.itens.length),tags(g.itens)))):(tags=>tags(c[k])))(L=>h('div',{class:'tags'},L.length?L.map(x=>h('span',{class:'tag'},k==='categorias'?h('button',{type:'button',class:'tag-txt','aria-label':'Renomear '+x,onclick:()=>formRenomearCat(x)},x):x,h('button',{type:'button','aria-label':'Remover '+x,onclick:()=>{if(k!=='cartoes'&&c[k].length<=1){toast('Mantenha pelo menos um item.');return}
         const pos=c[k].indexOf(x);
@@ -2680,8 +2685,10 @@ function render(force){
 document.addEventListener('focusout',()=>{if(pending)setTimeout(()=>{if(pending)render()},50)});
 {const marca=ev=>{const e=ev.target,app=$('#app');if(e&&e.closest&&app&&app.contains(e)&&e.closest('form')&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName)&&!/^(checkbox|radio|file|hidden)$/.test(e.type))e.dataset.sujo='1'};
   document.addEventListener('input',marca);document.addEventListener('change',marca)}
-/* enviado: o campo deixa de ser "digitado e não salvo" (o redesenho depois de salvar não devolve o texto) */
-document.addEventListener('submit',ev=>{const f=ev.target;if(f&&f.querySelectorAll)for(const e of f.querySelectorAll('[data-sujo]'))delete e.dataset.sujo},true);
+/* enviado: o campo só deixa de ser "digitado e não salvo" quando o salvamento dá certo (saveConfig chamado pelo formulário);
+   recusado ("pelo menos 3 letras", "o dia vai de 1 a 31") ou sem internet, o texto continua e sobrevive ao redesenho */
+document.addEventListener('submit',ev=>{const f=ev.target;if(!f||!f.querySelectorAll)return;const env=[...f.querySelectorAll('[data-sujo]')].map(e=>[e,e.value]);
+  envioAtual=env;setTimeout(()=>{if(envioAtual===env)envioAtual=null},0)},true);
 {const d=document.getElementById('dlg'),t=document.getElementById('toast');if(d){d.addEventListener('close',()=>setTimeout(()=>{desfazerDeVolta();acaoDeVolta()},150));
   /* formulário abrindo por cima do aviso de Desfazer: marca para o aviso voltar quando ele fechar (uma vez) */
   new MutationObserver(()=>{if(d.open&&t&&!t.hidden&&pilhaDesfazer.toast===toastN&&pilhaDesfazer.grupos.length)pilhaDesfazer.escondido=true;if(d.open&&t&&!t.hidden&&acaoVolta&&acaoVolta.n===toastN)acaoVolta.esc=true}).observe(d,{attributes:true,attributeFilter:['open']})}}
