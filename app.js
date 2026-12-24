@@ -750,8 +750,10 @@ async function renomearCat(velho,novo){
   const G=rows('gastos').filter(g=>g.categoria===velho);
   const ok=await saveConfig(f=>{const base=(f.catsV>=46?f.categorias:Categoria.comNovas(f.categorias))||[];if(!base.includes(velho))return null;
     const o=Object.assign({},f.orcamentos||{});if(velho in o){o[novo]=o[velho];delete o[velho]}
-    /* a escolha "pede itens da compra" também vai para o nome novo */
-    const ci=Object.assign({},f.catItens||{});if(Object.prototype.hasOwnProperty.call(ci,velho)){ci[novo]=ci[velho];delete ci[velho]}
+    /* "pede itens da compra" continua como estava: a escolha da pessoa vai para o nome novo, e a de fábrica (que vem do nome)
+       fica gravada quando o nome novo daria outra resposta ("Mercado" -> "Compras do mês") */
+    const ci=Object.assign({},f.catItens||{}),meu=Object.prototype.hasOwnProperty.call(ci,velho),era=meu?!!ci[velho]:RE_COM_ITENS.test(norm(velho));delete ci[velho];
+    if(meu||RE_COM_ITENS.test(norm(novo))!==era)ci[novo]=era;else delete ci[novo];
     return Object.assign({},f,{catItens:ci,categorias:base.map(z=>z===velho?novo:z),catsV:Math.max(f.catsV||0,46),orcamentos:o,regrasCat:(f.regrasCat||[]).map(r=>r&&r.c===velho?Object.assign({},r,{c:novo}):r)})});
   if(!ok)throw{field:1,message:'Não foi possível salvar agora. Tente de novo.'};
   for(let i=0;i<G.length;i+=300)await putMany('gastos',G.slice(i,i+300).map(g=>Object.assign({},g,{categoria:novo})));
