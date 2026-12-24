@@ -546,7 +546,7 @@ Quatro agentes, cada um numa parte: otimizações (nota 8,5), código (8), telas
 ## Categorias do dia a dia (versão 54)
 
 - **Padaria, restaurante e lanches separados:** "Padaria e lanches" e "Restaurante e delivery" viram três: **Padaria**, **Restaurante** e **iFood e lanches** (delivery e lanche na rua: iFood, Rappi, lanchonete, hamburgueria, pastelaria, cachorro-quente). Sorvete, açaí e doces têm categoria própria.
-- **Separar os gastos já lançados:** em Ajustes, o quadro "Padaria, restaurante e lanches" mostra quantos gastos mudam e, com um toque em Separar, troca os nomes em todos os anos (com as regras automáticas e os limites). O gasto de iFood, lanchonete ou parecido (pela descrição ou pela loja da nota) vai para iFood e lanches; o resto fica em Padaria ou Restaurante. Dá para desfazer logo depois. Um gasto mudado no outro celular ao mesmo tempo fica como lá. Enquanto não separar, nada muda nos gastos e a leitura da nota continua sugerindo os nomes antigos.
+- **Separar os gastos já lançados:** em Ajustes, o quadro "Padaria, restaurante e lanches" mostra quantos gastos mudam e, com um toque em Separar, troca os nomes em todos os anos (com as regras automáticas e os limites). O gasto de iFood, lanchonete ou parecido (pela descrição ou pela loja da nota) vai para iFood e lanches; o resto fica em Padaria ou Restaurante. Dá para desfazer logo depois. Um gasto mudado no outro celular ao mesmo tempo fica como lá. Se a internet cair no meio, o quadro passa a mostrar **Terminar** (ou **Terminar de desfazer**) e continua de onde parou. Enquanto não separar, nada muda nos gastos, iFood e lanches ainda não aparece na lista, e a leitura da nota e do extrato continuam sugerindo os nomes antigos.
 - **20 categorias novas**, que entram na lista sozinhas (dá para tirar as que não usar em Ajustes):
   - Contas da casa: Internet e TV, Celular e telefone, Energia elétrica, Água e esgoto, Gás de cozinha, Aluguel e condomínio.
   - Serviços e família: Diarista e serviços domésticos, Transporte escolar, Mesada, Dentista, Terapia e psicólogo, Veterinário.
@@ -554,3 +554,34 @@ Quatro agentes, cada um numa parte: otimizações (nota 8,5), código (8), telas
   - Lazer do dia a dia: Sorveteria e doces, Bares e happy hour, Passeios e parques, Jogos e apps.
 - **Sugestão automática:** a nota fiscal e o extrato importado reconhecem as empresas de luz, água, gás, internet e celular, Detran, cartório, dentista, psicólogo, veterinário, lojas de jogos, parques, bares, sorveterias e delivery. Sem a categoria na lista, vale a mais próxima (Gás de cozinha → Casa e manutenção; Veterinário → Pets).
 - Ícone, grupo na lista e dica de descrição para cada categoria nova. Delivery e lanche não pedem os itens da compra; padaria continua pedindo.
+
+## Correções da revisão fria da versão 54
+
+Dois agentes, um no código (nota 6,5) e um no funcionamento e nas telas (7).
+
+- **Categoria sugerida pela palavra que vem primeiro no nome.** O tipo da loja vem no começo ("Supermercado Rio Claro", "Lanchonete das Flores", "Padaria Ipiranga", "Auto Posto Feira de Santana"). Antes, uma palavra solta no meio decidia: Rio Claro virava Celular, Flores virava Jardim, Ipiranga virava Combustível. Vale na nota e no extrato importado, que agora dão a mesma resposta.
+  - Operadoras com nome de palavra comum (Claro, Vivo, Tim, Oi, Sky, Net) só com o nome da empresa ("Claro S/A", "Sky Brasil") ou sozinhas. "Parque" só com aquático, de diversões ou zoológico, porque é nome de bairro e de shopping. "Aluguel de carros" não é aluguel da casa. "Terapia capilar" é beleza. "Multa" só de trânsito.
+  - Itens: "combo" só de lanche, "prato" só prato feito ou executivo, pastel congelado é mercado.
+  - Quando os itens da nota são de outro ramo que a loja, o app só sugere e não escolhe sozinho. Ração comprada na veterinária vai para Pets.
+  - Extrato: a parte da maquininha sai antes ("MERCADO PAGO*PADARIA" é padaria). "UBER *EATS" é delivery. Igreja, dízimo e oferta vão para Dízimos e ofertas.
+- **Separar:**
+  - O que vai mudar fica anotado nos ajustes antes de mexer nos gastos. Assim a queda da internet não deixa gastos presos no nome antigo, e o Desfazer volta tudo mesmo depois de duas tentativas.
+  - Não traz de volta categorias que a família já tinha tirado.
+  - Avisa para onde vai o limite do mês.
+  - "iFood + padaria" conta como delivery.
+  - No outro celular, diz que já foi separado.
+- **Renomear categoria** também termina a troca se a internet cair no meio (quadro "Renomear categoria pela metade" em Ajustes).
+- **Pergunte:** uma categoria ainda sem lançamentos não esconde o comércio de mesmo nome ("ifood"). "delivery", "luz" e "telefone" acham a categoria.
+- **Importar extrato:**
+  - "Pagar fatura" só vem marcado quando a linha fala de fatura ou cartão, ou não tem nome de loja e a fatura já fechou. Um gasto de R$ 80 no bar não quita mais a fatura aberta de R$ 80.
+  - "Pagar juntas" só quando todas as contas do grupo têm o nome na linha.
+  - Na lista de escolha, a opção aparece como "Fatura Nubank jan/27", que cabe no celular.
+- **Avisos com Desfazer** depois de lançar ou editar gasto, entrada, transferência e pagamento de fatura. O aviso antigo sai quando um formulário abre.
+- **Transferência** que deixa o local negativo avisa antes. Tocar em Salvar de novo confirma.
+- **Ajustes:** botão "Tirar as que nunca usei". Ele mostra a lista antes e só tira as categorias que entraram sozinhas e nunca tiveram gasto, limite ou regra; tem Desfazer.
+- **Telas:**
+  - Título da tela inteiro em 320 px.
+  - Botões pequenos e abas de período com 44 px no celular.
+  - Nome comprido de uma palavra só ("Documentos") não passa da caixa.
+  - "Gastos e contas por quem lançou", em vez de "Saídas", porque esse total não inclui o guardado.
+- **Versões misturadas:** a página pede cada arquivo com a versão no endereço (app.js?v=54). Com internet lenta, o celular não junta mais um arquivo novo com outro guardado da versão anterior. O teste testes/versao.test.js confere se as versões batem.
