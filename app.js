@@ -1065,6 +1065,21 @@ function formConta(it,marcando){
       if(mesF!==S.mes)toast(o.nome+' de '+nomeMes(mesF)+' salva.')},
     onDelete:it&&(()=>apagarComDesfazer('contas',[it],'Conta excluída.'))});
 }
+/* meta: o guardado não pode ficar negativo em nenhum mês — nem no do resgate, nem depois (um resgate já lançado mais à frente conta;
+   diminuir um aporte, tirá-lo da meta ou excluí-lo também). Se já estava negativo antes, não piora.
+   it = a reserva que sai (editada ou excluída), novo = {mes,metaId,c} no lugar dela (null ao excluir). Devolve a mensagem ou '' */
+function metaNegativa(it,novo){
+  const pior=L=>{let min=Infinity,em='';for(const m2 of[...new Set(L.map(r=>r.mes))].sort()){const s2=sum(L.filter(r=>r.mes<=m2),r=>r.c);if(s2<min){min=s2;em=m2}}return{min,em}};
+  for(const id of [novo&&novo.metaId,it&&it.metaId].filter((x,i,a)=>x&&a.indexOf(x)===i)){const mt=rows('metas').find(z=>z.id===id),
+      resto=rows('reservas').filter(r=>r.metaId===id&&(!it||r.id!==it.id)).map(r=>({mes:r.mes,c:cents(r.valor)})),
+      antes=pior(resto.concat(it&&it.metaId===id?[{mes:it.mes,c:cents(it.valor)}]:[])),
+      depois=pior(resto.concat(novo&&novo.metaId===id?[{mes:novo.mes,c:novo.c}]:[]));
+    if(depois.min<0&&depois.min<antes.min){const nome='"'+(mt?mt.nome:'meta')+'"';
+      if(!novo)return'Sem esta reserva, '+nome+' ficaria com '+brl(depois.min)+' em '+nomeMes(depois.em)+', por causa de um resgate já lançado. Exclua ou diminua o resgate antes.';
+      const tem=sum(resto.filter(r=>r.mes<=novo.mes),r=>r.c);
+      return novo.c<0&&novo.metaId===id&&depois.em===novo.mes?'O resgate ('+brl(-novo.c)+') é maior que o guardado em '+nome+' até '+nomeMes(novo.mes)+' ('+brl(Math.max(0,tem))+'). Confira o valor ou escolha "Nenhuma" na meta.'
+        :'Assim '+nome+' ficaria com '+brl(depois.min)+' em '+nomeMes(depois.em)+', por causa de um resgate já lançado. Confira o valor ou a meta.'}}
+  return''}
 function formReserva(it){
   const metas=rows('metas');
   const vals=it?Object.assign({},it,{valor:Math.abs(it.valor),mov:it.valor<0?'resgate':'aporte',metaId:metas.some(m=>m.id===it.metaId)?it.metaId:'',local:localValido(it.local)}):{tipo:cfg().tiposReserva[0],mov:'aporte',data:dataDefault(),quem:quemDefault(),metaId:'',local:localDefault()};
@@ -1076,19 +1091,10 @@ function formReserva(it){
       {name:'valor',label:'Valor',type:'money',required:true,half:true},{name:'data',label:'Data',type:'date',required:true,half:true},
       {name:'metaId',label:'Conta para a meta',type:'select',options:[['','Nenhuma']].concat(metas.map(m=>[m.id,m.nome])),half:true,showIf:()=>metas.length>0||!!(it&&it.metaId)},quemField()].concat(localCampo(vals.mov==='resgate'?'Para onde o dinheiro voltou':'De onde saiu o dinheiro')),
     async onSave(v){const mes=mesDaData(v.data,it?it.mes:S.mes);exigirLocalAtivo(v.local,mes,!!it&&(it.local||'')===(v.local||'')&&it.data===v.data);
-      /* meta: o guardado não pode ficar negativo em nenhum mês — nem no do resgate, nem depois (um resgate já lançado mais à frente conta;
-         diminuir um aporte ou tirá-lo da meta também). Se já estava negativo antes, não piora */
-      for(const id of [v.metaId,it&&it.metaId].filter((x,i,a)=>x&&a.indexOf(x)===i)){const mt=metas.find(z=>z.id===id),
-          resto=rows('reservas').filter(r=>r.metaId===id&&(!it||r.id!==it.id)).map(r=>({mes:r.mes,c:cents(r.valor)})),
-          pior=L=>{let min=Infinity,em='';for(const m2 of[...new Set(L.map(r=>r.mes))].sort()){const s2=sum(L.filter(r=>r.mes<=m2),r=>r.c);if(s2<min){min=s2;em=m2}}return{min,em}},
-          antes=pior(resto.concat(it&&it.metaId===id?[{mes:it.mes,c:cents(it.valor)}]:[])),
-          depois=pior(resto.concat(v.metaId===id?[{mes,c:v.mov==='resgate'?-cents(v.valor):cents(v.valor)}]:[]));
-        if(depois.min<0&&depois.min<antes.min){const nome='"'+(mt?mt.nome:'meta')+'"',tem=sum(resto.filter(r=>r.mes<=mes),r=>r.c);
-          throw{field:1,message:v.mov==='resgate'&&v.metaId===id&&depois.em===mes?'O resgate ('+brl(v.valor)+') é maior que o guardado em '+nome+' até '+nomeMes(mes)+' ('+brl(Math.max(0,tem))+'). Confira o valor ou escolha "Nenhuma" na meta.'
-            :'Assim '+nome+' ficaria com '+brl(depois.min)+' em '+nomeMes(depois.em)+', por causa de um resgate já lançado. Confira o valor ou a meta.'}}}
+      {const msg=metaNegativa(it,{mes,metaId:v.metaId,c:v.mov==='resgate'?-cents(v.valor):cents(v.valor)});if(msg)throw{field:1,message:msg}}
       lsSet(quemKey(),v.quem);localLembrar(v.local);
       const o=Object.assign({},it,v,{valor:v.mov==='resgate'?-Math.abs(v.valor):Math.abs(v.valor),mes,criado:it?it.criado:Date.now()});delete o.mov;delete o.ano;await put('reservas',o);avisoMes(mes)},
-    onDelete:it&&(()=>apagarComDesfazer('reservas',[it],'Reserva excluída.'))});
+    onDelete:it&&(()=>{const msg=metaNegativa(it,null);if(msg)throw{field:1,message:msg};return apagarComDesfazer('reservas',[it],'Reserva excluída.')})});
 }
 function formMeta(it){
   openForm({title:it?'Editar meta':'Nova meta',values:it||{},
