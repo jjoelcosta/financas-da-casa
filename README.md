@@ -546,7 +546,7 @@ Quatro agentes, cada um numa parte: otimizações (nota 8,5), código (8), telas
 ## Categorias do dia a dia (versão 54)
 
 - **Padaria, restaurante e lanches separados:** "Padaria e lanches" e "Restaurante e delivery" viram três: **Padaria**, **Restaurante** e **iFood e lanches** (delivery e lanche na rua: iFood, Rappi, lanchonete, hamburgueria, pastelaria, cachorro-quente). Sorvete, açaí e doces têm categoria própria.
-- **Separar os gastos já lançados:** em Ajustes, o quadro "Padaria, restaurante e lanches" mostra quantos gastos mudam e, com um toque em Separar, troca os nomes em todos os anos (com as regras automáticas e os limites). O gasto de iFood, lanchonete ou parecido (pela descrição ou pela loja da nota) vai para iFood e lanches; o resto fica em Padaria ou Restaurante. Dá para desfazer logo depois. Um gasto mudado no outro celular ao mesmo tempo fica como lá. Se a internet cair no meio, o quadro passa a mostrar **Terminar** (ou **Terminar de desfazer**) e continua de onde parou. Enquanto não separar, nada muda nos gastos, iFood e lanches ainda não aparece na lista, e a leitura da nota e do extrato continuam sugerindo os nomes antigos.
+- **Os gastos já lançados são separados sozinhos** (sem botão), assim que o app abre com os ajustes e os lançamentos de todos os anos carregados: troca os nomes em todos os anos, com as regras automáticas e os limites. O gasto de iFood, lanchonete ou parecido (pela descrição ou pela loja da nota) vai para iFood e lanches; o resto fica em Padaria ou Restaurante. Um gasto mudado no outro celular ao mesmo tempo fica como lá. Se a internet cair no meio, o app tenta de novo sozinho e continua de onde parou; o outro celular vê que já foi feito e não repete.
 - **20 categorias novas**, que entram na lista sozinhas (dá para tirar as que não usar em Ajustes):
   - Contas da casa: Internet e TV, Celular e telefone, Energia elétrica, Água e esgoto, Gás de cozinha, Aluguel e condomínio.
   - Serviços e família: Diarista e serviços domésticos, Transporte escolar, Mesada, Dentista, Terapia e psicólogo, Veterinário.
@@ -565,11 +565,9 @@ Dois agentes, um no código (nota 6,5) e um no funcionamento e nas telas (7).
   - Quando os itens da nota são de outro ramo que a loja, o app só sugere e não escolhe sozinho. Ração comprada na veterinária vai para Pets.
   - Extrato: a parte da maquininha sai antes ("MERCADO PAGO*PADARIA" é padaria). "UBER *EATS" é delivery. Igreja, dízimo e oferta vão para Dízimos e ofertas.
 - **Separar:**
-  - O que vai mudar fica anotado nos ajustes antes de mexer nos gastos. Assim a queda da internet não deixa gastos presos no nome antigo, e o Desfazer volta tudo mesmo depois de duas tentativas.
+  - O que vai mudar fica anotado nos ajustes antes de mexer nos gastos. Assim a queda da internet não deixa gastos presos no nome antigo.
   - Não traz de volta categorias que a família já tinha tirado.
-  - Avisa para onde vai o limite do mês.
   - "iFood + padaria" conta como delivery.
-  - No outro celular, diz que já foi separado.
 - **Renomear categoria** também termina a troca se a internet cair no meio (quadro "Renomear categoria pela metade" em Ajustes).
 - **Pergunte:** uma categoria ainda sem lançamentos não esconde o comércio de mesmo nome ("ifood"). "delivery", "luz" e "telefone" acham a categoria.
 - **Importar extrato:**
@@ -585,3 +583,9 @@ Dois agentes, um no código (nota 6,5) e um no funcionamento e nas telas (7).
   - Nome comprido de uma palavra só ("Documentos") não passa da caixa.
   - "Gastos e contas por quem lançou", em vez de "Saídas", porque esse total não inclui o guardado.
 - **Versões misturadas:** a página pede cada arquivo com a versão no endereço (app.js?v=54). Com internet lenta, o celular não junta mais um arquivo novo com outro guardado da versão anterior. O teste testes/versao.test.js confere se as versões batem.
+
+## Separação automática e lanches reconhecidos (versão 55)
+
+- **Sem o botão Separar:** a separação de Padaria, Restaurante e iFood e lanches acontece sozinha, uma vez, assim que o app abre com os ajustes e os lançamentos de todos os anos carregados. Se a internet cair no meio, tenta de novo sozinho (15 s, 30 s… até 5 min) e continua de onde parou. No outro celular, vê que já foi feito e não repete. Se já existir uma categoria com o nome novo ("Padaria" junto com "Padaria e lanches"), não mexe em nada e avisa uma vez o que fazer.
+- Padaria, Restaurante e iFood e lanches nunca entram em "Tirar as que nunca usei".
+- **Lanche reconhecido pelos gastos reais:** "Mc Donalds" com espaço, a empresa que opera o McDonald's na nota, cachorro-quente ("Dog da …", "Hot dog"), "Salgado do …", o "Top Açaí" cortado do extrato, combo de dog e as sobremesas do McDonald's. "Cafezinho" é padaria e "frango na chapa" é prato de restaurante. Ficam de fora pet shop ("Dogs e Cats", "Banho e Tosa Dog"), sobrenome ("Salgado"), pão na chapa (padaria) e espeto de madeira.
