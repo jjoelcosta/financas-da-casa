@@ -714,10 +714,15 @@ function cardPadroes(){
 /* ================= previsão de caixa (v35) ================= */
 /* faturas que vencem no mês M e o que ainda falta pagar de cada uma (compras feitas + programado − já pago).
    A previsão vai pela data do dinheiro: o saldo de hoje já tem os pagamentos com data até o fim deste mês (os deste mês com data futura entram como
-   programados). Pagamento agendado para um mês seguinte ainda não saiu de nenhum local, então não abate a fatura: ela sai inteira no mês em que vence */
+   programados). Pagamento agendado para um mês seguinte sai no mês da data dele (pagosFaturaEm), então abate a fatura aqui */
 function faturasVencem(M){const out=[];for(const mf of[addMes(M,-1),M])for(const k of cartoesDaFatura(mf))if(mesVencFatura(mf,k)===M){const r=resumoFatura(mf,k),
-    pago=sum(r.pgs.filter(x=>!x.dataPago||x.dataPago.slice(0,7)<=S.mesHoje),x=>r.vals.get(x)||0),v=Math.max(0,r.tot+r.previsto-pago);
+    pago=sum(r.pgs,x=>r.vals.get(x)||0),v=Math.max(0,r.tot+r.previsto-pago);
     if(v>0&&!(r.st&&r.st.txt==='Antes do início dos saldos'))out.push({k,mes:mf,valor:v,avista:Math.min(v,sum(r.feitas.filter(x=>!('planejado' in x)&&!x.grupo),x=>cents(x.valor)))})}
+  return out}
+/* pagamentos de fatura (de qualquer mês) com data no mês M, depois do mês de hoje: o dinheiro sai em M */
+function pagosFaturaEm(M){const out=[],vist=new Set();if(M<=S.mesHoje)return out;
+  for(const x of rows('movs'))if(x.tipo==='fatura'&&/^\d{4}-\d\d/.test(x.dataPago||'')&&x.dataPago.slice(0,7)===M){const ch=x.mes+'|'+x.cartao;if(vist.has(ch))continue;vist.add(ch);
+    const r=resumoFatura(x.mes,x.cartao);for(const p of r.pgs)if((p.dataPago||'').slice(0,7)===M){const v=r.vals.get(p)||0;if(v>0)out.push({k:x.cartao,mes:x.mes,valor:v,avista:0,prog:p.dataPago})}}
   return out}
 function dadosPrevisao(n){const H=S.mesHoje;if(S.mode==='cloud'&&!S.anosOk)return{falta:['anos']};
   const anos=[];for(let y=anoDe(addMes(H,-3));y<=anoDe(addMes(H,n));y++){anos.push(y);ensureYear(y)}
@@ -749,7 +754,7 @@ function dadosPrevisao(n){const H=S.mesHoje;if(S.mode==='cloud'&&!S.anosOk)retur
     /* conta paga com data num mês seguinte (de qualquer mês): o dinheiro sai no mês da data do pagamento, que ainda não está no saldo de hoje */
     const pagasEm=C.filter(c=>c.pago&&!contaCredito(c)&&!contaFolha(c)&&/^\d{4}-\d\d/.test(c.dataPago||'')&&c.dataPago.slice(0,7)===M);
     const lista=doMes.filter(c=>!contaCredito(c)&&!c.pago).concat(repet,pagasEm);
-    const fats=faturasVencem(M),lanc=G.filter(g=>!isCredito(g.forma)&&g.mes===M),outG=sum(lanc,g=>cents(g.valor)),avista=sum(fats,f=>f.avista);
+    const fats=faturasVencem(M).concat(pagosFaturaEm(M)),lanc=G.filter(g=>!isCredito(g.forma)&&g.mes===M),outG=sum(lanc,g=>cents(g.valor)),avista=sum(fats,f=>f.avista);
     const res=R.filter(r=>r.mes===M&&cents(r.valor)),outros=outG+sum(res,r=>cents(r.valor));
     linhas.push({mes:M,entradas:entL+sum(faltaSal,q=>mediaQ[q]),entEst:semSal,faltaSal,entLanc:entL,contas:sum(lista,contaValor),contasEst:rep,faturas:sum(fats,f=>f.valor),outros,variavel:Math.max(0,mediaVar-avista-outG),
       det:{contas:lista.map(c=>({nome:c.nome+(repet.includes(c)?' (repetida)':c.pago?(c.mes!==M?' · '+mesAbr(c.mes):'')+' (paga em '+diaMes(c.dataPago)+')':''),valor:contaValor(c)})),fats,base:rep?base:null,repetidas:repet.length,lancadas:doMes.length,lanc:lanc.length,res:res.length}})}
@@ -765,7 +770,7 @@ function dlgPrevisaoMes(l,comMedia){const dlg=$('#dlg'),lin=(a,b,cls)=>h('div',{
     l.hoje?(l.entradas?sec('A receber até o fim do mês',brl(l.entradas),h('p',{class:'note'},l.det.ent+(l.det.ent===1?' entrada lançada':' entradas lançadas')+' com data depois de hoje: entra no saldo na data.')):null):sec('Entradas',brl(l.entradas),h('p',{class:'note'},l.entEst?(l.entLanc?'Já lançado: '+brl(l.entLanc)+'. '+(l.faltaSal.length>1||!l.faltaSal[0]?'O salário ainda não foi lançado neste mês':'O salário de '+l.faltaSal[0]+' ainda não foi lançado neste mês')+': somei a média dos últimos salários.':'Ainda não lançadas: usei a média dos últimos salários.'):l.entradas?'Entradas já lançadas neste mês.':'Nenhuma entrada lançada e nenhum salário nos últimos meses para servir de base.')),
     sec(l.hoje?'Contas fixas ainda a pagar':'Contas fixas',brl(l.contas),[l.det.contas.length?lst(l.det.contas.map(c=>[c.nome,c.valor])):h('p',{class:'note'},'Nenhuma.'),
       l.contasEst?h('p',{class:'note'},(l.det.lancadas?'Contas que ainda não foram lançadas neste mês: repeti as de ':'Este mês ainda não tem contas lançadas: repeti as de ')+nomeMes(l.det.base)+' (as do cartão entram quando forem lançadas).'):null]),
-    sec(l.hoje?'Faturas ainda a pagar':'Faturas que vencem no mês',brl(l.faturas),[l.det.fats.length?lst(l.det.fats.map(f=>[nomeDoCartao(f.k)+' · fatura de '+mesAbr(f.mes),f.valor])):h('p',{class:'note'},'Nenhuma compra lançada para faturas deste mês.'),
+    sec(l.hoje?'Faturas ainda a pagar':'Faturas que vencem no mês',brl(l.faturas),[l.det.fats.length?lst(l.det.fats.map(f=>[nomeDoCartao(f.k)+' · fatura de '+mesAbr(f.mes)+(f.prog?' (pagamento programado para '+diaMes(f.prog)+')':''),f.valor])):h('p',{class:'note'},'Nenhuma compra lançada para faturas deste mês.'),
       l.hoje?null:h('p',{class:'note'},'Só o que já está lançado: compras feitas, parcelas e contas fixas no cartão.')]),
     l.outros?(l.hoje?sec('Programado para sair',brl(l.outros),h('p',{class:'note'},l.det.lanc+(l.det.lanc===1?' lançamento':' lançamentos')+' com data depois de hoje (gasto, conta paga ou aplicação): sai do saldo na data.'))
       :sec(l.det.res?'Gastos e aplicações já lançados':'Gastos já lançados no mês',brl(l.outros),h('p',{class:'note'},[l.det.lanc?l.det.lanc+(l.det.lanc===1?' gasto':' gastos'):'',l.det.res?l.det.res+(l.det.res===1?' aplicação ou resgate':' aplicações ou resgates'):''].filter(Boolean).join(' e ')+' com data neste mês.'))):null,

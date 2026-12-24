@@ -1162,19 +1162,22 @@ function faturaVenceu(mes,k){const dv=vencFatura(mes,k);return dv?dv<hoje():mesV
 /* situação de uma fatura: total, quanto foi pago e o texto da etiqueta */
 function estadoFatura(mes,k){const tot=totalFatura(mes,k),pg=pagamentosFatura(mes,k),vals=valoresPagamentos(pg,tot);let pago=0;vals.forEach(v=>{pago+=v});
   const dv=vencFatura(mes,k),ult=pg.length?pg[pg.length-1].dataPago:'',venceu=faturaVenceu(mes,k);
+  /* pagamento com data depois de hoje ainda não saiu: a fatura fica "pagamento programado" (e vencida, se já venceu) até a data */
+  const hj=hoje(),prog=pg.filter(x=>(x.dataPago||'')>hj),pagoHj=pago-sum(prog,x=>vals.get(x)||0),dProg=prog.length?prog[0].dataPago:'';
   /* mesma regra dos saldos: com fechamento e vencimento nos Ajustes, a fatura de antes do início foi paga antes dos saldos iniciais */
   const pr=inicioSaldos(),cc=cartaoCfg(k),antes=!pg.length&&!!pr&&mes<pr&&diaFechamento(cc)!=null&&diaVencCartao(cc)!=null;
   const prevV=sum(comprasFatura(mes,k).filter(x=>!contaCobrada(x)),valorCompra),fe=fechaFatura(mes,k),aberta=fe?hoje()<fe:mes>=S.mesHoje;
-  const st=antes?{cls:'',txt:'Antes do início dos saldos'}:pg.length&&pago>=tot&&(!aberta||pago>=tot+prevV)?{cls:'ok',txt:'Paga'+(ult?' em '+diaMes(ult):'')}
+  const st=antes?{cls:'',txt:'Antes do início dos saldos'}:pg.length&&pagoHj>=tot&&(!aberta||pagoHj>=tot+prevV)?{cls:'ok',txt:'Paga'+(ult?' em '+diaMes(ult):'')}
+    :prog.length&&pago>=tot?{cls:venceu?'vencida':'',txt:(venceu?(dv?'Vencida em '+diaMes(dv):'Vencida')+' · p':'P')+'agamento programado para '+diaMes(dProg)}
     :pg.length&&pago>=tot?{cls:'',txt:'Pago até hoje · '+brl(prevV)+' programado'}
     :venceu?{cls:'vencida',txt:(dv?'Vencida em '+diaMes(dv):'Vencida')+(pg.length?' · faltam '+brl(tot-pago):'')}
     :pg.length?{cls:'late',txt:'Faltam '+brl(tot-pago)}:{cls:dv&&diasAte(dv)<=3?'late':'',txt:dv?'Vence '+diaMes(dv):'A pagar'};
-  return{tot,pago,antes,st}}
+  return{tot,pago,pagoHj,prog,antes,st}}
 /* conta "feita" (riscada e contada como paga na aba Contas): paga de verdade, ou no cartão com a fatura dela já paga.
    Diferente de contaQuitada, que só diz que ela não fica "a pagar" sozinha */
 const contaFeita=x=>!!x.pago||contaCredito(x)&&contaCobrada(x)&&(e=>e.st.cls==='ok'||e.antes)(estadoFatura(mesFaturaConta(x),cartaoKey(x)));
 const cartoesDaFatura=mes=>[...new Set(rows('gastos').filter(g=>isCredito(g.forma)&&g.mes===mes).map(cartaoKey).concat(rows('contas').filter(x=>contaCredito(x)&&mesFaturaConta(x)===mes).map(cartaoKey)))].sort();
-const linhaFatura=(mes,k,titulo,e)=>{const pago=e.st.cls==='ok'||e.antes;
+const linhaFatura=(mes,k,titulo,e)=>{const pago=e.st.cls==='ok'||e.antes||e.prog.length>0&&e.pago>=e.tot;
   return h('div',{class:'tarefa fat'+(e.st.cls==='vencida'?' vencida':'')},h('span',{class:'icq acc','aria-hidden':'true'},svgIco('cartao',20)),
     h('button',{type:'button',class:'tf-hit',onclick:()=>verFatura(mes,k),title:'Ver as compras e pagar'},h('span',{class:'tf-t'},titulo),h('span',{class:'tf-d'},chip(e.st.txt,e.st.cls),h('span',{class:'tf-ver'},'ver compras'))),
     h('span',{class:'tf-dir'},h('span',{class:'tf-v num'},brl(e.tot)),pago?null:h('button',{type:'button',class:'btn contorno tf-pagar',onclick:()=>verFatura(mes,k),'aria-label':'Pagar '+titulo.toLowerCase()},'Pagar')))};
@@ -1314,6 +1317,9 @@ function cardAtencao(c,m,s){
         /* sem dia de vencimento: a fatura vence no mês seguinte ao dela */
         else{const mv=mesVencFatura(f.mes,f.cartao);if(mv<mh){d='atrasada';urg=true}else if(mv===mh)d='vence neste mês'}
         if(d)add({ico:svgIco('cartao'),t:nome,d,v:f.total,cls:urg?'vencida':'late',q:dv||mesVencFatura(f.mes,f.cartao)+'-01',abrir:()=>formFatura(f.mes,f.cartao,f.total,null),pagar:()=>formFatura(f.mes,f.cartao,f.total,null)})}
+      /* vencida, com o pagamento marcado só para um mês seguinte: continua aqui (igual ao topo, que ainda conta como a pagar) */
+      else if(f.pend&&f.pg){const dv=vencFatura(f.mes,f.cartao),venc=dv?dv<hj:mesVencFatura(f.mes,f.cartao)<mh,pp=(f.pgs||[]).find(x=>(x.dataPago||'')>hj);
+        if(venc)add({ico:svgIco('cartao'),t:nome,d:(dv?'vencida em '+diaMes(dv):'atrasada')+(pp?' · pagamento programado para '+diaMes(pp.dataPago):''),v:f.total,cls:'vencida',q:dv||mesVencFatura(f.mes,f.cartao)+'-01',abrir:()=>verFatura(f.mes,f.cartao)})}
       /* paga em parte: vencida conta como vencida (igual à aba Contas) */
       else if(f.falta&&!f.pend){const dv=vencFatura(f.mes,f.cartao),venc=dv?dv<hj:mesVencFatura(f.mes,f.cartao)<mh,pg=()=>formFatura(f.mes,f.cartao,f.total,null,{novo:true});
         add({ico:svgIco('cartao'),t:nome,d:(venc?(dv?'vencida em '+diaMes(dv):'atrasada')+' · ':'')+'faltam '+brl(f.falta)+(venc?'':' do total das compras'),v:f.falta,cls:venc?'vencida':'late',q:dv||mesVencFatura(f.mes,f.cartao)+'-01',abrir:pg,pagar:pg})}}
@@ -1632,8 +1638,8 @@ const faturaAbertaHoje=k=>addMes(S.mesHoje,deslocFatura('Crédito',cartaoCfg(k),
 function resumoFatura(mes,k){const L=comprasFatura(mes,k),feitas=L.filter(contaCobrada),prev=L.filter(x=>!contaCobrada(x)),tot=sum(feitas,valorCompra),previsto=sum(prev,valorCompra),
     pgs=pagamentosFatura(mes,k),vals=valoresPagamentos(pgs,tot),fech=fechaFatura(mes,k),hj=hoje(),aberta=fech?hj<fech:mes>=S.mesHoje,e=estadoFatura(mes,k);
   let pago=0,pagoAntes=0;for(const x of pgs){const v=vals.get(x)||0;pago+=v;if(fech&&(x.dataPago||'')<fech)pagoAntes+=v}
-  const quit=e.antes||pgs.length>0&&pago>=tot&&!aberta||pgs.length>0&&pago>=tot+previsto,dv=vencFatura(mes,k);
-  const st=quit?{cls:'ok',txt:e.antes?e.st.txt:'Paga'}:aberta?{cls:'',txt:fech?'Aberta · fecha '+diaMes(fech):'Aberta'}:e.st.cls==='vencida'?e.st:{cls:e.st.cls||'late',txt:'Fechada'+(dv?' · vence '+diaMes(dv):'')};
+  const quit=e.antes||pgs.length>0&&e.pagoHj>=tot&&!aberta||pgs.length>0&&e.pagoHj>=tot+previsto,dv=vencFatura(mes,k);
+  const st=quit?{cls:'ok',txt:e.antes?e.st.txt:'Paga'}:e.prog.length&&pago>=tot?e.st:aberta?{cls:'',txt:fech?'Aberta · fecha '+diaMes(fech):'Aberta'}:e.st.cls==='vencida'?e.st:{cls:e.st.cls||'late',txt:'Fechada'+(dv?' · vence '+diaMes(dv):'')};
   return{mes,k,feitas,prev,tot,previsto,pgs,vals,pago,pagoAntes,falta:Math.max(0,tot-pago),fech,aberta,quit,st,
     futuras:sum(rows('gastos').filter(g=>isCredito(g.forma)&&cartaoKey(g)===k&&g.grupo&&g.mes>mes),g=>cents(g.valor))}}
 /* quais faturas o Início mostra: no mês de hoje, a que está aberta em cada cartão e as fechadas ainda não pagas; em outro mês, as faturas daquele mês */
