@@ -1522,11 +1522,11 @@ function saldosLocais0(m){
   const fora=ref=>{if(ref&&!sem.itens.some(r=>r[1].id===ref[1].id))sem.itens.push(ref)};
   const mov=(id,mes,v,ref,data,interno)=>{
     if(!v||!mes||mes>m)return;const x=id?mapa.get(id):null;
-    if(corte&&data&&data>corte&&mes===m){if(x&&mes>=(x.l.desde||mes)){if(v>0)x.aEntrar+=v;else x.aSair-=v}
+    /* sem local, ou antes do início do local: não mexe no saldo (o saldo inicial já cobre); no mês aberto, entra no aviso para não sumir calado.
+       Vale também para o programado (data depois de hoje): fora dos saldos desde já, e não só depois da data */
+    if(!x||mes<(x.l.desde||mes)){if(mes===m&&temAtivo){sem.n++;if(v>0)sem.entrou+=v;else sem.saiu-=v;fora(ref)}return}
+    if(corte&&data&&data>corte&&mes===m){if(v>0)x.aEntrar+=v;else x.aSair-=v;
       if(!interno){if(v>0)previsto.entra+=v;else previsto.sai-=v}if(ref&&!previsto.itens.some(r=>r.ref[1].id===ref[1].id))previsto.itens.push({ref,data,v:interno?0:v});return}
-    if(!x){if(mes===m&&temAtivo){sem.n++;if(v>0)sem.entrou+=v;else sem.saiu-=v;fora(ref)}return}
-    /* antes do início do local: não mexe no saldo (o saldo inicial já cobre); no mês aberto, entra no aviso para não sumir calado */
-    if(mes<(x.l.desde||mes)){if(mes===m&&temAtivo){sem.n++;if(v>0)sem.entrou+=v;else sem.saiu-=v;fora(ref)}return}
     if(mes<m)x.vindo+=v;else if(v>0)x.entrou+=v;else x.saiu-=v};
   /* fatura do mês anterior ao início ainda sem pagamento também entra no "a pagar" (ex.: fatura de novembro paga em dezembro) */
   const janela=addMes(primeiro,-1);
