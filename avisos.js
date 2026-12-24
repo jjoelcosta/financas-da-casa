@@ -207,6 +207,8 @@ function pontas(t){const p=t.split(' ').filter(Boolean);while(p.length&&VAZIAS.h
 const raiz=w=>w.length>3?w.replace(/(?:s)$/,''):w;
 const contemPal=(nome,s)=>{const n=plano(nome).split(' ').map(raiz),q=s.split(' ').filter(w=>!VAZIAS.has(w)||w.length>3).map(raiz);return q.length>0&&q.every(w=>n.some(z=>z===w||w.length>=4&&z.startsWith(w)))};
 const igual=(nome,s)=>{const a=plano(nome);return a===s||a.split(' ').map(raiz).join(' ')===s.split(' ').map(raiz).join(' ')};
+/* outro nome comum para a mesma categoria */
+const SINONIMOS={delivery:'ifood e lanches','conta de luz':'energia eletrica',luz:'energia eletrica','conta de agua':'agua e esgoto',telefone:'celular e telefone',condominio:'aluguel e condominio'};
 /* acha do que a pessoa está falando; categoria e marcador iguais vêm antes do comércio, e nome igual vem antes de nome parecido */
 function acharAssunto(s,d,L){let so='';const m=/^(categoria|marcador|comercio|loja|conta) (?:d[eoa] )?(.+)$/.exec(s);
   const cats=[...new Set((d.categorias||[]).concat(L.map(catDe)))],marcs=[...new Set(L.map(x=>x.marcador).filter(Boolean).concat(d.marcadores||[]))],coms=new Map();
@@ -214,13 +216,18 @@ function acharAssunto(s,d,L){let so='';const m=/^(categoria|marcador|comercio|lo
   const buscar=(s,so)=>{const ks=(()=>{const k=Com().chave(s);return f=>[...coms].filter(([c,ns])=>f==='igual'?c===k||[...ns].some(n=>igual(n,s)):[...ns].some(n=>contemPal(n,s)))})(),
       contas=[...new Set((d.contas||[]).map(c=>c.nome).filter(Boolean))];
     const nomeCom=([,ns])=>[...ns].pop(),T={
-      categoria:f=>{const l=cats.filter(c=>f==='igual'?igual(c,s):contemPal(c,s));return l.length?{tipo:'categoria',nomes:l,filtro:x=>l.includes(catDe(x))}:null},
+      categoria:f=>{const s2=SINONIMOS[s]||'',l=cats.filter(c=>f==='igual'?igual(c,s)||!!s2&&igual(c,s2):contemPal(c,s)||!!s2&&contemPal(c,s2));return l.length?{tipo:'categoria',nomes:l,filtro:x=>l.includes(catDe(x))}:null},
       marcador:f=>{const l=marcs.filter(c=>f==='igual'?igual(c,s):contemPal(c,s));return l.length?{tipo:'marcador',nomes:l,filtro:x=>l.includes(x.marcador)}:null},
       /* comércio: o de nome igual junta com os de nome parecido ("padaria" pega "Padaria", "PADARIA PAO QUENTE" e "PADARIA DO ZE");
          antes o de nome igual escondia os outros e a resposta podia dar "nenhum gasto" */
       comercio:f=>{let l=ks(f);if(f==='igual'&&l.length){const ig=new Set(l.map(x=>x[0]));l=l.concat(ks('parecido').filter(p=>!ig.has(p[0])))}const k=new Set(l.map(x=>x[0]));return l.length?{tipo:'comercio',nomes:l.map(nomeCom),filtro:x=>k.has(x.chave)}:null},
       conta:f=>{const l=contas.filter(c=>f==='igual'?igual(c,s):contemPal(c,s));return l.length?{tipo:'conta',nomes:l,filtro:x=>l.includes(x.nome)}:null}};
-    for(const f of['igual','parecido'])for(const k of so?[so]:['categoria','marcador','comercio','conta']){const r=T[k](f);if(r){if(!so&&k!=='comercio'&&k!=='conta'){const c=T.comercio('igual');if(c)r.tambem=c.nomes[0]}return r}}
+    /* categoria sem nenhum lançamento (acabou de entrar na lista) não tapa o comércio de mesmo nome: "ifood" com a categoria iFood e lanches
+       ainda vazia responde pelos gastos no IFOOD, em vez de R$ 0,00 */
+    const usadas=new Set(L.map(catDe));
+    for(const f of['igual','parecido'])for(const k of so?[so]:['categoria','marcador','comercio','conta']){const r=T[k](f);
+      if(r&&k==='categoria'&&!so&&!r.nomes.some(c=>usadas.has(c))&&(T.comercio('igual')||T.comercio('parecido')))continue;
+      if(r){if(!so&&k!=='comercio'&&k!=='conta'){const c=T.comercio('igual');if(c)r.tambem=c.nomes[0]}return r}}
     return null};
   if(m){so=m[1]==='loja'?'comercio':m[1];const r=buscar(m[2],so);if(r)return r}
   return buscar(s,'')}
