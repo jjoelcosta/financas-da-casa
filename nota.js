@@ -252,7 +252,7 @@
     ['Leite de coco', /\bLEITE\s+(DE\s+)?COCO/], ['Leite fermentado', /\bLEITE\s+FERM|\bYAKULT/],
     ['Bebida vegetal', /\b(LEITE|BEBIDA|BEB)\s+(DE\s+)?(SOJA|AMENDOA|AVEIA|VEGETAL|ARROZ)/],
     ['Leite em pó', /\b(LEITE|LTE)\b.*\bPO\b|\bLEITE\s+NINHO|\bCOMPOSTO\s+LACTEO/], ['Leite', /\bLEITE\b|\bLTE\b/],
-    ['Achocolatado', /\bACHOC|\bNESCAU|\bTODDY/], ['Chocolate', /\bCHOC/],
+    ['Achocolatado', /\bACHOC|\bNESCAU|\bTODDY/], ['Chocolate', /\bCHOC|\bOVOS?\s+(DE\s+)?PASCOA/],
     ['Arroz', /\bARROZ/], ['Feijão', /\bFEIJ/], ['Açúcar', /\bACUCAR|\bACUC\b/], ['Adoçante', /\bADOCANTE/], ['Sal', /\bSAL\b/],
     ['Café', /\bCAFE\b/], ['Azeite', /\bAZEITE/], ['Óleo', /\bOLEO\b/], ['Vinagre', /\bVINAGRE/],
     ['Macarrão instantâneo', /\bMIOJO|\bLAMEN|\b(MACARR\w*|MAC|MASSA)\s+INST/], ['Macarrão', /\bMACARR|\bMAC\b|\bESPAGUET|\bPENNE|\bFARFALLE|\bFUSILLI|\bTALHARIM|\bPARAFUSO/],
@@ -265,15 +265,18 @@
        e ganha (vale a que aparece primeiro no nome; no empate, a que vem antes nesta lista, por isso "AMACIANTE DE CARNE" fica aqui e não no amaciante de roupa) */
     ['Ração e petiscos pet', /\bRACAO|\bPEDIGREE|\bWHISKAS|\bFRISKIES|\bPETISCO|\b(SACHE|PATE)\b.*\b(GATOS?|CAES|CAO|CACHORROS?|PET)\b/],
     ['Caldo e tempero', /\bCALDO\b(?!\s+(DE\s+)?CANA)|\bTEMPERO|\bSAZON\b|\bAMAC\w*\s+(DE\s+)?CARNE/],
-    ['Pratos prontos', /\bLASANHA|\bNUGGETS?\b|\bEMPANADO|\bSOPA\b|\bPIZZA|\bCOXINHA|\bPASTEL\b|\bESFIHA|\bSALGADINHO/],
-    ['Frango', /\bFRANGO|\bFGO\b|\bFRGO\b|\bSOBRECOXA|\bCOXA\b|\bSASSAMI|\bCHESTER/],
+    /* ingrediente e corte com nome de salgado ("MASSA PARA PASTEL", "FERMENTO P/ PIZZA", "COXINHA DA ASA") não são prato pronto:
+       a palavra deles vem antes e ganha; salgadinho de pacote também não é prato */
+    ['Fermento', /\bFERMENTO\b/], ['Massa pronta', /\bMASSA\b.*\b(PASTEL|PIZZA|LASANHA|TORTA|EMPADA)\b|\bDISCO\s+(DE\s+)?PIZZA/],
+    ['Frango', /\bFRANGO|\bFGO\b|\bFRGO\b|\bSOBRECOXA|\bCOXA\b|\bCOXINHAS?\s+(DA\s+|DE\s+)?ASA|\bASINHAS?\b|\bSASSAMI|\bCHESTER/],
+    ['Pratos prontos', /\bLASANHA|\bNUGGETS?\b|\bEMPANADO|\bSOPA\b|\bPIZZA|\bCOXINHA|\bPASTEL\b|\bESFIHA/],
     ['Hambúrguer', /\bHAMBURG/],
     ['Bacon', /\bBACON/], ['Carne suína', /\bCARNE\s+(DE\s+)?(SUIN|PORCO)|\bSUIN|\bPERNIL|\bLOMBO\b|\bBISTECA|\bCOSTELINHA/],
     /* corte que também existe suíno ou de peixe ("PICANHA SUINA", "COSTELA DE TAMBAQUI") só é bovino sem essa palavra logo depois */
     ['Carne bovina', /\bCARNE\b|\bBOVIN|\bACEM\b|\bPATINHO|\bALCATRA|\bCONTRA\s*FILE|\bCOXAO|\bMUSCULO|\bFRALDINHA|\bMAMINHA|\bCUPIM|\bLAGARTO|\bCHULETA|\bMIOLO\s+(DE\s+)?ALCATRA|\b(PICANHA|COSTELA|PALETA|FILE\s+MIGNON|MIGNON)\b(?!\s+(DE\s+)?(SUIN|PORCO|TAMBAQUI|PEIXE|CORDEIRO|FRANGO))/],
     ['Atum', /\bATUM/], ['Sardinha', /\bSARDINHA/], ['Camarão', /\bCAMARAO/],
     ['Peixe', /\bPEIXE|\bTILAPIA|\bSALMAO|\bMERLUZA|\bPESCADA|\bBACALHAU|\bTAMBAQUI|\bPANGA\b|\bTRUTA|\bDOURADO\b|\bPINTADO\b|\bCORVINA|\bLINGUADO|\bPESCADO/],
-    ['Molho de tomate', /\bMOLHO\b.*\bTOM/], ['Extrato de tomate', /\bEXT\w*\s+(DE\s+)?TOM/], ['Maionese', /\bMAIONESE|\bMAION\b/], ['Ketchup', /\bKETCHUP|\bCATCHUP/],
+    ['Molho de tomate', /\bMOLHO\b.*\b(TOM|PIZZA)/], ['Extrato de tomate', /\bEXT\w*\s+(DE\s+)?TOM/], ['Maionese', /\bMAIONESE|\bMAION\b/], ['Ketchup', /\bKETCHUP|\bCATCHUP/],
     ['Milho', /\bMILHO/], ['Ervilha', /\bERVILHA/], ['Batata palha', /\bBATATA\s+PALHA/],
     ['Banana', /\bBANANA/], ['Maçã', /\bMACA\b/], ['Laranja', /\bLARANJA/], ['Limão', /\bLIMAO/], ['Mamão', /\bMAMAO/], ['Tomate', /\bTOMATE/],
     ['Batata', /\bBATATA/], ['Cebola', /\bCEBOLA/], ['Alho', /\bALHO\b/], ['Cenoura', /\bCENOURA/], ['Alface', /\bALFACE/],

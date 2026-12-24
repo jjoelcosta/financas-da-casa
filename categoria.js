@@ -46,6 +46,10 @@ const ITENS=[[/\b(gasolina|etanol|diesel|gnv|gas natural veicular|alcool hidrata
   [/\b(whey|creatina|bcaa|hipercalorico|pre treino|termogenico|albumina|glutamina|colageno|multivitaminico|omega 3|vitamina [a-e]|vit [a-e]\d*)\b/,A.sup],
   [/\b(racao|petisco|sache (gato|cao|caes)|areia (higienica|sanitaria|gato|p gato)|pedigree|whiskas|golden|premier|antipulgas|coleira|caes|p caes|p gatos?|bravecto|nexgard)\b/,A.pet],
   [/\b(\d+ ?mg|\d+ ?mcg|dipirona|novalgina|paracetamol|tylenol|ibuprofeno|dorflex|neosaldina|amoxicilina|azitromicina|losartana|omeprazol|loratadina|dexametasona|nimesulida|buscopan|sertralina|comprimidos?|compr|cprs?|caps|capsulas?|xarope|pomada|colirio|gotas|soro fisiologico|soro nasal|antigripal|benegrip|antialergico|antibiotico|curativo|band aid|gaze|esparadrapo|termometro|seringa|teste (gravidez|covid)|preservativo|generico)\b/,A.far],
+  /* ingrediente, corte e utensílio com nome de salgado ou de bolo: antes da padaria, que pegaria "pastel", "coxinha", "bolo" */
+  [/\b(coxinhas? (da |de )?asa|asinhas?|meio da asa)\b/,A.aco],
+  [/\b(massa (p |para |de )?(pastel|pizza|lasanha|torta|empada|bolo)|disco (de )?pizza|mistura (p |para )?bolo|fermento)\b/,A.mer],
+  [/\bforma de bolo\b/,A.ute],
   [/\b(fraldas?|mamadeira|chupeta|lenco umed\w*|lencos umed\w*|formula infantil|aptamil|nan|ninho fases|mucilon|papinha|pampers|huggies|pom pom|body bebe|carrinho bebe)\b/,A.bbe],
   [/\b(x ?(salada|burguer|burger|bacon|tudo|egg|frango)|hamburguer artesanal|prato feito|prato|pf|marmit\w*|marmitex|rodizio|self service|refeicao|refeicoes|porcao|couvert|taxa de servico|chopp?|buffet|sushi|temaki|yakisoba|combo|executivo|almoco|jantar|petit gateau|espetinho|espeto|parmegiana|pizza (g|m|gd|grande|media|broto|gigante)|batata frita (p|m|g|grande|media)|sanduiche|milk ?shake|sundae|mcoferta|whopper)\b/,A.res],
   [/\b(coxinha|pao de queijo|croissant|cafe (expresso|espresso|coado|com leite)|cappuccino|capuccino|empada|esfiha|esfirra|pastel|misto quente|salgado|quibe|kibe|enroladinho|sonho|bolo|torta|pao frances|pao|paes|baguete|rosca|broa|biscoito de queijo|acai|sorvete casquinha|picole|pudim|brigadeiro)\b/,A.pad],
