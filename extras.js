@@ -183,7 +183,9 @@ const emAndamento=m=>m===S.mesHoje;
 function fecharSerie(e){const u=e.serie[e.serie.length-1];if(!u||!emAndamento(u.mes))return e;u.andamento=true;e.resumo=Evolucao.resumoSerie(e.serie.slice(0,-1));return e}
 const DIZ=['doações e dízimo','dízimo','dizimo','ofertas','oferta'];
 const mesMin=m=>nomeMes(m).toLowerCase();
-const ehDizimo=t=>{const n=norm(t||'');return DIZ.some(k=>norm(k)===n)||/\bdizimo|\boferta/.test(n)};
+/* chamada para cada gasto em várias telas: a lista normalizada é feita uma vez (norm vem de app.js, que carrega depois) e o resultado fica guardado por texto */
+let DIZn=null;const memoDiz=new Map(),ehDizimo=t=>{const s=String(t||'');let v=memoDiz.get(s);
+  if(v===undefined){const n=norm(s);if(!DIZn)DIZn=new Set(DIZ.map(k=>norm(k)));v=DIZn.has(n)||/\bdizimo|\boferta/.test(n);if(memoDiz.size<500)memoDiz.set(s,v)}return v};
 /* lançamentos {grupo, mes, valor em reais} de cada quadro, nos meses pedidos */
 function lancEvo(tipo,ms){const set=new Set(ms),out=[];
   if(tipo==='contas'){for(const c of rows('contas'))if(set.has(c.mes))out.push({grupo:nomeLimpo(c.nome)||'Sem nome',mes:c.mes,valor:contaValor(c)/100})}

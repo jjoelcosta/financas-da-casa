@@ -114,7 +114,7 @@ function resumo(d,mes,hoje){const L=preparar(d.gastos),E=preparar(d.entradas),H=
     out.push({tipo:'sobra',texto:(anda?'Até agora entraram ':'Entraram ')+brl(ent)+(gas?' e saíram '+brl(gas)+' em gastos':', sem nenhum gasto')+': '+(s>=0?'sobram '+brl(s):'faltam '+brl(-s))+'.'+
       (ct>0?' Tirando também as contas já pagas ('+brl(ct)+'), '+(t>=0?'sobram '+brl(t):'faltam '+brl(-t))+'.':'')})}
   else if(gas>0)out.push({tipo:'sobra',texto:'Os gastos somam '+brl(gas)+', e ainda não há entradas lançadas neste mês.'});
-  if(anda){const faixa=(a,b)=>soma(L.filter(x=>!(x.nParc>1)&&x.dia>=addDias(hoje,-a)&&x.dia<=addDias(hoje,-b))),a=faixa(6,0),b=faixa(13,7),df=a-b;
+  if(anda){const faixa=(a,b)=>{const de=addDias(hoje,-a),ate=addDias(hoje,-b);return soma(L.filter(x=>!(x.nParc>1)&&x.dia>=de&&x.dia<=ate))},a=faixa(6,0),b=faixa(13,7),df=a-b;
     if(a||b)out.push({tipo:'semana',texto:'Últimos 7 dias: '+brl(a)+(b?df?', '+brl(Math.abs(df))+(df>0?' a mais':' a menos')+' que nos 7 dias anteriores.':', igual aos 7 dias anteriores.':'; nos 7 dias anteriores não houve gasto.')})}
   const C=categorias(L,mes,hoje),ref=anda?'o normal até este dia':'a média '+txtBase(C.n);
   if(C.n){const up=C.lista.map(c=>({c,d:c.atual-c.alto})).filter(x=>x.d>=LIM.fraseMin).sort((a,b)=>b.d-a.d)[0],dn=C.lista.map(c=>({c,d:c.baixo-c.atual})).filter(x=>x.d>=LIM.fraseMin).sort((a,b)=>b.d-a.d)[0];
@@ -245,7 +245,7 @@ function responder(pergunta,d,hoje){const t=plano(pergunta);if(!t)return{ok:fals
     ini=fonte.reduce((a,x)=>x.mes&&(!a||x.mes<a)?x.mes:a,''),nM=p.meses?p.meses.filter(m=>m<=H&&m>=ini).length:0;
   return{ok:true,intencao,assunto:as?{tipo:as.tipo,nomes:as.nomes,tambem:as.tambem||''}:null,periodo:{rot:p.rot,suposto:!!p.suposto,futuro:!!p.meses&&p.meses[0]>H},total,n,media:n?Math.round(total/n):0,nMeses:nM,mediaMes:nM>1?Math.round(total/nM):0,lista,programados:todos.length-n}}
 /* exemplos com os nomes da própria pessoa; só entra o que o app sabe responder */
-function exemplos(d,hoje){const L=preparar(d.gastos).filter(x=>x.dia<=hoje&&x.dia>=addDias(hoje,-120)),mais=(k,f)=>{const n={};for(const x of L){const v=k(x);if(v)n[v]=(n[v]||0)+f(x)}return Object.keys(n).sort((a,b)=>n[b]-n[a])[0]};
+function exemplos(d,hoje){const d120=addDias(hoje,-120),L=preparar(d.gastos).filter(x=>x.dia<=hoje&&x.dia>=d120),mais=(k,f)=>{const n={};for(const x of L){const v=k(x);if(v)n[v]=(n[v]||0)+f(x)}return Object.keys(n).sort((a,b)=>n[b]-n[a])[0]};
   const cat=mais(catDe,x=>x.valor),nome=mais(x=>x.nome,()=>1);
   return['Quanto gastei este mês?',cat?'Quanto gastei com '+cat+' no mês passado?':'','Qual o maior gasto deste ano?',nome?'Quantas vezes fui em '+nome+' nos últimos 3 meses?':'','Quanto recebi este ano?'].filter(q=>q&&responder(q,d,hoje).ok)}
 const api={LIM,fixa,preparar,diaDe,assinaturas,ritmo,categorias,resumo,alertas,limpar,juntar,responder,exemplos,lerPeriodo,plano};

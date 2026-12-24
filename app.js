@@ -102,7 +102,9 @@ const IC={mes:'R4,5,16,15,3|M4 10h16M9 3v4M15 3v4',lista:'M9 6h11M9 12h11M9 18h1
   sofa:'M4 12V9a2 2 0 012-2h12a2 2 0 012 2v3M3 12h18v5H3zM5 17v2M19 17v2',porquinho:'M5 11a6 5 0 0112 0v3l2 1v3h-3l-1 2h-2v-2H9v2H7l-1-2a5 5 0 01-1-7z|M15 10h.01',
   generico:'C12,12,8.5|C12,12,3',editar:'M4 20h4L19 9l-4-4L4 16z'};
 const temIc=k=>Object.prototype.hasOwnProperty.call(IC,k);
-function svgIco(k,tam){const NS='http://www.w3.org/2000/svg',sv=document.createElementNS(NS,'svg'),z=String(tam||20);
+/* ícone montado uma vez por nome e tamanho; cada uso leva uma cópia (a tela do mês desenha centenas) */
+const icoCache=new Map();function svgIco(k,tam){const kk=temIc(k)?k:'generico',ck=kk+'|'+(tam||20);let t=icoCache.get(ck);if(!t){t=svgIco0(kk,tam);icoCache.set(ck,t)}return t.cloneNode(true)}
+function svgIco0(k,tam){const NS='http://www.w3.org/2000/svg',sv=document.createElementNS(NS,'svg'),z=String(tam||20);
   for(const[a,b]of[['viewBox','0 0 24 24'],['width',z],['height',z],['fill','none'],['stroke','currentColor'],['stroke-width','1.8'],['stroke-linecap','round'],['stroke-linejoin','round'],['aria-hidden','true'],['focusable','false']])sv.setAttribute(a,b);
   sv.setAttribute('class','svi');
   for(const part of IC[temIc(k)?k:'generico'].split('|')){let el;
@@ -1154,7 +1156,7 @@ function formGasto(it,modelo,op){
         grupo=feitas;for(const g of grupo)removeLocal('gastos',g.id)}
       else for(const g of rows('gastos').filter(g=>g.grupo===it.grupo))removeLocal('gastos',g.id);
       anotarApagados(grupo.map(g=>g.id),false);schedule();
-      oferecerDesfazer('gastos',grupo,grupo.length+' parcelas excluídas.'+(mudadas?' '+mudadas+(mudadas===1?' parcela mudou no outro celular e ficou.':' parcelas mudaram no outro celular e ficaram.'):''),'Parcelas restauradas.')}}]:[]});
+      oferecerDesfazer('gastos',grupo,(grupo.length===1?'1 parcela excluída.':grupo.length+' parcelas excluídas.')+(mudadas?' '+mudadas+(mudadas===1?' parcela mudou no outro celular e ficou.':' parcelas mudaram no outro celular e ficaram.'):''),'Parcelas restauradas.')}}]:[]});
   ajustaDesc((it||base0).categoria);
   if(op&&op.foco==='itens'){const e=document.querySelector('#dlg .it-rapido');if(e){try{e.scrollIntoView({block:'center'})}catch(_){}e.focus()}}
 }
@@ -1417,8 +1419,9 @@ function escolherMes(){
   const dlg=$('#dlg');let ano=anoDe(S.mes);
   const tit=h('h2',{id:'dlg-title',class:'num'}),grade=h('div',{class:'meses'});
   const L=limMes(),antA=h('button',{class:'btn',type:'button','aria-label':'Ano anterior',onclick:()=>{ano--;desenha()}},'‹'),proxA=h('button',{class:'btn',type:'button','aria-label':'Próximo ano',onclick:()=>{ano++;desenha()}},'›');
-  const desenha=()=>{tit.textContent=String(ano);antA.disabled=ano<=anoDe(L.min);proxA.disabled=ano>=anoDe(L.max);grade.replaceChildren(...MESES.map((n,i)=>{const m=ano+'-'+pad(i+1);
-    return h('button',{type:'button',class:'btn'+(m===S.mes?' primary':'')+(m===hoje().slice(0,7)?' atual':''),'aria-current':m===S.mes?'date':null,onclick:()=>{dlg.close();go(m)}},n.slice(0,3))}))};
+  /* o leitor de tela anunciava só "2026": o título diz o que é a janela */
+  const desenha=()=>{tit.replaceChildren(h('span',{class:'so-leitor'},'Escolher o mês, ano '),String(ano));antA.disabled=ano<=anoDe(L.min);proxA.disabled=ano>=anoDe(L.max);grade.replaceChildren(...MESES.map((n,i)=>{const m=ano+'-'+pad(i+1);
+    return h('button',{type:'button',class:'btn'+(m===S.mes?' primary':'')+(m===hoje().slice(0,7)?' atual':''),'aria-current':m===S.mes?'date':null,'aria-label':n+' de '+ano+(m===hoje().slice(0,7)?' (mês atual)':''),onclick:()=>{dlg.close();go(m)}},n.slice(0,3))}))};
   dlg.replaceChildren(h('div',{class:'picker'},
     h('div',{class:'picker-top'},antA,tit,proxA),
     grade,h('div',{class:'actions'},h('button',{class:'btn ghost',type:'button',onclick:()=>{dlg.close();exportarPDF()}},'Exportar PDF'),h('button',{class:'btn ghost',type:'button',onclick:()=>{dlg.close();go(hoje().slice(0,7))}},'Mês atual'),h('button',{class:'btn',type:'button',onclick:()=>dlg.close()},'Fechar'))));
@@ -2733,6 +2736,8 @@ function cardDivisao(c){
 }
 
 /* ---------- orçamento por categoria ---------- */
+/* campo das linhas de adicionar com o nome à vista (só o placeholder some ao digitar) */
+const miniCampo=(txt,el)=>h('label',{class:'mini'},h('span',{class:'lbl'},txt),el);
 function cardOrcamento(c){
   const orc=c.orcamentos||{},itens=Object.entries(orc).filter(([,v])=>cents(v)>0).sort((a,b)=>a[0].localeCompare(b[0],'pt-BR'));
   const cat=h('select',{id:'orc-cat','aria-label':'Categoria do orçamento'},c.categorias.map(x=>h('option',{value:x},x)));
@@ -2745,7 +2750,7 @@ function cardOrcamento(c){
     h('div',{class:'tags'},itens.length?itens.map(([k,v])=>h('span',{class:'tag'},k+' · '+brl(cents(v)),
       h('button',{type:'button','aria-label':'Remover limite de '+k,onclick:()=>tirarDosAjustes('Limite de '+k+' removido.',f=>{const o=Object.assign({},f.orcamentos||{});delete o[k];return Object.assign({},f,{orcamentos:o})},
         f=>(f.orcamentos||{})[k]!=null?null:Object.assign({},f,{orcamentos:Object.assign({},f.orcamentos||{},{[k]:v})}))},'×'))):h('span',{class:'note'},'Nenhum limite definido.')),
-    h('form',{class:'addline orc',onsubmit:salvar},cat,val,h('button',{class:'btn',type:'submit'},'Definir')));
+    h('form',{class:'addline orc',onsubmit:salvar},miniCampo('Categoria',cat),miniCampo('Limite por mês',val),h('button',{class:'btn',type:'submit'},'Definir')));
 }
 
 /* quais categorias mostram a parte de itens e nota no gasto: um toque liga ou desliga */
@@ -2772,7 +2777,7 @@ function cardRegras(c){
     h('div',{class:'tags'},regras.length?regras.slice().sort((a,b)=>a.t.localeCompare(b.t,'pt-BR')).map(r=>h('span',{class:'tag'},'"'+r.t+'" → '+r.c+(c.categorias.includes(r.c)?'':' (categoria removida)')+(regraPag(r)?' · '+regraPag(r):''),
       h('button',{type:'button','aria-label':'Remover a regra de '+r.t,onclick:()=>tirarDosAjustes('Regra "'+r.t+'" removida.',f=>Object.assign({},f,{regrasCat:(f.regrasCat||[]).filter(q=>q&&norm(q.t)!==norm(r.t))}),
         f=>(f.regrasCat||[]).some(q=>q&&norm(q.t)===norm(r.t))?null:Object.assign({},f,{regrasCat:(f.regrasCat||[]).concat([r])}))},'×'))):h('span',{class:'note'},'Nenhuma regra.')),
-    h('form',{class:'addline orc regra',onsubmit:salvar},txt,cat,pag,h('button',{class:'btn',type:'submit'},'Adicionar')));
+    h('form',{class:'addline orc regra',onsubmit:salvar},miniCampo('Texto na descrição',txt),miniCampo('Categoria',cat),miniCampo('Pagamento',pag),h('button',{class:'btn',type:'submit'},'Adicionar')));
 }
 
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
@@ -2934,7 +2939,7 @@ function schedule(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;render()}
 /* seletor de mês do cabeçalho: setas e o mês, que abre a escolha (com "Mês atual" e PDF) */
 function pilulaMes(){const m=S.mes,n=MESES[Number(m.slice(5))-1];
   return h('div',{class:'pilula',role:'group','aria-label':'Mês'},h('button',{type:'button','aria-label':'Mês anterior',disabled:m<=limMes().min,onclick:()=>go(addMes(S.mes,-1))},svgIco('esq',18)),
-    h('button',{type:'button',class:'pil-mes num',onclick:escolherMes,title:'Escolher o mês','aria-label':nomeMes(m)+': escolher o mês, ir para o mês atual ou exportar PDF'},n.slice(0,3),h('span',{class:'pil-ano'},h('span',{class:'pil-sec'},m.slice(0,2)),m.slice(2,4)),m!==hoje().slice(0,7)?h('i',{class:'pil-fora','aria-hidden':'true'}):null),
+    h('button',{type:'button',class:'pil-mes num',onclick:escolherMes,title:'Escolher o mês','aria-label':nomeMes(m)+(m!==hoje().slice(0,7)?' (fora do mês atual)':'')+': escolher o mês, ir para o mês atual ou exportar PDF'},n.slice(0,3),h('span',{class:'pil-ano'},h('span',{class:'pil-sec'},m.slice(0,2)),m.slice(2,4)),m!==hoje().slice(0,7)?h('i',{class:'pil-fora','aria-hidden':'true'}):null),
     h('button',{type:'button','aria-label':'Próximo mês',disabled:m>=limMes().max,onclick:()=>go(addMes(S.mes,1))},svgIco('dir',18)))}
 function render(force){
   const app=$('#app'),ae=document.activeElement;

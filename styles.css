@@ -262,7 +262,7 @@ input[type=file]{font-size:14px;max-width:100%;margin:4px 0 8px}
 .chip-btn:hover{border-color:var(--accent);color:var(--accent)}
 .rapidos.no-form{margin:-4px 0 12px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
 .rapidos.no-form .chip-btn{flex:none}
-.card-pe{margin-top:10px;display:flex;justify-content:flex-end}
+.card-pe{margin-top:10px;display:flex;justify-content:flex-end;gap:8px}
 .acerto{margin:10px 0 4px;font-weight:700}
 .meta dd.pos{color:var(--good);font-weight:600}
 .meta dd.neg{color:var(--bad);font-weight:600}
@@ -864,7 +864,9 @@ input.lan-busca{width:100%;min-height:48px;font-size:16px;border:1px solid var(-
 .lan-seta{color:var(--field);display:flex}
 .lan-row[hidden],.dia-grupo[hidden]{display:none}
 @media (max-width:360px){
-  .lan-row{grid-template-columns:40px minmax(0,1fr) auto;padding-right:10px}
+  /* 320 px com valor grande (R$ 12.345,67): ícone e espaços menores para a descrição não sumir */
+  .lan-row{grid-template-columns:32px minmax(0,1fr) auto;padding-right:10px;padding-left:10px;gap:8px}
+  .lan-row>.icq{flex-basis:32px;width:32px;height:32px;border-radius:10px}
   .lan-seta{display:none}
   .lan-v{font-size:14px}
 }
@@ -992,6 +994,8 @@ input.lan-busca{width:100%;min-height:48px;font-size:16px;border:1px solid var(-
 }
 .hero2 .hero-locais span{background:none;padding:0;border-radius:0;display:inline}
 .hero2 .hero-locais .hl-nome{display:flex}
+/* a regra de cima (span inline) desfazia o corte em 2 linhas do nome do local */
+.hero2 .hero-locais .hl-nome span{display:-webkit-box}
 /* precisa de atenção no estilo novo */
 .card.atencao{border-color:var(--line);box-shadow:none;padding:12px 14px 6px}
 .at-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -1368,6 +1372,13 @@ html.imprime-folha .impressao .ver-rel details>div{display:grid}
 .addline.regra{flex-wrap:wrap}
 .addline.regra input,.addline.regra select{flex:1 1 100%;min-width:0}
 .addline.regra .btn{flex:1 1 100%}
+/* linhas de adicionar com o nome de cada campo à vista */
+.addline .mini{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.addline .mini .lbl{font-size:12px;margin:0;font-weight:600;color:var(--muted2)}
+.addline.orc{align-items:flex-end}
+.addline.orc .mini:first-child{flex:1.4}
+.addline.regra .mini{flex:1 1 100%}
+@media (max-width:360px){.addline.orc .mini:first-child{flex:1 1 100%}}
 .ap-cor i{box-shadow:0 0 0 1px var(--line)}
 
 /* v37: página de trás parada com uma folha aberta */

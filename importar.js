@@ -410,7 +410,8 @@ function abrirImportarJa(){
   const wMes=h('div',{class:'fld',hidden:true},h('label',{for:'imp-mesfat'},'Fatura de (mês do vencimento)'),mesFat,h('small',{class:'hint'},'Todas as compras do arquivo vão para esta fatura. Vazio: cada compra vai para a fatura pela data dela.'));
   const avisoSenha=h('p',{class:'err',role:'alert',hidden:true});
   const wSenha=h('div',{class:'fld',hidden:true},h('label',{for:'imp-senha'},'Senha do PDF'),senha,h('small',{class:'hint'},'A mesma que o banco pede para abrir o arquivo. Ela não é guardada.'),avisoSenha);
-  const arq=h('input',{type:'file',id:'imp-arq',accept:'.csv,.ofx,.txt,.pdf,.xlsx,text/csv,application/pdf,application/x-ofx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  /* botão próprio (como na cópia de segurança): o campo de arquivo do navegador é pequeno e mostra texto em inglês no iPhone */
+  const arq=h('input',{type:'file',id:'imp-arq',class:'arq-campo','aria-label':'Escolher o arquivo do extrato ou da fatura','aria-describedby':'imp-arq-nome',accept:'.csv,.ofx,.txt,.pdf,.xlsx,text/csv,application/pdf,application/x-ofx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
   const btnLer=h('button',{type:'submit',class:'btn primary'},'Conferir lançamentos');
   let lido=null,lendo=null;const mexeu={};
   const atual=deQuem=>{const t=tipo.value,fs=formasDo(t),ant=formaSel.value,pad0=formaDoTipo(t);formaSel.replaceChildren(...fs.map(x=>h('option',{value:x},x)));if(fs.length)formaSel.value=fs.includes(ant)?ant:fs.includes(pad0)?pad0:fs[0];wForma.hidden=fs.length<2;
@@ -431,6 +432,7 @@ function abrirImportarJa(){
   tipo.addEventListener('change',()=>{if(lido&&tipo.value==='fatura'&&lido.tipo!=='fatura'){let v=lido.cab?lido.cab.venc:null,tx=lido.textoCartao;
       if(lido.linhas)try{const r2=lerLinhasExtrato(lido.linhas,'fatura');v=r2.venc;tx=r2.textoCartao}catch(_){}
       preencherFatura(v,tx)}atual()});
+  const arqN=h('span',{class:'note arq-nome',id:'imp-arq-nome'},'Nenhum arquivo escolhido');
   const lerArquivo=async()=>{err.hidden=true;avisoSenha.hidden=true;lido=null;const f=arq.files[0];if(!f){info.hidden=true;return}
     const ehPdf=/\.pdf$/i.test(f.name)||f.type==='application/pdf',ehXls=/\.xlsx$/i.test(f.name);
     if(/\.xls$/i.test(f.name)){err.textContent='Planilha no formato antigo do Excel (.xls): abra no Excel e salve como .xlsx ou CSV.';err.hidden=false;info.hidden=true;return}
@@ -454,7 +456,7 @@ function abrirImportarJa(){
       else{err.textContent=e&&e.message||'Não foi possível ler o arquivo.';err.hidden=false}}
     finally{btnLer.disabled=false}};
   /* arquivo novo: começa do zero (o mês e o cartão do arquivo anterior não valem para este) */
-  arq.addEventListener('change',()=>{senha.value='';wSenha.hidden=true;for(const k in mexeu)delete mexeu[k];mesFat.value='';cartao.value='';tipo.value='conta';atual();lendo=lerArquivo()});
+  arq.addEventListener('change',()=>{arqN.textContent=arq.files[0]?arq.files[0].name:'Nenhum arquivo escolhido';senha.value='';wSenha.hidden=true;for(const k in mexeu)delete mexeu[k];mesFat.value='';cartao.value='';tipo.value='conta';atual();lendo=lerArquivo()});
   const ir=async ev=>{ev.preventDefault();
     if(!arq.files[0]){err.textContent='Escolha o arquivo do extrato ou da fatura.';err.hidden=false;return}
     if(lendo)await lendo;
@@ -475,7 +477,7 @@ function abrirImportarJa(){
     revisar(r,{tipo:t,forma:formasDo(t).includes(formaSel.value)?formaSel.value:formaDoTipo(t),cartao:t==='fatura'?cartao.value:'',mesFatura:mf,quem:quem.value,local:t==='fatura'?'':localValido(local.value)})};
   dlg.replaceChildren(h('form',{novalidate:true,onsubmit:ir},h('h2',{id:'dlg-title'},'Importar extrato ou fatura'),
     h('p',{class:'note'},'Baixe no app ou no site do banco o extrato da conta, a fatura do cartão ou o extrato do cartão alimentação, em OFX, CSV, PDF ou planilha do Excel (.xlsx). O arquivo é lido aqui no aparelho; você confere tudo antes de lançar, e importar o mesmo arquivo de novo não duplica nada.'),
-    h('div',{class:'fld'},h('label',{for:'imp-arq'},'Arquivo (OFX, CSV, PDF ou planilha do Excel)'),arq),info,wSenha,
+    h('div',{class:'fld'},h('span',{class:'lbl'},'Arquivo (OFX, CSV, PDF ou planilha do Excel)'),h('div',{class:'arq-linha'},h('label',{class:'btn arq-bt'},'Escolher arquivo',arq),arqN)),info,wSenha,
     h('div',{class:'fld'},h('label',{for:'imp-tipo'},'O que é este arquivo'),tipo),
     wForma,wCart,wMes,wLocal,h('div',{class:'fld'},h('label',{for:'imp-quem'},'De quem'),quem),err,
     h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn ghost',onclick:()=>dlg.close()},'Cancelar'),btnLer)));
