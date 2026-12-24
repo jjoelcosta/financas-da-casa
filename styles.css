@@ -1298,7 +1298,8 @@ table.rel-tab{min-width:0;width:100%;font-size:13px}
 .rel-ir:first-of-type{border-top:0}
 .rel-ir summary{display:flex;justify-content:space-between;gap:10px;padding:10px 0;min-height:44px;align-items:center;cursor:pointer}
 .rel-abrir select{flex:1;min-width:0}
-.vg-sec{display:flex;flex-wrap:wrap;gap:8px}
+/* largura toda: dentro da coluna de botões (.acoes-form) o navegador mediria a fileira estreita, com duas linhas, e esticaria os botões */
+.vg-sec{display:flex;flex-wrap:wrap;gap:8px;width:100%;align-content:flex-start}
 .vg-sec .btn{flex:1 1 120px;height:auto;min-height:46px;padding:4px 8px;line-height:1.2}
 .regra-inf{color:var(--accent);font-weight:600}
 @media (max-width:640px){.rel-tab{font-size:12px}}

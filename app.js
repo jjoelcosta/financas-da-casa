@@ -121,19 +121,31 @@ const isDebito=f=>norm(f).includes('debito');
 let toastT,toastN=0;function toast(msg){
   /* exclusão ainda não desfeita (falha de rede, ou aviso de Desfazer na tela): o aviso novo mantém o botão */
   const P=pilhaDesfazer;if(P.grupos.length&&(P.falhou||P.toast===toastN&&!$('#toast').hidden)){P.toast=toastAcao(msg+' Ainda dá para desfazer a exclusão.',[['Desfazer',restaurarPilha]],P.falhou?15000:7000);return}
-  toastN++;const t=$('#toast');t.textContent=msg;t.classList.remove('acao');t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,Math.min(12000,Math.max(4500,String(msg).length*70)))}
+  guardaAcao();toastN++;const t=$('#toast');t.textContent=msg;t.classList.remove('acao');t.hidden=false;clearTimeout(toastT);toastT=setTimeout(fimToast,Math.min(12000,Math.max(4500,String(msg).length*70)))}
+/* o aviso só tem um lugar: um aviso novo cobre o que estava na tela. Se o de antes tinha botão (Desfazer importação, Desfazer do renomear…)
+   e ainda valia (na tela, ou coberto por um formulário há menos de 1 minuto), ele fica guardado: o botão vai junto no aviso novo que tem botões
+   (quando o nome não se repete) e o aviso volta quando o novo sai, pelo tempo que faltava (pelo menos 6 s, até 1 minuto depois).
+   O Desfazer das exclusões tem o caminho próprio (vai junto no aviso novo) */
+let acaoAntes=null;
+function guardaAcao(){const t=$('#toast'),a=acaoVolta;if(!a||!t)return;
+  const naTela=!a.esc&&a.n===toastN&&!t.hidden,coberto=a.esc&&Date.now()-a.quando<60000;
+  if(naTela||coberto){acaoAntes={msg:a.msg,acoes:a.acoes,ms:Math.max(6000,(a.ms||7000)-(Date.now()-a.quando)),quando:Date.now()};acaoVolta=null}}
+function fimToast(){const t=$('#toast');if(t)t.hidden=true;setTimeout(voltaAntes,300)}
+function voltaAntes(){const a=acaoAntes,t=$('#toast'),d=$('#dlg');if(!a||!t||!t.hidden||d&&d.open)return;acaoAntes=null;if(Date.now()-a.quando<60000)toastAcao(a.msg,a.acoes,a.ms)}
 /* aviso com botões (Desfazer, Trocar…): fica mais tempo na tela */
 function toastAcao(msg,acoes,ms){const P=pilhaDesfazer;
   /* exclusão ainda desfazível (aviso de Desfazer na tela ou falha de rede): o aviso novo leva o botão junto */
   const manter=P.grupos.length&&(P.falhou||P.toast===toastN&&!$('#toast').hidden)&&!acoes.some(a=>a[1]===restaurarPilha);
   if(manter)acoes=acoes.concat([['Desfazer exclusão',restaurarPilha]]);
+  guardaAcao();const ant=acaoAntes;
+  if(ant&&ant.acoes.every(a=>!acoes.some(b=>b[0]===a[0])))acoes=acoes.concat(ant.acoes.map(([l,fn])=>[l,()=>{acaoAntes=null;fn()}]));
   toastN++;if(manter)P.toast=toastN;const t=$('#toast');clearTimeout(toastT);t.classList.add('acao');
-  t.replaceChildren(h('span',null,msg),...acoes.map(([l,fn])=>h('button',{type:'button',class:'toast-btn',onclick(){clearTimeout(toastT);t.hidden=true;acaoVolta=null;fn()}},l)));
-  t.hidden=false;toastT=setTimeout(()=>t.hidden=true,ms||7000);
+  t.replaceChildren(h('span',null,msg),...acoes.map(([l,fn])=>h('button',{type:'button',class:'toast-btn',onclick(){clearTimeout(toastT);t.hidden=true;acaoVolta=null;fn();setTimeout(voltaAntes,300)}},l)));
+  t.hidden=false;toastT=setTimeout(fimToast,ms||7000);
   acaoVolta=acoes.some(a=>a[1]===restaurarPilha)?null:{n:toastN,msg,acoes,ms,quando:Date.now(),esc:false};return toastN}
 /* aviso com botão (Desfazer importação, Desfazer do renomear…) coberto por um formulário aberto logo depois: volta quando ele fecha (uma vez, até 1 minuto) */
 let acaoVolta=null;
-function acaoDeVolta(){const a=acaoVolta,t=$('#toast'),d=$('#dlg');if(!a||!a.esc||d&&d.open||!t||!t.hidden)return;acaoVolta=null;if(Date.now()-a.quando<60000)toastAcao(a.msg,a.acoes,a.ms)}
+function acaoDeVolta(){const a=acaoVolta,t=$('#toast'),d=$('#dlg');if(!a||!a.esc||d&&d.open||!t||!t.hidden){voltaAntes();return}acaoVolta=null;if(Date.now()-a.quando<60000)toastAcao(a.msg,a.acoes,a.ms)}
 /* aviso de erro: com um formulário aberto, aparece dentro dele (o aviso comum ficaria atrás do formulário) */
 function aviso(msg){const d=$('#dlg'),e=d&&d.open?d.querySelector('.err'):null;
   if(e){e.textContent=msg;e.hidden=false;try{e.scrollIntoView({block:'nearest'})}catch(_){}}else toast(msg)}
@@ -242,10 +254,10 @@ async function carregarAnos(){
   schedule();
 }
 const notarAno=ano=>{if(typeof ano==='number'){(S.anos=S.anos||new Set()).add(ano)}};
-function writeErr(e){
+function writeErr(e,oQue){
   marcado(e);const c=e&&e.code;
   if(c==='42501')aviso('Sua conta não está autorizada a gravar. Confira se o seu e-mail está na tabela "membros" do Supabase.');
-  else aviso('Não foi possível salvar agora. Verifique a internet e tente de novo.');
+  else aviso('Não foi possível '+(oQue||'salvar')+' agora. Verifique a internet e tente de novo.');
 }
 function removeLocal(col,id){for(const k in S.store)if(k===col||k.startsWith(col+':'))S.store[k]=S.store[k].filter(x=>x.id!==id)}
 function removeAny(id){for(const k in S.store)S.store[k]=S.store[k].filter(x=>x.id!==id)}
@@ -308,7 +320,7 @@ async function put(col,obj){
 }
 async function del(col,id){
   podeGravar();
-  if(S.mode==='cloud'){S.wseq++;const{error}=await sb.from('registros').delete().eq('id',id);if(error){writeErr(error);throw error}S.wseq++}
+  if(S.mode==='cloud'){S.wseq++;const{error}=await sb.from('registros').delete().eq('id',id);if(error){writeErr(error,'excluir');throw error}S.wseq++}
   removeLocal(col,id);schedule();
 }
 /* "Desfazer" das exclusões: exclusões seguidas, enquanto o aviso de Desfazer está na tela, entram no mesmo Desfazer.
@@ -350,6 +362,8 @@ async function apagarComDesfazer(col,recs,msg,msgFeito){
 /* fn recebe as listas mais recentes do banco e devolve as novas (ou null para cancelar),
    assim uma alteração feita no outro aparelho não é apagada */
 let salvandoCfg=false;
+/* tirar um item dos Ajustes (o "×"): sai na hora e o aviso deixa Desfazer, que o põe de volta (no mesmo lugar, se ainda não voltou) */
+function tirarDosAjustes(msg,tirar,voltar){return saveConfig(tirar).then(ok=>{if(ok)toastAcao(msg,[['Desfazer',()=>saveConfig(voltar).then(v=>{if(v)toast('Desfeito.')})]],8000);return ok})}
 async function saveConfig(fn){
   if(S.mode==='cloud'&&!S.cfgConfirmed){aviso('Os ajustes ainda estão carregando. Tente de novo em instantes.');return false}
   if(salvandoCfg){aviso('Aguarde: salvando os ajustes…');return false}
@@ -387,7 +401,7 @@ function entrar(){
   setTimeout(()=>{if(!S.loaded.size){S.slow=true;schedule()}},10000);
   render(true);
 }
-function sair(){backupPend=null;pilhaDesfazer={grupos:[],toast:-1,falhou:false};{const t=$('#toast');if(t)t.hidden=true}
+function sair(){backupPend=null;acaoAntes=null;acaoVolta=null;pilhaDesfazer={grupos:[],toast:-1,falhou:false};{const t=$('#toast');if(t)t.hidden=true}
   if(canal){sb.removeChannel(canal);canal=null}
   const d=$('#dlg');if(d.open)d.close();
   for(const k in S.timers)clearTimeout(S.timers[k]);
@@ -501,9 +515,11 @@ function parcelas(totalC,n){const base=Math.floor(totalC/n);const out=Array(n).f
 /* ---------- formulário em diálogo ---------- */
 /* foco de volta depois do formulário: a tela é redesenhada, então guarda "qual botão era" (tipo, classe e posição)
    e devolve o foco ao equivalente; sem isso o leitor de tela voltava ao topo da página a cada lançamento */
-function chaveFoco(el){const app=$('#app');if(!el||!app||!app.contains(el))return null;
+function chaveFoco(el){const app=$('#app');if(el&&el.id&&!app.contains(el)&&!el.closest('dialog')&&document.body.contains(el))return{id:el.id};if(!el||!app||!app.contains(el))return null;
   const sel=el.tagName.toLowerCase()+[...el.classList].map(c=>'.'+CSS.escape(c)).join('');return{sel,i:[...app.querySelectorAll(sel)].indexOf(el)}}
-function voltarFoco(k){const app=$('#app');if(!k||!app||$('#dlg').open)return;const l=app.querySelectorAll(k.sel);
+function voltarFoco(k){const app=$('#app');if(!k||!app||$('#dlg').open)return;
+  if(k.id){const e=document.getElementById(k.id);if(e&&!e.disabled&&e.style.visibility!=='hidden'){try{e.focus({preventScroll:true})}catch(_){}return}k={sel:'h1 .titulo',i:0}}
+  const l=app.querySelectorAll(k.sel);
   const el=l[Math.min(k.i,l.length-1)]||app.querySelector('h1 .titulo,h2');if(el){if(!el.hasAttribute('tabindex')&&!/^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(el.tagName))el.setAttribute('tabindex','-1');try{el.focus({preventScroll:true})}catch(_){}}}
 function openForm(o){
   const dlg=$('#dlg'),ctl={};
@@ -871,7 +887,7 @@ function formGasto(it,modelo,op){
       if(nome==='categoria')ajustaDesc(vals().categoria);
       if(nome==='descricao'&&!it&&!aplicando)aplicarRegra(ctl,vals);
       if(nome==='local')mexeuLocal=true;else if(nome==='forma'&&!it&&!mexeuLocal&&ctl.local){const v=vals();if(!isCredito(v.forma))ctl.local.el.value=localDaForma(v.forma,v.quem,ctl.local.el.value,S.mes)}},
-    maisResumo:v=>[dataResumo(v.data),v.quem?'lançado por '+v.quem:'',cred(v)&&!it&&(v.parcelas||1)>1?v.parcelas+' parcelas':'',v.essencial?'essencial':'',v.marcador?v.marcador:''].filter(Boolean).join(' · '),
+    maisResumo:v=>[dataResumo(v.data),v.quem?'de '+v.quem:'',cred(v)&&!it&&(v.parcelas||1)>1?v.parcelas+' parcelas':'',v.essencial?'essencial':'',v.marcador?v.marcador:''].filter(Boolean).join(' · '),
     salvarTexto:it?'Salvar alterações':'Salvar gasto',
     top:rap.length?h('div',{class:'rapidos no-form'},h('span',{class:'note'},'Repetir:'),rap.map(x=>h('button',{class:'chip-btn',type:'button',title:x.categoria+' · '+x.forma+(x.cartao?' '+x.cartao:''),onclick:()=>formGasto(null,x)},rotFreq(x,rap)))):null,
     values:it?Object.assign({},it,{local:localValido(it.local)||(isCredito(it.forma)?localDefault():'')}):base0,
@@ -937,9 +953,9 @@ function formGasto(it,modelo,op){
       podeGravar();
       /* guarda todas as parcelas (inclusive de anos não abertos) para poder desfazer */
       let grupo=rows('gastos').filter(g=>g.grupo===it.grupo).map(g=>Object.assign({},g));
-      if(S.mode==='cloud'){const{data,error:e1}=await sb.from('registros').select('id,ano,dados').eq('col','gastos').eq('dados->>grupo',it.grupo);if(e1){writeErr(e1);throw e1}
+      if(S.mode==='cloud'){const{data,error:e1}=await sb.from('registros').select('id,ano,dados').eq('col','gastos').eq('dados->>grupo',it.grupo);if(e1){writeErr(e1,'excluir');throw e1}
         grupo=(data||[]).map(r=>Object.assign({},r.dados,{id:r.id,ano:r.ano!=null?r.ano:r.dados.ano}));
-        S.wseq++;const{error}=await sb.from('registros').delete().eq('col','gastos').eq('dados->>grupo',it.grupo);if(error){writeErr(error);throw error}S.wseq++}
+        S.wseq++;const{error}=await sb.from('registros').delete().eq('col','gastos').eq('dados->>grupo',it.grupo);if(error){writeErr(error,'excluir');throw error}S.wseq++}
       for(const g of rows('gastos').filter(g=>g.grupo===it.grupo))removeLocal('gastos',g.id);schedule();
       oferecerDesfazer('gastos',grupo,grupo.length+' parcelas excluídas.','Parcelas restauradas.')}}]:[]});
   ajustaDesc((it||base0).categoria);
@@ -1054,9 +1070,16 @@ function formReserva(it){
       {name:'valor',label:'Valor',type:'money',required:true,half:true},{name:'data',label:'Data',type:'date',required:true,half:true},
       {name:'metaId',label:'Conta para a meta',type:'select',options:[['','Nenhuma']].concat(metas.map(m=>[m.id,m.nome])),half:true,showIf:()=>metas.length>0||!!(it&&it.metaId)},quemField()].concat(localCampo(vals.mov==='resgate'?'Para onde o dinheiro voltou':'De onde saiu o dinheiro')),
     async onSave(v){const mes=mesDaData(v.data,it?it.mes:S.mes);exigirLocalAtivo(v.local,mes,!!it&&(it.local||'')===(v.local||'')&&it.data===v.data);
-      /* resgate de uma meta: não pode tirar mais do que ela tem guardado até o mês do resgate (sem contar este lançamento, ao editar) */
-      if(v.mov==='resgate'&&v.metaId){const mt=metas.find(z=>z.id===v.metaId),tem=sum(rows('reservas').filter(r=>r.metaId===v.metaId&&r.mes<=mes&&(!it||r.id!==it.id)),r=>cents(r.valor));
-        if(cents(v.valor)>tem+0.001)throw{field:1,message:'O resgate ('+brl(v.valor)+') é maior que o guardado em "'+(mt?mt.nome:'meta')+'" até '+nomeMes(mes)+' ('+brl(Math.max(0,tem))+'). Confira o valor ou escolha "Nenhuma" na meta.'}}
+      /* meta: o guardado não pode ficar negativo em nenhum mês — nem no do resgate, nem depois (um resgate já lançado mais à frente conta;
+         diminuir um aporte ou tirá-lo da meta também). Se já estava negativo antes, não piora */
+      for(const id of [v.metaId,it&&it.metaId].filter((x,i,a)=>x&&a.indexOf(x)===i)){const mt=metas.find(z=>z.id===id),
+          resto=rows('reservas').filter(r=>r.metaId===id&&(!it||r.id!==it.id)).map(r=>({mes:r.mes,c:cents(r.valor)})),
+          pior=L=>{let min=Infinity,em='';for(const m2 of[...new Set(L.map(r=>r.mes))].sort()){const s2=sum(L.filter(r=>r.mes<=m2),r=>r.c);if(s2<min){min=s2;em=m2}}return{min,em}},
+          antes=pior(resto.concat(it&&it.metaId===id?[{mes:it.mes,c:cents(it.valor)}]:[])),
+          depois=pior(resto.concat(v.metaId===id?[{mes,c:v.mov==='resgate'?-cents(v.valor):cents(v.valor)}]:[]));
+        if(depois.min<0&&depois.min<antes.min){const nome='"'+(mt?mt.nome:'meta')+'"',tem=sum(resto.filter(r=>r.mes<=mes),r=>r.c);
+          throw{field:1,message:v.mov==='resgate'&&v.metaId===id&&depois.em===mes?'O resgate ('+brl(v.valor)+') é maior que o guardado em '+nome+' até '+nomeMes(mes)+' ('+brl(Math.max(0,tem))+'). Confira o valor ou escolha "Nenhuma" na meta.'
+            :'Assim '+nome+' ficaria com '+brl(depois.min)+' em '+nomeMes(depois.em)+', por causa de um resgate já lançado. Confira o valor ou a meta.'}}}
       lsSet(quemKey(),v.quem);localLembrar(v.local);
       const o=Object.assign({},it,v,{valor:v.mov==='resgate'?-Math.abs(v.valor):Math.abs(v.valor),mes,criado:it?it.criado:Date.now()});delete o.mov;delete o.ano;await put('reservas',o);avisoMes(mes)},
     onDelete:it&&(()=>apagarComDesfazer('reservas',[it],'Reserva excluída.'))});
@@ -1290,7 +1313,9 @@ function cardAtencao(c,m,s){
       h('b',{class:'num at-v'},brl(o.v)),
       o.pagar?h('button',{class:'btn contorno at-pagar',type:'button','aria-label':'Pagar '+o.t,onclick:()=>o.pagar()},'Pagar'):o.acao?h('button',{class:'btn contorno at-pagar',type:'button','aria-label':o.acao[0]+': '+o.t,onclick:()=>o.acao[1]()},o.acao[0]):null))),
     /* o quadro é redesenhado: o foco volta para o mesmo botão (sem isso ia para o começo da página) */
-    itens.length>MAX?h('button',{type:'button',class:'btn small ghost at-todos','aria-expanded':String(todos),onclick(){S.atencaoTodos=!todos;render(true);const b=document.querySelector('.at-todos');if(b)b.focus({preventScroll:true})}},todos?'Mostrar menos':'Ver todos ('+itens.length+')'):null);
+    itens.length>MAX?h('button',{type:'button',class:'btn small ghost at-todos','aria-expanded':String(todos),onclick(){S.atencaoTodos=!todos;render(true);const b=document.querySelector('.at-todos');if(!b)return;
+      /* abrir: fica onde está (a lista cresce para baixo); fechar: a lista encolhe e o botão pode ficar acima da tela, então ele volta à vista */
+      if(!todos){b.focus({preventScroll:true});return}b.focus({preventScroll:true});const r=b.getBoundingClientRect();if(r.top<0||r.bottom>window.innerHeight)b.scrollIntoView({block:'center'})}},todos?'Mostrar menos':'Ver todos ('+itens.length+')'):null);
 }
 /* topo do mês com locais cadastrados: saldo disponível de verdade, o saldo de cada local e o total */
 /* locais lado a lado no topo (até 3 por linha; mais que isso quebra a linha) */
@@ -1309,7 +1334,8 @@ function baseDia(s){const P=s.aPagar,pv=s.previsto||{entra:0,sai:0};return s.tot
 function textoComo(c,s){const P=s.aPagar,pc=P.contas+P.contasAnt,pf=P.fat+P.fatAnt,tem=!!(pc||pf||P.cartao),livre=s.total.fim;
   return[h('p',null,livre<0?'Os locais somam um valor negativo.':'O saldo disponível é todo o dinheiro dos locais.'),
     tem?h('p',null,'Conta fixa'+(P.contasAnt?' (inclusive de meses anteriores)':'')+' sai do saldo quando você paga. Compra no cartão sai quando você paga a fatura'+(P.fatAnt?' (as faturas a pagar incluem meses anteriores)':'')+'.'):null,
-    tem||(s.previsto&&(s.previsto.entra||s.previsto.sai))?h('p',null,'O "por dia" já desconta '+[P.cartao||pf?'o que está no cartão':'',pc?'as contas a pagar':'',s.previsto&&(s.previsto.entra||s.previsto.sai)?'o programado do mês':''].filter(Boolean).join(', ').replace(/, ([^,]*)$/,' e $1')+'.'):null,
+    (()=>{const prog=!!(s.previsto&&(s.previsto.entra||s.previsto.sai)),desc=[P.cartao||pf?'o que está no cartão':'',pc?'as contas a pagar':''].filter(Boolean);if(!desc.length&&!prog)return null;
+      return h('p',null,'O "por dia" '+(desc.length?'já desconta '+desc.join(' e '):'')+(prog?(desc.length?' e ':'')+'conta o programado do mês (entrada com data depois de hoje soma, saída desconta)':'')+'.')})(),
     h('p',{class:'num'},'Orçamento do mês (entradas − saídas): '+brl(c.restante))]}
 /* Detalhes do topo: o que falta pagar, o por dia com o ritmo, como é calculado e o saldo de cada local (com entradas, saídas e avisos) */
 function abrirDetalhesSaldo(c,m){const s=saldosLocais(m),P=s.aPagar,pc=P.contas+P.contasAnt,pf=P.fat+P.fatAnt,tem=!!(pc||pf||P.cartao),dlg=$('#dlg');
@@ -2442,7 +2468,8 @@ function cardOrcamento(c){
   return card('Orçamento mensal por categoria',null,null,
     h('p',{class:'note',style:'margin-bottom:8px'},'Limite de gastos por mês. A tela do mês avisa quando a categoria passa de 80% do limite. Para mudar um limite, adicione a categoria de novo com o valor novo.'),
     h('div',{class:'tags'},itens.length?itens.map(([k,v])=>h('span',{class:'tag'},k+' · '+brl(cents(v)),
-      h('button',{type:'button','aria-label':'Remover limite de '+k,onclick:()=>saveConfig(f=>{const o=Object.assign({},f.orcamentos||{});delete o[k];return Object.assign({},f,{orcamentos:o})})},'×'))):h('span',{class:'note'},'Nenhum limite definido.')),
+      h('button',{type:'button','aria-label':'Remover limite de '+k,onclick:()=>tirarDosAjustes('Limite de '+k+' removido.',f=>{const o=Object.assign({},f.orcamentos||{});delete o[k];return Object.assign({},f,{orcamentos:o})},
+        f=>(f.orcamentos||{})[k]!=null?null:Object.assign({},f,{orcamentos:Object.assign({},f.orcamentos||{},{[k]:v})}))},'×'))):h('span',{class:'note'},'Nenhum limite definido.')),
     h('form',{class:'addline orc',onsubmit:salvar},cat,val,h('button',{class:'btn',type:'submit'},'Definir')));
 }
 
@@ -2468,14 +2495,15 @@ function cardRegras(c){
   return card('Regras automáticas',null,null,
     h('p',{class:'note',style:'margin-bottom:8px'},'Quando a descrição tiver o texto, o gasto já vem na categoria escolhida e, se você quiser, com o pagamento. Vale ao lançar um gasto novo e na importação do extrato e da fatura; você ainda pode trocar. Também dá para criar a regra pelo botão "Criar regra" ao abrir um gasto.'),
     h('div',{class:'tags'},regras.length?regras.slice().sort((a,b)=>a.t.localeCompare(b.t,'pt-BR')).map(r=>h('span',{class:'tag'},'"'+r.t+'" → '+r.c+(c.categorias.includes(r.c)?'':' (categoria removida)')+(regraPag(r)?' · '+regraPag(r):''),
-      h('button',{type:'button','aria-label':'Remover a regra de '+r.t,onclick:()=>saveConfig(f=>Object.assign({},f,{regrasCat:(f.regrasCat||[]).filter(q=>q&&norm(q.t)!==norm(r.t))}))},'×'))):h('span',{class:'note'},'Nenhuma regra.')),
+      h('button',{type:'button','aria-label':'Remover a regra de '+r.t,onclick:()=>tirarDosAjustes('Regra "'+r.t+'" removida.',f=>Object.assign({},f,{regrasCat:(f.regrasCat||[]).filter(q=>q&&norm(q.t)!==norm(r.t))}),
+        f=>(f.regrasCat||[]).some(q=>q&&norm(q.t)===norm(r.t))?null:Object.assign({},f,{regrasCat:(f.regrasCat||[]).concat([r])}))},'×'))):h('span',{class:'note'},'Nenhuma regra.')),
     h('form',{class:'addline orc regra',onsubmit:salvar},txt,cat,pag,h('button',{class:'btn',type:'submit'},'Adicionar')));
 }
 
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='50',MODULOS={};
+const VERSAO='51',MODULOS={};
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});
@@ -2524,7 +2552,9 @@ function viewAjustes(){
       saveConfig(f=>f[k].some(x=>norm(x)===norm(v))?null:Object.assign({},f,{[k]:f[k].concat(v)}))};
     return cardDobra('cfg-'+k,false,CFG_LABELS[k][0],c[k].length+(c[k].length===1?' item':' itens'),null,CFG_LABELS[k][1]&&h('p',{class:'note',style:'margin-bottom:8px'},CFG_LABELS[k][1]),
       (k==='categorias'&&c[k].length>12&&typeof Categoria==='object'?(tags=>Categoria.agrupar(c[k]).map(g=>h('div',{class:'cat-grupo'},h('p',{class:'cat-gr-t'},g.nome+' · '+g.itens.length),tags(g.itens)))):(tags=>tags(c[k])))(L=>h('div',{class:'tags'},L.length?L.map(x=>h('span',{class:'tag'},k==='categorias'?h('button',{type:'button',class:'tag-txt','aria-label':'Renomear '+x,onclick:()=>formRenomearCat(x)},x):x,h('button',{type:'button','aria-label':'Remover '+x,onclick:()=>{if(k!=='cartoes'&&c[k].length<=1){toast('Mantenha pelo menos um item.');return}
-        saveConfig(f=>{if(k!=='cartoes'&&f[k].filter(z=>z!==x).length<1){toast('Mantenha pelo menos um item.');return null}return Object.assign({},f,{[k]:f[k].filter(z=>z!==x)})})}},'×'))):h('span',{class:'note'},'Nenhum item.'))),
+        const pos=c[k].indexOf(x);
+        tirarDosAjustes('"'+x+'" saiu de '+CFG_LABELS[k][0]+'.',f=>{if(k!=='cartoes'&&f[k].filter(z=>z!==x).length<1){toast('Mantenha pelo menos um item.');return null}return Object.assign({},f,{[k]:f[k].filter(z=>z!==x)})},
+          f=>f[k].some(z=>norm(z)===norm(x))?null:Object.assign({},f,{[k]:f[k].slice(0,Math.max(0,pos)).concat([x],f[k].slice(Math.max(0,pos)))}))}},'×'))):h('span',{class:'note'},'Nenhum item.'))),
       h('form',{class:'addline',onsubmit(ev){ev.preventDefault();add()}},inp,h('button',{class:'btn',type:'submit'},'Adicionar')))})));
   out.push(cardFechamento(c));
   out.push(cardDivisao(c));
@@ -2544,9 +2574,11 @@ function parcelaNaDesc(desc){const m=norm(desc).match(/(?:parc(?:ela)?\.?\s*)?\b
   if(!m)return null;const n=+m[1],t=+m[2];return n>=1&&t>=2&&n<=t&&t<=48?{parcela:n,parcelas:t}:null}
 /* importar extrato: o código fica em importar.js, baixado na primeira vez que se abre (o app abre mais leve) */
 function abrirImportar(){modulo('importar').then(()=>abrirImportarJa(),e=>toast(e.message))}
-/* outros lançamentos (toque longo no "+ Gasto" ou no "⋯") */
+/* menu de lançamentos: o "+" no meio do rodapé */
 function menuLancar(){
   const dlg=$('#dlg'),fechar=fn=>()=>{fn()};
+  /* ao fechar o que foi aberto pelo menu, o foco volta para o "+" */
+  if(!dlg.open){const k=chaveFoco(document.activeElement);if(k)dlg.addEventListener('close',()=>setTimeout(()=>voltarFoco(k),80),{once:true})}
   const s=locais().length?saldosLocais(S.mes):null,fats=s&&!s.falta&&s.temAtivo?s.faturas.filter(f=>f.pend&&!f.pg||f.falta&&!f.pend):[];
   const op=[['saida','Gasto',()=>formGasto()],['entrada','Entrada',()=>formEntrada()],['contas','Conta fixa',()=>formConta()],['escudo','Reserva ou investimento',()=>formReserva()]];
   if(locais().length>1)op.push(['transf','Transferir ou sacar',()=>formTransf()]);
@@ -2613,10 +2645,14 @@ function render(force){
   pending=false;
   const y=window.scrollY;
   /* dia de fechamento, vencimento e limite digitados e ainda não salvos: uma atualização vinda do outro celular não apaga */
-  const digitado=[...app.querySelectorAll('form.fech input[data-sujo]')].map(e=>[e.getAttribute('aria-label'),e.value]);
+  /* o que foi digitado e ainda não salvo nos formulários da tela (Ajustes: nome, novo item, orçamento, regra, produto; fechamento dos cartões):
+     uma atualização do outro celular não apaga. Filtros e buscas ficam de fora: eles seguem o estado da tela */
+  const chCampo=e=>e.id?'#'+e.id:e.getAttribute('aria-label')?'@'+e.getAttribute('aria-label'):'';
+  const digitado=[...app.querySelectorAll('[data-sujo]')].map(e=>[chCampo(e),e.value]).filter(x=>x[0]);
   S.mesPronto=false;memoSaldos=new Map();let nos;try{nos=[S.mode==='connecting'?h('p',{class:'empty'},'Conectando…'):S.mode==='falha'?viewFalha():S.mode==='login'?viewLogin():S.naoMembro?viewNaoMembro():S.view==='periodos'?viewPeriodos():S.view==='ajustes'?viewAjustes():viewMes()].flat(9).filter(Boolean)}finally{memoSaldos=null}
   app.replaceChildren(...nos);
-  if(digitado.length)for(const e of app.querySelectorAll('form.fech input'))for(const[k,v]of digitado)if(e.getAttribute('aria-label')===k){e.value=v;e.dataset.sujo='1'}
+  if(digitado.length){const novos=[...app.querySelectorAll('form input,form select,form textarea')];for(const[k,v]of digitado){const L=novos.filter(e=>chCampo(e)===k);
+    if(L.length===1&&L[0].value!==v&&(L[0].tagName!=='SELECT'||[...L[0].options].some(o=>o.value===v))){L[0].value=v;L[0].dataset.sujo='1'}}}
   $('#sair').hidden=S.mode!=='cloud';
   const us=$('#usuario');us.hidden=S.mode!=='cloud'||!S.email;if(!us.hidden){us.replaceChildren(h('span',{class:'ola'},'Olá, '),h('b',null,euNome()));us.title='Conectado como '+S.email}document.querySelector('.tabs').hidden=S.mode==='login'||S.mode==='connecting'||S.mode==='falha';
   if($('#nav-mais')){const dentro=S.mode==='cloud'||S.mode==='local',vm=vistaMes()&&dentro&&!S.naoMembro;
@@ -2640,8 +2676,10 @@ function render(force){
   else set('ok','Sincronizado','Tudo salvo e atualizado');
 }
 document.addEventListener('focusout',()=>{if(pending)setTimeout(()=>{if(pending)render()},50)});
-document.addEventListener('input',ev=>{const e=ev.target;if(e&&e.closest&&e.closest('form.fech'))e.dataset.sujo='1'});
-document.addEventListener('submit',ev=>{const f=ev.target;if(f&&f.matches&&f.matches('form.fech'))for(const e of f.querySelectorAll('[data-sujo]'))delete e.dataset.sujo},true);
+{const marca=ev=>{const e=ev.target,app=$('#app');if(e&&e.closest&&app&&app.contains(e)&&e.closest('form')&&/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName)&&!/^(checkbox|radio|file|hidden)$/.test(e.type))e.dataset.sujo='1'};
+  document.addEventListener('input',marca);document.addEventListener('change',marca)}
+/* enviado: o campo deixa de ser "digitado e não salvo" (o redesenho depois de salvar não devolve o texto) */
+document.addEventListener('submit',ev=>{const f=ev.target;if(f&&f.querySelectorAll)for(const e of f.querySelectorAll('[data-sujo]'))delete e.dataset.sujo},true);
 {const d=document.getElementById('dlg'),t=document.getElementById('toast');if(d){d.addEventListener('close',()=>setTimeout(()=>{desfazerDeVolta();acaoDeVolta()},150));
   /* formulário abrindo por cima do aviso de Desfazer: marca para o aviso voltar quando ele fechar (uma vez) */
   new MutationObserver(()=>{if(d.open&&t&&!t.hidden&&pilhaDesfazer.toast===toastN&&pilhaDesfazer.grupos.length)pilhaDesfazer.escondido=true;if(d.open&&t&&!t.hidden&&acaoVolta&&acaoVolta.n===toastN)acaoVolta.esc=true}).observe(d,{attributes:true,attributeFilter:['open']})}}
