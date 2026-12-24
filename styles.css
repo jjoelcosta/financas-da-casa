@@ -1482,3 +1482,11 @@ dialog::backdrop{touch-action:none}
 .seg.prod-per{width:100%;margin:6px 0 8px}
 .seg.prod-per button{flex:1 1 30%;padding:8px 6px}
 .prod-jan .vg-dados{margin-bottom:8px}
+/* iPhone com iOS 15.4 a 16.1 não tem color-mix: os avisos ficavam azuis (o fundo de reserva do .banner). Mesmas cores pelas variáveis prontas */
+@supports not (background:color-mix(in srgb,red 50%,blue)){
+  .banner.erro{background:var(--bad-bg);border:1px solid var(--bad)}
+  .banner.aviso{background:var(--warn-bg);border:1px solid var(--warn)}
+  .banner.ok{background:var(--good-bg);border:1px solid var(--good)}
+  .imp-item.conta{border-color:var(--good)}
+  .icq.s0,.icq.s1,.icq.s2,.icq.s3,.icq.s4,.icq.s5,.icq.s6{background:var(--line-in)}
+}
