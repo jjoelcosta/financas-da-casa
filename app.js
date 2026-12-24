@@ -66,9 +66,15 @@ function mascaraMoeda(el){
   el.addEventListener('focus',()=>{try{el.setSelectionRange(el.value.length,el.value.length)}catch(_){}});
   aplicar();return el;
 }
-const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+/* código de registro novo. Dentro do Salvar de um formulário, os códigos são os mesmos a cada tentativa (na mesma ordem): se a internet
+   cair depois de o banco gravar, salvar de novo regrava o mesmo registro em vez de criar outro */
+let idsDoForm=null;
+const geraId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const newId=()=>{const f=idsDoForm;if(!f)return geraId();if(f.k<f.L.length)return f.L[f.k++];const id=geraId();f.L.push(id);f.k++;return id};
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const isCredito=f=>norm(f).includes('credito');
+/* forma de pagamento: o resultado fica guardado por texto (norm() é chamado milhares de vezes por desenho da tela) */
+const memoForma=new Map(),pelaForma=(f,w)=>{const k=w+'|'+String(f||'');let v=memoForma.get(k);if(v===undefined){v=norm(f).includes(w);if(memoForma.size<500)memoForma.set(k,v)}return v};
+const isCredito=f=>pelaForma(f,'credito');
 /* ícone por palavra no nome da categoria ou conta (a primeira que bater vale) */
 /* ícones de traço (24×24, traço 1,8, pontas redondas, na cor do texto). R = retângulo x,y,l,a,raio; C = círculo x,y,raio; o resto é caminho */
 const IC={mes:'R4,5,16,15,3|M4 10h16M9 3v4M15 3v4',lista:'M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01',mais:'M12 5v14M5 12h14',
@@ -117,7 +123,7 @@ const iconeKey=nome=>{const n=norm(nome);for(const[k,i]of ICONES)if(n.includes(k
 const icone=(nome,tam)=>svgIco(iconeKey(nome),tam);
 /* quadrado do ícone (40 px): fundo suave e ícone na cor forte; tom: acc, ok, warn, bad ou s1…s6 (cor da categoria) */
 const icq=(k,tom)=>h('span',{class:'icq '+(tom||'acc'),'aria-hidden':'true'},svgIco(temIc(k)?k:iconeKey(k),20));
-const isDebito=f=>norm(f).includes('debito');
+const isDebito=f=>pelaForma(f,'debito');
 let toastT,toastN=0;function toast(msg){
   /* exclusão ainda não desfeita (falha de rede, ou aviso de Desfazer na tela): o aviso novo mantém o botão */
   const P=pilhaDesfazer;if(P.grupos.length&&(P.falhou||P.toast===toastN&&!$('#toast').hidden)){P.toast=toastAcao(msg+' Ainda dá para desfazer a exclusão.',[['Desfazer',restaurarPilha]],P.falhou?15000:7000);return}
@@ -140,7 +146,11 @@ function toastAcao(msg,acoes,ms){const P=pilhaDesfazer;
   guardaAcao();const ant=acaoAntes;
   if(ant&&ant.acoes.every(a=>!acoes.some(b=>b[0]===a[0])))acoes=acoes.concat(ant.acoes.map(([l,fn])=>[l,()=>{acaoAntes=null;fn()}]));
   toastN++;if(manter)P.toast=toastN;const t=$('#toast');clearTimeout(toastT);t.classList.add('acao');
-  t.replaceChildren(h('span',null,msg),...acoes.map(([l,fn])=>h('button',{type:'button',class:'toast-btn',onclick(){clearTimeout(toastT);t.hidden=true;acaoVolta=null;fn();setTimeout(voltaAntes,300)}},l)));
+  t.replaceChildren(h('span',null,msg),...acoes.map(([l,fn])=>h('button',{type:'button',class:'toast-btn',onclick(){const tinha=t.contains(document.activeElement);clearTimeout(toastT);t.hidden=true;acaoVolta=null;fn();setTimeout(voltaAntes,300);
+    /* o botão tocado some com o aviso: o foco vai para um lugar à vista da tela (o leitor de tela não volta ao começo da página) */
+    /* vai para o título da tela no cabeçalho, que fica fora da parte redesenhada (o redesenho depois do Desfazer refaz a tela e levaria o foco junto) */
+    if(tinha)setTimeout(()=>{const d=$('#dlg');if(d&&d.open||t.contains(document.activeElement)&&!t.hidden)return;const a=document.activeElement;if(a&&a!==document.body&&document.body.contains(a))return;
+      const e=$('#tela-tit');if(e&&e.getClientRects().length){if(!e.hasAttribute('tabindex'))e.setAttribute('tabindex','-1');try{e.focus({preventScroll:true})}catch(_){}}else voltarFoco({sel:'h1 .titulo',i:0})},350)}},l)));
   t.hidden=false;toastT=setTimeout(fimToast,ms||7000);
   acaoVolta=acoes.some(a=>a[1]===restaurarPilha)?null:{n:toastN,msg,acoes,ms,quando:Date.now(),esc:false};return toastN}
 /* aviso com botão (Desfazer importação, Desfazer do renomear…) coberto por um formulário aberto logo depois: volta quando ele fecha (uma vez, até 1 minuto) */
@@ -279,8 +289,8 @@ function linhaDe(col,obj,opts){
   if((col==='gastos'||col==='contas')&&typeof body.categoria==='string')body.categoria=catAtual(body.categoria);
   if(preservar){if(!body.atualizado)body.atualizado=Date.now()}
   else{body.atualizado=Date.now();
-    /* registra quem lançou (novo) ou quem alterou (edição) */
-    if(S.email){if(novo)body.lancadoPor=S.email;else body.alteradoPor=S.email}}
+    /* registra quem lançou (novo) ou quem alterou (edição); semAutor: troca feita pelo app (nome da pessoa), sem "alterado por" */
+    if(S.email&&!(opts&&opts.semAutor)){if(novo)body.lancadoPor=S.email;else body.alteradoPor=S.email}}
   return{id,col,ano:YEARLY.includes(col)?body.ano:null,dados:body};
 }
 /* grava vários lançamentos numa única chamada: no banco entra tudo ou nada */
@@ -289,13 +299,14 @@ async function putMany(col,objs,opts){
   const linhas=objs.map(obj=>linhaDe(col,obj,opts));
   if(!linhas.length)return[];
   if(S.mode==='cloud'){S.wseq++;
+    /* versoes (Map): quem chamou guarda as versões enviadas de cada um (lista), antes de enviar: a resposta pode se perder numa tentativa
+       que gravou, e com ignorar a tentativa seguinte não muda o que está no banco — a versão lá é uma destas */
+    if(opts&&opts.versoes)for(const l of linhas){const k=col+'|'+l.id,a=opts.versoes.get(k),L=Array.isArray(a)?a:a!=null?[a]:[];if(!L.includes(l.dados.atualizado||0))L.push(l.dados.atualizado||0);opts.versoes.set(k,L)}
     /* ignorar: só cria o que ainda não existe (a cópia de contas não apaga o que o outro celular já marcou) */
     const{error}=await sb.from('registros').upsert(linhas,opts&&opts.ignorar?{onConflict:'id',ignoreDuplicates:true}:undefined);
     if(error){writeErr(error);throw error}
     S.wseq++;
-    /* versoes (Map): quem chamou guarda a versão gravada de cada um, a da 1ª vez (com ignorar, gravar de novo não muda o que está no banco) */
     for(const l of linhas)notarEnvio(l.id,l.dados.atualizado);
-    if(opts&&opts.versoes)for(const l of linhas){const k=col+'|'+l.id;if(!opts.versoes.has(k))opts.versoes.set(k,l.dados.atualizado||0)}
     if(opts&&opts.ignorar){for(const l of linhas)notarAno(l.ano);recarregar([...new Set(linhas.map(l=>keyOf(col,l.ano)))]);return linhas.map(l=>l.id)}
   }
   for(const l of linhas)applyLocal(col,l.id,l.dados);
@@ -311,7 +322,7 @@ function notarEnvio(id,v){const L=meusEnvios.get(id)||[];L.push(v);if(L.length>6
 /* gravação conferida de um registro: só grava se a versão no banco ainda for ver (ou a última que este aparelho enviou).
    Devolve true, ou o registro como está no banco (null se foi apagado; undefined se nem a leitura funcionou) */
 async function gravaCond(l,ver){
-  const antes=enviados.get(l.id);enviados.set(l.id,l.dados.atualizado);notarEnvio(l.id,l.dados.atualizado);
+  const antes=enviados.get(l.id);enviados.delete(l.id);enviados.set(l.id,l.dados.atualizado);if(enviados.size>3000)enviados.delete(enviados.keys().next().value);notarEnvio(l.id,l.dados.atualizado);
   const tenta=async v=>{let q=sb.from('registros').update({ano:l.ano,dados:l.dados}).eq('id',l.id);q=v!=null?q.eq('dados->>atualizado',String(v)):q.is('dados->atualizado',null);
     S.wseq++;const{data,error}=await q.select('id');S.wseq++;if(error){writeErr(error);throw error}return!!(data&&data.length)};
   if(await tenta(ver))return true;
@@ -325,9 +336,11 @@ async function put(col,obj){
   /* edição: recusa se o lançamento foi apagado ou alterado em outro aparelho depois que a tela foi aberta */
   const cur=rows(col).find(x=>x.id===obj.id);
   if(!cur){aviso('Este lançamento foi excluído em outro aparelho.');throw marcado(new Error('apagado'))}
-  if((cur.atualizado||0)!==(obj.atualizado||0)){aviso(msgAlterado());throw marcado(new Error('conflito'))}
+  /* a versão da tela pode ser a que este aparelho mesmo gravou numa tentativa cuja resposta se perdeu (o eco do tempo real chegou antes) */
+  const meus=meusEnvios.get(obj.id),ver=(cur.atualizado||0)!==(obj.atualizado||0)&&meus&&meus.includes(cur.atualizado)?cur.atualizado:obj.atualizado;
+  if((cur.atualizado||0)!==(ver||0)){aviso(msgAlterado());throw marcado(new Error('conflito'))}
   /* a mesma conferência no banco: só grava se a versão lá ainda for a que estava na tela */
-  const l=linhaDe(col,obj),r=await gravaCond(l,obj.atualizado);
+  const l=linhaDe(col,obj),r=await gravaCond(l,ver);
   if(r!==true){
     if(r===null){removeLocal(col,l.id);schedule();aviso('Este lançamento foi excluído em outro aparelho.')}
     else{if(r)applyLocal(col,r.id,daLinha(r));aviso(msgAlterado())}
@@ -339,11 +352,11 @@ async function put(col,obj){
    aqui (a mudança do outro celular cujo aviso ao vivo não chegou não é apagada); os que mudaram ficam como estão e a tela recebe a versão nova */
 /* cada um é gravado com a condição da versão (a leitura antes e a gravação depois deixavam uma brecha de uma ida e volta à rede).
    Se a internet cair no meio, salvar de novo termina: o que este aparelho já gravou é reconhecido pela versão enviada */
-async function putManyConferido(col,objs){
+async function putManyConferido(col,objs,opts){
   if(S.mode!=='cloud'){for(let i=0;i<objs.length;i+=300)await putMany(col,objs.slice(i,i+300));return{feitos:objs.length,pulados:0}}
   podeGravar();
   let feitos=0,pulados=0,erro=null;const fila=objs.slice();
-  const um=async o=>{const l=linhaDe(col,o),r=await gravaCond(l,o.atualizado);
+  const um=async o=>{const l=linhaDe(col,o,opts),r=await gravaCond(l,o.atualizado);
     if(r===true){applyLocal(col,l.id,l.dados);feitos++;return}
     pulados++;if(r)applyLocal(col,r.id,daLinha(r));else if(r===null)removeLocal(col,o.id)};
   const trab=async()=>{while(fila.length&&!erro){const o=fila.shift();try{await um(o)}catch(e){erro=erro||e}}};
@@ -362,7 +375,8 @@ async function del(col,id,ver,quieto){
   podeGravar();
   if(S.mode==='cloud'){const cur=rows(col).find(x=>x.id===id);if(ver===undefined&&cur)ver=cur.atualizado==null?null:cur.atualizado;
     if(ver===undefined){S.wseq++;const{error}=await sb.from('registros').delete().eq('id',id);S.wseq++;if(error){writeErr(error,'excluir');throw error}}
-    else{const r=await delCond(id,ver);if(r!=='ok'&&r!=='sumiu'){applyLocal(col,r.id,daLinha(r));if(!quieto)aviso(msgAlterado());throw marcado(new Error('conflito'))}}}
+    else{const vs=Array.isArray(ver)?ver:[ver];let r;for(const v of vs){r=await delCond(id,v);if(r==='ok'||r==='sumiu')break}
+      if(r!=='ok'&&r!=='sumiu'){applyLocal(col,r.id,daLinha(r));if(!quieto)aviso(msgAlterado());throw marcado(new Error('conflito'))}}}
   removeLocal(col,id);anotarApagados([id],false);schedule();
 }
 /* "Desfazer" das exclusões: exclusões seguidas, enquanto o aviso de Desfazer está na tela, entram no mesmo Desfazer.
@@ -394,11 +408,12 @@ function desfazerDeVolta(){const P=pilhaDesfazer,t=$('#toast'),d=$('#dlg');if(d&
 async function apagarComDesfazer(col,recs,msg,msgFeito){
   /* a versão guardada na tela (o formulário pode ter recebido uma cópia já alterada) */
   recs=recs.filter(Boolean);
-  if(recs.some(x=>{const at=rows(col).find(r=>r.id===x.id);return at&&x.atualizado&&at.atualizado&&at.atualizado!==x.atualizado}))
+  if(recs.some(x=>{const at=rows(col).find(r=>r.id===x.id),meus=meusEnvios.get(x.id);return at&&x.atualizado&&at.atualizado&&at.atualizado!==x.atualizado&&!(meus&&meus.includes(at.atualizado))}))
     throw Object.assign(new Error(msgAlterado()),{field:true});
   recs=recs.map(x=>Object.assign({},rows(col).find(r=>r.id===x.id)||x));if(!recs.length)return;
   /* se a conexão cair no meio, o que já foi apagado continua com Desfazer */
-  const feitos=[];try{for(const x of recs){await del(col,x.id);feitos.push(x)}}catch(e){if(feitos.length)oferecerDesfazer(col,feitos,feitos.length+(feitos.length===1?' lançamento excluído.':' lançamentos excluídos.'),msgFeito);throw e}
+  /* sem resposta na exclusão em andamento, ela pode ter acontecido no banco: entra no Desfazer (regravar o que ainda existe não muda nada) */
+  const feitos=[];try{for(const x of recs){try{await del(col,x.id)}catch(e){if(!(e&&e.message==='conflito')){feitos.push(x);anotarApagados([x.id],false)}throw e}feitos.push(x)}}catch(e){if(feitos.length)oferecerDesfazer(col,feitos,feitos.length+(feitos.length===1?' lançamento excluído.':' lançamentos excluídos.'),msgFeito);throw e}
   oferecerDesfazer(col,recs,msg||(recs.length===1?'Lançamento excluído.':recs.length+' lançamentos excluídos.'),msgFeito);
 }
 /* fn recebe as listas mais recentes do banco e devolve as novas (ou null para cancelar),
@@ -439,6 +454,8 @@ async function saveConfig(fn,opts){
   /* chamado ao enviar um formulário da tela: o que foi digitado nele deixa de ser rascunho só quando salva de verdade */
   const env=envioAtual,quieto=!!(opts&&opts.quieto),avisa=t=>{if(!quieto)aviso(t)};
   if(S.mode==='cloud'&&!S.cfgConfirmed){avisa('Os ajustes ainda estão carregando. Tente de novo em instantes.');return false}
+  /* outra gravação dos Ajustes em andamento (a anotação dos apagados, os produtos lembrados…): espera ela terminar (até 15 s) em vez de recusar */
+  for(let i=0;salvandoCfg&&i<150;i++)await new Promise(r=>setTimeout(r,100));
   if(salvandoCfg){avisa('Aguarde: salvando os ajustes…');return false}
   salvandoCfg=true;
   try{
@@ -602,14 +619,21 @@ function parcelas(totalC,n){const base=Math.floor(totalC/n);const out=Array(n).f
 /* ---------- formulário em diálogo ---------- */
 /* foco de volta depois do formulário: a tela é redesenhada, então guarda "qual botão era" (tipo, classe e posição)
    e devolve o foco ao equivalente; sem isso o leitor de tela voltava ao topo da página a cada lançamento */
+/* data-foco: o mesmo item (a caixa da mesma conta), mesmo que a lista mude de ordem depois de salvar */
 function chaveFoco(el){const app=$('#app');if(el&&el.id&&!app.contains(el)&&!el.closest('dialog')&&document.body.contains(el))return{id:el.id};if(!el||!app||!app.contains(el))return null;
+  if(el.getAttribute('data-foco'))return{foco:el.getAttribute('data-foco'),sel:el.tagName.toLowerCase(),i:0};
   const sel=el.tagName.toLowerCase()+[...el.classList].map(c=>'.'+CSS.escape(c)).join('');return{sel,i:[...app.querySelectorAll(sel)].indexOf(el)}}
 function voltarFoco(k){const app=$('#app');if(!k||!app||$('#dlg').open)return;
   if(k.id){const e=document.getElementById(k.id);if(e&&!e.disabled&&e.style.visibility!=='hidden'){try{e.focus({preventScroll:true})}catch(_){}return}k={sel:'h1 .titulo',i:0}}
   /* só um elemento à vista recebe o foco: o equivalente escondido (outra aba de Períodos, quadro fechado) mandava o foco para o BODY */
-  const vis=e=>!!e&&e.getClientRects().length>0,l=app.querySelectorAll(k.sel);let el=l[Math.min(k.i,l.length-1)];
+  const vis=e=>!!e&&e.getClientRects().length>0;
+  if(k.foco){const e=[...app.querySelectorAll('[data-foco]')].find(x=>x.getAttribute('data-foco')===k.foco&&vis(x));if(e){try{e.focus({preventScroll:true})}catch(_){}return}k={sel:'h1 .titulo',i:0}}
+  const l=app.querySelectorAll(k.sel);let el=l[Math.min(k.i,l.length-1)];
   if(!vis(el))el=[...app.querySelectorAll('.abas-per [aria-pressed="true"],h1 .titulo,h2')].find(vis)||null;if(el){if(!el.hasAttribute('tabindex')&&!/^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(el.tagName))el.setAttribute('tabindex','-1');try{el.focus({preventScroll:true})}catch(_){}}}
-function openForm(o){
+async function apagarSobras(ids){if(!ids.length)return;
+  if(S.mode==='cloud'){S.wseq++;const{error}=await sb.from('registros').delete().in('id',ids).then(r=>r,e=>({error:e}));S.wseq++;if(error)return}
+  for(const id of ids)removeAny(id);schedule()}
+function openForm(o){const idsForm=[];
   const dlg=$('#dlg'),ctl={};
   if(!dlg.open){const k=chaveFoco(document.activeElement);if(k)dlg.addEventListener('close',()=>setTimeout(()=>voltarFoco(k),80),{once:true})}
   const err=h('p',{class:'err',hidden:true,role:'alert'});
@@ -681,7 +705,7 @@ function openForm(o){
   /* excluir age na hora e o aviso oferece "Desfazer"; só o que não dá para desfazer (local do dinheiro) pede confirmação */
   const delBtn=o.onDelete&&h('button',{type:'button',class:'btn danger txt-del',onclick(){if(!o.confirmarExclusao||delBtn.dataset.sure){run(o.onDelete)}else{delBtn.dataset.sure='1';delBtn.textContent='Confirmar exclusão'}}},'Excluir');
   const extra=(o.extra||[]).map(x=>{const b=h('button',{type:'button',class:'btn danger txt-del',onclick(){if(!x.confirmar||b.dataset.sure){run(x.run)}else{b.dataset.sure='1';b.textContent='Confirmar: '+x.label.toLowerCase()}}},x.label);return b});
-  const foco=el=>{const d=el.closest('details');if(d)d.open=true;el.focus()};
+  const foco=el=>{const d=el.closest('details');if(d)d.open=true;el.setAttribute('aria-invalid','true');el.addEventListener('input',()=>el.removeAttribute('aria-invalid'),{once:true});el.focus()};
   const form=h('form',{method:'dialog',novalidate:true,onsubmit(ev){ev.preventDefault();run(async()=>{const v=vals();
       for(const f of o.fields){if(f.type==='info'||f.type==='custom'||ctl[f.name].wrap.hidden)continue;
         if(f.type==='month'&&v[f.name]&&!mesReal(v[f.name])){foco(ctl[f.name].el);throw{field:1,message:'Mês inválido em "'+f.label+'". Use o formato AAAA-MM, com ano entre 2000 e 2100.'}}
@@ -691,7 +715,9 @@ function openForm(o){
         if(f.type==='money'&&f.required&&v[f.name]===0){foco(ctl[f.name].el);throw{field:1,message:'Informe em "'+f.label+'" um valor maior que zero.'}}
         if(f.type==='number'&&v[f.name]!=null){const mn=f.min||1,mx=f.max||48;if(isNaN(v[f.name])||v[f.name]<mn||v[f.name]>mx){foco(ctl[f.name].el);throw{field:1,message:'"'+f.label+'" vai de '+mn+' a '+mx+'.'}}}
         if(f.type==='date'&&v[f.name]){const d=v[f.name];if(!dataReal(d)){foco(ctl[f.name].el);throw{field:1,message:'Data inválida em "'+f.label+'". Confira o dia, o mês e o ano.'}}}}
-      await o.onSave(v)},true)}},
+      const fid={L:idsForm,k:0};idsDoForm=fid;try{await o.onSave(v)}finally{if(idsDoForm===fid)idsDoForm=null}
+      /* uma tentativa anterior usou mais códigos (a pessoa mudou, por exemplo, o número de parcelas): os que sobraram saem do banco */
+      if(fid.k<idsForm.length)await apagarSobras(idsForm.splice(fid.k))},true)}},
     h('div',{class:'form-top'},h('span',{class:'alca','aria-hidden':'true'}),h('h2',{id:'dlg-title'},o.title),h('button',{type:'button',class:'fechar','aria-label':'Fechar sem salvar',onclick:()=>dlg.close()},svgIco('fechar',20))),
     o.top||null,packed,err,
     h('div',{class:'actions acoes-form'},delBtn||extra.length?h('div',{class:'acoes-del'},delBtn,extra):null,salvar));
@@ -743,9 +769,11 @@ function deslocFatura(forma,cartao,data){
 /* o mês do lançamento segue a data informada */
 const mesDaData=(d,padrao)=>/^\d{4}-\d\d-\d\d$/.test(d||'')?d.slice(0,7):padrao;
 /* gasto: avisa quando ele não aparece no mês aberto e, no crédito, em que fatura entra */
-function avisoGasto(o){const v=mesVisto(o);ensureYear(anoDe(o.mes));
-  if(isCredito(o.forma)){if(v!==S.mes||o.mes!==S.mes)toast('Entra na fatura '+(o.cartao?o.cartao+' ':'')+'de '+nomeMes(o.mes)+(v!==S.mes?'; aparece em '+nomeMes(v)+', o mês da compra':'')+'.')}
-  else avisoMes(o.mes)}
+/* novo: gasto acabado de lançar — sem outro aviso, confirma o valor e a categoria (a categoria vem escolhida; assim a pessoa vê onde entrou) */
+function avisoGasto(o,_d,novo){const v=mesVisto(o);ensureYear(anoDe(o.mes));
+  if(isCredito(o.forma)){if(v!==S.mes||o.mes!==S.mes){toast('Entra na fatura '+(o.cartao?o.cartao+' ':'')+'de '+nomeMes(o.mes)+(v!==S.mes?'; aparece em '+nomeMes(v)+', o mês da compra':'')+'.');return}}
+  else if(o.mes!==S.mes){avisoMes(o.mes);return}
+  if(novo)toast('Gasto lançado: '+brl(cents(o.valor))+' em '+o.categoria+'.')}
 function avisoMes(mes,fatura){if(mes!==S.mes){ensureYear(anoDe(mes));toast(fatura?'Lançado na fatura de '+nomeMes(mes)+'.':'Lançado em '+nomeMes(mes)+', o mês da data informada.')}}
 
 /* entrada de auxílio-alimentação ou refeição (o crédito que cai no cartão, como o Caju) vai para o local desse cartão; as outras, para uma conta */
@@ -1058,7 +1086,7 @@ function formGasto(it,modelo,op){
         lista.push(o)}
       await putMany('gastos',lista);if(iv)lembrarProdutos(iv);
       for(const o of lista)ensureYear(o.ano);
-      if(n>1)toast(n+' parcelas lançadas, uma por mês de '+mesAbr(mesVisto(lista[0]))+' a '+mesAbr(mesVisto(lista[n-1]))+' (faturas de '+mesAbr(lista[0].mes)+' a '+mesAbr(lista[n-1].mes)+').');else avisoGasto(lista[0],!!desloc)},
+      if(n>1)toast(n+' parcelas lançadas, uma por mês de '+mesAbr(mesVisto(lista[0]))+' a '+mesAbr(mesVisto(lista[n-1]))+' (faturas de '+mesAbr(lista[0].mes)+' a '+mesAbr(lista[n-1].mes)+').');else avisoGasto(lista[0],!!desloc,true)},
     onDelete:it&&(()=>apagarComDesfazer('gastos',[it],it.grupo?'Parcela '+it.parcela+'/'+it.parcelas+' excluída.':'Gasto excluído.')),
     extra:it&&it.grupo?[{label:'Excluir todas as parcelas',async run(){
       podeGravar();
@@ -1069,7 +1097,7 @@ function formGasto(it,modelo,op){
         grupo=(data||[]).map(r=>Object.assign({},r.dados,{id:r.id,ano:r.ano!=null?r.ano:r.dados.ano}));
         /* cada parcela só sai se ainda for a versão lida: a mudada no outro celular nesse meio-tempo fica (com a versão nova na tela) */
         const feitas=[];
-        try{for(const g of grupo){const r=await delCond(g.id,g.atualizado==null?null:g.atualizado);if(r==='ok'||r==='sumiu')feitas.push(g);else{mudadas++;applyLocal('gastos',r.id,daLinha(r))}}}
+        try{for(const g of grupo){let r;try{r=await delCond(g.id,g.atualizado==null?null:g.atualizado)}catch(e){feitas.push(g);throw e}if(r==='ok'||r==='sumiu')feitas.push(g);else{mudadas++;applyLocal('gastos',r.id,daLinha(r))}}}
         catch(e){if(feitas.length){for(const g of feitas)removeLocal('gastos',g.id);anotarApagados(feitas.map(g=>g.id),false);schedule();oferecerDesfazer('gastos',feitas,feitas.length+' parcelas excluídas antes de a conexão cair.','Parcelas restauradas.')}throw e}
         grupo=feitas;for(const g of grupo)removeLocal('gastos',g.id)}
       else for(const g of rows('gastos').filter(g=>g.grupo===it.grupo))removeLocal('gastos',g.id);
@@ -1280,7 +1308,10 @@ function estadoFatura(mes,k){const tot=totalFatura(mes,k),pg=pagamentosFatura(me
 /* conta marcada como paga com data depois de hoje: pagamento programado (o dinheiro sai no dia, como no saldo do topo); ainda não está feita */
 const contaProgramada=x=>!!x&&!!x.pago&&!contaCredito(x)&&!contaFolha(x)&&!!x.dataPago&&x.dataPago>hoje();
 const contaFeita=x=>!!x.pago&&!contaProgramada(x)||contaCredito(x)&&contaCobrada(x)&&(e=>e.st.cls==='ok'||e.antes)(estadoFatura(mesFaturaConta(x),cartaoKey(x)));
-const cartoesDaFatura=mes=>[...new Set(rows('gastos').filter(g=>isCredito(g.forma)&&g.mes===mes).map(cartaoKey).concat(rows('contas').filter(x=>contaCredito(x)&&mesFaturaConta(x)===mes).map(cartaoKey)))].sort();
+/* cartões e compras de cada fatura: durante o desenho da tela vêm de um índice montado uma vez (antes, cada chamada varria todos os
+   gastos e contas: ~65% do tempo do Mês e de Períodos). Fora do desenho, a conta de sempre */
+const cartoesDaFatura=mes=>{const ix=indiceFatura();if(ix){const c=ix.cart.get(mes);return c?[...c].sort():[]}return cartoesDaFatura0(mes)};
+const cartoesDaFatura0=mes=>[...new Set(rows('gastos').filter(g=>isCredito(g.forma)&&g.mes===mes).map(cartaoKey).concat(rows('contas').filter(x=>contaCredito(x)&&mesFaturaConta(x)===mes).map(cartaoKey)))].sort();
 const linhaFatura=(mes,k,titulo,e)=>{const pago=e.st.cls==='ok'||e.antes||e.prog.length>0&&e.pago>=e.tot;
   return h('div',{class:'tarefa fat'+(e.st.cls==='vencida'?' vencida':'')},h('span',{class:'icq acc','aria-hidden':'true'},svgIco('cartao',20)),
     h('button',{type:'button',class:'tf-hit',onclick:()=>verFatura(mes,k),title:'Ver as compras e pagar'},h('span',{class:'tf-t'},titulo),h('span',{class:'tf-d'},chip(e.st.txt,e.st.cls),h('span',{class:'tf-ver'},'ver compras'))),
@@ -1769,7 +1800,7 @@ function cardFaturasInicio(m){const L=faturasInicio(m);if(!L.length)return null;
   const sec=cardDobra('faturasIni',true,'Cartões de crédito',null,null,h('div',{class:'cartoes-ini'},L.map(r=>{const lim=barra(r.k);
       const n=r.feitas.length,det=[n?n+(n===1?' lançamento':' lançamentos'):'nada lançado ainda',r.previsto?'+ '+brl(r.previsto)+' programado':''].filter(Boolean).join(' · ');
       const pg=r.pago?(r.pagoAntes>=r.pago?'Pago '+brl(r.pago)+' antes do fechamento':'Pago '+brl(r.pago))+(r.quit||/faltam/i.test(r.st.txt)?'':r.falta?' · faltam '+brl(r.falta):''):'';
-      return[lim,h('button',{type:'button',class:'cartao-lin',onclick:()=>verCartao(r.mes,r.k),'aria-label':'Ver a fatura '+nomeDoCartao(r.k)+' de '+nomeMes(r.mes)},
+      return[lim,h('button',{type:'button',class:'cartao-lin',onclick:()=>verCartao(r.mes,r.k),title:'Ver a fatura '+nomeDoCartao(r.k)+' de '+nomeMes(r.mes)},
         h('span',{class:'icq acc','aria-hidden':'true'},svgIco('cartao',20)),
         h('span',{class:'cl-meio'},h('span',{class:'cl-t'},nomeDoCartao(r.k)),h('span',{class:'cl-d'},chip(r.st.txt,r.st.cls),h('span',null,'fatura de '+mesAbr(r.mes))),
           h('span',{class:'cl-n num'},det),pg?h('span',{class:'cl-n cl-pg num'},pg):null),
@@ -1996,8 +2027,18 @@ function abrirRegistro(col,x,direto){
   else if(col==='movs'){if(x.tipo==='transf')formTransf(x);else formFatura(x.mes,x.cartao,totalFatura(x.mes,x.cartao),x)}}
 /* compras de uma fatura (mês + cartão), na ordem da data */
 const dataItem=x=>{if(!('planejado' in x))return x.data||'';if(/^\d{4}-\d\d-\d\d$/.test(x.dataCartao||''))return x.dataCartao;const[y,mo]=x.mes.split('-').map(Number);return x.mes+'-'+pad(Math.min(x.dia||1,new Date(y,mo,0).getDate()))};
-const comprasFatura=(m,cartao)=>rows('gastos').filter(g=>isCredito(g.forma)&&g.mes===m&&cartaoKey(g)===cartao)
+const comprasFatura0=(m,cartao)=>rows('gastos').filter(g=>isCredito(g.forma)&&g.mes===m&&cartaoKey(g)===cartao)
   .concat(rows('contas').filter(c=>contaCredito(c)&&mesFaturaConta(c)===m&&cartaoKey(c)===cartao)).sort((a,b)=>dataItem(a).localeCompare(dataItem(b))||a.criado-b.criado);
+/* índice "mês|cartão" -> compras (gastos e contas no cartão) já ordenadas; vale só enquanto existe o memoSaldos do desenho
+   (criado no começo do render e apagado no fim), então nunca fica velho. Devolve cópia da lista */
+let memoFat=null,memoFatDe=null;
+function indiceFatura(){if(!memoSaldos)return null;if(memoFatDe===memoSaldos)return memoFat;
+  const por=new Map(),cart=new Map(),add=(mes,ct,x)=>{const k=mes+'|'+ct;let l=por.get(k);if(!l){por.set(k,l=[]);let c=cart.get(mes);if(!c)cart.set(mes,c=new Set());c.add(ct)}l.push(x)};
+  for(const g of rows('gastos'))if(isCredito(g.forma))add(g.mes,cartaoKey(g),g);
+  for(const c of rows('contas'))if(contaCredito(c))add(mesFaturaConta(c),cartaoKey(c),c);
+  for(const l of por.values())l.sort((a,b)=>dataItem(a).localeCompare(dataItem(b))||a.criado-b.criado);
+  memoFat={por,cart};memoFatDe=memoSaldos;return memoFat}
+const comprasFatura=(m,cartao)=>{const ix=indiceFatura();return ix?(ix.por.get(m+'|'+cartao)||[]).slice():comprasFatura0(m,cartao)};
 const totalFatura=(m,cartao)=>sum(comprasFatura(m,cartao).filter(contaCobrada),valorCompra);
 function detalheFatura(m,cartao,aberto){const L=comprasFatura(m,cartao);if(!L.length)return null;const prev=L.filter(x=>!contaCobrada(x));
   return h('details',{class:'fat-det',open:!!aberto},h('summary',null,'Ver '+(L.length===1?(L[0].planejado!=null?'a conta':'a compra'):(L.some(x=>'planejado' in x)?'os '+L.length+' lançamentos':'as '+L.length+' compras'))+' ('+brl(sum(L.filter(contaCobrada),valorCompra))+(prev.length?' + '+brl(sum(prev,valorCompra))+' previsto':'')+')'),
@@ -2216,7 +2257,7 @@ function viewMes(){
   const alertas=Object.entries(orc).map(([k,lim])=>({k,lim,g:cats[k]||0})).filter(a=>a.g>=a.lim*0.8).sort((a,b)=>b.g/b.lim-a.g/a.lim);
   if(alertas.length){const estourou=alertas.some(a=>a.g>a.lim);
     avisos.push(h('div',{class:'banner orc '+(estourou?'erro':'aviso'),role:'status'},h('div',{class:'alertas'},h('b',null,'Orçamento do mês'),
-      alertas.map(a=>h('button',{type:'button',class:'num orc-lin',onclick:()=>abrirCategoria(a.k,m),'aria-label':'Ver os gastos de '+a.k},h('span',null,a.g>a.lim?'⚠ '+a.k+': passou do limite em '+brl(a.g-a.lim)+' ('+brl(a.g)+' de '+brl(a.lim)+')'
+      alertas.map(a=>h('button',{type:'button',class:'num orc-lin',onclick:()=>abrirCategoria(a.k,m),title:'Ver os gastos de '+a.k},h('span',null,a.g>a.lim?'⚠ '+a.k+': passou do limite em '+brl(a.g-a.lim)+' ('+brl(a.g)+' de '+brl(a.lim)+')'
         :a.k+': '+Math.round(a.g/a.lim*100)+'% do limite ('+brl(a.g)+' de '+brl(a.lim)+') · '+textoOrc(a.lim,a.g,m)),h('span',{class:'so-tela orc-ver'},'ver ›'))))))}
   /* mês anterior, por categoria, para a variação de cada linha */
   const catsAnt={};for(const g of p.G)catsAnt[g.categoria||'Outros']=(catsAnt[g.categoria||'Outros']||0)+cents(g.valor);
@@ -2266,7 +2307,7 @@ function viewMes(){
 function abaContas(c,m,o){
   const hj=hoje(),pr=inicioSaldos();
   const linha=(x,velha)=>{const cr=contaCredito(x),fo=contaFolha(x);
-    const cb=cr||fo?null:h('input',{type:'checkbox',checked:!!x.pago,'aria-label':(x.pago?'Desmarcar ':'Marcar ')+x.nome+(x.pago?' (voltar para não paga)':' como paga'),onchange(){
+    const cb=cr||fo?null:h('input',{type:'checkbox',checked:!!x.pago,'data-foco':'conta:'+x.id,'aria-label':(x.pago?'Desmarcar ':'Marcar ')+x.nome+(x.pago?' (voltar para não paga)':' como paga'),onchange(){
       /* marcar como paga abre o pagamento: valor, data e de onde saiu */
       if(cb.checked){pagarConta(x,cb);return}
       cb.disabled=true;const antes=Object.assign({},x);
@@ -2534,17 +2575,22 @@ function cardAparencia(){const t=temaGuardado(),c=corGuardada(),por=(k,v)=>{try{
     h('span',{class:'lbl',style:'margin-top:10px;display:block'},'Cor'),h('div',{class:'ap-cores',role:'group','aria-label':'Cor principal'},CORES.map(([k,l,hex])=>h('button',{type:'button',class:'ap-cor','aria-pressed':String(k===c),onclick:()=>por('fin.cor',k)},h('i',{style:'background:'+hex,'aria-hidden':'true'}),l))))}
 /* ---------- nome de quem está logado ---------- */
 /* troca "quem" de todos os lançamentos (todos os anos) de um nome para outro; devolve quantos mudaram */
-async function trocarQuem(velho,novo){
+/* troca o nome da pessoa em todos os lançamentos, conferindo a versão de cada um (o mudado no outro celular é lido de novo e trocado
+   por cima, até 3 vezes). Devolve quantos foram trocados */
+async function trocarQuem(velho,novo){let n=0;
+  for(let t=0;t<3;t++){const r=await trocarQuem1(velho,novo);n+=r.feitos;if(!r.pulados)break}
+  return n}
+async function trocarQuem1(velho,novo){
   const recs=[];
   if(S.mode==='cloud'){for(let i=0;;i+=1000){const{data,error}=await sb.from('registros').select('id,col,ano,dados').eq('dados->>quem',velho).order('id').range(i,i+999);
       if(error){writeErr(error);throw error}
       for(const r of data||[])if(r.col!=='config')recs.push([r.col,Object.assign({},r.dados,{id:r.id,ano:r.ano!=null?r.ano:r.dados.ano})]);
       if(!data||data.length<1000)break}}
   else for(const col of COLS)for(const x of rows(col))if(x.quem===velho)recs.push([col,Object.assign({},x)]);
-  const por={},agora=Date.now();for(const[c,x]of recs)(por[c]=por[c]||[]).push(Object.assign(x,{quem:novo,atualizado:agora}));
-  /* preservar: não marca cada lançamento como "alterado por"; a versão (atualizado) muda para o outro aparelho ver */
-  for(const c in por)for(let i=0;i<por[c].length;i+=300)await putMany(c,por[c].slice(i,i+300),{preservar:true});
-  return recs.length}
+  const por={};for(const[c,x]of recs)(por[c]=por[c]||[]).push(Object.assign(x,{quem:novo}));
+  /* semAutor: não marca cada lançamento como "alterado por"; a versão (atualizado) muda para o outro aparelho ver */
+  let feitos=0,pulados=0;for(const c in por){const r=await putManyConferido(c,por[c],{semAutor:true});feitos+=r.feitos;pulados+=r.pulados}
+  return{feitos,pulados}}
 function cardUsuario(){
   const inp=h('input',{type:'text',id:'meu-nome',value:(cfg().usuarios||{})[S.email]||'',placeholder:euNome(),maxLength:30,autocomplete:'given-name','aria-label':'Seu nome'});
   return card('Seu nome no aplicativo',null,null,
@@ -2676,29 +2722,33 @@ function cardBackup(){
   const confirmar=h('button',{class:'btn primary',type:'button',hidden:!lido,disabled:backupOcupado,async onclick(){
     if(!lido||backupOcupado)return;confirmar.disabled=true;backupOcupado=true;
     try{await modulo('backup');await restaurarBackup(lido,trazer.checked);
-      lido=null;backupPend=null;confirmar.hidden=true;trazerL.hidden=true;trazer.checked=false;msg.textContent='';arq.value='';
+      lido=null;backupPend=null;confirmar.hidden=true;trazerL.hidden=true;trazer.checked=false;msg.textContent='';arq.value='';arqN.textContent='Nenhum arquivo escolhido';
     }catch(e){if(!(e&&e.shown))toast('A restauração parou no meio. Pode repetir: nada fica duplicado.')}
     finally{confirmar.disabled=false;backupOcupado=false;schedule()}}},'Restaurar agora');
   /* o que está na cópia mas foi apagado aqui depois dela: fica apagado, a não ser que marque */
-  const trazer=h('input',{type:'checkbox'}),trazerT=h('span',null),trazerL=h('label',{class:'restaurar-trazer',hidden:true},trazer,trazerT);
+  const trazer=h('input',{type:'checkbox',checked:!!(backupPend&&backupPend.trazer),onchange(){if(backupPend)backupPend.trazer=trazer.checked}}),trazerT=h('span',null),trazerL=h('label',{class:'restaurar-trazer',hidden:true},trazer,trazerT);
   const mostrarApagados=()=>{const a=lido&&typeof apagadosDepois==='function'?apagadosDepois(lido):{n:0};trazerL.hidden=!a.n;
     trazerT.textContent='Trazer de volta também '+(a.n===1?'1 item apagado':a.n+' itens apagados')+' aqui depois da cópia'};
   setTimeout(mostrarApagados,0);
-  const preparar=async txt=>{lido=null;backupPend=null;confirmar.hidden=true;trazerL.hidden=true;trazer.checked=false;
+  const preparar=async txt=>{lido=null;backupPend=null;confirmar.hidden=true;trazerL.hidden=true;trazer.checked=false;arqNome='';
     try{await modulo('backup');lido=lerBackup(txt);mostrarApagados();
       const partes=COLS.filter(c=>lido.grupos[c]).map(c=>lido.grupos[c].length+' '+NOMES_COL[c][lido.grupos[c].length===1?0:1]);
       msg.textContent='Encontrado: '+(partes.length?partes.join(', ')+(lido.config?' e as listas de Ajustes':''):lido.config?'só as listas de Ajustes':'nada para restaurar')+'.'+(lido.ignorados?' '+lido.ignorados+(lido.ignorados===1?' registro inválido ou repetido será ignorado.':' registros inválidos ou repetidos serão ignorados.'):'')+
         ' Lançamentos que já existem são atualizados com a versão da cópia, a não ser que tenham sido alterados aqui depois dela; nada é duplicado nem apagado.'+
         (apagadosDepois(lido).n?' O que foi apagado aqui depois da cópia continua apagado.':'');
-      confirmar.hidden=false;backupPend={lido,texto:msg.textContent}}catch(e){msg.textContent=e.message}};
-  const arq=h('input',{type:'file',accept:'.json,.txt,application/json,text/plain','aria-label':'Arquivo da cópia de segurança',onchange(){const f=arq.files[0];if(!f)return;
-    if(f.size>20e6){msg.textContent='Arquivo grande demais.';return}f.text().then(preparar,()=>msg.textContent='Não foi possível ler o arquivo.')}});
+      confirmar.hidden=false;backupPend={lido,texto:msg.textContent,trazer:false,arq:arqNome}}catch(e){msg.textContent=e.message}};
+  /* campo de arquivo com botão próprio: o nome do arquivo escolhido fica à vista (o do navegador cortava e se perdia ao redesenhar a tela) */
+  let arqNome=backupPend&&backupPend.arq||'';const arqN=h('span',{class:'note arq-nome'},arqNome||'Nenhum arquivo escolhido');
+  const arq=h('input',{type:'file',class:'arq-campo',accept:'.json,.txt,application/json,text/plain','aria-label':'Escolher o arquivo da cópia de segurança',onchange(){const f=arq.files[0];if(!f)return;
+    const nome=f.name;arqN.textContent=nome;
+    if(f.size>20e6){msg.textContent='Arquivo grande demais.';return}f.text().then(t=>preparar(t).then(()=>{arqNome=nome;if(backupPend)backupPend.arq=nome}),()=>msg.textContent='Não foi possível ler o arquivo.')}});
+  const arqL=h('div',{class:'arq-linha'},h('label',{class:'btn arq-bt'},'Escolher arquivo',arq),arqN);
   return card('Cópia de segurança',null,null,
     h('p',{class:'note',style:'margin-bottom:10px'},'Guarda todos os lançamentos de todos os anos, metas, reservas e listas de Ajustes em um arquivo.'),
     h('div',{class:'addline'},h('button',{class:'btn',type:'button',onclick(e){const b=e.currentTarget;modulo('backup').then(()=>exportar('baixar',b),er=>toast(er.message))}},'Baixar arquivo'),h('button',{class:'btn',type:'button',onclick(e){const b=e.currentTarget;modulo('backup').then(()=>exportar('copiar',b),er=>toast(er.message))}},'Copiar texto')),
     h('h3',{class:'sub'},'Restaurar uma cópia'),
     h('p',{class:'note',style:'margin-bottom:8px'},'Escolha o arquivo baixado antes. Você confere o que foi encontrado antes de restaurar.'),
-    arq,msg,trazerL,confirmar);
+    arqL,msg,trazerL,confirmar);
 }
 
 function viewAjustes(){
@@ -2751,7 +2801,7 @@ function menuLancar(){
   const s=locais().length?saldosLocais(S.mes):null,fats=s&&!s.falta&&s.temAtivo?s.faturas.filter(f=>f.pend&&!f.pg||f.falta&&!f.pend):[];
   const op=[['saida','Gasto',()=>formGasto()],['entrada','Entrada',()=>formEntrada()],['contas','Conta fixa',()=>formConta()],['escudo','Reserva ou investimento',()=>formReserva()]];
   if(locais().length>1)op.push(['transf','Transferir ou sacar',()=>formTransf()]);
-  for(const f of fats.concat(s&&!s.falta&&s.temAtivo?faturasVencendo(S.mes):[]))op.push(['cartao','Pagar fatura '+(f.cartao==='Crédito'?'do crédito':f.cartao)+(f.mes!==S.mes?' de '+nomeMes(f.mes):'')+' · '+brl(f.falta||f.total),()=>formFatura(f.mes,f.cartao,f.total,null,{novo:true})]);
+  for(const f of fats.concat(s&&!s.falta&&s.temAtivo?faturasVencendo(S.mes):[]))op.push(['cartao','Pagar fatura '+(f.cartao==='Crédito'?'do crédito':f.cartao)+' de '+nomeMes(f.mes)+' · '+brl(f.falta||f.total),()=>formFatura(f.mes,f.cartao,f.total,null,{novo:true})]);
   if(locais().length)op.push(['antecipar','Antecipar fatura do cartão',()=>abrirAntecipar()]);
   op.push(['mes','Calendário de vencimentos',()=>abrirCalendario(S.mes)]);if(typeof abrirViagens==='function'&&typeof Viagem!=='undefined')op.push(['globo','Viagem ou passeio',()=>abrirViagens()]);if(marcadores().length)op.push(['marcador','Marcadores',()=>abrirMarcadores()]);
   op.push(['importar','Importar extrato',()=>abrirImportar()],['busca','Buscar em todos os meses',()=>abrirBusca()]);
@@ -2862,6 +2912,13 @@ const limMes=()=>{const a=anoDe(S.mesHoje);return{min:(a-10)+'-01',max:(a+10)+'-
 function go(m){S.atencaoTodos=false;const L=limMes();S.mes=m<L.min?L.min:m>L.max?L.max:m;render(true)}
 function route(){let v=location.hash.slice(1);if(v==='ano'){v='periodos';S.per='ano'}const antes=S.view;S.view=VISTAS.includes(v)?v:'mes';render(true);if(antes!==S.view){window.scrollTo(0,0);if(window.travaTopo)window.travaTopo()}}
 addEventListener('hashchange',route);
+/* aviso com botão: enquanto o foco está nele (leitor de tela, teclado), não some; ao sair, ainda fica alguns segundos */
+(()=>{const t=$('#toast');if(!t)return;t.addEventListener('focusin',()=>clearTimeout(toastT));
+  t.addEventListener('focusout',e=>{if(t.contains(e.relatedTarget)||t.hidden)return;clearTimeout(toastT);toastT=setTimeout(fimToast,5000)})})();
+/* folha no celular: puxar a alça (o topo da folha) para baixo fecha, como o "×" (Fechar sem salvar) */
+(()=>{const d=$('#dlg');if(!d)return;let y0=null;
+  d.addEventListener('touchstart',e=>{y0=e.touches.length===1&&e.target.closest('.form-top')&&!e.target.closest('button,input,select,a')?e.touches[0].clientY:null},{passive:true});
+  d.addEventListener('touchend',e=>{if(y0==null)return;const dy=e.changedTouches[0].clientY-y0;y0=null;if(dy>80&&d.open)d.close()},{passive:true})})();
 (()=>{let x0=null,y0=0,t0=0;const app=$('#app');
   app.addEventListener('touchstart',e=>{const t=e.target;if(e.touches.length!==1||t.closest('input,select,textarea,.scroll,.year-chart,dialog,.pills,.rapidos')){x0=null;return}x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now()},{passive:true});
   app.addEventListener('touchend',e=>{if(x0==null||$('#dlg').open||!(vistaMes()&&S.mesPronto||S.view==='periodos'))return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;

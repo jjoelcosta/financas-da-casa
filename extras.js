@@ -235,7 +235,7 @@ function quadroEvo(chave,titulo,tipo,ms,opts){
   const dest=Evolucao.destaques(ev.filter(e=>!e.soma&&tipoDe(tipo,e.grupo)!=='dizimo'),ateF,tipo==='entradas'||tipo==='salarios'?10:15).slice(0,4);
   const linhas=ev.map(e=>{const u=e.serie[e.serie.length-1];
     return h('button',{type:'button',class:'evo-lin',title:'Ver '+e.grupo+' mês a mês',onclick:()=>dlgSerie(titulo,e.grupo,e.serie,tipoDe(tipo,e.grupo),anoAnt(e.grupo))},
-      h('span',{class:'evo-n'},h('b',null,e.grupo),h('small',{class:'num'},e.resumo.tendencia==='sem dados'?'média '+brl(cents(e.resumo.media)):e.resumo.tendencia+' · média '+brl(cents(e.resumo.media)))),
+      h('span',{class:'evo-n'},h('b',null,e.grupo),h('small',{class:'num'},e.resumo.tendencia==='sem dados'?(cents(e.resumo.media)?'média '+brl(cents(e.resumo.media)):'sem meses fechados'):e.resumo.tendencia+' · média '+brl(cents(e.resumo.media)))),
       miniBarras(e.serie),
       h('span',{class:'evo-v num'},h('b',null,brl(cents(u.valor))),u.andamento?h('small',null,'até agora'):h('small',{class:corVar(u.diferenca,tipoDe(tipo,e.grupo),u)},txtVar(u,tipo)||'—')))});
   return cardDobra('evo-'+chave,false,titulo,null,null,
@@ -275,6 +275,7 @@ function quadroComparar(){
   return cardDobra('evo-cmp',false,'Comparar dois meses',null,null,topo,
     st.a===st.b?h('p',{class:'note'},'Escolha dois meses diferentes.'):
     c.grupos.length?[h('p',{class:'note num cmp-tot'},ab(st.a)+': '+brl(cents(c.totalA))+' · '+ab(st.b)+': '+brl(cents(c.totalB))+' · ',h('b',{class:corVar(c.diferenca,tipo)},(cents(c.diferenca)>0?'+':cents(c.diferenca)<0?'−':'')+brl(Math.abs(cents(c.diferenca)))+(c.variacao!=null?' ('+pctTxt(c.variacao)+')':''))),
+      h('p',{class:'note so-estreito so-tela'},'Deslize a tabela para o lado para ver a diferença →'),
       h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,[TIT_EVO[tipo]?TIT_EVO[tipo][0].toUpperCase()+TIT_EVO[tipo].slice(1):'Item',ab(st.a),ab(st.b),'Diferença'].map(x=>h('th',null,x)))),
         h('tbody',null,c.grupos.map(g=>h('tr',null,h('td',null,g.grupo,h('small',{class:'cmp-sit'},' '+SIT[g.situacao])),h('td',{class:'num'},brl(cents(g.a))),h('td',{class:'num'},brl(cents(g.b))),
           h('td',{class:'num '+corVar(g.diferenca,tipoDe(tipo,g.grupo))},(cents(g.diferenca)>0?'+':cents(g.diferenca)<0?'−':'')+brl(Math.abs(cents(g.diferenca)))+(g.variacao!=null&&g.variacao!==0?' ('+pctTxt(g.variacao)+')':'')))))))]
@@ -764,7 +765,8 @@ function dadosPrevisao(n){const H=S.mesHoje;if(S.mode==='cloud'&&!S.anosOk)retur
     const fats=faturasVencem(M).concat(pagosFaturaEm(M)),lanc=G.filter(g=>!isCredito(g.forma)&&g.mes===M),outG=sum(lanc,g=>cents(g.valor)),avista=sum(fats,f=>f.avista);
     const res=R.filter(r=>r.mes===M&&cents(r.valor)),outros=outG+sum(res,r=>cents(r.valor));
     linhas.push({mes:M,entradas:entL+sum(faltaSal,q=>mediaQ[q]),entEst:semSal,faltaSal,entLanc:entL,contas:sum(lista,contaValor),contasEst:rep,faturas:sum(fats,f=>f.valor),outros,variavel:Math.max(0,mediaVar-avista-outG),
-      det:{contas:lista.map(c=>({nome:c.nome+(repet.includes(c)?' (repetida)':c.pago?(c.mes!==M?' · '+mesAbr(c.mes):'')+' (paga em '+diaMes(c.dataPago)+')':''),valor:contaValor(c)})),fats,base:rep?base:null,repetidas:repet.length,lancadas:doMes.length,lanc:lanc.length,res:res.length}})}
+      /* a mesma conta pode estar como repetida (a deste mês, estimada) e como paga neste mês (a do mês anterior): o rótulo vem da parte da lista */
+      det:{contas:lista.map((c,i)=>({nome:c.nome+(i>=lista.length-pagasEm.length?(c.mes!==M?' · '+mesAbr(c.mes):'')+' (paga em '+diaMes(c.dataPago)+')':repet.includes(c)?' (repetida)':c.pago?(c.mes!==M?' · '+mesAbr(c.mes):'')+' (paga em '+diaMes(c.dataPago)+')':''),valor:contaValor(c)})),fats,base:rep?base:null,repetidas:repet.length,lancadas:doMes.length,lanc:lanc.length,res:res.length}})}
   return{saldo:s?s.total.fim:0,semLocais:!s,mediaSal,mediaVar,linhas}}
 function dlgPrevisaoMes(l,comMedia){const dlg=$('#dlg'),lin=(a,b,cls)=>h('div',{class:'vg-lin'+(cls?' '+cls:'')},h('span',null,a),h('b',{class:'num'},b));
   const sec=(t,v,corpo)=>h('section',{class:'vc-sec'},h('div',{class:'itens-cab'},h('span',{class:'lbl'},t),h('span',{class:'num vg-soma'},v)),corpo);
@@ -808,7 +810,7 @@ function quadroPrevisao(){if(typeof Previsao==='undefined')return null;if(!rows(
     graficoPrevisao(pr,k),
     h('p',{class:'note num prev-ini'},d.semLocais?'Sem locais cadastrados: a conta começa em R$ 0,00 e mostra só o resultado acumulado.':'Hoje nos locais: '+brl(d.saldo)),aviso,
     h('div',{class:'prev-lista'},pr.linhas.map(l=>{const sai=l.saidas+(comM?l.variavel:0);
-      return h('button',{type:'button',class:'prev-lin',onclick:()=>dlgPrevisaoMes(l,comM),'aria-label':'Ver a previsão de '+nomeMes(l.mes)},
+      return h('button',{type:'button',class:'prev-lin',onclick:()=>dlgPrevisaoMes(l,comM),title:'Ver a previsão de '+nomeMes(l.mes)},
         h('span',{class:'pl-m'},h('b',null,mesAbr(l.mes)),l.hoje?h('small',null,'resto do mês'):null),
         h('span',{class:'pl-d num'},l.hoje?[l.entradas?h('span',{class:'pos'},'a receber '+brl(l.entradas)):null,h('span',null,'a pagar '+brl(sai))]:[h('span',{class:'pos'},h('span',{class:'nw'},'+ '+brl(l.entradas)),l.entEst?h('small',null,' média'):null),h('span',null,h('span',{class:'nw'},'− '+brl(sai)),l.contasEst?h('small',null,' repetidas'):null)]),
         h('span',{class:'pl-s num'+(l[k]<0?' neg':'')},brl(l[k]),h('small',{class:'so-tela'},'ver ›')))})),
@@ -874,8 +876,9 @@ function dlgRelatorioAno(ano){ensureYear(ano);ensureYear(ano+1);ensureYear(ano-1
       h('button',{type:'button',class:'btn primary salvar',onclick:()=>imprimirFolha(folha,'Relatório de '+ano)},'Salvar em PDF ou imprimir')));
   dlg.replaceChildren(folha);mostraDlg(dlg);dlg.scrollTop=0}
 function quadroRelatorio(){if(typeof Planilha==='undefined')return null;const anos=anosComDados(),sel=h('select',{id:'rel-ano','aria-label':'Ano do relatório'},anos.map(a=>h('option',{value:a,selected:a===anoDe(S.mes)},String(a))));
-  return card('Relatório do ano',null,null,h('p',{class:'note',style:'margin-bottom:8px'},'O ano inteiro em uma tela: mês a mês, entradas, categorias, contas fixas e o que interessa para o imposto de renda. Sai em PDF ou em planilha (Excel, Numbers, Google Planilhas).'),
-    h('div',{class:'addline rel-abrir'},sel,h('button',{type:'button',class:'btn',onclick:()=>dlgRelatorioAno(Number(sel.value))},'Abrir relatório')))}
+  /* só abre o relatório (que tem PDF próprio): fora do PDF de Períodos */
+  return(c=>{c.classList.add('so-tela');return c})(card('Relatório do ano',null,null,h('p',{class:'note',style:'margin-bottom:8px'},'O ano inteiro em uma tela: mês a mês, entradas, categorias, contas fixas e o que interessa para o imposto de renda. Sai em PDF ou em planilha (Excel, Numbers, Google Planilhas).'),
+    h('div',{class:'addline rel-abrir'},sel,h('button',{type:'button',class:'btn',onclick:()=>dlgRelatorioAno(Number(sel.value))},'Abrir relatório'))))}
 
 /* ================= gasto por comércio (v41) ================= */
 /* o comércio de um gasto: a descrição que a pessoa escreveu ou, sem ela, a loja da nota; gasto sem nenhum dos dois fica de fora */
@@ -896,10 +899,11 @@ function quadroComercios(P){if(typeof Comercio==='undefined')return null;const D
     sug.map(s=>h('div',{class:'banner aviso com-sug',role:'status'},h('span',null,'"'+s.nomeA+'" e "'+s.nomeB+'" são o mesmo lugar?'),
       h('span',{class:'com-sug-bts'},h('button',{type:'button',class:'btn small',onclick:()=>juntarComercios(s.b,s.a).then(ok=>{if(ok)toast('Juntei "'+s.nomeB+'" com "'+s.nomeA+'".')})},'Sim, juntar'),
         h('button',{type:'button',class:'btn small ghost',onclick:()=>salvarComercios(c=>{if(!c.diferentes.includes(s.par))c.diferentes.push(s.par);c.diferentes=c.diferentes.slice(-500);return c})},'Não, são diferentes')))),
-    h('div',{class:'evo-lista'},(todos?L:L.slice(0,MAX)).map(x=>h('button',{type:'button',class:'evo-lin com-lin',onclick:()=>dlgComercio(x.chave),'aria-label':'Ver '+x.nome},
+    /* todas vão para o PDF; na tela, as que passam de MAX aparecem com "Ver todos" */
+    h('div',{class:'evo-lista'},L.map((x,i)=>h('button',{type:'button',class:'evo-lin com-lin'+(!todos&&i>=MAX?' com-mais':''),onclick:()=>dlgComercio(x.chave),title:'Ver '+x.nome},
       h('span',{class:'evo-n'},h('b',null,x.nome),h('small',{class:'num'},x.n+(x.n===1?' compra':' compras')+(x.n>1?' · média '+brl(x.medio):'')+(x.ultima?' · última '+diaMes(x.ultima):'')+(x.chaves.length>1?' · '+x.chaves.length+' nomes juntos':''))),
       h('span',{class:'evo-v num'},h('b',null,brl(x.total)),h('small',null,pct(x.total,tot)))))),
-    L.length>MAX?h('button',{type:'button',class:'btn small ghost',onclick(){S.comTodos=!todos;render()}},todos?'Mostrar menos':'Ver todos ('+L.length+')'):null)}
+    L.length>MAX?h('button',{type:'button',class:'btn small ghost so-tela',onclick(){S.comTodos=!todos;render()}},todos?'Mostrar menos':'Ver todos ('+L.length+')'):null)}
 /* um comércio em todos os meses: totais, mês a mês, produtos comprados lá e as compras; juntar com outro nome ou separar */
 function dlgComercio(k){const falta=anosTodos().length>0,cc=cfgComercios(),R=Comercio.agrupar(comprasComercio(rows('gastos')),cc.apelidos),x=R.lista.find(z=>z.chave===k),dlg=$('#dlg');
   if(!x){toast('Não achei mais este comércio.');return}
@@ -1000,7 +1004,7 @@ function cardAvisos(m){if(!temAvisos()||m>S.mesHoje)return null;
   if(!fr.length&&!n&&!as.lista.length)return h('p',{class:'note av-linha'},'Avisos: nada fora do padrão neste mês.');
   const c=cardDobra('avisos',false,'Avisos',n?plural(n,'alerta','alertas'):'sem alertas',null,
     parte('Alertas',corpoAlertas(al,4)),frases,parte('Ritmo do mês',corpoRitmo(r)),
-    h('button',{type:'button',class:'av-assin',onclick:()=>irAvisos('av-assinaturas')},h('span',null,h('b',null,as.lista.length?plural(as.lista.length,'assinatura ou cobrança repetida','assinaturas e cobranças repetidas'):'Nenhuma assinatura encontrada'),
+    h('button',{type:'button',class:'av-assin so-tela',onclick:()=>irAvisos('av-assinaturas')},h('span',null,h('b',null,as.lista.length?plural(as.lista.length,'assinatura ou cobrança repetida','assinaturas e cobranças repetidas'):'Nenhuma assinatura encontrada'),
       h('small',{class:'num'},as.lista.length?brl(as.totalMes)+' por mês'+(nr?' · '+plural(nr,'mudou ou não veio','mudaram ou não vieram'):''):'Ver assinaturas e fazer perguntas')),svgIco('dir',16)));
   c.classList.add('av-card');return c}
 
@@ -1042,11 +1046,11 @@ function respostaPergunta(q,d){const r=Avisos.responder(q,d,hoje()),p=(...t)=>h(
     !ent&&!conta&&!a?p('Contas fixas não entram nesta conta.'):null,r.n?[cx,mais]:null)}
 function quadroPergunte(){const falta=anosTodos();
   if(falta.length)return cardDobra('av-pergunte',true,'Pergunte',null,null,aguardando(falta,'os lançamentos de todos os anos'));
-  const d=dadosPergunta(),saida=h('div',{'aria-live':'polite'}),campo=h('input',{type:'text',id:'av-q',class:'av-q',maxlength:'160',autocomplete:'off',enterkeyhint:'search',placeholder:'Quanto gastei com mercado este mês?','aria-label':'Sua pergunta',value:S.avTexto||'',oninput(){S.avTexto=campo.value}});
+  const d=dadosPergunta(),saida=h('div',{'aria-live':'polite'}),campo=h('input',{type:'text',id:'av-q',class:'av-q',maxlength:'160',autocomplete:'off',enterkeyhint:'search',placeholder:'Ex.: quanto gastei no mercado?','aria-label':'Sua pergunta',value:S.avTexto||'',oninput(){S.avTexto=campo.value}});
   const responder=()=>{const q=campo.value.trim();S.avTexto=S.avPerg=q;saida.replaceChildren(...(q?[respostaPergunta(q,dadosPergunta())]:[]))};if(S.avPerg)saida.replaceChildren(respostaPergunta(S.avPerg,d));
   return cardDobra('av-pergunte',true,'Pergunte',null,null,h('p',{class:'note'},'Escreva a pergunta ou toque num exemplo. A conta é feita aqui no aparelho.'),
-    h('form',{class:'av-form',onsubmit(ev){ev.preventDefault();campo.blur();responder()}},campo,h('button',{type:'submit',class:'btn primary'},'Perguntar')),saida,
-    h('div',{class:'av-ex',role:'group','aria-label':'Exemplos'},Avisos.exemplos(d,hoje()).map(q=>h('button',{type:'button',class:'chip-btn',onclick(){campo.value=q;responder()}},q))))}
+    h('form',{class:'av-form so-tela',onsubmit(ev){ev.preventDefault();campo.blur();responder()}},campo,h('button',{type:'submit',class:'btn primary'},'Perguntar')),saida,
+    h('div',{class:'av-ex so-tela',role:'group','aria-label':'Exemplos'},Avisos.exemplos(d,hoje()).map(q=>h('button',{type:'button',class:'chip-btn',onclick(){campo.value=q;responder()}},q))))}
 
 /* Períodos: os quadros completos. Valem sempre para hoje, qualquer que seja o período aberto */
 function quadrosAvisos(foraDeHoje){const L=quadrosAvisos0(foraDeHoje).filter(Boolean);for(const c of L)if(c.classList.contains('card'))c.classList.add('av-quadro');return L}

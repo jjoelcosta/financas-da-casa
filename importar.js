@@ -644,14 +644,16 @@ function revisar(r,opc){
      alteradas — só as que ninguém mexeu depois (o outro celular pode ter mudado nesse meio-tempo) */
   const desfazerImp=async()=>{try{let pulou=0;
       /* o que a importação criou: apaga, menos o que o outro celular mudou depois (ou que ele mesmo tinha importado: a versão não é a gravada aqui) */
-      for(const col of['gastos','entradas','movs'])for(const id of[...sessao.criados[col]]){const cur=rows(col).find(q=>q.id===id),meu=sessao.depois.get(col+'|'+id);
-        if(cur&&meu!=null&&(cur.atualizado||0)!==meu){pulou++;sessao.criados[col].delete(id);continue}
+      /* versões que esta importação gravou (lista: uma tentativa pode ter gravado sem a resposta chegar) */
+      const meuV=(col,id)=>{const a=sessao.depois.get(col+'|'+id);return a==null?null:Array.isArray(a)?a:[a]};
+      for(const col of['gastos','entradas','movs'])for(const id of[...sessao.criados[col]]){const cur=rows(col).find(q=>q.id===id),meu=meuV(col,id);
+        if(cur&&meu&&!meu.includes(cur.atualizado||0)){pulou++;sessao.criados[col].delete(id);continue}
         /* apaga só se ainda for a versão gravada pela importação (a que ainda não chegou na tela também é conferida no banco) */
-        try{await del(col,id,meu!=null?meu:undefined,true)}catch(e){if(!(e&&e.message==='conflito'))throw e;pulou++}
+        try{await del(col,id,cur?(cur.atualizado==null?null:cur.atualizado):meu||undefined,true)}catch(e){if(!(e&&e.message==='conflito'))throw e;pulou++}
         sessao.criados[col].delete(id)}
       for(const col of['gastos','contas']){const M=sessao.antes[col];for(const[id,a]of[...M]){const cur=rows(col).find(q=>q.id===id);
         if(!cur){M.delete(id);continue}
-        const meu=sessao.depois.get(col+'|'+id);if(meu!=null&&(cur.atualizado||0)!==meu){pulou++;M.delete(id);continue}
+        const meu=meuV(col,id);if(meu&&!meu.includes(cur.atualizado||0)){pulou++;M.delete(id);continue}
         try{await put(col,Object.assign({},a,{atualizado:cur.atualizado}))}catch(e){if(!(e&&e.message==='conflito'))throw e;pulou++}M.delete(id)}}
       toast('Importação desfeita.'+(pulou?' '+pulou+(pulou===1?' registro foi alterado no outro celular depois da importação e ficou como está.':' registros foram alterados no outro celular depois da importação e ficaram como estão.'):''))}
     /* sem conexão no meio: o que falta continua guardado; tentar de novo apaga o resto e volta as contas e parcelas */
@@ -670,8 +672,9 @@ function revisar(r,opc){
   /* contas fixas a pagar que a saída do extrato pode estar pagando (mesmo mês ou o anterior) */
   const abertas=tipoDoc==='conta'?rows('contas').filter(k=>!contaQuitada(k)):[];
   const candidatas=x=>{const m=x.data.slice(0,7),ant=addMes(m,-1);return abertas.filter(k=>k.mes===m||k.mes===ant)};
-  const GENERICAS=/^(conta|contas|pagamento|pagto|pgto|mensalidade|mensal|boleto|plano|fatura|servico|servicos|taxa|tarifa|debito|credito|compra|transf|transferencia|enviado|enviada|recebido|minha|nossa|casa|cartao|valor|parcela|fixa|fixo|mais)$/;
-  const nomeBate=(k,x)=>{const d=' '+norm(x.desc).replace(/[^a-z0-9]+/g,' ')+' ';return norm(k.nome).split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!GENERICAS.test(w)).some(w=>d.includes(' '+w+' '))};
+  const GENERICAS=/^(conta|contas|pagamento|pagto|pgto|mensalidade|mensal|boleto|plano|fatura|servico|servicos|taxa|tarifa|debito|credito|compra|transf|transferencia|enviado|enviada|recebido|minha|nossa|casa|cartao|valor|parcela|fixa|fixo|mais|com|dos|das|nos|nas|por|sem|seu|sua|uma|mes|ano|pix|ted|doc|ltd|cia|ref)$/;
+  const nomeBate=(k,x)=>{const d=' '+norm(x.desc).replace(/[^a-z0-9]+/g,' ')+' ';/* palavras de 3 letras também ("Conta de luz" × "CEMIG ... CONTA DE LUZ", "Gás", "NET"), menos as comuns da lista acima */
+    return norm(k.nome).split(/[^a-z0-9]+/).filter(w=>w.length>=3&&!GENERICAS.test(w)).some(w=>d.includes(' '+w+' '))};
   /* sugestão: valor igual ao da conta, ou o nome dela na descrição; cada conta para uma linha só */
   const sugestao={},sugGrupo={};
   const sugerir=()=>{for(const k in sugestao)delete sugestao[k];for(const k in sugGrupo)delete sugGrupo[k];const usadas=new Set();fatSug=null;

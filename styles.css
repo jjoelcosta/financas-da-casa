@@ -293,6 +293,8 @@ input[type=file]{font-size:14px;max-width:100%;margin:4px 0 8px}
 .imp-sub{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .imp-sub select{flex:1;min-width:120px;font-size:13.5px;padding:5px 6px}
 .imp-sub .note{flex-basis:100%}
+/* celular estreito: a categoria (ou o tipo de entrada) vai para a linha de baixo, inteira, sem cortar o nome */
+@media (max-width:420px){.imp-sub select+select{flex-basis:100%}}
 .imp-resumo{font-weight:600;color:var(--ink)}
 /* ---------- celular: tudo mais compacto ---------- */
 .meta h3 .num{white-space:nowrap}
@@ -1517,3 +1519,17 @@ dialog::backdrop{touch-action:none}
 .restaurar-trazer{display:flex;align-items:center;gap:10px;min-height:44px;margin:4px 0 8px;font-size:14px;cursor:pointer}
 .restaurar-trazer[hidden]{display:none}
 .restaurar-trazer input{width:22px;height:22px;flex:0 0 auto;margin:0}
+/* cópia de segurança: botão próprio para o arquivo e o nome escolhido ao lado */
+.arq-linha{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.arq-bt{position:relative;overflow:hidden;cursor:pointer}
+.arq-campo{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:0}
+.arq-bt:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.arq-nome{min-width:0;overflow-wrap:anywhere}
+/* comércios além dos 15 primeiros: só com "Ver todos" na tela; no PDF vão todos */
+@media screen{.com-lin.com-mais{display:none}}
+/* aviso que só faz sentido em tela estreita (tabela que rola de lado) */
+@media (min-width:500px){.so-estreito{display:none}}
+/* PDF: a seta dos quadros não aparece (a regra de tamanho da seta vinha depois e vencia) */
+@media print{.dobra-seta{display:none!important}}
+/* barra das categorias: no toque, os pedaços estreitos não abrem nada por engano (a lista ao lado faz isso) */
+@media (pointer:coarse){.cat-barra button{pointer-events:none}}

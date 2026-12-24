@@ -481,5 +481,16 @@ Quatro agentes, cada um numa parte: código (nota 8), dinheiro e números (8,5),
   - A troca de aba é anunciada ao leitor de tela; a aba escolhida fica no tom de destaque; no celular, abas e linhas de categoria têm 44 px de altura.
   - Barra das categorias: os pedaços (alguns com poucos pixels) saem da ordem do Tab e do leitor; o leitor lê a divisão inteira de uma vez, e a lista ao lado tem as mesmas categorias.
   - Fatura sem compras e já vencida não aparece como "Vencida".
+- Segunda revisão fria da 52 (dados 7, telas 7,5, otimização 5):
+  - **Lançamento novo com a internet caindo na volta:** o código do registro nasce uma vez por formulário; salvar de novo regrava o mesmo (antes duplicava gasto, entrada, parcelas e pagamento de fatura). Se a pessoa mudou o formulário e sobraram códigos da tentativa anterior (por exemplo, menos parcelas), eles saem do banco.
+  - **Desfazer importação depois de "Lançar de novo":** as versões de cada registro são anotadas antes de enviar (todas as tentativas); o Desfazer reconhece qualquer uma delas.
+  - Edição com a resposta perdida e o eco do tempo real já na tela: salvar de novo não acusa "alterado em outro aparelho". Exclusão sem resposta entra no Desfazer.
+  - **Trocar o nome da pessoa** grava conferindo a versão de cada lançamento (e refaz por cima do que o outro celular mudou).
+  - Os Ajustes esperam a gravação em andamento (até 15 s) em vez de recusar com "Aguarde".
+  - Importação: o nome da conta fixa vale também com palavras de 3 letras ("Conta de luz" × "CEMIG … CONTA DE LUZ", "Gás", "NET"), menos as comuns (com, dos, pix…). A 320 px, a categoria vai para a linha de baixo, sem cortar.
+  - Previsão de caixa: a conta do mês anterior paga neste mês diz "(paga em dd/mm)", não "(repetida)".
+  - Telas: a caixa "Trazer de volta" e o nome do arquivo da cópia continuam depois de a tela se redesenhar (botão próprio "Escolher arquivo"); o leitor de tela lê o valor das linhas de cartão, limite, previsão e comércio; tocar em Desfazer leva o foco ao título da tela; o aviso com botão não some enquanto o foco está nele; campo com erro ganha `aria-invalid`; depois de pagar pela caixa, o foco volta para a mesma conta; puxar a alça da folha para baixo fecha (como o ×); gasto novo no mês aberto confirma "Gasto lançado: R$ x em Categoria"; o menu "+" diz o mês de cada fatura; "sem meses fechados" em vez de "média R$ 0,00"; aviso de que a tabela de comparar rola de lado.
+  - PDF: todos os comércios (na tela continuam 15 com "Ver todos"); sem o campo e os exemplos do "Pergunte", sem o quadro do Relatório do ano (que tem PDF próprio), sem botões de "Ver todos" e "Ver assinaturas", sem a setinha dos quadros.
+  - **Otimização:** durante o desenho da tela, as compras de cada fatura vêm de um índice montado uma vez (antes, cada consulta varria todos os gastos e contas, ~65% do tempo); a forma de pagamento (crédito/débito) é guardada por texto. Medido: telas 2 vezes mais rápidas (Períodos 3,1 s → 1,3 s em 26 meses), com o texto de 156 telas idêntico. O service worker confere os arquivos no servidor sem baixá-los de novo quando não mudaram.
 - Fica como está: na transição, um celular ainda na versão 51 grava os Ajustes sem a conferência da versão; depois que os dois estiverem na 52, vale para os dois.
 

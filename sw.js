@@ -3,8 +3,9 @@
    Os dados não passam por aqui: lançamentos vão direto para o Supabase. */
 const CACHE='financas-v52';
 const APP=['./','index.html','app.js','importar.js','backup.js','viagem.js','evolucao.js','previsao.js','comercio.js','categoria.js','avisos.js','periodos.js','extras.js','nota.js','jsQR.js','styles.css','supabase.js','config.js','manifest.webmanifest','favicon.png','icon-192.png','apple-touch-icon.png'];
-/* reload: a cópia guardada vem do servidor, nunca do cache de 10 min do navegador (que logo depois de publicar ainda tem a versão velha) */
-self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(APP.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()))});
+/* no-cache: a cópia guardada é sempre conferida no servidor, nunca vem do cache de 10 min do navegador (que logo depois de publicar ainda
+   tem a versão velha); o que não mudou (jsQR, supabase…) responde "não mudou" em vez de baixar de novo */
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(APP.map(u=>new Request(u,{cache:'no-cache'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
   const r=e.request;if(r.method!=='GET')return;
