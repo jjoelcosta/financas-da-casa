@@ -6,7 +6,9 @@ const semAcento=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
 /* palavras que não distinguem um comércio do outro: tipo de empresa e sobras de extrato */
 const SOBRA=/\b(ltda|ltd|me|mei|epp|eireli|s\s?a|cia|comercio|com|de|do|da|dos|das|e)\b/g;
 /* chave para agrupar: sem acento, sem prefixo de maquininha ("PAG*", "MP *", "IFD*"), sem data ou parcela no fim, sem tipo de empresa */
-function chave(nome){let n=semAcento(nome).replace(/^\s*[a-z]{2,4}\s?\*\s*/,'').replace(/\b\d{2}\/\d{2}(\/\d{2,4})?\b/g,' ').replace(/\b(parc(ela)?\.?\s*)?\d{1,2}\s?\/\s?\d{1,2}\b/g,' ')
+/* marcas cujo nome vem antes do "*" (não é prefixo de maquininha): "UBER *TRIP" e "UBER *EATS" são Uber, não "trip" */
+const MARCA_ASTERISCO=/^\s*(uber|lyft|azul|gol|tam|meta)\s?\*.*$/;
+function chave(nome){let n=semAcento(nome).replace(MARCA_ASTERISCO,'$1').replace(/^\s*[a-z]{2,4}\s?\*\s*/,'').replace(/\b\d{2}\/\d{2}(\/\d{2,4})?\b/g,' ').replace(/\b(parc(ela)?\.?\s*)?\d{1,2}\s?\/\s?\d{1,2}\b/g,' ')
     .replace(/[^a-z0-9 ]+/g,' ').replace(SOBRA,' ').replace(/\s+/g,' ').trim();
   return n.length>=2?n:semAcento(nome).replace(/[^a-z0-9]+/g,' ').trim()}
 /* compras: [{nome,valor(centavos),data,mes,ref}]; apelidos: {chave: 'chave de destino'}; devolve um grupo por comércio, maiores primeiro */

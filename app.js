@@ -2879,21 +2879,25 @@ function abrirBusca(){
     const cols=tipo.value==='tudo'?['gastos','entradas','contas']:[tipo.value],achou=[];
     for(const col of cols)for(const x of rows(col)){
       const txt=norm([x.descricao,x.categoria,x.tipo,x.nome,x.forma,x.cartao,x.quem,localNome(x.local),x.marcador].filter(Boolean).join(' '));if(!txt.includes(termo))continue;
-      const v=col==='contas'?contaValor(x):cents(x.valor);achou.push({col,x,v:col==='entradas'?v:-v,mes:col==='gastos'?mesVisto(x):x.mes,data:col==='contas'?x.dataPago||'':x.data||''})}
+      /* conta fixa só é saída quando paga (no cartão, a partir da cobrança); a pagar, prevista e desconto em folha aparecem na lista, fora dos totais */
+      const v=col==='contas'?contaValor(x):cents(x.valor),fora=col==='contas'&&(contaFolha(x)?'desconto em folha':!contaQuitada(x)?'a pagar':!contaCobrada(x)?'prevista':'');
+      achou.push({col,x,v:col==='entradas'?v:-v,fora,mes:col==='gastos'?mesVisto(x):x.mes,data:col==='contas'?x.dataPago||'':x.data||''})}
     if(!achou.length){res.replaceChildren(h('p',{class:'empty'},'Nada encontrado com "'+q.value.trim()+'".'));return}
     achou.sort((a,b)=>b.mes.localeCompare(a.mes)||b.data.localeCompare(a.data));
     /* entradas e saídas somadas à parte (juntar salário com gastos não diria nada) */
     const soma=()=>({s:0,e:0}),T=soma(),porAno={},porMes={};
-    for(const a of achou){const y=a.mes.slice(0,4),k=a.v>0?'e':'s',v=Math.abs(a.v);T[k]+=v;(porAno[y]=porAno[y]||soma())[k]+=v;(porMes[a.mes]=porMes[a.mes]||soma())[k]+=v}
+    const nFora=achou.filter(a=>a.fora).length;
+    for(const a of achou){if(a.fora)continue;const y=a.mes.slice(0,4),k=a.v>0?'e':'s',v=Math.abs(a.v);T[k]+=v;(porAno[y]=porAno[y]||soma())[k]+=v;(porMes[a.mes]=porMes[a.mes]||soma())[k]+=v}
     const fmt=o=>[o.s||!o.e?(T.e?'saídas ':'')+brl(o.s):'',o.e?(T.s?'entradas ':'')+brl(o.e):''].filter(Boolean).join(' e ');
     const LIM=150,out=[h('p',{class:'busca-tot num'},T.s&&T.e?[h('b',null,brl(T.s)),' de saídas e ',h('b',{class:'pos'},brl(T.e)),' de entradas']:h('b',null,brl(T.s||T.e)),' em '+achou.length+(achou.length===1?' lançamento':' lançamentos')),
-      h('p',{class:'note num'},Object.keys(porAno).sort().reverse().map(y=>y+': '+fmt(porAno[y])).join(' · '))];
+      h('p',{class:'note num'},Object.keys(porAno).sort().reverse().map(y=>y+': '+fmt(porAno[y])).join(' · ')),
+      nFora?h('p',{class:'note'},plural(nFora,'conta fixa ainda não paga (ou prevista, ou desconto em folha) aparece','contas fixas ainda não pagas (ou previstas, ou desconto em folha) aparecem')+' na lista, fora dos totais.'):null];
     let mesAtual='';
-    for(const a of achou.slice(0,LIM)){if(a.mes!==mesAtual){mesAtual=a.mes;out.push(h('h3',{class:'sub num'},nomeMes(a.mes)+' · '+fmt(porMes[a.mes])))}
+    for(const a of achou.slice(0,LIM)){if(a.mes!==mesAtual){mesAtual=a.mes;out.push(h('h3',{class:'sub num'},nomeMes(a.mes)+(porMes[a.mes]?' · '+fmt(porMes[a.mes]):'')))}
       const x=a.x,tit=a.col==='contas'?x.nome:a.col==='entradas'?(x.descricao?x.tipo+' · '+x.descricao:x.tipo):(x.descricao||x.categoria);
       out.push(h('button',{type:'button',class:'fat-item',onclick:()=>abrirRegistro(a.col,x),title:'Abrir'},h('span',{class:'fd num'},a.data?diaMes(a.data):'—'),
-        h('span',{class:'ft'},tit,h('small',null,[a.col==='gastos'?x.categoria:a.col==='contas'?'Conta fixa':'Entrada',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',x.parcelas?x.parcela+'/'+x.parcelas:'',x.quem].filter(Boolean).join(' · '))),
-        h('b',{class:'num '+(a.v>0?'pos':'')},brl(Math.abs(a.v)))))}
+        h('span',{class:'ft'},tit,h('small',null,[a.col==='gastos'?x.categoria:a.col==='contas'?'Conta fixa'+(a.fora?' ('+a.fora+')':''):'Entrada',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',x.parcelas?x.parcela+'/'+x.parcelas:'',x.quem].filter(Boolean).join(' · '))),
+        h('b',{class:'num '+(a.v>0?'pos':'')+(a.fora?' muted':'')},brl(Math.abs(a.v)))))}
     if(achou.length>LIM)out.push(h('p',{class:'note'},'Mostrando os '+LIM+' mais recentes. O total acima conta todos.'));
     res.replaceChildren(...out)};
   q.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(desenhar,180)});tipo.addEventListener('change',desenhar);

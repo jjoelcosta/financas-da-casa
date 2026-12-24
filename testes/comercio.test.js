@@ -23,4 +23,7 @@ t('nomes diferentes continuam diferentes',C.chave('Padaria Sol')!==C.chave('Pada
   t('depois de juntar não sugere de novo',C.sugestoes(j.lista).length===0)}
 {const r=C.agrupar([{nome:'A Loja',valor:1},{nome:'B Loja',valor:1}],{'a loja':'b loja','b loja':'a loja'});t('apelidos em círculo não travam',r.lista.length>=1)}
 t('listas vazias',C.agrupar([]).lista.length===0&&C.agrupar(null).semNome===0&&C.mensal([]).length===0&&C.sugestoes([]).length===0);
+/* v53: marca antes do "*" não é prefixo de maquininha */
+{const r=['UBER *TRIP','UBER *EATS','Uber','PAG*PADARIA ZE'].map(C.chave);t('UBER *TRIP é Uber; PAG* continua prefixo',r.join('|')==='uber|uber|uber|padaria ze',r)}
+
 console.log(ok+' verificações passaram, '+falhou+' falharam');process.exit(falhou?1:0);

@@ -454,6 +454,7 @@ details.mais[open]>summary::after{content:'▴'}
 .busca-res{display:grid;gap:4px}
 .busca-res h3.sub{margin-top:10px}
 .busca-tot{font-size:16px}
+.busca-res b.muted{color:var(--muted);font-weight:500}
 .busca-tot b{font-size:20px}
 /* precisa de atenção */
 .row.nocheck.at-row{grid-template-columns:minmax(0,1fr) auto}

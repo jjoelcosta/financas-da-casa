@@ -216,7 +216,9 @@ function acharAssunto(s,d,L){let so='';const m=/^(categoria|marcador|comercio|lo
     const nomeCom=([,ns])=>[...ns].pop(),T={
       categoria:f=>{const l=cats.filter(c=>f==='igual'?igual(c,s):contemPal(c,s));return l.length?{tipo:'categoria',nomes:l,filtro:x=>l.includes(catDe(x))}:null},
       marcador:f=>{const l=marcs.filter(c=>f==='igual'?igual(c,s):contemPal(c,s));return l.length?{tipo:'marcador',nomes:l,filtro:x=>l.includes(x.marcador)}:null},
-      comercio:f=>{const l=ks(f),k=new Set(l.map(x=>x[0]));return l.length?{tipo:'comercio',nomes:l.map(nomeCom),filtro:x=>k.has(x.chave)}:null},
+      /* comércio: o de nome igual junta com os de nome parecido ("padaria" pega "Padaria", "PADARIA PAO QUENTE" e "PADARIA DO ZE");
+         antes o de nome igual escondia os outros e a resposta podia dar "nenhum gasto" */
+      comercio:f=>{const l=f==='igual'?ks('igual').concat(ks('parecido').filter(p=>!ks('igual').some(q=>q[0]===p[0]))):ks(f),k=new Set(l.map(x=>x[0]));return l.length?{tipo:'comercio',nomes:l.map(nomeCom),filtro:x=>k.has(x.chave)}:null},
       conta:f=>{const l=contas.filter(c=>f==='igual'?igual(c,s):contemPal(c,s));return l.length?{tipo:'conta',nomes:l,filtro:x=>l.includes(x.nome)}:null}};
     for(const f of['igual','parecido'])for(const k of so?[so]:['categoria','marcador','comercio','conta']){const r=T[k](f);if(r){if(!so&&k!=='comercio'&&k!=='conta'){const c=T.comercio('igual');if(c)r.tambem=c.nomes[0]}return r}}
     return null};
