@@ -1079,7 +1079,10 @@ function formGasto(it,modelo,op){
         const daFatura=!!it.importado&&isCredito(it.forma)&&credito&&(v.data===it.data||!!parcelaNaDesc(it.descricao||'',it.data));
         if(!it.grupo&&!daFatura&&(v.data!==it.data||credito!==isCredito(it.forma)||(credito&&(v.cartao||'')!==(it.cartao||'')))){
           const r=regra(v);
-          const off=!credito?0:r!=null?r:isCredito(it.forma)?(it.desloc!=null?it.desloc:(it.data&&it.mes===addMes(it.data.slice(0,7),1)?1:0)):0;
+          /* "fatura do mês seguinte" só é herdada se o cartão de antes também não tinha fechamento (aí era escolha da pessoa); com fechamento,
+             o mês seguinte vinha da regra daquele cartão e não vale para o novo (Nubank fecha dia 5 → Itaú sem fechamento: fatura do mês) */
+          const herda=isCredito(it.forma)&&deslocFatura(it.forma,it.cartao,it.data)==null;
+          const off=!credito?0:r!=null?r:herda?(it.desloc!=null?it.desloc:(it.data&&it.mes===addMes(it.data.slice(0,7),1)?1:0)):0;
           mes=addMes(mesDaData(v.data,it.mes),off);if(off)o.desloc=off;else delete o.desloc}
         if(iv)aplicarItens(o,iv);
         /* data, forma e cartão são da compra, iguais em todas as parcelas: mudar numa muda nas outras. No crédito, o mês de cada parcela
@@ -1087,7 +1090,7 @@ function formGasto(it,modelo,op){
            As parcelas podem estar em outros anos (os de antes e os de depois): precisam estar carregadas */
         let irm=[],mesesNovos=null;const mudouF=v.forma!==it.forma||(v.cartao||'')!==(it.cartao||'');
         if(it.grupo&&(mudouF||v.data!==it.data)){const np=nParc(it)||1,tot=Math.max(Number(it.parcelas)||np,np);
-          const offAnt=isCredito(it.forma)&&it.data?Math.max(0,mesesEntre(mesDaData(it.data,it.mes),it.mes)-(np-1)):0,r=credito?regra(v):null;
+          const offAnt=isCredito(it.forma)&&it.data&&deslocFatura(it.forma,it.cartao,it.data)==null?Math.max(0,mesesEntre(mesDaData(it.data,it.mes),it.mes)-(np-1)):0,r=credito?regra(v):null;
           const off=!credito?0:r!=null?r:offAnt;
           const mesDe=pc=>credito?addMes(mesDaData(v.data,it.mes),pc-1+off):null;
           const ys=new Set();for(let y=anoDe(addMes(it.mes,1-np));y<=anoDe(addMes(it.mes,tot-np));y++)ys.add(y);if(credito){ys.add(anoDe(mesDe(1)));ys.add(anoDe(mesDe(tot)))}
@@ -2175,6 +2178,8 @@ function cardLocais(c,m){
     +' (entrou '+brl(s.sem.entrou)+', saiu '+brl(s.sem.saiu)+'). Esses valores não estão nos saldos acima: abra cada um e escolha o local. Pode ser uma conta de outro mês paga neste.'));
   corpo.push(h('div',{class:'legend loc-total'},
     s.temAnterior?leg('Saldo vindo de '+ant,brl(sum(s.linhas.filter(x=>x.ativo&&!x.novo),x=>x.vindo))):null,
+    /* local que começa a contar neste mês: o saldo inicial dele entra no "Começou o mês com" e precisa de linha própria para a conta fechar */
+    s.temAnterior&&s.linhas.some(x=>x.ativo&&x.novo&&x.vindo)?leg('Saldo inicial de '+(s.linhas.filter(x=>x.ativo&&x.novo&&x.vindo).length===1?'local novo':'locais novos')+' neste mês',brl(sum(s.linhas.filter(x=>x.ativo&&x.novo),x=>x.vindo))):null,
     leg(s.previsto.itens.length?'Total nos locais hoje':'Total nos locais no fim de '+nomeMes(m),brl(s.total.fim),'hl'),
     s.previsto.entra?leg('A receber até o fim do mês (ainda não somado)',brl(s.previsto.entra)):null,
     s.previsto.sai?leg('Programado para sair até o fim do mês (ainda não descontado)',brl(s.previsto.sai)):null,
@@ -2184,6 +2189,10 @@ function cardLocais(c,m){
     P.fatAnt?leg('Faturas de meses anteriores não pagas',brl(P.fatAnt)):null,
     P.cartao?leg('Compras e contas no cartão para as próximas faturas',brl(P.cartao)):null,
     leg('Livre depois de pagar tudo',brl(s.livre),'hl')));
+  /* cartão sem dia de vencimento: cada tela supõe um mês (a fatura do mês no topo, o mês seguinte na aba Contas e na previsão). Com o dia
+     cadastrado, todas usam a mesma data */
+  {const semV=[...new Set(s.faturas.map(f=>f.cartao))].filter(k=>k!=='Crédito'&&diaVencCartao(cartaoCfg(k))==null);
+    if(semV.length)corpo.push(h('p',{class:'note'},'Sem o dia de vencimento de '+semV.join(', ')+', o app supõe que a fatura vence no mês seguinte e as telas podem mostrá-la em meses diferentes. Cadastre o fechamento e o vencimento em Ajustes > Cartões de crédito.'))}
   if(s.faturas.length||cfg().cartoes.length)corpo.push(h('h3',{class:'sub'},'Faturas do cartão'),h('button',{type:'button',class:'btn small',onclick:()=>abrirAntecipar()},svgIco('antecipar',16),' Antecipar fatura'),h('div',{class:'rows'},s.faturas.map(f=>row({title:'Fatura '+f.cartao+(f.antiga?' de '+nomeMes(f.mes):''),icon:'cartao',value:brl(f.total),onclick:()=>formFatura(f.mes,f.cartao,f.total,null),
     meta:f.pg?(f.pend?[(f.pgs.length>1?f.pgs.length+' pagamentos ('+brl(f.pagoTudo)+') a partir de '+dataBR(f.pg.dataPago)+': cada um sai do saldo no mês da data dele':(f.pagoTudo<f.total?'pagamento de '+brl(f.pagoTudo)+' em ':'paga em ')+dataBR(f.pg.dataPago)+': sai do saldo em '+nomeMes(mesDaData(f.pg.dataPago,f.pg.mes))),f.pagoTudo<f.total?chip('A pagar','late'):chip('Paga','ok')]
         :['paga com '+(localNome(f.ult.local)||'local removido'),diaMes(f.ult.dataPago),f.nAte>1?f.nAte+' pagamentos':null,f.pago!==f.total?'pago '+brl(f.pago):null,
