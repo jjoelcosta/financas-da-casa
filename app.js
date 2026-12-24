@@ -457,6 +457,20 @@ async function emParalelo(itens,fn,n){const L=itens.slice();let i=0,erro=null;
 let salvandoCfg=false;
 /* tirar um item dos Ajustes (o "×"): sai na hora e o aviso deixa Desfazer, que o põe de volta (no mesmo lugar, se ainda não voltou) */
 function tirarDosAjustes(msg,tirar,voltar){return saveConfig(tirar).then(ok=>{if(ok)toastAcao(msg,[['Desfazer',()=>saveConfig(voltar).then(v=>{if(v)toast('Desfeito.')})]],8000);return ok})}
+/* categorias que entraram sozinhas (versões 46 e 54) e que nunca tiveram gasto, limite nem regra: dá para tirar de uma vez (com Desfazer).
+   Só conta com todos os anos carregados */
+function catsSemUso(c){if(typeof Categoria!=='object'||(typeof anosTodos==='function'&&anosTodos().length))return[];
+  const novas=new Set(Categoria.NOVAS.concat(Categoria.NOVAS54)),usadas=new Set(rows('gastos').map(g=>g.categoria)),o=c.orcamentos||{},rg=new Set((c.regrasCat||[]).map(r=>r&&r.c));
+  return(c.categorias||[]).filter(x=>novas.has(x)&&!usadas.has(x)&&!o[x]&&!rg.has(x))}
+function formTirarSemUso(){const L=catsSemUso(cfg());if(!L.length){toast('Nenhuma categoria sem uso agora.');return}
+  openForm({title:'Tirar as que nunca usei',salvarTexto:'Tirar '+L.length,values:{},
+    fields:[{name:'qtd',type:'info',text:()=>'Saem da lista '+L.length+(L.length===1?' categoria que entrou':' categorias que entraram')+' sozinhas nas atualizações e nunca tiveram gasto, limite nem regra: '+L.join(', ')+'. Dá para desfazer logo depois, ou pôr de volta uma por uma em "Adicionar".'}],
+    async onSave(){const tira=new Set(catsSemUso(cfg()));if(!tira.size)return;const antes=cfg().categorias.slice();
+      const ok=await tirarDosAjustes(tira.size+(tira.size===1?' categoria saiu da lista.':' categorias saíram da lista.'),f=>{const r=(f.categorias||[]).filter(x=>!tira.has(x));return r.length&&r.length<(f.categorias||[]).length?Object.assign({},f,{categorias:r}):null},
+        f=>{const tem=new Set((f.categorias||[]).map(norm)),volta=antes.filter(x=>tira.has(x)&&!tem.has(norm(x)));if(!volta.length)return null;
+          /* volta cada uma para o lugar de antes (logo depois da que vinha antes dela na lista) */
+          const r=(f.categorias||[]).slice();for(const x of volta){const i=antes.indexOf(x);let j=-1;for(let k=i-1;k>=0&&j<0;k--)j=r.indexOf(antes[k]);r.splice(j+1,0,x)}return Object.assign({},f,{categorias:r})});
+      if(!ok)throw{field:1,message:'Não foi possível salvar agora. Tente de novo.'}}})}
 let envioAtual=null;
 /* o que foi apagado, com a data (Ajustes > apagados): restaurar uma cópia mais antiga não traz de volta.
    Itens de lista, locais, viagens, regras e limites: pela diferença entre o lido e o gravado em cada saveConfig (o que volta sai da anotação).
@@ -703,7 +717,7 @@ function openForm(o){const idsForm=new Map();
       el=h('select',{id},f.type==='cats'?Categoria.agrupar(f.options).map(g=>h('optgroup',{label:g.nome},g.itens.map(opc))):f.options.map(opc));
       if(val!=null&&val!==''){if(![...el.options].some(x=>x.value===String(val)))el.append(h('option',{value:val},val));el.value=val}}
     /* categoria em botões grandes (as mais usadas) e a lista completa embaixo */
-    if(f.type==='cats'){const bts=f.destaques.map(k=>h('button',{type:'button',class:'cat-btn','data-k':k,onclick(){el.value=k;el.dispatchEvent(new Event('change'))}},h('span',{class:'ci','aria-hidden':'true'},icone(k)),h('span',{class:'cn',title:k},nomeCurto(k))));
+    if(f.type==='cats'){const bts=f.destaques.map(k=>h('button',{type:'button',class:'cat-btn','data-k':k,onclick(){el.value=k;el.dispatchEvent(new Event('change'))}},h('span',{class:'ci','aria-hidden':'true'},icone(k)),h('span',{class:'cn'+(nomeCurto(k).split(' ').some(w=>w.length>=10)?' longo':''),title:k},nomeCurto(k))));
       const marcar=()=>{for(const b of bts)b.setAttribute('aria-pressed',String(b.getAttribute('data-k')===el.value))};
       el.addEventListener('change',marcar);el.classList.add('cats-sel');el.setAttribute('aria-label',f.label+' (lista completa)');marcar();el.addEventListener('change',()=>{if(o.aoMudar)o.aoMudar(f.name,ctl,vals);show()});
       el.id=id;const wrap=h('div',{class:'fld'},h('span',{class:'lbl'},f.label),h('div',{class:'cats',role:'group','aria-label':f.label},bts),h('label',{class:'cats-todas',for:id},'Todas as categorias'),el);
@@ -818,10 +832,21 @@ function deslocFatura(forma,cartao,data){
 const mesDaData=(d,padrao)=>/^\d{4}-\d\d-\d\d$/.test(d||'')?d.slice(0,7):padrao;
 /* gasto: avisa quando ele não aparece no mês aberto e, no crédito, em que fatura entra */
 /* novo: gasto acabado de lançar — sem outro aviso, confirma o valor e a categoria (a categoria vem escolhida; assim a pessoa vê onde entrou) */
-function avisoGasto(o,_d,novo){const v=mesVisto(o);ensureYear(anoDe(o.mes));
-  if(isCredito(o.forma)){if(v!==S.mes||o.mes!==S.mes){toast('Entra na fatura '+(o.cartao?o.cartao+' ':'')+'de '+nomeMes(o.mes)+(v!==S.mes?'; aparece em '+nomeMes(v)+', o mês da compra':'')+'.');return}}
-  else if(o.mes!==S.mes){avisoMes(o.mes);return}
-  if(novo)toast('Gasto lançado: '+brl(cents(o.valor))+' em '+o.categoria+'.')}
+/* antes: a versão de antes da edição (o Desfazer volta para ela); novo: o Desfazer exclui. Sem nenhum dos dois, só o aviso */
+function avisoGasto(o,_d,novo,antes){const v=mesVisto(o);ensureYear(anoDe(o.mes));let msg='';
+  if(isCredito(o.forma)&&(v!==S.mes||o.mes!==S.mes))msg='Entra na fatura '+(o.cartao?o.cartao+' ':'')+'de '+nomeMes(o.mes)+(v!==S.mes?'; aparece em '+nomeMes(v)+', o mês da compra':'')+'.';
+  else if(!isCredito(o.forma)&&o.mes!==S.mes)msg='Lançado em '+nomeMes(o.mes)+', o mês da data informada.';
+  if(novo||antes){avisoSalvo('gastos',o.id,antes||null,(antes?'Gasto salvo: ':'Gasto lançado: ')+brl(cents(o.valor))+' em '+o.categoria+'.'+(msg?' '+msg:''));return}
+  if(msg)toast(msg)}
+/* aviso depois de salvar, com Desfazer: lançamento novo sai (conferindo a versão); edição volta ao que era, se ninguém mudou depois.
+   mes: o mês do lançamento, para avisar quando ele não aparece no mês aberto */
+function avisoSalvo(col,id,antes,msg,mes){if(mes&&mes!==S.mes){ensureYear(anoDe(mes));msg+=' Está em '+nomeMes(mes)+', o mês da data informada.'}
+  toastAcao(msg,[['Desfazer',()=>desfazerSalvo(col,id,antes).catch(e=>{if(!(e&&e.shown))toast('Não foi possível desfazer agora. Confira a internet.')})]]);
+  /* este aviso não volta depois de um formulário (o lançamento pode ter sido mudado nele): sai quando outro formulário abre */
+  acaoVolta=null}
+async function desfazerSalvo(col,id,antes){const cur=rows(col).find(x=>x.id===id);if(!cur){toast('Este lançamento já não existe.');return}
+  if(antes)await put(col,Object.assign({},antes,{atualizado:cur.atualizado}));else await del(col,id,cur.atualizado==null?null:cur.atualizado);
+  toast(antes?'Voltou como estava.':'Lançamento desfeito.')}
 function avisoMes(mes,fatura){if(mes!==S.mes){ensureYear(anoDe(mes));toast(fatura?'Lançado na fatura de '+nomeMes(mes)+'.':'Lançado em '+nomeMes(mes)+', o mês da data informada.')}}
 
 /* entrada de auxílio-alimentação ou refeição (o crédito que cai no cartão, como o Caju) vai para o local desse cartão; as outras, para uma conta */
@@ -840,7 +865,7 @@ function formEntrada(it){
       {name:'progTxt',type:'info',text:v=>v.data&&v.data>hoje()?'Data futura: o valor só entra no saldo em '+diaMes(v.data)+'. Até lá aparece como "a receber".':''}].concat(localCampo('Onde o valor entrou'),[Object.assign(campoMarcador(),{hint:'Reembolso ou ajuda de custo de uma viagem: abate do total dela.'})]),
     async onSave(v){const mes=mesDaData(v.data,it?it.mes:S.mes);exigirLocalAtivo(v.local,mes,!!it&&(it.local||'')===(v.local||'')&&it.data===v.data);lsSet(quemKey(),v.quem);localLembrar(v.local);
       v.marcador=marcadorLimpo(v.marcador);const oE=Object.assign({},it,v,{mes,ano:anoDe(mes),criado:it?it.criado:Date.now()});if(!oE.marcador)delete oE.marcador;
-      await put('entradas',oE);avisoMes(mes)},
+      const id=await put('entradas',oE);avisoSalvo('entradas',id,it||null,(it?'Entrada salva: ':'Entrada lançada: ')+brl(cents(oE.valor))+'.',mes)},
     onDelete:it&&(()=>apagarComDesfazer('entradas',[it],'Entrada excluída.'))});
   {const[r,ex]=perfilEntrada(it?it.tipo:t0);rotuloCampo('descricao',r+' (opcional)',ex)}
 }
@@ -909,9 +934,10 @@ function formRegra(x){const c=cfg(),pag=x.forma&&c.formas.includes(x.forma)?x.fo
       toast('Regra salva: "'+t+'" vai para '+v.c+(regraPag(r)?', '+regraPag(r):'')+(n?'. '+n+(n===1?' gasto acertado.':' gastos acertados.'):'.'))}})}
 
 /* renomear categoria: a lista, os gastos já lançados (todos os anos), as regras e o limite passam para o nome novo; Desfazer volta tudo */
-async function renomearCat(velho,novo){
-  const G=rows('gastos').filter(g=>g.categoria===velho);
-  const ok=await saveConfig(f=>{const base=f.categorias||[];if(!base.includes(velho))return null;
+/* retomável: se a internet caiu depois de gravar a lista e antes de trocar todos os gastos, chamar de novo termina a troca */
+async function renomearCat(velho,novo){let jaFeito=false;
+  const ok=await saveConfig(f=>{const base=f.categorias||[];
+    if(!base.includes(velho)){const rn=f.renomes&&typeof f.renomes==='object'?f.renomes:{};if(base.includes(novo)&&rn[norm(velho)]===novo)jaFeito=true;return null}
     const o=Object.assign({},f.orcamentos||{});if(velho in o){o[novo]=o[velho];delete o[velho]}
     /* "pede itens da compra" continua como estava: a escolha da pessoa vai para o nome novo, e a de fábrica (que vem do nome)
        fica gravada quando o nome novo daria outra resposta ("Mercado" -> "Compras do mês") */
@@ -921,8 +947,19 @@ async function renomearCat(velho,novo){
     const rn=Object.assign({},f.renomes&&typeof f.renomes==='object'?f.renomes:{});rn[norm(velho)]=novo;delete rn[norm(novo)];
     {const ks=Object.keys(rn);if(ks.length>100)for(const k of ks.slice(0,ks.length-100))delete rn[k]}
     return Object.assign({},f,{renomes:rn,catItens:ci,categorias:base.map(z=>z===velho?novo:z),catsV:Math.max(f.catsV||0,54),orcamentos:o,regrasCat:(f.regrasCat||[]).map(r=>r&&r.c===velho?Object.assign({},r,{c:novo}):r)})});
-  if(!ok)throw{field:1,message:'Não foi possível salvar agora. Tente de novo.'};
+  if(!ok&&!jaFeito)throw{field:1,message:'Não foi possível salvar agora. Tente de novo.'};
   return trocaEmLote(()=>rows('gastos').filter(g=>g.categoria===velho),g=>Object.assign({},g,{categoria:novo}))}
+/* renomeação que ficou pela metade (a internet caiu): gastos com um nome que saiu da lista e foi renomeado. {velho: [novo, quantos]} */
+function renomesPendentes(c){const L=c.categorias||[],rn=c.renomes&&typeof c.renomes==='object'?c.renomes:{},out={};
+  if(c.separar)return out;
+  for(const g of rows('gastos')){const k=g.categoria;if(!k||L.includes(k))continue;const nv=rn[norm(k)];if(nv&&L.includes(nv)){if(!out[k])out[k]=[nv,0];out[k][1]++}}
+  return out}
+function cardRenomesPendentes(c){const P=renomesPendentes(c),ks=Object.keys(P);if(!ks.length)return null;
+  return card('Renomear categoria pela metade',null,null,h('p',{class:'note',style:'margin-bottom:8px'},'A internet caiu no meio de uma troca de nome. '+ks.map(k=>P[k][1]+(P[k][1]===1?' gasto ainda está':' gastos ainda estão')+' em "'+k+'" (agora "'+P[k][0]+'")').join('; ')+'.'),
+    h('div',{class:'card-pe'},h('button',{type:'button',class:'btn primary',async onclick(ev){const b=ev.currentTarget;b.disabled=true;
+      try{if(typeof anosTodos==='function'&&anosTodos().length){toast('Ainda carregando os lançamentos de todos os anos. Tente de novo em instantes.');return}
+        let n=0;for(const k of ks)n+=await renomearCat(k,P[k][0]);toast('Pronto: '+n+(n===1?' gasto acertado.':' gastos acertados.'))}
+      catch(e){toast(e&&e.message||'Não foi possível terminar agora. Tente de novo.')}finally{b.disabled=false}}},'Terminar')))}
 /* troca em lote que não apaga a mudança do outro celular: grava conferindo a versão; o que tinha mudado volta com a versão nova
    e a troca é feita de novo em cima dela (até 3 vezes). Devolve quantos foram trocados */
 async function trocaEmLote(quais,troca){let feitos=0;
@@ -944,47 +981,91 @@ function formRenomearCat(velho){
         [['Desfazer',()=>renomearCat(novo,velho).then(()=>toast('Voltou para "'+velho+'".'),()=>toast('Não foi possível desfazer agora.'))]])}})}
 
 /* versão 54: "Padaria e lanches" e "Restaurante e delivery" viram Padaria, Restaurante e iFood e lanches. Os gastos antigos de delivery e lanche
-   (iFood, lanchonete, hamburgueria… pela descrição ou pela loja da nota) vão para iFood e lanches; o resto segue o nome novo. Feito uma vez, a pedido,
-   em todos os anos; refazer depois de uma queda da internet continua de onde parou. Desfazer volta tudo */
+   (iFood, lanchonete, hamburgueria… pela descrição ou pela loja da nota) vão para iFood e lanches; o resto segue o nome novo. Feito a pedido, em todos os anos.
+   O que vai mudar fica anotado nos ajustes (config.separar) ANTES de mexer nos gastos: se a internet cair no meio, Separar de novo termina; o Desfazer
+   volta pelo anotado, mesmo depois de várias tentativas, e também pode ser terminado depois. Cada etapa pode ser repetida sem estragar nada */
 const IFOOD='iFood e lanches';
 const textoLanche=g=>[g.descricao,g.nota&&g.nota.loja].filter(Boolean).join(' ');
-const precisaSeparar=c=>(c.categorias||[]).some(x=>x===Categoria.PAD0||x===Categoria.RES0);
-async function separarLanches(){const P0=Categoria.PAD0,R0=Categoria.RES0,L=cfg().categorias,temP=L.includes(P0),temR=L.includes(R0);
-  for(const[t,velho,novo]of[[temP,P0,'Padaria'],[temR,R0,'Restaurante']]){const ja=t&&L.find(z=>norm(z)===norm(novo));
-    if(ja)throw{field:1,message:'Já existe a categoria "'+ja+'". Renomeie "'+velho+'" para outro nome em Ajustes, ou tire uma das duas.'}}
-  const lan=new Map(rows('gastos').filter(g=>(g.categoria===P0||g.categoria===R0)&&Categoria.ehLanche(textoLanche(g))).map(g=>[g.id,g.categoria]));
-  /* iFood e lanches na lista; as regras automáticas de delivery e lanche ("ifood" → Restaurante e delivery) passam para ela */
-  const regras=[];
-  const ok=await saveConfig(f=>{regras.length=0;const cats=f.categorias.includes(IFOOD)?f.categorias:Categoria.comNovas54(f.categorias);
-    const rg=(f.regrasCat||[]).map(r=>{if(r&&(r.c===P0||r.c===R0)&&Categoria.ehLanche(r.t)){regras.push([norm(r.t),r.c]);return Object.assign({},r,{c:IFOOD})}return r});
-    return Object.assign({},f,{categorias:cats,regrasCat:rg,catsV:Math.max(f.catsV||0,54)})},{quieto:true});
+const estadoSeparar=c=>{const sp=c.separar&&typeof c.separar==='object'?c.separar:null,L=c.categorias||[];
+  if(sp&&sp.etapa==='desfazendo')return'desfazendo';if(sp&&sp.etapa==='separando')return'separando';
+  if(!sp&&(L.includes(Categoria.PAD0)||L.includes(Categoria.RES0)))return'novo';return''};
+const precisaSeparar=c=>!!estadoSeparar(c);
+const NOVO_DE={};NOVO_DE[Categoria.PAD0]='Padaria';NOVO_DE[Categoria.RES0]='Restaurante';
+/* lista com iFood e lanches logo depois da padaria (ou do restaurante), sem trazer de volta outras que a pessoa tirou */
+function comIfood(L){if(L.includes(IFOOD))return L;const r=L.slice();let i=-1;
+  for(const k of['Padaria',Categoria.PAD0,'Restaurante',Categoria.RES0]){const j=r.indexOf(k);if(j>=0){i=j+1;break}}
+  if(i<0){i=r.findIndex(z=>norm(z)==='outros');if(i<0)i=r.length}r.splice(i,0,IFOOD);return r}
+const lanchesAntigos=()=>rows('gastos').filter(g=>(g.categoria===Categoria.PAD0||g.categoria===Categoria.RES0)&&Categoria.ehLanche(textoLanche(g)));
+async function separarLanches(){const P0=Categoria.PAD0,R0=Categoria.RES0;let ja='';
+  {const L=cfg().categorias;for(const v of[P0,R0]){const ex=L.includes(v)&&L.find(z=>norm(z)===norm(NOVO_DE[v]));if(ex)throw{field:1,message:'Já existe a categoria "'+ex+'". Renomeie "'+v+'" para outro nome em Ajustes, ou tire uma das duas.'}}}
+  /* 1. anota o que vai mudar (ou continua o que ficou anotado), põe iFood e lanches na lista e passa as regras automáticas de lanche */
+  const cand=lanchesAntigos();
+  const ok=await saveConfig(f=>{const L=f.categorias||[],sp0=f.separar&&typeof f.separar==='object'?f.separar:null;
+    if(sp0&&sp0.etapa==='desfazendo'){ja='desfazendo';return null}
+    if(!sp0&&!L.includes(P0)&&!L.includes(R0)){ja='feito';return null}
+    if(sp0&&sp0.etapa!=='separando'){ja='feito';return null}
+    const sp=sp0?Object.assign({},sp0,{lan:Object.assign({},sp0.lan)}):{etapa:'separando',temP:L.includes(P0),temR:L.includes(R0),tinhaIfood:L.includes(IFOOD),lan:{},regras:[]};
+    for(const g of cand)if(!(g.id in sp.lan))sp.lan[g.id]=g.categoria;
+    const rg=(f.regrasCat||[]).map(r=>{if(r&&(r.c===P0||r.c===R0)&&Categoria.ehLanche(r.t)){if(!sp.regras.some(x=>x[0]===norm(r.t)))sp.regras=sp.regras.concat([[norm(r.t),r.c]]);return Object.assign({},r,{c:IFOOD})}return r});
+    return Object.assign({},f,{categorias:comIfood(L),regrasCat:rg,separar:sp,catsV:Math.max(f.catsV||0,54)})},{quieto:true});
+  if(ja==='feito')throw{field:1,message:'As categorias já foram separadas (talvez no outro celular).'};
+  if(ja==='desfazendo')throw{field:1,message:'Há um Desfazer pela metade. Toque em "Terminar de desfazer" em Ajustes.'};
   if(!ok)throw{field:1,message:'Não foi possível salvar agora. Tente de novo.'};
-  const nL=await trocaEmLote(()=>rows('gastos').filter(g=>lan.has(g.id)&&g.categoria===lan.get(g.id)),g=>Object.assign({},g,{categoria:IFOOD}));
-  const nP=temP?await renomearCat(P0,'Padaria'):0,nR=temR?await renomearCat(R0,'Restaurante'):0;
-  return{nL,nP,nR,lan,regras,temP,temR}}
-async function desfazerSeparar(r){const P0=Categoria.PAD0,R0=Categoria.RES0;
-  if(r.temR&&cfg().categorias.includes('Restaurante'))await renomearCat('Restaurante',R0);
-  if(r.temP&&cfg().categorias.includes('Padaria'))await renomearCat('Padaria',P0);
-  await trocaEmLote(()=>rows('gastos').filter(g=>r.lan.has(g.id)&&g.categoria===IFOOD),g=>Object.assign({},g,{categoria:r.lan.get(g.id)}));
-  if(r.regras.length){const m=new Map(r.regras);
-    await saveConfig(f=>Object.assign({},f,{regrasCat:(f.regrasCat||[]).map(x=>x&&x.c===IFOOD&&m.has(norm(x.t))?Object.assign({},x,{c:m.get(norm(x.t))}):x)}),{quieto:true})}}
+  const sp=cfg().separar;
+  /* 2. os de lanche vão para iFood e lanches (com o nome antigo, ou com o novo se a renomeação já passou por eles) */
+  const nL=await trocaEmLote(()=>rows('gastos').filter(g=>g.id in sp.lan&&(g.categoria===sp.lan[g.id]||g.categoria===NOVO_DE[sp.lan[g.id]])),g=>Object.assign({},g,{categoria:IFOOD}));
+  /* 3. os nomes antigos viram os novos (lista, gastos, limite, regras) */
+  const nP=sp.temP?await renomearSePreciso(P0,'Padaria'):0,nR=sp.temR?await renomearSePreciso(R0,'Restaurante'):0;
+  /* 4. pronto: fica a anotação para o Desfazer */
+  await saveConfig(f=>f.separar&&f.separar.etapa==='separando'?Object.assign({},f,{separar:Object.assign({},f.separar,{etapa:'feito'})}):null,{quieto:true});
+  return{nL:Object.keys(sp.lan).length?rows('gastos').filter(g=>g.id in sp.lan&&g.categoria===IFOOD).length:nL,nP,nR}}
+async function desfazerSeparar(){const P0=Categoria.PAD0,R0=Categoria.RES0;
+  const ok=await saveConfig(f=>f.separar&&(f.separar.etapa==='feito'||f.separar.etapa==='desfazendo')?Object.assign({},f,{separar:Object.assign({},f.separar,{etapa:'desfazendo'})}):null,{quieto:true});
+  if(!ok&&!(cfg().separar&&cfg().separar.etapa==='desfazendo'))throw{message:'Não há separação para desfazer.'};
+  const sp=cfg().separar;
+  if(sp.temR)await renomearSePreciso('Restaurante',R0);
+  if(sp.temP)await renomearSePreciso('Padaria',P0);
+  await trocaEmLote(()=>rows('gastos').filter(g=>g.id in sp.lan&&g.categoria===IFOOD),g=>Object.assign({},g,{categoria:sp.lan[g.id]}));
+  const m=new Map(sp.regras||[]),usaIfood=rows('gastos').some(g=>g.categoria===IFOOD);
+  const ok2=await saveConfig(f=>{const o=Object.assign({},f);delete o.separar;
+    o.regrasCat=(f.regrasCat||[]).map(x=>x&&x.c===IFOOD&&m.has(norm(x.t))?Object.assign({},x,{c:m.get(norm(x.t))}):x);
+    if(!sp.tinhaIfood&&!usaIfood&&!(o.regrasCat||[]).some(x=>x&&x.c===IFOOD))o.categorias=(f.categorias||[]).filter(z=>z!==IFOOD);
+    return o},{quieto:true});
+  if(!ok2)throw{message:'Não foi possível terminar de desfazer agora.'}}
+/* renomeia, ou termina a renomeação que ficou pela metade (lista já trocada, gastos ainda não); sem nada a fazer, 0 */
+function renomearSePreciso(velho,novo){const c=cfg(),L=c.categorias||[],rn=c.renomes&&typeof c.renomes==='object'?c.renomes:{};
+  return L.includes(velho)||(L.includes(novo)&&rn[norm(velho)]===novo)?renomearCat(velho,novo):Promise.resolve(0)}
+const brl0=c=>typeof brl==='function'?brl(c):(c/100).toFixed(2);
 function formSepararLanches(){
   const faltaAnos=()=>typeof anosTodos==='function'?anosTodos().length>0:false;faltaAnos();
-  const P0=Categoria.PAD0,R0=Categoria.RES0,conta=()=>{const G=rows('gastos'),lan=G.filter(g=>(g.categoria===P0||g.categoria===R0)&&Categoria.ehLanche(textoLanche(g))).length;
+  const P0=Categoria.PAD0,R0=Categoria.RES0,est=()=>estadoSeparar(cfg());
+  if(est()==='desfazendo'){
+    openForm({title:'Terminar de desfazer',salvarTexto:'Terminar de desfazer',values:{},fields:[{name:'qtd',type:'info',text:()=>'O Desfazer da separação ficou pela metade (a internet caiu). Toque para voltar tudo como era antes de separar.'+(faltaAnos()?' Ainda carregando os outros anos…':'')}],
+      async onSave(){if(faltaAnos())throw{field:1,message:'Ainda carregando os lançamentos de todos os anos. Tente de novo em instantes.'};
+        try{await desfazerSeparar()}catch(e){throw{field:1,message:'A internet falhou no meio. O que já voltou está guardado: toque de novo para terminar.'}}
+        toast('Voltou como era antes de separar.')}});return}
+  const conta=()=>{const G=rows('gastos'),sp=cfg().separar,lan=lanchesAntigos().filter(g=>!(sp&&sp.lan&&g.id in sp.lan)).length+(sp&&sp.lan?G.filter(g=>g.id in sp.lan&&g.categoria!==IFOOD).length:0);
     return{p:G.filter(g=>g.categoria===P0).length,r:G.filter(g=>g.categoria===R0).length,lan}};
-  openForm({title:'Separar padaria, restaurante e lanches',salvarTexto:'Separar',values:{},
-    fields:[{name:'qtd',type:'info',text:()=>{const n=conta(),L=cfg().categorias,lin=[];
+  const retoma=est()==='separando';
+  openForm({title:retoma?'Terminar de separar':'Separar padaria, restaurante e lanches',salvarTexto:retoma?'Terminar':'Separar',values:{},
+    fields:[{name:'qtd',type:'info',text:()=>{const n=conta(),c=cfg(),L=c.categorias,o=c.orcamentos||{},lin=[];
+      if(est()==='separando')lin.push('A separação ficou pela metade (a internet caiu). Toque em Terminar para continuar de onde parou.');
       if(L.includes(P0))lin.push('"'+P0+'" passa a se chamar "Padaria".');if(L.includes(R0))lin.push('"'+R0+'" passa a se chamar "Restaurante".');
-      lin.push('Nova categoria "'+IFOOD+'", para delivery e lanche na rua.');
-      lin.push(n.lan?n.lan+(n.lan===1?' gasto já lançado de iFood, lanchonete, hamburgueria ou parecido vai':' gastos já lançados de iFood, lanchonete, hamburgueria ou parecidos vão')+' para "'+IFOOD+'"; os outros '+(n.p+n.r-n.lan)+' ficam em Padaria ou Restaurante.':'Nenhum gasto já lançado parece delivery ou lanche: '+(n.p+n.r)+' ficam em Padaria ou Restaurante.');
-      lin.push('Vale para todos os anos, com as regras e os limites. Dá para desfazer logo depois.'+(faltaAnos()?' Ainda carregando os outros anos…':''));return lin.join(' ')}}],
+      if(!L.includes(IFOOD))lin.push('Nova categoria "'+IFOOD+'", para delivery e lanche na rua.');
+      lin.push(n.lan?n.lan+(n.lan===1?' gasto já lançado de iFood, lanchonete, hamburgueria ou parecido vai':' gastos já lançados de iFood, lanchonete, hamburgueria ou parecidos vão')+' para "'+IFOOD+'"; os outros '+Math.max(0,n.p+n.r-n.lan)+' ficam em Padaria ou Restaurante.':(n.p+n.r?'Nenhum gasto já lançado parece delivery ou lanche: '+(n.p+n.r)+' ficam em Padaria ou Restaurante.':''));
+      const lim=[[P0,'Padaria'],[R0,'Restaurante']].filter(x=>o[x[0]]).map(x=>'o de "'+x[0]+'" ('+brl0(o[x[0]])+') fica em "'+x[1]+'"');
+      if(lim.length)lin.push('Limites do mês: '+lim.join(' e ')+'; "'+IFOOD+'" começa sem limite (dá para pôr em Ajustes > Orçamento).');
+      lin.push('Vale para todos os anos, com as regras automáticas. Dá para desfazer logo depois.'+(faltaAnos()?' Ainda carregando os outros anos…':''));return lin.filter(Boolean).join(' ')}}],
     async onSave(){if(faltaAnos())throw{field:1,message:'Ainda carregando os lançamentos de todos os anos. Tente de novo em instantes.'};
-      const r=await separarLanches(),t=r.nL+r.nP+r.nR;
+      let r;try{r=await separarLanches()}catch(e){if(e&&e.field)throw e;throw{field:1,message:'A internet falhou no meio. O que já foi feito está guardado: toque em '+(est()==='separando'?'Terminar':'Separar')+' de novo para continuar.'}}
+      const t=r.nL+r.nP+r.nR;
       toastAcao('Categorias separadas'+(t?': '+t+(t===1?' gasto acertado':' gastos acertados')+(r.nL?', '+r.nL+' em '+IFOOD:'')+'.':'.'),
-        [['Desfazer',()=>desfazerSeparar(r).then(()=>toast('Voltou como era antes.'),()=>toast('Não foi possível desfazer agora.'))]])}})}
-function cardSepararLanches(){
-  return card('Padaria, restaurante e lanches',null,null,h('p',{class:'note',style:'margin-bottom:8px'},'Agora são três categorias: Padaria, Restaurante e '+IFOOD+' (delivery e lanche na rua). Toque em Separar para passar os gastos já lançados: o que for iFood, lanchonete ou parecido vai para '+IFOOD+'.'),
-    h('div',{class:'card-pe'},h('button',{type:'button',class:'btn primary',onclick:formSepararLanches},'Separar')))}
+        [['Desfazer',()=>desfazerSeparar().then(()=>toast('Voltou como era antes de separar.'),()=>toast('O Desfazer ficou pela metade: termine em Ajustes.'))]])}})}
+function cardSepararLanches(c){const e=estadoSeparar(c);
+  const txt=e==='desfazendo'?'O Desfazer da separação ficou pela metade (a internet caiu). Toque para terminar.':e==='separando'?'A separação ficou pela metade (a internet caiu). Toque para continuar de onde parou.':
+    'Agora são três categorias: Padaria, Restaurante e '+IFOOD+' (delivery e lanche na rua). Toque em Separar para passar os gastos já lançados: o que for iFood, lanchonete ou parecido vai para '+IFOOD+'.';
+  return card('Padaria, restaurante e lanches',null,null,h('p',{class:'note',style:'margin-bottom:8px'},txt),
+    h('div',{class:'card-pe'},h('button',{type:'button',class:'btn primary',onclick:formSepararLanches},e==='desfazendo'?'Terminar de desfazer':e==='separando'?'Terminar':'Separar')))}
 
 /* lançamento programado: com data depois de hoje, só mexe no saldo do local no dia marcado */
 const programado=x=>!!(x&&x.data&&x.data>hoje());
@@ -1169,7 +1250,7 @@ function formGasto(it,modelo,op){
         /* as outras parcelas primeiro, cada uma gravada só se ainda for a versão da tela (a mudada no outro celular não é apagada); se a internet
            cair no meio, salvar de novo termina (o que já foi gravado daqui é reconhecido). Depois a parcela aberta, com a conferência de sempre */
         let pulados=0;if(irm.length)pulados=(await putManyConferido('gastos',irm)).pulados;
-        o.mes=mes;o.ano=anoDe(mes);await put('gastos',o);if(iv)lembrarProdutos(iv);if(!it.grupo)avisoGasto(o);
+        o.mes=mes;o.ano=anoDe(mes);await put('gastos',o);if(iv)lembrarProdutos(iv);if(!it.grupo)avisoGasto(o,null,false,it);
         else if(pulados)toast(plural(pulados,'parcela desta compra foi mudada','parcelas desta compra foram mudadas')+' no outro celular e '+(pulados===1?'ficou como estava':'ficaram como estavam')+'. Abra para conferir a data e o cartão.');
         else if(mesesNovos)toast('As parcelas desta compra foram para as faturas de '+nomeMes(mesesNovos[0])+' a '+nomeMes(mesesNovos[1])+', como no banco.');return}
       const n=credito?Math.min(Math.max(v.parcelas||1,1),48):1,total=cents(v.valor),grupo=n>1?newId('grupo'):'',r=regra(v),desloc=!credito?0:r!=null?r:(v.proximo?1:0),base=mesDaData(v.data,S.mes);
@@ -1182,9 +1263,9 @@ function formGasto(it,modelo,op){
         if(desloc)o.desloc=desloc;
         if(iv&&i===0)aplicarItens(o,iv);
         lista.push(o)}
-      await putMany('gastos',lista);if(iv)lembrarProdutos(iv);
+      const idsG=await putMany('gastos',lista);if(iv)lembrarProdutos(iv);
       for(const o of lista)ensureYear(o.ano);
-      if(n>1)toast(n+' parcelas lançadas, uma por mês de '+mesAbr(mesVisto(lista[0]))+' a '+mesAbr(mesVisto(lista[n-1]))+' (faturas de '+mesAbr(lista[0].mes)+' a '+mesAbr(lista[n-1].mes)+').');else avisoGasto(lista[0],!!desloc,true)},
+      if(n>1)toast(n+' parcelas lançadas, uma por mês de '+mesAbr(mesVisto(lista[0]))+' a '+mesAbr(mesVisto(lista[n-1]))+' (faturas de '+mesAbr(lista[0].mes)+' a '+mesAbr(lista[n-1].mes)+').');else avisoGasto(Object.assign({},lista[0],{id:idsG&&idsG[0]}),!!desloc,!!(idsG&&idsG[0]))},
     onDelete:it&&(()=>apagarComDesfazer('gastos',[it],it.grupo?'Parcela '+it.parcela+'/'+it.parcelas+' excluída.':'Gasto excluído.')),
     extra:it&&it.grupo?[{label:'Excluir todas as parcelas',async run(){
       podeGravar();
@@ -2104,9 +2185,10 @@ function formFatura(m,cartao,total,it,opc){
         if(novos.length){const tot=totalFatura(m,cartao),vs=valoresPagamentos(L,tot),pago=sum(L,x=>vs.get(x)),sig=novos.map(x=>x.id).sort().join();
           if(pago+cents(v.valor)>tot&&formFatura.confirmado!==sig){formFatura.confirmado=sig;
             throw{field:1,message:'Esta fatura recebeu '+(novos.length===1?'outro pagamento':novos.length+' outros pagamentos')+' ('+brl(sum(novos,x=>vs.get(x)))+(novos[0].dataPago?' em '+dataBR(novos[0].dataPago):'')+') depois que você abriu este formulário: já foram pagos '+brl(pago)+' de '+brl(tot)+'. '+(pago>=tot?'A fatura já está quitada. ':'Faltam '+brl(tot-pago)+'. ')+'Feche para conferir, ou toque em Salvar de novo para registrar este pagamento assim mesmo.'}}}}
-      if(it)await put('movs',Object.assign({},it,{local:v.local,dataPago:v.dataPago,valor:v.valor}));
+      if(it){await put('movs',Object.assign({},it,{local:v.local,dataPago:v.dataPago,valor:v.valor}));avisoSalvo('movs',it.id,it,'Pagamento da fatura salvo: '+brl(cents(v.valor))+'.')}
       else{/* código próprio: um Desfazer ou outro aparelho registrando ao mesmo tempo nunca sobrescreve outro pagamento */
-        await putMany('movs',[{id:newId('pag'),tipo:'fatura',mes:m,cartao,local:v.local,dataPago:v.dataPago,valor:v.valor,criado:Date.now()}],{novo:true})}},
+        const ids=await putMany('movs',[{id:newId('pag'),tipo:'fatura',mes:m,cartao,local:v.local,dataPago:v.dataPago,valor:v.valor,criado:Date.now()}],{novo:true});
+        if(ids&&ids[0])avisoSalvo('movs',ids[0],null,'Pagamento da fatura lançado: '+brl(cents(v.valor))+'.')}},
     /* desfaz só este pagamento (e as cópias idênticas dele, que contavam como um só) */
     onDelete:it&&(()=>{const k=x=>(x.dataPago||'')+'|'+(numOk(x.valor)?cents(x.valor):'-')+'|'+(x.local||'');
       return apagarComDesfazer('movs',rows('movs').filter(x=>x.tipo==='fatura'&&x.mes===m&&x.cartao===cartao&&(x.id===it.id||k(x)===k(it))),'Pagamento da fatura removido.','Pagamento da fatura restaurado.')})});
@@ -2216,7 +2298,12 @@ function formTransf(it){
       {name:'descricao',label:'Descrição (opcional)',hint:'Saque é uma transferência da conta para "Dinheiro em espécie". Transferência não conta como gasto nem como entrada.'}],
     async onSave(v){if(v.de===v.para)throw{field:1,message:'Escolha dois locais diferentes.'};
       const mes=mesDaData(v.data,it?it.mes:S.mes);{const igual=!!it&&it.data===v.data;exigirLocalAtivo(v.de,mes,igual&&it.de===v.de);exigirLocalAtivo(v.para,mes,igual&&it.para===v.para)}
-      await put('movs',Object.assign({},it,v,{tipo:'transf',mes,criado:it?it.criado:Date.now()}));avisoMes(mes)},
+      /* deixa o local de saída negativo: avisa antes (valor digitado errado); tocar em Salvar de novo confirma */
+      {const sl=saldosLocais(mes),x=sl&&!sl.falta&&sl.linhas?sl.linhas.find(y=>y.l.id===v.de&&y.ativo):null;
+        if(x){const fim=x.fim-cents(v.valor)+(it&&it.de===v.de&&it.mes===mes?cents(it.valor):0),sig=v.de+'|'+cents(v.valor)+'|'+mes;
+          if(fim<0&&formTransf.confirmado!==sig){formTransf.confirmado=sig;throw{field:1,message:'"'+localRot(x.l)+'" fica com '+brl(fim)+' no fim de '+nomeMes(mes)+' depois desta transferência. Confira o valor; para transferir mesmo assim, toque em Salvar de novo.'}}}}
+      const o=Object.assign({},it,v,{tipo:'transf',mes,criado:it?it.criado:Date.now()}),id=await put('movs',o);formTransf.confirmado=null;
+      avisoSalvo('movs',id,it||null,(it?'Transferência salva: ':'Transferência lançada: ')+brl(cents(o.valor))+'.',mes)},
     onDelete:it&&(()=>apagarComDesfazer('movs',[it],'Transferência excluída.'))});
 }
 /* quadro do mês: saldo de cada local, faturas do cartão e transferências */
@@ -2638,7 +2725,7 @@ function viewPeriodos(){
       const porQuem={},nome=x=>x.lancadoPor?nomeDe(x.lancadoPor):'Sem registro';
       for(const g of D.G)porQuem[nome(g)]=(porQuem[nome(g)]||0)+cents(g.valor);
       for(const c of D.C)porQuem[nome(c)]=(porQuem[nome(c)]||0)+contaValor(c);
-      return aba('categorias',card('Saídas por quem lançou',brl(D.gastos+D.contas),null,bars(porQuem,D.gastos+D.contas,'Os gastos e as contas pagas do período aparecem aqui, separados por quem lançou.')))})()));
+      return aba('categorias',card('Gastos e contas por quem lançou',brl(D.gastos+D.contas),null,bars(porQuem,D.gastos+D.contas,'Os gastos e as contas pagas do período aparecem aqui, separados por quem lançou.')))})()));
   /* Resumo enxuto: categorias em poucas linhas (só na tela), meta de gastos, planejei guardar × guardei, fixos e variáveis */
   if(temAbas){const cores=coresCategorias(P.semana?P.ini.slice(0,7):P.meses[0]),abreCat=n=>dlgCategoria({nome:n,titulo:P.label,rotTotal:'Total do período',L:D.G.filter(g=>(g.categoria||'Outros')===n),total:D.gastos,ant:antOk?{rot:antTit,v:catsAnt[n]||0}:null,variosAnos:false});
     const cc=quadroCategoriasCurto(cats,D.gastos,cores,abreCat);if(cc)cc.classList.add('so-tela');
@@ -2886,7 +2973,8 @@ function viewAjustes(){
   const falta=faltando(['config']);
   if(falta.length){out.push(aguardando(falta,'os ajustes'));if(S.mode==='cloud')out.push(h('div',{class:'card-pe'},h('button',{type:'button',class:'btn small',onclick:sairDaConta},'Sair da conta')));return out}
   if(S.email)out.push(cardUsuario());
-  if(precisaSeparar(c))out.push(cardSepararLanches());
+  if(precisaSeparar(c))out.push(cardSepararLanches(c));
+  {const rp=cardRenomesPendentes(c);if(rp)out.push(rp)}
   out.push(cardLocaisCfg());
   out.push(h('div',{class:'cfg'},Object.keys(CFG_LABELS).map(k=>{
     const inp=h('input',{type:'text',id:'cfg-'+k,placeholder:'Novo item',maxLength:40,'aria-label':'Novo item em '+CFG_LABELS[k][0]});
@@ -2899,6 +2987,7 @@ function viewAjustes(){
         const pos=c[k].indexOf(x);
         tirarDosAjustes('"'+x+'" saiu de '+CFG_LABELS[k][0]+'.',f=>{if(k!=='cartoes'&&f[k].filter(z=>z!==x).length<1){toast('Mantenha pelo menos um item.');return null}return Object.assign({},f,{[k]:f[k].filter(z=>z!==x)})},
           f=>f[k].some(z=>norm(z)===norm(x))?null:Object.assign({},f,{[k]:f[k].slice(0,Math.max(0,pos)).concat([x],f[k].slice(Math.max(0,pos)))}))}},'×'))):h('span',{class:'note'},'Nenhum item.'))),
+      k==='categorias'&&catsSemUso(c).length?h('div',{class:'card-pe'},h('button',{type:'button',class:'btn small',onclick:formTirarSemUso},'Tirar as que nunca usei ('+catsSemUso(c).length+')')):null,
       h('form',{class:'addline',onsubmit(ev){ev.preventDefault();add()}},inp,h('button',{class:'btn',type:'submit'},'Adicionar')))})));
   out.push(cardFechamento(c));
   out.push(cardDivisao(c));
@@ -3040,7 +3129,10 @@ document.addEventListener('submit',ev=>{const f=ev.target;if(!f||!f.querySelecto
   envioAtual=env;setTimeout(()=>{if(envioAtual===env)envioAtual=null},0)},true);
 {const d=document.getElementById('dlg'),t=document.getElementById('toast');if(d){d.addEventListener('close',()=>setTimeout(()=>{desfazerDeVolta();acaoDeVolta()},150));
   /* formulário abrindo por cima do aviso de Desfazer: marca para o aviso voltar quando ele fechar (uma vez) */
-  new MutationObserver(()=>{if(d.open&&t&&!t.hidden&&pilhaDesfazer.toast===toastN&&pilhaDesfazer.grupos.length)pilhaDesfazer.escondido=true;if(d.open&&t&&!t.hidden&&acaoVolta&&acaoVolta.n===toastN)acaoVolta.esc=true}).observe(d,{attributes:true,attributeFilter:['open']})}}
+  new MutationObserver(()=>{if(!d.open||!t||t.hidden)return;const pilha=pilhaDesfazer.toast===toastN&&pilhaDesfazer.grupos.length,volta=acaoVolta&&acaoVolta.n===toastN;
+    if(pilha)pilhaDesfazer.escondido=true;if(volta)acaoVolta.esc=true;
+    /* aviso que não volta ("Gasto lançado: R$ 50,00"): sai ao abrir o formulário, para não ficar na tela depois de editar com o valor antigo */
+    if(!pilha&&!volta){clearTimeout(toastT);t.hidden=true}}).observe(d,{attributes:true,attributeFilter:['open']})}}
 /* a navegação fica entre 10 anos antes e 10 depois de hoje (cada ano aberto é carregado do banco) */
 /* o app navega de 10 anos antes a 10 anos depois do ano atual */
 const limMes=()=>{const a=anoDe(S.mesHoje);return{min:(a-10)+'-01',max:(a+10)+'-12'}};

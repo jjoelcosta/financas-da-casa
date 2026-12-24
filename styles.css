@@ -895,6 +895,12 @@ input.lan-busca{width:100%;min-height:48px;font-size:16px;border:1px solid var(-
   .pil-sec{display:none}
   .tela-tit{font-size:18px}
 }
+/* título da tela ("Lançamentos") inteiro até 320 px: diminui com a largura em vez de cortar */
+@media (max-width:380px){.tela-tit{font-size:min(18px,4.5vw)}}
+/* no celular, todo botão pequeno, aba de período e botão de escolha tem pelo menos 44 px de altura para o dedo */
+@media (max-width:699px){.btn.small,.seg button{min-height:44px}}
+/* nome de uma palavra só e comprida ("Documentos", "Estacionamento") no botão de categoria: letra menor e quebra no fim, em vez de passar da caixa */
+.cat-btn .cn.longo{font-size:.9em;overflow-wrap:anywhere}
 @media (max-width:360px){
   .pills{margin:0 -12px;padding:0 12px}
 }
