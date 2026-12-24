@@ -705,14 +705,18 @@ function cardPadroes(){
   return cardDobra('cfg-padroes',false,'Tamanho padrão do produto',ks.length+(ks.length===1?' produto':' produtos'),null,
     h('p',{class:'note',style:'margin-bottom:8px'},'Quando a nota não diz o tamanho ("OVOS BRANCOS" sem "C/30"), o comparativo usa o que estiver aqui. Ex.: Ovos, 30, unidades.'),
     h('div',{class:'tags'},ks.length?ks.map(k=>h('span',{class:'tag'},(pd[k].nome||k)+': '+NF_QTD.format(pd[k].valor)+' '+({un:'un',kg:'kg',L:'L'}[pd[k].base]||''),
-      h('button',{type:'button','aria-label':'Remover '+(pd[k].nome||k),onclick:()=>saveConfig(f=>{const p=Object.assign({},f.padroes||{});delete p[k];return Object.assign({},f,{padroes:p})})},'×'))):h('span',{class:'note'},'Nenhum produto.')),
+      h('button',{type:'button','aria-label':'Remover '+(pd[k].nome||k),onclick:()=>tirarDosAjustes('"'+(pd[k].nome||k)+'" removido do tamanho padrão.',f=>{const p=Object.assign({},f.padroes||{});delete p[k];return Object.assign({},f,{padroes:p})},
+        f=>(f.padroes||{})[k]?null:Object.assign({},f,{padroes:Object.assign({},f.padroes||{},{[k]:pd[k]})}))},'×'))):h('span',{class:'note'},'Nenhum produto.')),
     h('form',{class:'addline padroes-form',onsubmit(ev){ev.preventDefault();const n=nomeLimpo(prod.value),q=numBR(qtd.value);
       if(!n||!(q>0)||q>100000){toast('Informe o produto e uma quantidade maior que zero.');return}if(Object.keys(pd).length>=500){toast('Limite de 500 produtos.');return}
       saveConfig(f=>Object.assign({},f,{padroes:Object.assign({},f.padroes||{},{[nomeK(n)]:{valor:Math.round(q*1000)/1000,base:med.value,nome:cortar(n,60)}})}))}},prod,qtd,med,h('button',{class:'btn',type:'submit'},'Adicionar')))}
 
 /* ================= previsão de caixa (v35) ================= */
-/* faturas que vencem no mês M e o que ainda falta pagar de cada uma (compras feitas + programado − já pago) */
-function faturasVencem(M){const out=[];for(const mf of[addMes(M,-1),M])for(const k of cartoesDaFatura(mf))if(mesVencFatura(mf,k)===M){const r=resumoFatura(mf,k),v=Math.max(0,r.tot+r.previsto-r.pago);
+/* faturas que vencem no mês M e o que ainda falta pagar de cada uma (compras feitas + programado − já pago).
+   A previsão vai pela data do dinheiro: o saldo de hoje já tem os pagamentos com data até o fim deste mês (os deste mês com data futura entram como
+   programados). Pagamento agendado para um mês seguinte ainda não saiu de nenhum local, então não abate a fatura: ela sai inteira no mês em que vence */
+function faturasVencem(M){const out=[];for(const mf of[addMes(M,-1),M])for(const k of cartoesDaFatura(mf))if(mesVencFatura(mf,k)===M){const r=resumoFatura(mf,k),
+    pago=sum(r.pgs.filter(x=>!x.dataPago||x.dataPago.slice(0,7)<=S.mesHoje),x=>r.vals.get(x)||0),v=Math.max(0,r.tot+r.previsto-pago);
     if(v>0&&!(r.st&&r.st.txt==='Antes do início dos saldos'))out.push({k,mes:mf,valor:v,avista:Math.min(v,sum(r.feitas.filter(x=>!('planejado' in x)&&!x.grupo),x=>cents(x.valor)))})}
   return out}
 function dadosPrevisao(n){const H=S.mesHoje;if(S.mode==='cloud'&&!S.anosOk)return{falta:['anos']};
@@ -737,11 +741,13 @@ function dadosPrevisao(n){const H=S.mesHoje;if(S.mode==='cloud'&&!S.anosOk)retur
     linhas.push({mes:H,hoje:true,entradas:pv.entra,contas:sum(pend,contaValor),faturas:sum(fats,f=>f.valor),outros:pv.sai,variavel:0,
       det:{contas:pend.map(c=>({nome:c.nome+(c.mes<H?' · '+mesAbr(c.mes):''),valor:contaValor(c)})),fats,lanc:pv.itens.filter(x=>x.v<0).length,ent:pv.itens.filter(x=>x.v>0).length}})}
   for(let i=1;i<=n;i++){const M=addMes(H,i),entL=sum(E.filter(e=>e.mes===M),e=>cents(e.valor)),semSal=!sal(M)&&mediaSal>0,doMes=fixas(M),rep=!doMes.length&&!!base;
-    const lista=(rep?fixas(base).filter(c=>!c.ate||c.ate>=M):doMes).filter(c=>!contaCredito(c)&&!(c.pago&&!rep));
+    /* conta paga com data num mês seguinte (de qualquer mês): o dinheiro sai no mês da data do pagamento, que ainda não está no saldo de hoje */
+    const pagasEm=C.filter(c=>c.pago&&!contaCredito(c)&&!contaFolha(c)&&/^\d{4}-\d\d/.test(c.dataPago||'')&&c.dataPago.slice(0,7)===M);
+    const lista=(rep?fixas(base).filter(c=>!c.ate||c.ate>=M):doMes).filter(c=>!contaCredito(c)&&!(c.pago&&!rep)).concat(pagasEm);
     const fats=faturasVencem(M),lanc=G.filter(g=>!isCredito(g.forma)&&g.mes===M),outG=sum(lanc,g=>cents(g.valor)),avista=sum(fats,f=>f.avista);
     const res=R.filter(r=>r.mes===M&&cents(r.valor)),outros=outG+sum(res,r=>cents(r.valor));
     linhas.push({mes:M,entradas:entL+(semSal?mediaSal:0),entEst:semSal,entLanc:entL,contas:sum(lista,contaValor),contasEst:rep,faturas:sum(fats,f=>f.valor),outros,variavel:Math.max(0,mediaVar-avista-outG),
-      det:{contas:lista.map(c=>({nome:c.nome,valor:contaValor(c)})),fats,base:rep?base:null,lanc:lanc.length,res:res.length}})}
+      det:{contas:lista.map(c=>({nome:c.nome+(c.pago&&c.mes!==M?' · '+mesAbr(c.mes):'')+(c.pago?' (paga em '+diaMes(c.dataPago)+')':''),valor:contaValor(c)})),fats,base:rep?base:null,lanc:lanc.length,res:res.length}})}
   return{saldo:s?s.total.fim:0,semLocais:!s,mediaSal,mediaVar,linhas}}
 function dlgPrevisaoMes(l,comMedia){const dlg=$('#dlg'),lin=(a,b,cls)=>h('div',{class:'vg-lin'+(cls?' '+cls:'')},h('span',null,a),h('b',{class:'num'},b));
   const sec=(t,v,corpo)=>h('section',{class:'vc-sec'},h('div',{class:'itens-cab'},h('span',{class:'lbl'},t),h('span',{class:'num vg-soma'},v)),corpo);
