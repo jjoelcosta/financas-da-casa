@@ -494,3 +494,11 @@ Quatro agentes, cada um numa parte: código (nota 8), dinheiro e números (8,5),
   - **Otimização:** durante o desenho da tela, as compras de cada fatura vêm de um índice montado uma vez (antes, cada consulta varria todos os gastos e contas, ~65% do tempo); a forma de pagamento (crédito/débito) é guardada por texto. Medido: telas 2 vezes mais rápidas (Períodos 3,1 s → 1,3 s em 26 meses), com o texto de 156 telas idêntico. O service worker confere os arquivos no servidor sem baixá-los de novo quando não mudaram.
 - Fica como está: na transição, um celular ainda na versão 51 grava os Ajustes sem a conferência da versão; depois que os dois estiverem na 52, vale para os dois.
 
+
+## Otimizações (versão 53)
+
+- **Avisos, Pergunte e previsão:** durante um desenho da tela, as listas de gastos, entradas e contas dos avisos são montadas uma vez (`porDesenho`) e preparadas uma vez (`Avisos.fixa`; só listas marcadas, que ninguém altera depois); o resumo de cada fatura (mês e cartão) também é calculado uma vez. Fora do desenho (ver a fatura, pagar, perguntar), sempre a conta nova.
+- As parcelas futuras de cada cartão vêm do mesmo índice das faturas; crédito e débito memorizados por forma, sem montar texto de chave.
+- Medido com 2.091 gastos em 26 meses: Períodos 0,8 s (mês), 1,1 s (ano) e 0,6 s (semana) para os 26 meses, antes 1,3 / 1,7 / 1,1 s na 52 e 3,1 / 3,6 / 2,8 s na 51. O texto das 156 telas comparadas é idêntico.
+- **Exclusões de vários registros** (lançamentos selecionados, "Excluir todas as parcelas", "Desfazer importação"): até 6 ao mesmo tempo. Cada uma continua conferindo a versão; no primeiro erro de rede nenhuma nova começa, as que estavam em andamento terminam e o que saiu fica com Desfazer.
+- Não feitas, com o motivo: montar só a aba visível do Mês (economiza ~7 ms por desenho e o PDF precisa das três partes); juntar os desenhos da abertura (são só 2); recarga só do que mudou ao voltar para o app (economiza alguns KB; um registro alterado sem mudar `atualizado` ficaria velho na tela); política de acesso do banco com `(select public.e_membro())` (ganho só com dezenas de milhares de linhas; é mudança no banco de produção).

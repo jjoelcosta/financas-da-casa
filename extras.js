@@ -942,11 +942,16 @@ const temAvisos=()=>typeof Avisos!=='undefined'&&typeof Comercio!=='undefined';
 const cfgAvisos=()=>Avisos.limpar(cfg().avisos,S.mesHoje);
 const salvarAvisos=fn=>saveConfig(f=>Object.assign({},f,{avisos:Avisos.limpar(fn(Avisos.limpar(f.avisos,S.mesHoje)),S.mesHoje)}));
 /* gastos no formato do avisos.js; nomes juntados à mão em "Gasto por comércio" contam como um comércio só */
-function gastosAvisos(){const ap=cfgComercios().apelidos,memo={},destino=nome=>{if(memo[nome]!=null)return memo[nome];let k=nome?Comercio.chave(nome):'';const v=new Set();while(ap[k]&&!v.has(k)){v.add(k);k=ap[k]}return memo[nome]=k};
+/* as três listas abaixo são montadas uma vez por desenho da tela (porDesenho); quem usa só lê */
+const fixaAv=L=>typeof Avisos.fixa==='function'?Avisos.fixa(L):L;
+const gastosAvisos=()=>porDesenho('avG',()=>fixaAv(gastosAvisos0()));
+function gastosAvisos0(){const ap=cfgComercios().apelidos,memo={},destino=nome=>{if(memo[nome]!=null)return memo[nome];let k=nome?Comercio.chave(nome):'';const v=new Set();while(ap[k]&&!v.has(k)){v.add(k);k=ap[k]}return memo[nome]=k};
   return rows('gastos').map(g=>{const n=nParc(g),nome=comercioDe(g);
     return{id:g.id,data:g.data||'',mes:mesVisto(g),valor:cents(g.valor),categoria:g.categoria||'Outros',nome,chave:destino(nome),nParc:n,parc:!!g.grupo||g.parcelas>1||n>1||!!(g.importado&&parcelaNaDesc(g.descricao||'')),marcador:g.marcador||'',nota:g.nota&&g.nota.chave||'',ref:g}})}
-const entradasAvisos=()=>rows('entradas').map(e=>({id:e.id,data:e.data||'',mes:e.mes,valor:cents(e.valor),categoria:e.tipo||'',nome:nomeLimpo(e.descricao),chave:'',quem:e.quem||'',marcador:e.marcador||'',ref:e}));
-const contasAvisos=()=>rows('contas').filter(c=>contaQuitada(c)&&!contaFolha(c)&&contaCobrada(c)).map(c=>({id:c.id,data:c.pago&&c.dataPago||dataItem(c),mes:c.mes,valor:contaValor(c),categoria:'',nome:nomeLimpo(c.nome),chave:'',ref:c}));
+const entradasAvisos=()=>porDesenho('avE',()=>fixaAv(entradasAvisos0()));
+const entradasAvisos0=()=>rows('entradas').map(e=>({id:e.id,data:e.data||'',mes:e.mes,valor:cents(e.valor),categoria:e.tipo||'',nome:nomeLimpo(e.descricao),chave:'',quem:e.quem||'',marcador:e.marcador||'',ref:e}));
+const contasAvisos=()=>porDesenho('avC',()=>fixaAv(contasAvisos0()));
+const contasAvisos0=()=>rows('contas').filter(c=>contaQuitada(c)&&!contaFolha(c)&&contaCobrada(c)).map(c=>({id:c.id,data:c.pago&&c.dataPago||dataItem(c),mes:c.mes,valor:contaValor(c),categoria:'',nome:nomeLimpo(c.nome),chave:'',ref:c}));
 /* o que ainda falta carregar para as contas dos avisos: um ano para trás e a fatura de até dois meses à frente */
 function faltaAvisos(m){if(S.mode!=='cloud')return[];const ys=[...new Set([addMes(m,-12),m,addMes(m,2)].map(anoDe))];ys.forEach(ensureYear);return faltando(ys.flatMap(y=>YEARLY.map(c=>keyOf(c,y))))}
 const contasParaAvisos=()=>{const de=addMes(S.mesHoje,-5),o={};for(const c of rows('contas'))if(c.mes>=de)o[norm(nomeLimpo(c.nome))]={nome:nomeLimpo(c.nome),valor:contaValor(c)};return Object.values(o)};

@@ -73,7 +73,7 @@ const geraId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const newId=()=>{const f=idsDoForm;if(!f)return geraId();if(f.k<f.L.length)return f.L[f.k++];const id=geraId();f.L.push(id);f.k++;return id};
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 /* forma de pagamento: o resultado fica guardado por texto (norm() é chamado milhares de vezes por desenho da tela) */
-const memoForma=new Map(),pelaForma=(f,w)=>{const k=w+'|'+String(f||'');let v=memoForma.get(k);if(v===undefined){v=norm(f).includes(w);if(memoForma.size<500)memoForma.set(k,v)}return v};
+const memoForma={credito:new Map(),debito:new Map()},pelaForma=(f,w)=>{const M=memoForma[w],k=f==null?'':String(f);let v=M.get(k);if(v===undefined){v=norm(k).includes(w);if(M.size<500)M.set(k,v)}return v};
 const isCredito=f=>pelaForma(f,'credito');
 /* ícone por palavra no nome da categoria ou conta (a primeira que bater vale) */
 /* ícones de traço (24×24, traço 1,8, pontas redondas, na cor do texto). R = retângulo x,y,l,a,raio; C = círculo x,y,raio; o resto é caminho */
@@ -413,9 +413,14 @@ async function apagarComDesfazer(col,recs,msg,msgFeito){
   recs=recs.map(x=>Object.assign({},rows(col).find(r=>r.id===x.id)||x));if(!recs.length)return;
   /* se a conexão cair no meio, o que já foi apagado continua com Desfazer */
   /* sem resposta na exclusão em andamento, ela pode ter acontecido no banco: entra no Desfazer (regravar o que ainda existe não muda nada) */
-  const feitos=[];try{for(const x of recs){try{await del(col,x.id)}catch(e){if(!(e&&e.message==='conflito')){feitos.push(x);anotarApagados([x.id],false)}throw e}feitos.push(x)}}catch(e){if(feitos.length)oferecerDesfazer(col,feitos,feitos.length+(feitos.length===1?' lançamento excluído.':' lançamentos excluídos.'),msgFeito);throw e}
+  const feitos=[];try{await emParalelo(recs,async x=>{try{await del(col,x.id)}catch(e){if(!(e&&e.message==='conflito')){feitos.push(x);anotarApagados([x.id],false)}throw e}feitos.push(x)})}catch(e){if(feitos.length)oferecerDesfazer(col,feitos,feitos.length+(feitos.length===1?' lançamento excluído.':' lançamentos excluídos.'),msgFeito);throw e}
   oferecerDesfazer(col,recs,msg||(recs.length===1?'Lançamento excluído.':recs.length+' lançamentos excluídos.'),msgFeito);
 }
+/* exclusões de vários registros: até n ao mesmo tempo (antes, uma depois da outra: 100 lançamentos levavam ~20 s no celular).
+   No primeiro erro não começa mais nenhuma, espera as que já estão em andamento e devolve esse primeiro erro */
+async function emParalelo(itens,fn,n){const L=itens.slice();let i=0,erro=null;
+  const trab=async()=>{while(!erro&&i<L.length){const x=L[i++];try{await fn(x)}catch(e){if(!erro)erro=e||new Error('falha')}}};
+  await Promise.all(Array.from({length:Math.min(n||6,L.length)},trab));if(erro)throw erro}
 /* fn recebe as listas mais recentes do banco e devolve as novas (ou null para cancelar),
    assim uma alteração feita no outro aparelho não é apagada */
 let salvandoCfg=false;
@@ -1097,7 +1102,7 @@ function formGasto(it,modelo,op){
         grupo=(data||[]).map(r=>Object.assign({},r.dados,{id:r.id,ano:r.ano!=null?r.ano:r.dados.ano}));
         /* cada parcela só sai se ainda for a versão lida: a mudada no outro celular nesse meio-tempo fica (com a versão nova na tela) */
         const feitas=[];
-        try{for(const g of grupo){let r;try{r=await delCond(g.id,g.atualizado==null?null:g.atualizado)}catch(e){feitas.push(g);throw e}if(r==='ok'||r==='sumiu')feitas.push(g);else{mudadas++;applyLocal('gastos',r.id,daLinha(r))}}}
+        try{await emParalelo(grupo,async g=>{let r;try{r=await delCond(g.id,g.atualizado==null?null:g.atualizado)}catch(e){feitas.push(g);throw e}if(r==='ok'||r==='sumiu')feitas.push(g);else{mudadas++;applyLocal('gastos',r.id,daLinha(r))}})}
         catch(e){if(feitas.length){for(const g of feitas)removeLocal('gastos',g.id);anotarApagados(feitas.map(g=>g.id),false);schedule();oferecerDesfazer('gastos',feitas,feitas.length+' parcelas excluídas antes de a conexão cair.','Parcelas restauradas.')}throw e}
         grupo=feitas;for(const g of grupo)removeLocal('gastos',g.id)}
       else for(const g of rows('gastos').filter(g=>g.grupo===it.grupo))removeLocal('gastos',g.id);
@@ -1774,13 +1779,19 @@ const fechaFatura=(mes,k)=>{const c=cartaoCfg(k),f=diaFechamento(c),v=diaVencCar
   const mf=v!=null&&v<=f?addMes(mes,-1):mes,[y,mo]=mf.split('-').map(Number);return mf+'-'+pad(Math.min(f,new Date(y,mo,0).getDate()))};
 /* fatura que recebe uma compra feita hoje */
 const faturaAbertaHoje=k=>addMes(S.mesHoje,deslocFatura('Crédito',cartaoCfg(k),hoje())||0);
-function resumoFatura(mes,k){const L=comprasFatura(mes,k),feitas=L.filter(contaCobrada),prev=L.filter(x=>!contaCobrada(x)),tot=sum(feitas,valorCompra),previsto=sum(prev,valorCompra),
+/* resultado guardado durante um desenho da tela: a mesma conta é pedida várias vezes (topo, faturas, previsão de vários meses).
+   Fora do desenho (ver fatura, pagar), sempre a conta nova. Quem usa o resultado só lê */
+let memoDesenho=null,memoDesenhoDe=null;
+function porDesenho(chave,fn){if(!memoSaldos)return fn();if(memoDesenhoDe!==memoSaldos){memoDesenho=new Map();memoDesenhoDe=memoSaldos}
+  if(!memoDesenho.has(chave))memoDesenho.set(chave,fn());return memoDesenho.get(chave)}
+const resumoFatura=(mes,k)=>porDesenho('fat|'+mes+'|'+k,()=>resumoFatura0(mes,k));
+function resumoFatura0(mes,k){const L=comprasFatura(mes,k),feitas=L.filter(contaCobrada),prev=L.filter(x=>!contaCobrada(x)),tot=sum(feitas,valorCompra),previsto=sum(prev,valorCompra),
     pgs=pagamentosFatura(mes,k),vals=valoresPagamentos(pgs,tot),fech=fechaFatura(mes,k),hj=hoje(),aberta=fech?hj<fech:mes>=S.mesHoje,e=estadoFatura(mes,k);
   let pago=0,pagoAntes=0;for(const x of pgs){const v=vals.get(x)||0;pago+=v;if(fech&&(x.dataPago||'')<fech)pagoAntes+=v}
   const quit=e.antes||pgs.length>0&&e.pagoHj>=tot&&!aberta||pgs.length>0&&e.pagoHj>=tot+previsto,dv=vencFatura(mes,k);
   const st=quit?{cls:'ok',txt:e.antes?e.st.txt:'Paga'}:e.prog.length&&pago>=tot?e.st:aberta?{cls:'',txt:fech?'Aberta · fecha '+diaMes(fech):'Aberta'}:e.st.cls==='vencida'?e.st:{cls:e.st.cls||'late',txt:'Fechada'+(dv?' · vence '+diaMes(dv):'')};
   return{mes,k,feitas,prev,tot,previsto,pgs,vals,pago,pagoAntes,falta:Math.max(0,tot-pago),fech,aberta,quit,st,
-    futuras:sum(rows('gastos').filter(g=>isCredito(g.forma)&&cartaoKey(g)===k&&g.grupo&&g.mes>mes),g=>cents(g.valor))}}
+    futuras:sum((indiceFatura()?indiceFatura().grupo.get(k)||[]:rows('gastos').filter(g=>isCredito(g.forma)&&cartaoKey(g)===k&&g.grupo)).filter(g=>g.mes>mes),g=>cents(g.valor))}}
 /* quais faturas o Início mostra: no mês de hoje, a que está aberta em cada cartão e as fechadas ainda não pagas; em outro mês, as faturas daquele mês */
 function faturasInicio(m){const out=[],add=(mes,k)=>{if(!out.some(x=>x.mes===mes&&x.k===k))out.push(resumoFatura(mes,k))};
   if(m!==S.mesHoje){for(const k of cartoesDaFatura(m))add(m,k);return out}
@@ -2033,11 +2044,11 @@ const comprasFatura0=(m,cartao)=>rows('gastos').filter(g=>isCredito(g.forma)&&g.
    (criado no começo do render e apagado no fim), então nunca fica velho. Devolve cópia da lista */
 let memoFat=null,memoFatDe=null;
 function indiceFatura(){if(!memoSaldos)return null;if(memoFatDe===memoSaldos)return memoFat;
-  const por=new Map(),cart=new Map(),add=(mes,ct,x)=>{const k=mes+'|'+ct;let l=por.get(k);if(!l){por.set(k,l=[]);let c=cart.get(mes);if(!c)cart.set(mes,c=new Set());c.add(ct)}l.push(x)};
-  for(const g of rows('gastos'))if(isCredito(g.forma))add(g.mes,cartaoKey(g),g);
+  const por=new Map(),cart=new Map(),grupo=new Map(),add=(mes,ct,x)=>{const k=mes+'|'+ct;let l=por.get(k);if(!l){por.set(k,l=[]);let c=cart.get(mes);if(!c)cart.set(mes,c=new Set());c.add(ct)}l.push(x)};
+  for(const g of rows('gastos'))if(isCredito(g.forma)){const ct=cartaoKey(g);add(g.mes,ct,g);if(g.grupo){let l=grupo.get(ct);if(!l)grupo.set(ct,l=[]);l.push(g)}}
   for(const c of rows('contas'))if(contaCredito(c))add(mesFaturaConta(c),cartaoKey(c),c);
   for(const l of por.values())l.sort((a,b)=>dataItem(a).localeCompare(dataItem(b))||a.criado-b.criado);
-  memoFat={por,cart};memoFatDe=memoSaldos;return memoFat}
+  memoFat={por,cart,grupo};memoFatDe=memoSaldos;return memoFat}
 const comprasFatura=(m,cartao)=>{const ix=indiceFatura();return ix?(ix.por.get(m+'|'+cartao)||[]).slice():comprasFatura0(m,cartao)};
 const totalFatura=(m,cartao)=>sum(comprasFatura(m,cartao).filter(contaCobrada),valorCompra);
 function detalheFatura(m,cartao,aberto){const L=comprasFatura(m,cartao);if(!L.length)return null;const prev=L.filter(x=>!contaCobrada(x));
@@ -2704,7 +2715,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='52',MODULOS={};let versaoNova=false;
+const VERSAO='53',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));

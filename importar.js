@@ -646,11 +646,13 @@ function revisar(r,opc){
       /* o que a importação criou: apaga, menos o que o outro celular mudou depois (ou que ele mesmo tinha importado: a versão não é a gravada aqui) */
       /* versões que esta importação gravou (lista: uma tentativa pode ter gravado sem a resposta chegar) */
       const meuV=(col,id)=>{const a=sessao.depois.get(col+'|'+id);return a==null?null:Array.isArray(a)?a:[a]};
-      for(const col of['gastos','entradas','movs'])for(const id of[...sessao.criados[col]]){const cur=rows(col).find(q=>q.id===id),meu=meuV(col,id);
-        if(cur&&meu&&!meu.includes(cur.atualizado||0)){pulou++;sessao.criados[col].delete(id);continue}
+      /* várias exclusões ao mesmo tempo (emParalelo); um erro de rede para tudo e o que não saiu continua na lista para o próximo Desfazer */
+      const apagar=[];for(const col of['gastos','entradas','movs'])for(const id of[...sessao.criados[col]])apagar.push([col,id]);
+      await emParalelo(apagar,async([col,id])=>{const cur=rows(col).find(q=>q.id===id),meu=meuV(col,id);
+        if(cur&&meu&&!meu.includes(cur.atualizado||0)){pulou++;sessao.criados[col].delete(id);return}
         /* apaga só se ainda for a versão gravada pela importação (a que ainda não chegou na tela também é conferida no banco) */
         try{await del(col,id,cur?(cur.atualizado==null?null:cur.atualizado):meu||undefined,true)}catch(e){if(!(e&&e.message==='conflito'))throw e;pulou++}
-        sessao.criados[col].delete(id)}
+        sessao.criados[col].delete(id)});
       for(const col of['gastos','contas']){const M=sessao.antes[col];for(const[id,a]of[...M]){const cur=rows(col).find(q=>q.id===id);
         if(!cur){M.delete(id);continue}
         const meu=meuV(col,id);if(meu&&!meu.includes(cur.atualizado||0)){pulou++;M.delete(id);continue}

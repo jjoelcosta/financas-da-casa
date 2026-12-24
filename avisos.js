@@ -31,7 +31,12 @@ function diaDe(x){if(!mesOk(x.mes))return dataOk(x.data)?x.data:'';return dataOk
 const catDe=x=>x.categoria||'Outros';
 const chaveDe=x=>x.chave!=null?x.chave:x.nome?Com().chave(x.nome):'';
 /* gastos prontos para as contas: dia, chave do comércio e valor inteiro */
-function preparar(L){return(L||[]).filter(Boolean).map(x=>Object.assign({},x,{valor:Math.round(Number(x.valor)||0),dia:diaDe(x),chave:chaveDe(x)})).filter(x=>x.dia)}
+/* lista marcada com fixa() (montada uma vez e nunca alterada depois): preparar de novo devolve o resultado já feito. O app pede a mesma
+   lista várias vezes no mesmo desenho da tela; quem usa o resultado só lê. Lista não marcada é sempre preparada de novo */
+const fixas=typeof WeakMap==='function'?new WeakMap():null;
+const fixa=L=>{if(fixas&&Array.isArray(L)&&!fixas.has(L))fixas.set(L,null);return L};
+function preparar(L){if(fixas&&Array.isArray(L)&&fixas.has(L)){let r=fixas.get(L);if(!r){r=preparar0(L);fixas.set(L,r)}return r}return preparar0(L)}
+function preparar0(L){return(L||[]).filter(Boolean).map(x=>Object.assign({},x,{valor:Math.round(Number(x.valor)||0),dia:diaDe(x),chave:chaveDe(x)})).filter(x=>x.dia)}
 /* os 3 meses antes de m que têm algum gasto (mês sem nenhum lançamento não puxa a média para baixo) */
 const mesesBase=(L,m)=>[1,2,3].map(i=>addMes(m,-i)).filter(k=>L.some(x=>x.mes===k));
 
@@ -241,6 +246,6 @@ function responder(pergunta,d,hoje){const t=plano(pergunta);if(!t)return{ok:fals
 function exemplos(d,hoje){const L=preparar(d.gastos).filter(x=>x.dia<=hoje&&x.dia>=addDias(hoje,-120)),mais=(k,f)=>{const n={};for(const x of L){const v=k(x);if(v)n[v]=(n[v]||0)+f(x)}return Object.keys(n).sort((a,b)=>n[b]-n[a])[0]};
   const cat=mais(catDe,x=>x.valor),nome=mais(x=>x.nome,()=>1);
   return['Quanto gastei este mês?',cat?'Quanto gastei com '+cat+' no mês passado?':'','Qual o maior gasto deste ano?',nome?'Quantas vezes fui em '+nome+' nos últimos 3 meses?':'','Quanto recebi este ano?'].filter(q=>q&&responder(q,d,hoje).ok)}
-const api={LIM,preparar,diaDe,assinaturas,ritmo,categorias,resumo,alertas,limpar,juntar,responder,exemplos,lerPeriodo,plano};
+const api={LIM,fixa,preparar,diaDe,assinaturas,ritmo,categorias,resumo,alertas,limpar,juntar,responder,exemplos,lerPeriodo,plano};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Avisos=api;
 })(typeof self!=='undefined'?self:this);
