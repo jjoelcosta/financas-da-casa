@@ -22,7 +22,7 @@ Aplicativo web de controle financeiro doméstico para duas pessoas. Registra ent
 - **Limite dos cartões:** em Ajustes → Fatura do cartão dá para informar o limite de cada cartão. O Resumo mostra quanto está livre: limite menos as compras já feitas e ainda não pagas (com as parcelas que vão vencer). Com locais cadastrados, a fatura libera o limite quando é marcada como paga; sem locais, quando o vencimento passa. É uma estimativa: pode diferir do banco por juros e compras não lançadas.
 - **Importar PDF:** o PDF é lido no próprio aparelho (leitor pdf.js, da Mozilla, que só é baixado quando você escolhe um PDF). PDF com senha pede a senha, que não é guardada. A conferência compara o que foi lido com o arquivo: na fatura, a soma das compras com o total dos lançamentos (ou o total da fatura) impresso; no extrato da conta, saldo anterior + lançamentos com o saldo final. "✓" quer dizer que nada ficou de fora; "⚠" mostra a diferença. No extrato do Itaú, que traz o saldo do fim de cada dia, a conferência vai do saldo do primeiro dia ao do último. Na fatura do Itaú, o quadro da direita (encargos, limites, parcelas das próximas faturas) fica de fora. As parcelas das próximas faturas que a fatura lista não entram (cada uma entra com a fatura dela), e a compra parcelada ("LOJA 03/10") entra só com a parcela desta fatura. PDF escaneado (imagem) não tem texto para ler: use o OFX ou o CSV.
 - **Acerto do casal (opcional, desligado):** por padrão nada é dividido, porque o dinheiro do casal é da família. Quem divide as despesas pode ligar em Ajustes (meio a meio ou proporcional às entradas); aí o Resumo mostra quanto cada pessoa pagou e quem passa quanto para quem.
-- **Saldo disponível no topo:** com locais cadastrados, o número grande do mês passa a ser o saldo disponível (total de todos os locais menos as contas fixas e as faturas que ainda faltam pagar), seguido do saldo de cada local e do total de todos juntos. "Quanto dá por dia" usa esse valor, e o antigo "Resta para gastar" vira a linha menor "Orçamento do mês". Sem locais cadastrados, ou em um mês anterior ao início do primeiro local, o topo continua como antes. O saldo de cada local aparece lado a lado (até 3 por linha).
+- **Saldo disponível no topo:** com locais cadastrados, o número grande do mês passa a ser o saldo disponível: o dinheiro que está nos locais. Logo abaixo vem "Ainda a pagar" (contas fixas e faturas que faltam pagar), seguido do saldo de cada local e do total de todos juntos. "Quanto dá por dia" e o "Livre depois de pagar tudo" descontam o que ainda falta pagar, e o antigo "Resta para gastar" vira a linha menor "Orçamento do mês". Sem locais cadastrados, ou em um mês anterior ao início do primeiro local, o topo continua como antes. O saldo de cada local aparece lado a lado (até 3 por linha).
 - **Saldo em cada local:** só em Ajustes você cadastra onde o dinheiro fica (conta corrente, cartão de vale-alimentação, dinheiro em espécie), com dono, saldo inicial e mês de início. Cada entrada pode informar onde o valor entrou, e cada gasto, conta paga ou reserva, de onde saiu (quem não informa recebe o aviso de "sem local"). O Resumo do mês mostra primeiro o total de todos os locais somados e depois, por local, quanto veio do mês anterior, quanto entrou, quanto saiu e quanto fica, além do total e do valor livre depois das contas e faturas a pagar. A sobra de cada local passa sozinha para o mês seguinte, identificada como "Veio de Novembro 2026". Marcar a caixa de uma conta na lista abre o pagamento com o valor, a data de hoje e o local de costume já preenchidos; ao salvar, o aviso deixa Desfazer. O quadro sai no PDF. Sem nenhum local cadastrado, o quadro não aparece no Resumo.
 - **Fatura paga:** compra no crédito não tira dinheiro de nenhum local na hora. No quadro de saldos, cada fatura do mês aparece como "A pagar"; ao marcar como paga, você escolhe o local, a data e o valor pago (já vem com o total das compras), e esse valor sai do local. A fatura pode ser paga **em mais de uma vez**: cada pagamento tem valor, local e data próprios e sai do local na data dele; o que falta continua "a pagar" e, na própria fatura, "Registrar outro pagamento" lança a próxima parte. Tocar num pagamento da lista abre só ele para corrigir ou desfazer.
 - **Antecipar fatura:** no "+" do rodapé ou no quadro de saldos ("⏩ Antecipar fatura"), escolha o cartão e a fatura que ainda não fechou (ou as seguintes, com parcelas) e informe quanto quer pagar agora, o total ou uma parte. O valor sai do local na data informada, e as "compras e contas no cartão para as próximas faturas" diminuem (parcelas seguintes de compras antigas, que não entram nessa linha, são quitadas primeiro); quando ela chega, mostra o que foi antecipado e o que falta.
@@ -43,10 +43,10 @@ Aplicativo web de controle financeiro doméstico para duas pessoas. Registra ent
 - **Backup automático:** todo dia 1º, um GitHub Actions num repositório privado à parte baixa todos os lançamentos e guarda o arquivo do mês, no mesmo formato da cópia de segurança. Ele usa a chave secret do Supabase, guardada só nos Secrets desse repositório, com permissão apenas de leitura na tabela. As permissões de esvaziar a tabela (TRUNCATE), criar gatilhos e referências foram retiradas dessa chave e dos usuários logados.
 - **Cópia de segurança:** em Ajustes, baixa um arquivo com todos os lançamentos de todos os anos e restaura a partir dele, sem duplicar nem apagar nada. A cópia inclui os locais do dinheiro, as faturas pagas e as transferências. Se o arquivo trouxer o mesmo lançamento duas vezes, vale o último. Lançamento alterado no app depois da cópia fica como está (a versão mais nova vale). Pagamento de fatura igual (mesma data, valor e local) nunca fica em dobro, e um pagamento feito depois da cópia (outra parte da fatura) é mantido.
 - **Instalar no celular:** no navegador, "Adicionar à tela inicial" abre o app em tela cheia, com ícone próprio. No celular, as abas Mês, Lançamentos, Contas e Períodos ficam embaixo, ao alcance do polegar, com o "+" de lançar no meio delas (os atalhos dos gastos repetidos ficam no topo do formulário); Ajustes fica no topo e os formulários abrem no meio da tela, sobem para a área visível quando o teclado aparece e mantêm o botão Salvar sempre visível. Os totais e o gráfico ficam compactos, e os valores não quebram no meio.
-- **Editar e excluir:** todo lançamento pode ser corrigido depois. Na aba Lançamentos, cada linha traz a indicação "✎ editar": tocar nela abre o formulário preenchido, com Salvar e Excluir. Excluir age na hora e o aviso embaixo oferece **Desfazer** (o mesmo vale para o "×" das listas de Ajustes) por alguns segundos (exclusões seguidas entram no mesmo Desfazer; sem internet, o aviso volta com "Tentar de novo") (vale também para "Excluir todas as parcelas" e para desfazer o pagamento de uma fatura); só a exclusão de um local do dinheiro pede confirmação. No Resumo, tocar em um dos totais (Entradas, Saídas, Reservas, débito, crédito) leva direto à lista correspondente.
+- **Editar e excluir:** todo lançamento pode ser corrigido depois. Na aba Lançamentos, tocar numa linha abre o lançamento para ver; de lá, **Editar** abre o formulário preenchido, com Salvar e Excluir. Excluir age na hora e o aviso embaixo oferece **Desfazer** (o mesmo vale para o "×" das listas de Ajustes) por alguns segundos (exclusões seguidas entram no mesmo Desfazer; sem internet, o aviso volta com "Tentar de novo") (vale também para "Excluir todas as parcelas" e para desfazer o pagamento de uma fatura); só a exclusão de um local do dinheiro pede confirmação. No Resumo, tocar em um dos totais (Entradas, Saídas, Reservas, débito, crédito) leva direto à lista correspondente.
 - **Precisa de atenção:** logo abaixo do topo do mês (até o mês atual), um quadro reúne o que pede ação: conta vencida ou vencendo em até 3 dias (com botão **Pagar**), conta de mês anterior não paga, fatura vencida ou vencendo em até 5 dias (com fechamento e vencimento nos Ajustes, a fatura vence no mês que dá nome a ela, e a do mês seguinte também aparece no cartão que fecha num mês e vence no outro; só com o vencimento, vence no mês seguinte ao dela; sem dia de vencimento nos Ajustes, a fatura aparece no mês seguinte ao dela como "vence neste mês" e depois como atrasada), fatura paga com "Faltam R$ X" e lançamento que ficou fora dos saldos por falta de local. Sem locais cadastrados, entram também as contas dos dois meses anteriores não pagas. O mais urgente vem primeiro (o vencido há mais tempo); com mais de 3 itens, "Ver todos" mostra o resto. Tocar em um item abre o formulário para resolver. Em mês passado, toda conta não paga aparece.
 - **Buscar em todos os meses:** no fim da lista de gastos (ou no "+" do rodapé), procura por descrição, categoria, forma, cartão, pessoa ou local em todos os anos, em gastos, entradas, contas ou tudo. Mostra o total, o total por ano e a lista por mês; tocar em um lançamento abre para editar.
-- **Compras da fatura:** ao marcar uma fatura como paga, "Ver as compras" lista cada compra dela (data, descrição, parcela, quem comprou), para conferir com o app do banco. Na lista de gastos, tocar em "Fatura do mês: Nubank R$ …" abre a mesma lista (com locais cadastrados, abre o pagamento da fatura).
+- **Compras da fatura:** ao marcar uma fatura como paga, "Ver as compras" lista cada compra dela (data, descrição, parcela, quem comprou), para conferir com o app do banco. Na aba Contas (e em "Precisa de atenção"), tocar na fatura abre a mesma lista, com o pagamento.
 - **Lançamentos fáceis de ler:** cada lançamento tem um ícone pela categoria e até duas linhas de detalhes ("Mercado · Débito · 15/12 · Ana"). Etiquetas ficam só para o que é exceção: parcela, essencial, resgate e situação da conta. "Lançado por" aparece só quando quem lançou não é a pessoa do gasto.
 - **Tema:** em Ajustes, Automático (segue o celular), Claro ou Escuro. Vale só para o aparelho.
 - **Ajustes:** seu nome no aplicativo, dias de fechamento e vencimento de cada cartão, divisão do acerto do casal, tema, listas editáveis de pessoas, categorias, formas de pagamento, cartões e tipos, orçamento por categoria e cópia de segurança. Trocar o próprio nome leva junto os lançamentos e os locais com o nome antigo (é a mesma pessoa); não dá para escolher o nome de outra pessoa conectada nem um nome que já está na lista de Pessoas.
@@ -56,7 +56,7 @@ Aplicativo web de controle financeiro doméstico para duas pessoas. Registra ent
 1. **Instale:** abra o site no navegador do celular e use "Adicionar à tela inicial".
 2. **Uma vez só, em Ajustes:** escreva seu nome, cadastre os cartões e, em **Fatura do cartão**, o dia em que cada fatura fecha e vence. O **Acerto do casal** fica desligado; ligue só se vocês dividem as despesas. (Quem tinha escolhido uma divisão antes desta versão precisa escolher de novo.)
 3. **No começo do mês:** lance as entradas e use "Copiar do mês anterior" nas contas fixas (se um mês ficou sem contas, o botão copia do último mês que tem).
-4. **A cada compra:** toque no **+** do rodapé e em **Gasto**, digite o valor, toque na categoria e salve. Se for um gasto repetido, toque no atalho (Padaria, Mercado…). No crédito, o app já mostra em que fatura a compra entra. Para entrada, conta, transferência ou fatura, use o "⋯" ao lado.
+4. **A cada compra:** toque no **+** do rodapé e em **Gasto**, digite o valor, toque na categoria e salve. Se for um gasto repetido, toque no atalho (Padaria, Mercado…). No crédito, o app já mostra em que fatura a compra entra. Para entrada, conta, transferência ou fatura, o mesmo **+** mostra as outras opções.
 5. **Conta paga:** marque a caixa ao lado da conta (ou toque em **Pagar** no quadro "Precisa de atenção"). Abre o pagamento com o valor, a data de hoje e o local de costume já preenchidos; confira e salve. O aviso deixa **Desfazer**. Desmarcar a caixa também mostra **Desfazer**, que volta a data, o local e quem pagou.
 6. **Extrato e fatura:** em vez de lançar um por um, baixe o extrato ou a fatura (OFX, CSV ou PDF) no app do banco e use "Importar extrato" no fim da lista de gastos (aba Lançamentos). Confira as categorias e lance tudo de uma vez.
 7. **No fim do mês:** veja o Resumo (quanto sobrou, metas e, se ligado, o acerto do casal) e, se quiser, exporte o PDF.
@@ -151,16 +151,19 @@ Para testar no computador: `npx serve .` dentro da pasta. Sem o `config.js` pree
 
 ## Testes
 
-As contas de leitura de nota, de viagem e de evolução ficam em arquivos sem tela (`nota.js`, `viagem.js`, `evolucao.js`) e têm testes em `testes/`. Rodar com Node, sem instalar nada:
+As contas sem tela (leitura de nota, viagem, evolução, avisos, categoria pela nota, comércio e previsão) ficam em arquivos próprios e têm testes em `testes/`. Rodar com Node, sem instalar nada:
 
 ```
 node testes/nota.test.js
 node testes/viagem.test.js
 node testes/evolucao.test.js
 node testes/avisos.test.js
+node testes/categoria.test.js
+node testes/comercio.test.js
+node testes/previsao.test.js
 ```
 
-Cada um termina dizendo quantas verificações passaram. Ao mudar um desses três arquivos, rodar o teste dele e acrescentar um caso para o que mudou. Os dados dos testes são fictícios.
+Cada um termina dizendo quantas verificações passaram. Ao mudar um desses arquivos, rodar o teste dele e acrescentar um caso para o que mudou. Os dados dos testes são fictícios.
 
 ## Viagens: o que entra na conta
 
@@ -381,7 +384,7 @@ Em Ajustes › Categorias de gasto, toque no nome de uma categoria para renomear
 ## Correções da revisão fria da versão 50 (versão 51)
 
 - Importar fatura: a conta fixa do cartão reconhecida fica com a data em que o banco cobrou (já entra na fatura do app, como no banco). Com preço novo, a conta deste mês e as dos meses seguintes já lançadas (ainda com o preço antigo) ficam com o valor novo, e a cópia do mês seguinte também. Uma compra comum que só tem o mesmo valor da conta (sem o nome) só é a conta se for cobrada até 5 dias da data dela; a linha com o nome e o preço novo vale mais.
-- Importar: gasto lançado à mão com até 3 dias de diferença da data do banco (mesmo valor e uma palavra do nome ou da categoria em comum) aparece como "Parece já lançado", sem lançar em dobro.
+- Importar: gasto, conta paga ou entrada lançados à mão com até 3 dias de diferença da data do banco (mesmo valor) aparecem como "Parece já lançado", sem lançar em dobro. Com uma palavra do nome em comum a ligação é forte; só pela categoria, ou sem nome, vale menos que o mesmo dia e valor (a compra casa com o registro certo). Entrada lançada pelo outro na mesma conta também é reconhecida.
 - Previsão de caixa pela data do dinheiro: conta paga ou fatura paga com data num mês seguinte sai naquele mês (antes não saía de lugar nenhum, e o pagamento agendado da fatura ainda aumentava o saldo previsto).
 - Um aviso novo não apaga mais o "Desfazer importação" (ou outro aviso com botão): ele volta quando o novo sai, pelo tempo que faltava.
 - Meta: o guardado não fica negativo em nenhum mês (um resgate antes de outro já lançado, ou um aporte diminuído, também são conferidos).
@@ -390,3 +393,31 @@ Em Ajustes › Categorias de gasto, toque no nome de uma categoria para renomear
 - "Mostrar menos" no Precisa de atenção traz o quadro de volta à vista; depois de lançar pelo "+", o foco volta para o "+".
 - Textos: "Mais opções" diz "de Francimar" (o campo é de quem é o gasto); o "Como é calculado" explica que a entrada programada soma no "por dia"; excluir sem internet diz "Não foi possível excluir"; README atualizado (rodapé com o "+", 4 categorias, a caixa da conta abre o pagamento).
 - Tela do gasto: os botões "Lançar de novo" e "Criar regra" com a altura normal.
+
+### Segunda revisão fria (4 agentes) antes de publicar a versão 51
+
+- Dinheiro:
+  - **Previsão de caixa:** as contas do mês-base são repetidas nome por nome, mesmo que o mês já tenha outra conta lançada (antes, um empréstimo lançado em março apagava as contas fixas de março da previsão). O salário é estimado pessoa por pessoa.
+  - **Fatura com pagamento marcado para depois de hoje:** aparece como "Pagamento programado para dd/mm" (e vencida, se já venceu), não como "Paga". Continua em "Precisa de atenção" quando o pagamento ficou para o mês seguinte. Na previsão, sai no mês da data do pagamento.
+  - **Parcelas:** mudar a data, o cartão ou a forma de uma parcela vale para a compra inteira. No crédito, o mês de cada parcela é refeito como no banco.
+  - **Meta:** excluir um aporte também não deixa a meta negativa.
+  - **Gasto ou entrada sem local e com data futura:** fica fora dos saldos desde já, e não só depois da data.
+- Importar:
+  - Parcela de compra antiga sem o mês da fatura vai para a fatura certa.
+  - A fatura que só traz a conta fixa do cartão já cobrada pode ser lançada.
+  - "Lançar de novo" depois de uma falha de internet não fica preso. "Desfazer importação" apaga tudo o que a importação criou, mesmo com a internet lenta, e não desfaz o que o outro celular mudou depois. Fechar depois de uma falha no meio oferece desfazer o que entrou.
+  - CSV separado por vírgula com "-12,50" sem aspas não perde os centavos.
+- Regra automática com "trocar também os já lançados" e renomear categoria: não apagam a mudança que o outro celular fez num gasto. A troca é refeita em cima da versão nova.
+- Ajustes:
+  - O que foi digitado continua depois de um aviso de erro ou sem internet. O "Adicionar" só esvazia o campo depois de salvar.
+  - Renomear "Mercado" mantém o "pede itens da compra".
+- Produtos:
+  - "Coxinha da asa" é frango. Massa de pastel, fermento e molho de pizza não são prato pronto, e salgadinho de pacote também não.
+  - Ovo de Páscoa é chocolate.
+  - Peso com "C/6" ou bandeja é o da bandeja inteira; "12 rolos" vira 12 unidades.
+- Telas:
+  - A fatura que vence em até 5 dias soma como as outras telas e ganha o botão Pagar.
+  - O calendário diz "ver" nas contas.
+  - O saldo de 7 dígitos cabe em 320 px.
+  - Os avisos têm as cores certas no iOS 15.4 a 16.1.
+- Versão nova publicada com o app aberto: o app avisa com "Atualizar" e não mistura arquivos de versões diferentes.
