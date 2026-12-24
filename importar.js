@@ -565,19 +565,28 @@ function revisar(r,opc){
       for(const i of sai.filter(i=>i.parc))for(const o of G)if(numParc(o)&&mesmaParc(o,i,i.parc.parcela))add(i,o,parecida(o.descricao||'',i.desc)?0:2,Math.abs(cents(o.valor)-cv(i)),'parece');
       casar(sai.filter(i=>i.parc),G.filter(g=>!numParc(g)),g=>g.data+'|'+cents(g.valor)+'|'+g.mes,i=>k0(i)+'|'+mesGasto(i));
       casar(sai.filter(i=>!i.parc),G,g=>g.data+'|'+cents(g.valor),k0);
+      /* gasto lançado à mão com a data um pouco diferente da do banco (lançado no dia seguinte, ou a compra passou no banco antes): mesmo valor,
+         até 3 dias e uma palavra do nome (ou da categoria) em comum. O importado de outro formato tem a regra dele mais abaixo */
+      for(const g of G){if(g.importado||numParc(g)||!g.data)continue;const cg=cents(g.valor);
+        for(const i of sai)if(!i.parc&&cv(i)===cg&&i.data!==g.data&&dif(g.data,i.data)<=3&&parecida((g.descricao||'')+' '+(g.categoria||''),i.desc))add(i,g,1,dif(g.data,i.data),'parece')}
       const CP=credImp?[]:C.filter(x=>x.pago&&!contaCredito(x)&&x.dataPago&&!outroLocal(x)&&(tipoDoc==='beneficio'?formaBenef(x.forma):!formaBenef(x.forma)&&!/dinheiro|especie/.test(norm(x.forma||''))));
       if(!credImp)casar(sai.filter(i=>!i.parc),CP,x=>x.dataPago+'|'+contaValor(x),k0);
-      if(credImp)casar(sai,C.filter(x=>contaCredito(x)&&cartaoKey(x)===cartImp),x=>mesFaturaConta(x)+'|'+contaValor(x),i=>mesGasto(i)+'|'+cv(i));
+      /* conta fixa no cartão: mesma fatura e mesmo valor. Com uma palavra do nome em comum vale sempre; sem nome, só cobrada até 5 dias da data da conta
+         (ou no dia em que uma importação anterior a achou) — uma compra comum que por acaso tem o mesmo valor ("RESTAURANTE 39,90" e a Netflix de 39,90) não é a conta */
+      if(credImp)for(const o of C){if(!contaCredito(o)||cartaoKey(o)!==cartImp)continue;const vo=contaValor(o),mo=mesFaturaConta(o),dto=dataItem(o);
+        for(const i of sai){if(mesGasto(i)!==mo||cv(i)!==vo)continue;if(parecida(o.nome||'',i.desc)){add(i,o,0,0,'parece');continue}
+          const dd=o.naFatura===i.data?0:dto?dif(dto,i.data):99;if(dd<=5)add(i,o,2,dd,'parece')}}
       /* conta fixa no cartão que mudou de preço (assinatura que trocou de plano): a linha não vira gasto novo (ficaria em dobro) e a conta fica com o valor da fatura.
          Só a linha que é mesmo da conta: mesma fatura, nome parecido, cobrada até 5 dias da data da conta e no máximo 3 vezes maior ou menor
          ("IFOOD *PIZZARIA" de R$ 62 não é o clube de R$ 5,95). Entre várias, a de mais palavras em comum, depois a de data mais perto, depois a de valor mais perto.
-         Conta que já apareceu numa fatura importada, ou que alguma linha tem com o valor exato, fica de fora */
+         Conta que já apareceu numa fatura importada, ou que outra linha tem com o valor exato e o nome, fica de fora.
+         Prioridade 1: o nome e a data valem mais que o valor exato sem nome em comum (prioridade 2) */
       if(credImp){const comuns=(a,b)=>{const pb=palavras(b);return palavras(a).filter(w=>pb.some(v=>w.startsWith(v)||v.startsWith(w))).length};
         for(const o of C){if(!contaCredito(o)||cartaoKey(o)!==cartImp||o.naFatura)continue;const vo=contaValor(o),dto=dataItem(o),mo=mesFaturaConta(o);if(!(vo>0)||!dto)continue;
-          if(sai.some(i=>!i.parc&&mesGasto(i)===mo&&cv(i)===vo))continue;let melhor=null,ms=null;
+          if(sai.some(i=>!i.parc&&mesGasto(i)===mo&&cv(i)===vo&&parecida(o.nome||'',i.desc)))continue;let melhor=null,ms=null;
           for(const i of sai){if(i.parc||mesGasto(i)!==mo)continue;const vi=cv(i);if(vi===vo||vi>vo*3||vi*3<vo)continue;const n=comuns(o.nome||'',i.desc),dd=dif(dto,i.data);if(!n||!(dd<=5))continue;
             const sc=[-n,dd,Math.abs(vo-vi)];if(!ms||sc[0]<ms[0]||sc[0]===ms[0]&&(sc[1]<ms[1]||sc[1]===ms[1]&&sc[2]<ms[2])){melhor=i;ms=sc}}
-          if(melhor)add(melhor,o,2,ms[2],'parece')}}
+          if(melhor)add(melhor,o,1,ms[2],'parece')}}
       casar(ent,E.filter(e=>e.quem===opc.quem),e=>e.data+'|'+cents(e.valor),k0);
       casar(ent,E.filter(e=>!e.quem),e=>e.data+'|'+cents(e.valor),k0);
       /* outro formato (OFX com a data de compensação, PDF com a da operação): já importado, até 3 dias, palavra em comum, data no período do arquivo; parcela não entra (todas têm a mesma data, valor e nome) */
@@ -701,7 +710,7 @@ function revisar(r,opc){
         const dup=pagamentosFatura(f.m,f.ct).some(q=>q.dataPago===x.data&&numOk(q.valor)&&cents(q.valor)===cv(x)&&(q.local||'')===opc.local)||linhas.some(l2=>l2.x!==x&&l2.tipo.value===v&&l2.x.data===x.data&&cv(l2.x)===cv(x));
         if(dup)return'⚠ Já existe um pagamento igual (mesmo dia e valor) nesta fatura: o app guarda um só. Lance pela tela da fatura com o valor somado, ou escolha "Não lançar".';
         return'Registra o pagamento da fatura '+f.rot+', saindo de "'+((localDe(opc.local)||{}).nome||'')+'".'+(outras?' Outras linhas deste arquivo já pagam '+brl(outras)+' dela.':'')+(falta<=0?' ⚠ A fatura já fica paga pelas outras linhas.':cv(x)<falta?' Ainda ficam '+brl(falta-cv(x))+' a pagar.':cv(x)>falta?' ⚠ O valor passa '+brl(cv(x)-falta)+' do que falta nesta fatura.':' A fatura fica quitada.')}
-      if(v==='ignorar'&&parece(x)){const r=contaMudou(x);if(r)return'É a conta fixa "'+r.nome+'" ('+brl(contaValor(r))+'): ela fica com o valor desta fatura, '+brl(cv(x))+'.'}
+      if(v==='ignorar'&&parece(x)){const r=contaMudou(x);if(r)return'É a conta fixa "'+r.nome+'" ('+brl(contaValor(r))+'): ela fica com o valor desta fatura, '+brl(cv(x))+', também nos meses seguintes.'}
       if(v.startsWith('t:')){const a='"'+((localDe(opc.local)||{}).nome||'')+'"',b='"'+localRot(localDe(v.slice(2))||{nome:''})+'"';return'Transferência: sai de '+(ehSaida(x)?a:b)+' e entra em '+(ehSaida(x)?b:a)+'.'}return''};
     const el=h('div',{class:'imp-item'},
       h('div',{class:'imp-top'},h('span',{class:'imp-desc'},x.desc),h('b',{class:'num '+(x.valor<0?'neg':'')},brl(Math.round(x.valor*100)))),
@@ -744,13 +753,16 @@ function revisar(r,opc){
     const esc={};for(const l of linhas){const v=l.tipo.value,ks2=v.startsWith('c:')?[v.slice(2)]:v.startsWith('cs:')?v.slice(3).split(','):[];
       for(const k of ks2){if(esc[k]){err.textContent='A conta "'+((rows('contas').find(q=>q.id===k)||{}).nome||'')+'" foi escolhida em duas linhas. Escolha uma só.';err.hidden=false;return}esc[k]=1}}
     btnOk.disabled=true;
-    try{const agora=Date.now(),G=[],E=[],C=[],T=[],F=[],AJ=[],NF=[];let i=0,semLocal=0,jaPagas=0,fut=0;
+    try{const agora=Date.now(),G=[],E=[],C=[],T=[],F=[],AJ=[],NF=[],MUD=[];let i=0,semLocal=0,jaPagas=0,fut=0;
       for(const l of linhas){const x=l.x,v=Math.round(Math.abs(x.valor)*100)/100;i++;
         /* linha que é uma parcela prevista (criada pela fatura anterior): fica a da fatura, com o valor dela */
         if(l.tipo.value==='ignorar'&&parece(x)){const r=regCasado.get(x);if(r&&r.prevista&&rows('gastos').some(g=>g.id===r.id)){const n=Object.assign({},r,{valor:v});delete n.prevista;AJ.push(n)}
           /* conta fixa no cartão reconhecida na fatura: fica marcada (o aviso "não apareceu na fatura" usa isso) */
           if(credImp&&r&&'planejado' in r&&contaCredito(r)&&rows('contas').some(c=>c.id===r.id)&&!NF.some(c=>c.id===r.id)){const k=rows('contas').find(c=>c.id===r.id),mudou=contaValor(k)!==cv(x);
-            if(k.naFatura!==x.data||mudou)NF.push(Object.assign({},k,{naFatura:x.data},mudou?{valor:v}:{}))}}
+            /* a data em que o banco cobrou passa a ser a da conta (ela já está na fatura do app, como no banco), se for no mesmo mês e na mesma fatura */
+            const dc=!k.dataCartao&&!k.pago&&x.data.slice(0,7)===k.mes&&mesFaturaConta(Object.assign({},k,{dataCartao:x.data}))===mesFaturaConta(k)?{dataCartao:x.data}:{};
+            /* preço novo: o planejado também muda, para a cópia do mês seguinte vir com ele (os meses seguintes já lançados mudam abaixo) */
+            if(k.naFatura!==x.data||mudou||dc.dataCartao){NF.push(Object.assign({},k,{naFatura:x.data},dc,mudou?{valor:v,planejado:v}:{}));if(mudou)MUD.push([k,v])}}}
         if(l.tipo.value==='gasto'){const mes=mesGasto(x),off=Math.max(0,mesesEntre(x.data.slice(0,7),mes));
           const o={id:x.id,descricao:cortar(x.desc,80),categoria:l.cat.value,forma:tipoDoc==='conta'?formaDaLinha(x.desc,tipoDoc):opc.forma,cartao:opc.cartao,data:x.data,essencial:false,quem:quemDe(x),valor:v,mes,ano:anoDe(mes),criado:agora+i,importado:true};if(usaLocal&&localAtivo(opc.local,mes))o.local=opc.local;else if(usaLocal)semLocal++;
           /* gasto nas datas de uma viagem cadastrada: vem com o marcador dela (as parcelas seguintes também) */
@@ -782,10 +794,14 @@ function revisar(r,opc){
           /* cada pagamento é um registro próprio da fatura, com o código da linha do extrato (importar de novo não repete) */
           F.push({id:x.id,tipo:'fatura',mes:mf,cartao:ct,local:opc.local,dataPago:x.data,valor:v,criado:agora+i,importado:true})}}
       /* um ano ainda carregando: o que já existe nele não estaria na lista abaixo (o Desfazer apagaria o que é de antes) */
-      {const ks=[...new Set(G.concat(E).map(o=>o.ano).concat(T.map(o=>anoDe(o.mes)),F.map(o=>anoDe(o.mes))))].filter(Boolean).flatMap(y=>{ensureYear(y);return['gastos','entradas','movs'].filter(c=>YEARLY.includes(c)).map(c=>keyOf(c,y))});
+      {const ks=[...new Set(G.concat(E).map(o=>o.ano).concat(T.map(o=>anoDe(o.mes)),F.map(o=>anoDe(o.mes))))].filter(Boolean).flatMap(y=>{ensureYear(y);return['gastos','entradas','movs'].filter(c=>YEARLY.includes(c)).map(c=>keyOf(c,y))})
+          /* conta com preço novo: as contas dela no ano e no seguinte precisam estar carregadas */
+          .concat(MUD.flatMap(([k])=>{const y=anoDe(k.mes);ensureYear(y);ensureYear(y+1);return[keyOf('contas',y),keyOf('contas',y+1)]}));
         /* espera o ano carregar (normalmente leva um instante) antes de desistir */
         let fal=faltando(ks);for(let t=0;t<50&&fal.length;t++){await new Promise(r=>setTimeout(r,200));fal=faltando(ks)}
         if(fal.length){err.textContent='Ainda carregando os lançamentos de '+fal.map(k=>k.split(':')[1]).filter((y,i,a)=>a.indexOf(y)===i).join(', ')+'. Tente de novo em instantes.';err.hidden=false;btnOk.disabled=false;return}}
+      /* conta com preço novo: os meses seguintes já lançados da mesma conta, no mesmo cartão e ainda com o preço antigo, passam para o novo */
+      for(const[k,v]of MUD)for(const c of contasSeguintes(k))if(contaCredito(c)&&cartaoKey(c)===cartaoKey(k)&&cents(c.planejado)===contaValor(k)&&!NF.some(q=>q.id===c.id))NF.push(Object.assign({},c,{planejado:v}));
       /* para o Desfazer: o que já existia e a versão de antes do que vai ser alterado */
       const ja=new Set(['gastos','entradas','movs'].flatMap(col=>rows(col).map(o=>o.id))),
         antesG=AJ.map(o=>rows('gastos').find(g=>g.id===o.id)).filter(Boolean).map(o=>Object.assign({},o)),antesC=C.concat(NF).map(o=>rows('contas').find(c=>c.id===o.id)).filter(Boolean).map(o=>Object.assign({},o));
