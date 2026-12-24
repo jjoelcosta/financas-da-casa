@@ -1052,10 +1052,12 @@ function respostaPergunta(q,d){const r=Avisos.responder(q,d,hoje()),p=(...t)=>h(
 function quadroPergunte(){const falta=anosTodos();
   if(falta.length)return cardDobra('av-pergunte',true,'Pergunte',null,null,aguardando(falta,'os lançamentos de todos os anos'));
   const d=dadosPergunta(),saida=h('div',{'aria-live':'polite'}),campo=h('input',{type:'text',id:'av-q',class:'av-q',maxlength:'160',autocomplete:'off',enterkeyhint:'search',placeholder:'Ex.: quanto gastei no mercado?','aria-label':'Sua pergunta',value:S.avTexto||'',oninput(){S.avTexto=campo.value}});
-  const responder=()=>{const q=campo.value.trim();S.avTexto=S.avPerg=q;saida.replaceChildren(...(q?[respostaPergunta(q,dadosPergunta())]:[]))};if(S.avPerg)saida.replaceChildren(respostaPergunta(S.avPerg,d));
-  return cardDobra('av-pergunte',true,'Pergunte',null,null,h('p',{class:'note'},'Escreva a pergunta ou toque num exemplo. A conta é feita aqui no aparelho.'),
+  let card=null;const responder=()=>{const q=campo.value.trim();S.avTexto=S.avPerg=q;saida.replaceChildren(...(q?[respostaPergunta(q,dadosPergunta())]:[]));if(card&&card.classList)card.classList.toggle('so-tela',!q)};if(S.avPerg)saida.replaceChildren(respostaPergunta(S.avPerg,d));
+  /* no PDF só sai com uma pergunta respondida (a resposta); sem ela, o quadro inteiro é coisa de tela */
+  card=cardDobra('av-pergunte',true,'Pergunte',null,null,h('p',{class:'note so-tela'},'Escreva a pergunta ou toque num exemplo. A conta é feita aqui no aparelho.'),
     h('form',{class:'av-form so-tela',onsubmit(ev){ev.preventDefault();campo.blur();responder()}},campo,h('button',{type:'submit',class:'btn primary'},'Perguntar')),saida,
-    h('div',{class:'av-ex so-tela',role:'group','aria-label':'Exemplos'},Avisos.exemplos(d,hoje()).map(q=>h('button',{type:'button',class:'chip-btn',onclick(){campo.value=q;responder()}},q))))}
+    h('div',{class:'av-ex so-tela',role:'group','aria-label':'Exemplos'},Avisos.exemplos(d,hoje()).map(q=>h('button',{type:'button',class:'chip-btn',onclick(){campo.value=q;responder()}},q))));
+  if(!S.avPerg&&card&&card.classList)card.classList.add('so-tela');return card}
 
 /* Períodos: os quadros completos. Valem sempre para hoje, qualquer que seja o período aberto */
 function quadrosAvisos(foraDeHoje){const L=quadrosAvisos0(foraDeHoje).filter(Boolean);for(const c of L)if(c.classList.contains('card'))c.classList.add('av-quadro');return L}

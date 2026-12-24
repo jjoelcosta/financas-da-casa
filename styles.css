@@ -31,7 +31,7 @@ main>*{min-width:0}
 .stepper{display:flex;align-items:center;gap:10px;min-width:0}
 .stepper h1{font-size:26px;min-width:8.5em;text-align:center}
 .stepper button,.btn{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:7px 12px;font-weight:600}
-.stepper button{width:40px;height:40px;padding:0;font-size:17px;flex:none}
+.stepper button{width:44px;height:44px;padding:0;font-size:17px;flex:none}
 .btn.primary{background:var(--accent);color:var(--on-accent)}
 .btn.ghost{background:transparent}
 .btn.danger{color:var(--bad)}
@@ -107,7 +107,7 @@ tbody tr:hover{background:var(--bg)}
 .tag button:hover{color:var(--bad)}
 .addline{display:flex;gap:6px}
 .addline input{flex:1;min-width:0}
-input[type=text],input[type=date],input[type=number],select{border:1px solid var(--field);background:var(--surface);border-radius:12px;padding:9px 10px;width:100%;font-size:16px;min-height:42px}
+input[type=text],input[type=date],input[type=number],select{border:1px solid var(--field);background:var(--surface);border-radius:12px;padding:9px 10px;width:100%;font-size:16px;min-height:44px}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);padding:0;width:min(520px,calc(100vw - 24px));max-height:calc(100% - 24px)}
 dialog::backdrop{background:rgba(10,12,24,.55)}
 dialog form{padding:18px;display:grid;gap:12px;overflow-wrap:anywhere}
@@ -124,7 +124,7 @@ dialog h2{font-size:19px}
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;width:max-content;max-width:calc(100vw - 32px);z-index:20}
 .login{max-width:380px;margin:6vh auto 0;display:grid;gap:12px}
 .login form{display:grid;gap:12px}
-input[type=email],input[type=password]{border:1px solid var(--field);background:var(--surface);border-radius:12px;padding:9px 10px;width:100%;font-size:16px;min-height:42px}
+input[type=email],input[type=password]{border:1px solid var(--field);background:var(--surface);border-radius:12px;padding:9px 10px;width:100%;font-size:16px;min-height:44px}
 code{background:var(--bg);padding:1px 5px;border-radius:5px}
 .banner{background:var(--accent-soft);border-radius:12px;padding:10px 14px;font-size:14px}
 @media (max-width:420px){
@@ -150,7 +150,6 @@ code{background:var(--bg);padding:1px 5px;border-radius:5px}
   .tabs a{display:inline-flex;align-items:center}
   .stepper button{width:44px;height:44px}
   .fld.check input{width:24px;height:24px}
-  .tag button{min-width:40px;min-height:40px}
 }
 /* 5 indicadores em 2 colunas: o último ocupa a linha inteira */
 @media (max-width:520px){
@@ -170,7 +169,7 @@ tbody tr:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .filtro-sel select{font-size:16px;min-height:40px;padding:7px 8px}
 .filtro-pe .btn{margin-left:auto}
 .filtro-info:empty{display:none}
-input[type=search]{border:1px solid var(--field);background:var(--surface);border-radius:12px;padding:9px 10px;width:100%;font-size:16px;min-height:42px}
+input[type=search]{border:1px solid var(--field);background:var(--surface);border-radius:12px;padding:9px 10px;width:100%;font-size:16px;min-height:44px}
 /* ajustes: orçamento e cópia de segurança */
 .addline.orc select{flex:1.4;min-width:0}
 .addline.orc input{flex:1}
@@ -323,6 +322,10 @@ input[type=file]{font-size:14px;max-width:100%;margin:4px 0 8px}
   main{padding:0;max-width:none;gap:10px}
   .stepper h1{text-align:left;min-width:0}
   .card,.kpi,.meta,.row,.hb-row,tr{break-inside:avoid}
+  /* "Precisa de atenção" sai com todos os itens e passa de uma página: pode quebrar entre as linhas (inteiro, deixava meia página 1 em branco) */
+  .card.atencao{break-inside:auto}
+  /* título de seção não fica sozinho no fim da página, longe da lista */
+  .rot-linha,.rot-secao,h3.sub{break-after:avoid}
   .panels{display:block}
   .panels>.card{margin-bottom:10px}
   .kpis{grid-template-columns:repeat(5,1fr)!important}
@@ -540,6 +543,7 @@ details.mais{min-width:0}
 .tag.fixa{padding:5px 10px}
 /* calendário de vencimentos */
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+@media (max-width:360px){.cal{gap:1px}}
 .cal-sem{text-align:center;font-size:12px;color:var(--muted);font-weight:600}
 .cal-dia{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-height:44px;border-radius:12px;border:1px solid transparent;background:none;color:var(--muted);font:inherit;padding:2px 0;line-height:1.15}
 .cal-dia b{font-weight:500;font-size:14px}
@@ -575,13 +579,15 @@ details.mais{min-width:0}
 .dobra-bt{background:none;border:0;padding:0;margin:0;font:inherit;color:inherit;display:inline-flex;align-items:center;gap:6px;cursor:pointer;text-align:left;min-height:32px}
 .dobra-seta{transition:transform .15s}
 .card.fechado>header{margin-bottom:0}
-.card.fechado>:not(header){display:none!important}
+/* fechado só esconde na tela; no PDF tudo sai, cada parte com o display dela (o antigo "display:revert" do print voltava ao padrão do navegador:
+   barras de categoria em flex e legendas em grid viravam bloco, e botões apareciam no papel) */
+@media screen{.card.fechado>:not(header){display:none!important}}
 .card.fechado .dobra-seta,.filtro-bt[aria-expanded="false"] .dobra-seta{transform:rotate(-90deg)}
 @media (pointer:coarse){
   .dobra-bt{min-height:44px}
 }
 @media print{
-  .card.fechado>:not(header):not(.filtro):not(.rapidos):not(.card-pe):not(.so-tela){display:revert!important}
+  .card.fechado>.rapidos,.card.fechado>.card-pe{display:none!important}
   .card.fechado>header{margin-bottom:10px}
   .dobra-seta{display:none}
 }
@@ -715,7 +721,7 @@ dialog .actions .btn{min-height:44px}
   .filtro-sel select:first-child{grid-column:auto}
   .kpis{grid-template-columns:1fr 1fr}
   .kpi{padding:8px 10px}
-  .stepper>button{width:40px;min-width:40px}
+  .stepper>button{width:44px;min-width:44px}
   .cats{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media print{
@@ -827,9 +833,7 @@ main{gap:14px}
 @media (max-width:360px){
   .top-in{padding:12px 12px 8px;gap:6px}
   .tela-tit{font-size:18px}
-  .pilula button{min-width:32px}
   .pilula .pil-mes{font-size:13px}
-  .top-aj{width:40px}
   main{padding-left:12px;padding-right:12px}
 }
 /* etapa 4: aba Lançamentos (busca, tipo em pílulas, lista por dia) */
@@ -881,9 +885,8 @@ input.lan-busca{width:100%;min-height:48px;font-size:16px;border:1px solid var(-
   .lan-fil{display:none!important}
 }
 @media (max-width:699px){
-  .pilula{gap:0;padding:0 2px}
-  .pilula button{min-width:32px}
-  .top-aj{width:40px}
+  .pilula{gap:0;padding:0 1px}
+  .pilula button{min-width:40px}
   .top-in{gap:6px}
 }
 @media (max-width:340px){
@@ -1107,7 +1110,11 @@ h2[tabindex="-1"]:focus,h3[tabindex="-1"]:focus{outline:none}
 @media (pointer:coarse){
   .pill{min-height:44px}
   .toast-btn{min-height:44px}
-  .pilula button{height:42px}
+  /* alvo de toque de 44 px: a pílula cresce 2 px para os botões caberem com 44 de altura */
+  .pilula{height:46px;border-radius:23px}
+  .pilula button{height:44px;min-width:44px;border-radius:22px}
+  .tag button{min-width:44px;min-height:44px}
+  .picker-top .btn{min-width:44px;min-height:44px}
 }
 .ct-secao>.note{margin:8px 4px 0}
 /* ---------- viagens, evolução e itens da compra (extras.js) ---------- */
@@ -1319,7 +1326,7 @@ html.imprime-folha .impressao .ver-rel details>div{display:grid}
 /* v36: tema escuro (pelo aparelho ou escolhido em Ajustes), cor principal, atalhos, gráfico da previsão, limite junto do cartão */
 :root{color-scheme:light}
 @media screen{
-:root[data-theme="dark"]{--bg:#0f1220;--surface:#181c2e;--ink:#eceefb;--muted:#a3a9c4;--muted2:#c1c6dc;--line:#2c3250;--line-in:#232842;--accent:#8a97ff;--accent-soft:#252c57;--acc-bg:#252c57;--on-accent:#0d1024;--on-accent2:#e3e7ff;--good:#4cc38a;--good-bg:#143326;--bad:#ff8a7a;--bad-bg:#3d1a16;--warn:#f0c36b;--warn-bg:#3a2c10;--reserve:#3fc5c5;--field:#5a6185;--track:#2a3050;--s0:#8a91ad;--s1:#5aa2f5;--s2:#f08a55;--s3:#2fc0a0;--s4:#e0a82e;--s5:#f07fb0;--s6:#3fbf55;--hero:#2b3aa8;color-scheme:dark}
+:root[data-theme="dark"]{--bg:#0f1220;--surface:#181c2e;--ink:#eceefb;--muted:#a3a9c4;--muted2:#c1c6dc;--line:#2c3250;--line-in:#232842;--accent:#8a97ff;--accent-soft:#252c57;--acc-bg:#252c57;--on-accent:#0d1024;--on-accent2:#e3e7ff;--good:#4cc38a;--good-bg:#143326;--bad:#ff8a7a;--bad-bg:#3d1a16;--warn:#f0c36b;--warn-bg:#3a2c10;--reserve:#3fc5c5;--field:#6b739a;--track:#2a3050;--s0:#8a91ad;--s1:#5aa2f5;--s2:#f08a55;--s3:#2fc0a0;--s4:#e0a82e;--s5:#f07fb0;--s6:#3fbf55;--hero:#2b3aa8;color-scheme:dark}
 :root[data-cor="verde"]{--accent:#0f6e52;--accent-soft:#dff3ec;--acc-bg:#dff3ec;--hero:#0f6e52}
 :root[data-theme="dark"][data-cor="verde"]{--accent:#4fd1a5;--accent-soft:#12382d;--acc-bg:#12382d;--hero:#0c5a43}
 :root[data-cor="roxo"]{--accent:#6a3fc9;--accent-soft:#ece5fb;--acc-bg:#ece5fb;--hero:#6a3fc9}
@@ -1330,7 +1337,7 @@ html.imprime-folha .impressao .ver-rel details>div{display:grid}
 :root[data-theme="dark"][data-cor="vinho"]{--accent:#ff8fa8;--accent-soft:#451c27;--acc-bg:#451c27;--hero:#83263d}
 }
 @media screen and (prefers-color-scheme:dark){
-:root:not([data-theme="light"]){--bg:#0f1220;--surface:#181c2e;--ink:#eceefb;--muted:#a3a9c4;--muted2:#c1c6dc;--line:#2c3250;--line-in:#232842;--accent:#8a97ff;--accent-soft:#252c57;--acc-bg:#252c57;--on-accent:#0d1024;--on-accent2:#e3e7ff;--good:#4cc38a;--good-bg:#143326;--bad:#ff8a7a;--bad-bg:#3d1a16;--warn:#f0c36b;--warn-bg:#3a2c10;--reserve:#3fc5c5;--field:#5a6185;--track:#2a3050;--s0:#8a91ad;--s1:#5aa2f5;--s2:#f08a55;--s3:#2fc0a0;--s4:#e0a82e;--s5:#f07fb0;--s6:#3fbf55;--hero:#2b3aa8;color-scheme:dark}
+:root:not([data-theme="light"]){--bg:#0f1220;--surface:#181c2e;--ink:#eceefb;--muted:#a3a9c4;--muted2:#c1c6dc;--line:#2c3250;--line-in:#232842;--accent:#8a97ff;--accent-soft:#252c57;--acc-bg:#252c57;--on-accent:#0d1024;--on-accent2:#e3e7ff;--good:#4cc38a;--good-bg:#143326;--bad:#ff8a7a;--bad-bg:#3d1a16;--warn:#f0c36b;--warn-bg:#3a2c10;--reserve:#3fc5c5;--field:#6b739a;--track:#2a3050;--s0:#8a91ad;--s1:#5aa2f5;--s2:#f08a55;--s3:#2fc0a0;--s4:#e0a82e;--s5:#f07fb0;--s6:#3fbf55;--hero:#2b3aa8;color-scheme:dark}
 :root:not([data-theme="light"])[data-cor="verde"]{--accent:#4fd1a5;--accent-soft:#12382d;--acc-bg:#12382d;--hero:#0c5a43}
 :root:not([data-theme="light"])[data-cor="roxo"]{--accent:#b79bff;--accent-soft:#2f2456;--acc-bg:#2f2456;--hero:#5631ab}
 :root:not([data-theme="light"])[data-cor="grafite"]{--accent:#a9b7d6;--accent-soft:#262d40;--acc-bg:#262d40;--hero:#2a3650}
@@ -1475,7 +1482,7 @@ dialog::backdrop{touch-action:none}
 .sug-cat{margin-top:8px;background:var(--accent-soft);border-radius:12px;padding:10px 12px;font-size:14px}
 .sug-cat p{margin:0;overflow-wrap:anywhere}.sug-cat .addline{margin-top:8px;flex-wrap:wrap}.sug-cat .btn{background:var(--surface);white-space:normal;min-height:40px}
 /* v48: nome da categoria em Ajustes abre "Renomear" */
-.tag button.tag-txt{font:inherit;font-size:inherit;color:inherit;min-width:0;padding:4px 2px;text-align:left;text-decoration:underline dotted;text-underline-offset:3px}
+.tag button.tag-txt{font:inherit;font-size:inherit;color:inherit;min-width:44px;padding:4px 2px;text-align:left;text-decoration:underline dotted;text-underline-offset:3px}
 .tag button.tag-txt:hover{color:var(--accent)}
 /* v49: descrição do lançamento em até duas linhas; categorias em grupos nos Ajustes; conferir a fatura com o banco */
 .lan-t{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
@@ -1534,3 +1541,5 @@ dialog::backdrop{touch-action:none}
 @media print{.dobra-seta{display:none!important}}
 /* barra das categorias: no toque, os pedaços estreitos não abrem nada por engano (a lista ao lado faz isso) */
 @media (pointer:coarse){.cat-barra button{pointer-events:none}}
+/* campo com erro (o formulário marca aria-invalid e mostra a mensagem logo abaixo) */
+input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="true"]{border-color:var(--bad)!important;box-shadow:0 0 0 2px var(--bad)!important}

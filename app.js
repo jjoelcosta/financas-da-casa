@@ -161,8 +161,12 @@ function toastAcao(msg,acoes,ms){const P=pilhaDesfazer;
 let acaoVolta=null;
 function acaoDeVolta(){const a=acaoVolta,t=$('#toast'),d=$('#dlg');if(!a||!a.esc||d&&d.open||!t||!t.hidden){voltaAntes();return}acaoVolta=null;if(Date.now()-a.quando<60000)toastAcao(a.msg,a.acoes,a.ms)}
 /* aviso de erro: com um formulário aberto, aparece dentro dele (o aviso comum ficaria atrás do formulário) */
+/* põe a mensagem de erro do diálogo à vista: o diálogo tem cabeçalho (valor) e botões fixos, e a rolagem desconta a altura deles
+   (sem isso a mensagem parava atrás da barra dos botões) */
+function errAVista(e){const raiz=e.closest('dialog'),alt=sel=>{const x=raiz&&raiz.querySelector(sel);return x?x.getBoundingClientRect().height:0};
+  e.style.scrollMarginTop=Math.ceil(alt('.form-top')+8)+'px';e.style.scrollMarginBottom=Math.ceil(alt('.actions')+8)+'px';try{e.scrollIntoView({block:'nearest'})}catch(_){}}
 function aviso(msg){const d=$('#dlg'),e=d&&d.open?d.querySelector('.err'):null;
-  if(e){e.textContent=msg;e.hidden=false;try{e.scrollIntoView({block:'nearest'})}catch(_){}}else toast(msg)}
+  if(e){e.textContent=msg;e.hidden=false;errAVista(e)}else toast(msg)}
 function lsGet(k){try{return localStorage.getItem(k)}catch(_){return null}}
 function lsSet(k,v){try{localStorage.setItem(k,v)}catch(_){}}
 
@@ -665,7 +669,7 @@ async function apagarSobras(ids){if(!ids.length)return;
 function openForm(o){const idsForm=new Map();
   const dlg=$('#dlg'),ctl={};
   if(!dlg.open){const k=chaveFoco(document.activeElement);if(k)dlg.addEventListener('close',()=>setTimeout(()=>voltarFoco(k),80),{once:true})}
-  const err=h('p',{class:'err',hidden:true,role:'alert'});
+  const err=h('p',{class:'err',hidden:true,role:'alert',id:'form-err'});let invalido=null,errCasa=null;
   const show=()=>{for(const f of o.fields){
     if(f.showIf){const vis=!!f.showIf(vals());ctl[f.name].wrap.hidden=!vis}
     if(f.type==='info'){const t=f.text(vals())||'';ctl[f.name].el.textContent=t;ctl[f.name].wrap.hidden=!t}}
@@ -726,15 +730,24 @@ function openForm(o){const idsForm=new Map();
   const packed=pack(idxP).concat(mais?[mais]:[]);
   let busy=false;
   const txtSalvar=o.salvarTexto||'Salvar',salvar=h('button',{type:'submit',class:'btn primary salvar'},txtSalvar);
-  const run=async(fn,salvando)=>{if(busy)return;busy=true;salvar.disabled=true;err.hidden=true;if(salvando)salvar.textContent='Salvando…';
+  /* a mensagem aparece logo abaixo do campo com erro (no fim do formulário ela ficava fora da tela no celular); sem campo, no lugar de sempre, à vista */
+  const mostrarErro=msg=>{err.textContent=msg;
+    /* o campo grande do valor fica acima do <form>, no mesmo diálogo: vale qualquer campo que ainda esteja na tela */
+    if(invalido&&invalido.isConnected)invalido.insertAdjacentElement('afterend',err);else if(errCasa&&errCasa.parentNode)errCasa.parentNode.insertBefore(err,errCasa);
+    err.hidden=false;errAVista(err)};
+  const run=async(fn,salvando)=>{if(busy)return;busy=true;salvar.disabled=true;err.hidden=true;invalido=null;
+    /* cada tentativa começa com a mensagem no lugar de sempre (acima dos botões); só um erro de campo a leva para baixo do campo */
+    if(!errCasa)errCasa=err.nextSibling;else if(errCasa.parentNode&&err.nextSibling!==errCasa)errCasa.parentNode.insertBefore(err,errCasa);if(salvando)salvar.textContent='Salvando…';
     try{const r=await fn();if(r!==false)dlg.close()}
-    catch(e){if(e&&e.field){err.textContent=e.message;err.hidden=false}
-      else if(!(e&&e.shown)){err.textContent='Não foi possível concluir. Tente de novo.';err.hidden=false}}
+    catch(e){if(e&&e.field)mostrarErro(e.message);
+      else if(!(e&&e.shown))mostrarErro('Não foi possível concluir. Tente de novo.')}
     busy=false;salvar.disabled=false;salvar.textContent=txtSalvar};
   /* excluir age na hora e o aviso oferece "Desfazer"; só o que não dá para desfazer (local do dinheiro) pede confirmação */
   const delBtn=o.onDelete&&h('button',{type:'button',class:'btn danger txt-del',onclick(){if(!o.confirmarExclusao||delBtn.dataset.sure){run(o.onDelete)}else{delBtn.dataset.sure='1';delBtn.textContent='Confirmar exclusão'}}},'Excluir');
   const extra=(o.extra||[]).map(x=>{const b=h('button',{type:'button',class:'btn danger txt-del',onclick(){if(!x.confirmar||b.dataset.sure){run(x.run)}else{b.dataset.sure='1';b.textContent='Confirmar: '+x.label.toLowerCase()}}},x.label);return b});
-  const foco=el=>{const d=el.closest('details');if(d)d.open=true;el.setAttribute('aria-invalid','true');el.addEventListener('input',()=>el.removeAttribute('aria-invalid'),{once:true});el.focus()};
+  const foco=el=>{const d=el.closest('details');if(d)d.open=true;el.setAttribute('aria-invalid','true');el.setAttribute('aria-describedby','form-err');
+    el.addEventListener('input',()=>{el.removeAttribute('aria-invalid');el.removeAttribute('aria-describedby')},{once:true});
+    const c=Object.keys(ctl).map(k=>ctl[k]).find(x=>x&&x.el===el);invalido=c&&c.wrap||el;el.focus()};
   const form=h('form',{method:'dialog',novalidate:true,onsubmit(ev){ev.preventDefault();run(async()=>{const v=vals();
       for(const f of o.fields){if(f.type==='info'||f.type==='custom'||ctl[f.name].wrap.hidden)continue;
         if(f.type==='month'&&v[f.name]&&!mesReal(v[f.name])){foco(ctl[f.name].el);throw{field:1,message:'Mês inválido em "'+f.label+'". Use o formato AAAA-MM, com ano entre 2000 e 2100.'}}
