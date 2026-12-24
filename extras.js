@@ -724,8 +724,11 @@ function dadosPrevisao(n){const H=S.mesHoje;if(S.mode==='cloud'&&!S.anosOk)retur
   const falta=faltando(anos.flatMap(y=>YEARLY.map(c=>keyOf(c,y))).concat(['movs']));if(falta.length)return{falta};
   const s=locais().length?saldosLocais(H):null;if(s&&s.falta)return{falta:s.falta};
   const E=rows('entradas'),G=rows('gastos'),C=rows('contas'),R=rows('reservas');
-  const sal=m=>sum(E.filter(e=>e.mes===m&&norm(e.tipo||'')==='salario'),e=>cents(e.valor));
-  const mediaSal=Previsao.media([0,1,2,3].map(i=>sal(addMes(H,-i))),3);
+  /* salário pessoa por pessoa: no mês em que só um dos salários foi lançado, o do outro ainda entra pela média dele */
+  const SAL=E.filter(e=>norm(e.tipo||'')==='salario'),sal=(m,q)=>sum(SAL.filter(e=>e.mes===m&&(q==null||(e.quem||'')===q)),e=>cents(e.valor));
+  const quemSal=[...new Set(SAL.filter(e=>e.mes>=addMes(H,-3)&&e.mes<=H).map(e=>e.quem||''))],mediaQ={};
+  for(const q of quemSal)mediaQ[q]=Previsao.media([0,1,2,3].map(i=>sal(addMes(H,-i),q)),3);
+  const mediaSal=sum(quemSal,q=>mediaQ[q]);
   /* dia a dia: o que foi comprado em cada mês sem ser parcela (no crédito, pelo mês da compra) */
   const diaADia=m=>sum(G.filter(g=>!g.grupo&&(isCredito(g.forma)?mesDaData(g.data,g.mes):g.mes)===m),g=>cents(g.valor));
   const mediaVar=Previsao.media([1,2,3].map(i=>diaADia(addMes(H,-i))),3);
@@ -740,14 +743,16 @@ function dadosPrevisao(n){const H=S.mesHoje;if(S.mode==='cloud'&&!S.anosOk)retur
     const pend=C.filter(c=>c.mes<=H&&c.mes>=iniC&&!contaFolha(c)&&!contaQuitada(c)),pv=s&&s.previsto?s.previsto:{entra:0,sai:0,itens:[]};
     linhas.push({mes:H,hoje:true,entradas:pv.entra,contas:sum(pend,contaValor),faturas:sum(fats,f=>f.valor),outros:pv.sai,variavel:0,
       det:{contas:pend.map(c=>({nome:c.nome+(c.mes<H?' · '+mesAbr(c.mes):''),valor:contaValor(c)})),fats,lanc:pv.itens.filter(x=>x.v<0).length,ent:pv.itens.filter(x=>x.v>0).length}})}
-  for(let i=1;i<=n;i++){const M=addMes(H,i),entL=sum(E.filter(e=>e.mes===M),e=>cents(e.valor)),semSal=!sal(M)&&mediaSal>0,doMes=fixas(M),rep=!doMes.length&&!!base;
+  for(let i=1;i<=n;i++){const M=addMes(H,i),entL=sum(E.filter(e=>e.mes===M),e=>cents(e.valor)),faltaSal=quemSal.filter(q=>mediaQ[q]>0&&!sal(M,q)),semSal=faltaSal.length>0,doMes=fixas(M);
+    /* contas: as lançadas no mês e, nome por nome, as do mês-base que ainda não foram lançadas nele (respeitando o "repete até") */
+    const nomes=new Set(doMes.map(c=>norm(c.nome||''))),repet=base?fixas(base).filter(c=>(!c.ate||c.ate>=M)&&!nomes.has(norm(c.nome||''))&&!contaCredito(c)):[],rep=repet.length>0;
     /* conta paga com data num mês seguinte (de qualquer mês): o dinheiro sai no mês da data do pagamento, que ainda não está no saldo de hoje */
     const pagasEm=C.filter(c=>c.pago&&!contaCredito(c)&&!contaFolha(c)&&/^\d{4}-\d\d/.test(c.dataPago||'')&&c.dataPago.slice(0,7)===M);
-    const lista=(rep?fixas(base).filter(c=>!c.ate||c.ate>=M):doMes).filter(c=>!contaCredito(c)&&!(c.pago&&!rep)).concat(pagasEm);
+    const lista=doMes.filter(c=>!contaCredito(c)&&!c.pago).concat(repet,pagasEm);
     const fats=faturasVencem(M),lanc=G.filter(g=>!isCredito(g.forma)&&g.mes===M),outG=sum(lanc,g=>cents(g.valor)),avista=sum(fats,f=>f.avista);
     const res=R.filter(r=>r.mes===M&&cents(r.valor)),outros=outG+sum(res,r=>cents(r.valor));
-    linhas.push({mes:M,entradas:entL+(semSal?mediaSal:0),entEst:semSal,entLanc:entL,contas:sum(lista,contaValor),contasEst:rep,faturas:sum(fats,f=>f.valor),outros,variavel:Math.max(0,mediaVar-avista-outG),
-      det:{contas:lista.map(c=>({nome:c.nome+(c.pago&&c.mes!==M?' · '+mesAbr(c.mes):'')+(c.pago?' (paga em '+diaMes(c.dataPago)+')':''),valor:contaValor(c)})),fats,base:rep?base:null,lanc:lanc.length,res:res.length}})}
+    linhas.push({mes:M,entradas:entL+sum(faltaSal,q=>mediaQ[q]),entEst:semSal,faltaSal,entLanc:entL,contas:sum(lista,contaValor),contasEst:rep,faturas:sum(fats,f=>f.valor),outros,variavel:Math.max(0,mediaVar-avista-outG),
+      det:{contas:lista.map(c=>({nome:c.nome+(repet.includes(c)?' (repetida)':c.pago?(c.mes!==M?' · '+mesAbr(c.mes):'')+' (paga em '+diaMes(c.dataPago)+')':''),valor:contaValor(c)})),fats,base:rep?base:null,repetidas:repet.length,lancadas:doMes.length,lanc:lanc.length,res:res.length}})}
   return{saldo:s?s.total.fim:0,semLocais:!s,mediaSal,mediaVar,linhas}}
 function dlgPrevisaoMes(l,comMedia){const dlg=$('#dlg'),lin=(a,b,cls)=>h('div',{class:'vg-lin'+(cls?' '+cls:'')},h('span',null,a),h('b',{class:'num'},b));
   const sec=(t,v,corpo)=>h('section',{class:'vc-sec'},h('div',{class:'itens-cab'},h('span',{class:'lbl'},t),h('span',{class:'num vg-soma'},v)),corpo);
@@ -757,9 +762,9 @@ function dlgPrevisaoMes(l,comMedia){const dlg=$('#dlg'),lin=(a,b,cls)=>h('div',{
   dlg.replaceChildren(h('div',{class:'folha ver-gasto ver-cartao ver-prev'},
     h('div',{class:'form-top'},h('span',{class:'alca','aria-hidden':'true'}),h('h2',{id:'dlg-title'},'Previsão de '+nomeMes(l.mes)),h('button',{type:'button',class:'fechar','aria-label':'Fechar',onclick:()=>dlg.close()},svgIco('fechar',20))),
     h('div',{class:'vg-valor'},h('span',null,l.hoje?'Saldo previsto no fim do mês':'Saldo previsto no fim de '+mesAbr(l.mes)),h('b',{class:'num'+(sd<0?' neg':'')},brl(sd)),h('small',null,comMedia?'com a média do dia a dia':'só com o que já é conhecido')),
-    l.hoje?(l.entradas?sec('A receber até o fim do mês',brl(l.entradas),h('p',{class:'note'},l.det.ent+(l.det.ent===1?' entrada lançada':' entradas lançadas')+' com data depois de hoje: entra no saldo na data.')):null):sec('Entradas',brl(l.entradas),h('p',{class:'note'},l.entEst?(l.entLanc?'Já lançado: '+brl(l.entLanc)+'. O salário ainda não foi lançado neste mês: somei a média dos últimos salários.':'Ainda não lançadas: usei a média dos últimos salários.'):l.entradas?'Entradas já lançadas neste mês.':'Nenhuma entrada lançada e nenhum salário nos últimos meses para servir de base.')),
+    l.hoje?(l.entradas?sec('A receber até o fim do mês',brl(l.entradas),h('p',{class:'note'},l.det.ent+(l.det.ent===1?' entrada lançada':' entradas lançadas')+' com data depois de hoje: entra no saldo na data.')):null):sec('Entradas',brl(l.entradas),h('p',{class:'note'},l.entEst?(l.entLanc?'Já lançado: '+brl(l.entLanc)+'. '+(l.faltaSal.length>1||!l.faltaSal[0]?'O salário ainda não foi lançado neste mês':'O salário de '+l.faltaSal[0]+' ainda não foi lançado neste mês')+': somei a média dos últimos salários.':'Ainda não lançadas: usei a média dos últimos salários.'):l.entradas?'Entradas já lançadas neste mês.':'Nenhuma entrada lançada e nenhum salário nos últimos meses para servir de base.')),
     sec(l.hoje?'Contas fixas ainda a pagar':'Contas fixas',brl(l.contas),[l.det.contas.length?lst(l.det.contas.map(c=>[c.nome,c.valor])):h('p',{class:'note'},'Nenhuma.'),
-      l.contasEst?h('p',{class:'note'},'Este mês ainda não tem contas lançadas: repeti as de '+nomeMes(l.det.base)+' (as do cartão entram quando forem lançadas).'):null]),
+      l.contasEst?h('p',{class:'note'},(l.det.lancadas?'Contas que ainda não foram lançadas neste mês: repeti as de ':'Este mês ainda não tem contas lançadas: repeti as de ')+nomeMes(l.det.base)+' (as do cartão entram quando forem lançadas).'):null]),
     sec(l.hoje?'Faturas ainda a pagar':'Faturas que vencem no mês',brl(l.faturas),[l.det.fats.length?lst(l.det.fats.map(f=>[nomeDoCartao(f.k)+' · fatura de '+mesAbr(f.mes),f.valor])):h('p',{class:'note'},'Nenhuma compra lançada para faturas deste mês.'),
       l.hoje?null:h('p',{class:'note'},'Só o que já está lançado: compras feitas, parcelas e contas fixas no cartão.')]),
     l.outros?(l.hoje?sec('Programado para sair',brl(l.outros),h('p',{class:'note'},l.det.lanc+(l.det.lanc===1?' lançamento':' lançamentos')+' com data depois de hoje (gasto, conta paga ou aplicação): sai do saldo na data.'))
