@@ -370,11 +370,18 @@ async function lerPdfExtrato(buf,senha){return lerLinhasExtrato(await linhasPdf(
 /* código fixo por lançamento do extrato: importar o mesmo arquivo de novo não duplica */
 function hashTxt(t){let a=0x811c9dc5,b=0x01000193;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,2246822519)}return(a>>>0).toString(36)+(b>>>0).toString(36)}
 const PALAVRAS_CAT=[[/mercado ?livre|mercadolivre|mercado ?pago|amazon|shopee|magalu|magazine|aliexpress|shein|americanas/,'Compras online'],[/supermerc|mercado|atacad|assai|atacadao|carrefour|pao de acucar|hortifruti|sacolao|big box|dia%|extra hiper/,'Mercado'],
-  [/padaria|panific|confeitaria|cafeteria|cafe |acai|\btop aca|sorvete|doceria|lanchonete/,'Padaria e lanches'],[/ifood|rappi|restaurante|lanchonete|burger|pizza|churrasc|sushi|bar |delivery|mcdonald|bobs|subway/,'Restaurante e delivery'],
+  /* versão 54: delivery e lanche na rua à parte da padaria e do restaurante (sem a categoria na lista, vale a vizinha: Restaurante e delivery, Padaria e lanches) */
+  [/ifood|rappi|aiqfome|ze delivery|uber ?eats|lanchonete|lanches|burger|burguer|hamburgu|mcdonald|bobs|subway|habibs|giraffas|pastel|hot dog|cachorro quente|delivery/,'iFood e lanches'],
+  [/sorvete|sorveteria|acai|\btop aca|doceria|cacau show|kopenhagen/,'Sorveteria e doces'],[/padaria|panific|confeitaria|cafeteria|cafe /,'Padaria'],
+  [/restaurante|pizza|churrasc|sushi|self service|rodizio/,'Restaurante'],[/\bbar\b|boteco|choperia|\bpub\b/,'Bares e happy hour'],
   [/drogaria|farmacia|droga ?raia|\braia\b|drogasil|\brd saude|\bdroga\b|pague menos|panvel/,'Farmácia'],[/uber|99 ?app|99pop|cabify|indriver/,'Uber e apps de transporte'],[/posto|combust|shell|ipiranga|petrobras|br mania|ale /,'Combustível'],
   [/netflix|spotify|prime video|disney|hbo|max\.com|youtube|globoplay|deezer|apple\.com|icloud|google one|paramount/,'Assinaturas e streaming'],
-  [/amazon|mercado ?livre|mercadolivre|shopee|magalu|magazine|aliexpress|shein|americanas/,'Compras online'],[/universida|faculdade|centro universitario|\bestacio\b|anhanguera|\bunip\b|uniceub|mensalidade escolar/,'Faculdade'],[/igreja|paroquia|dizimo|\boferta\b|congregacao/,'Doações e dízimo'],[/consigaz|ultragaz|liquigas|supergasbras|copagaz|nacional gas|\bgas (glp|de cozinha)/,'Casa e manutenção'],[/academia|smart ?fit|bluefit|crossfit|wellhub|gympass|totalpass|natacao/,'Academia e esportes'],
-  [/estacion|sem parar|conectcar|veloe|pedagio/,'Estacionamento e pedágio'],[/cinema|ingresso|cinemark|teatro|show/,'Lazer'],[/pet ?shop|petz|cobasi|veterin/,'Pets'],
+  [/amazon|mercado ?livre|mercadolivre|shopee|magalu|magazine|aliexpress|shein|americanas/,'Compras online'],[/universida|faculdade|centro universitario|\bestacio\b|anhanguera|\bunip\b|uniceub|mensalidade escolar/,'Faculdade'],[/igreja|paroquia|dizimo|\boferta\b|congregacao/,'Doações e dízimo'],[/consigaz|ultragaz|liquigas|supergasbras|copagaz|nacional gas|\bgas (glp|de cozinha)/,'Gás de cozinha'],
+  [/\benel\b|neoenergia|cemig|copel|celesc|coelba|equatorial|energisa|cpfl|\bceb\b|conta de luz/,'Energia elétrica'],[/caesb|sabesp|copasa|cedae|sanepar|embasa|compesa|saneago/,'Água e esgoto'],
+  [/vivo fibra|claro net|net virtua|\bsky\b|brisanet|internet|banda larga/,'Internet e TV'],[/\bvivo\b|\bclaro\b|\btim\b|celular/,'Celular e telefone'],[/condominio|aluguel|imobiliaria/,'Aluguel e condomínio'],
+  [/detran|ipva|licenciamento/,'IPVA e licenciamento'],[/\bmulta/,'Multas'],[/cartorio|tabeli/,'Documentos e cartório'],[/odonto|dentista|ortodon/,'Dentista'],[/psicolog|terapia|terapeuta/,'Terapia e psicólogo'],
+  [/veterin/,'Veterinário'],[/steam|playstation|\bpsn\b|xbox|nintendo|google play|riot games|epic games|garena|roblox/,'Jogos e apps'],[/diarista|faxina/,'Diarista e serviços domésticos'],[/academia|smart ?fit|bluefit|crossfit|wellhub|gympass|totalpass|natacao/,'Academia e esportes'],
+  [/estacion|sem parar|conectcar|veloe|pedagio/,'Estacionamento e pedágio'],[/parque|zoologico|aquario|museu/,'Passeios e parques'],[/cinema|ingresso|cinemark|teatro|show/,'Lazer'],[/pet ?shop|petz|cobasi|veterin/,'Pets'],
   [/hotel|airbnb|booking|latam|gol linhas|azul linhas|decolar/,'Viagens'],[/tarifa|\btar\b|pacote (de )?serv|cesta (de )?serv|anuidade|juros|iof\b|encargos/,'Tarifas bancárias e juros']];
 const semDataFim=n=>n.replace(/\s?\d{2}[\/ ]\d{2}$/,'').trim();
 function adivinharCategoria(desc,aprendido){const conf=cfg(),c=conf.categorias,n=norm(desc),n2='\u0001'+semDataFim(n);
@@ -382,7 +389,8 @@ function adivinharCategoria(desc,aprendido){const conf=cfg(),c=conf.categorias,n
   {const rs=(conf.regrasCat||[]).filter(r=>r&&r.t&&c.includes(r.c)&&n.includes(norm(r.t))).sort((a,b)=>norm(b.t).length-norm(a.t).length);if(rs.length)return rs[0].c}
   if(aprendido[n]&&c.includes(aprendido[n]))return aprendido[n];
   if(aprendido[n2]&&c.includes(aprendido[n2]))return aprendido[n2];
-  for(const[re,cat]of PALAVRAS_CAT)if(re.test(n)&&c.includes(cat))return cat;
+  /* a categoria da palavra, ou a mais próxima que a pessoa tem (Gás de cozinha → Casa e manutenção; iFood e lanches → Restaurante e delivery) */
+  for(const[re,cat]of PALAVRAS_CAT)if(re.test(n)){const x=c.includes(cat)?cat:Categoria.naLista(cat,c);if(x)return x}
   return c.includes('Outros')?'Outros':c[0]}
 /* espera os anos das datas do arquivo carregarem, para reconhecer o que já foi lançado */
 function esperarAnos(anos){for(const y of anos)ensureYear(y);const keys=anos.flatMap(y=>['gastos','entradas','contas'].map(c=>keyOf(c,y)));

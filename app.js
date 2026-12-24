@@ -114,7 +114,8 @@ function svgIco0(k,tam){const NS='http://www.w3.org/2000/svg',sv=document.create
     sv.append(el)}
   return sv}
 /* categoria, conta ou tipo → ícone (pela palavra no nome; sem palavra conhecida, o genérico) */
-const ICONES=[['plano de saude','coracao'],['emprestimo','cartao'],['financiamento','cartao'],['divida','cartao'],['mercado','carrinho'],['padaria','talheres'],['lanche','talheres'],['restaurante','talheres'],['delivery','carro'],
+const ICONES=[['transporte escolar','onibus'],['ifood','talheres'],['sorvet','talheres'],['bares','talheres'],['diarista','casa'],['mesada','porquinho'],['dentista','coracao'],['terapia','coracao'],
+  ['veterinario','pata'],['multa','recibo'],['documento','recibo'],['cartorio','recibo'],['passeio','estrela'],['jogos','monitor'],['plano de saude','coracao'],['emprestimo','cartao'],['financiamento','cartao'],['divida','cartao'],['mercado','carrinho'],['padaria','talheres'],['lanche','talheres'],['restaurante','talheres'],['delivery','carro'],
   ['farmacia','farmacia'],['remedio','farmacia'],['saude','coracao'],['faculdade','livro'],['curso','livro'],['escola','livro'],['educacao','livro'],['transporte publico','onibus'],['uber','carro'],['combustivel','combustivel'],['gasolina','combustivel'],
   ['carro','carro'],['estacionamento','carro'],['transporte','carro'],['lazer','estrela'],['viage','aviao'],['ferias','aviao'],['assinatura','monitor'],['streaming','monitor'],['vestuario','roupa'],['beleza','tesoura'],['academia','haltere'],
   ['wellhub','haltere'],['gympass','haltere'],['natacao','estrela'],['resort','aviao'],['aluguel','casa'],['condominio','predio'],['casa','casa'],['moveis','sofa'],['eletronico','telefone'],['compras online','pacote'],['filhos','pessoa'],
@@ -176,7 +177,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v)}catch(_){}}
 const DEF={
   pessoas:['Pessoa 1','Pessoa 2'],
   tiposEntrada:['Salário','Adiantamento','Benefícios','Auxílio-alimentação','13º salário','Férias','Bônus anual','Extra','Rendimentos','Outros'],
-  categorias:Categoria.comNovas(['Mercado','Padaria e lanches','Restaurante e delivery','Farmácia','Saúde (consultas e exames)','Plano de saúde','Faculdade','Cursos','Escola e material','Transporte público','Uber e apps de transporte','Combustível','Manutenção do carro','Estacionamento e pedágio','Lazer','Viagens','Férias','Assinaturas e streaming','Vestuário e calçados','Beleza e cuidados pessoais','Academia e esportes','Casa e manutenção','Móveis e eletrodomésticos','Eletrônicos','Compras online','Filhos','Pets','Presentes','Dízimos e ofertas','Doações','Seguros','Impostos e taxas','Dívidas e empréstimos','Tarifas bancárias e juros','Outros']),catsV:46,
+  categorias:Categoria.comNovas54(Categoria.comNovas(['Mercado','Padaria','Restaurante','Farmácia','Saúde (consultas e exames)','Plano de saúde','Faculdade','Cursos','Escola e material','Transporte público','Uber e apps de transporte','Combustível','Manutenção do carro','Estacionamento e pedágio','Lazer','Viagens','Férias','Assinaturas e streaming','Vestuário e calçados','Beleza e cuidados pessoais','Academia e esportes','Casa e manutenção','Móveis e eletrodomésticos','Eletrônicos','Compras online','Filhos','Pets','Presentes','Dízimos e ofertas','Doações','Seguros','Impostos e taxas','Dívidas e empréstimos','Tarifas bancárias e juros','Outros'])),catsV:54,
   formas:['Débito','Crédito','Pix','Dinheiro','Vale-alimentação'],
   cartoes:[],
   tiposReserva:['Reserva de emergência','Meta','Renda fixa','Renda variável','Previdência','Caixinha'],
@@ -199,10 +200,12 @@ const S={mode:'connecting',store:{},subs:new Set(),loaded:new Set(),slow:false,c
 /* telas: as três primeiras são do mês (mesma montagem, cada uma mostra a sua parte) */
 const VISTAS=['mes','lancamentos','contas','periodos','ajustes'],vistaMes=()=>S.view==='mes'||S.view==='lancamentos'||S.view==='contas';
 const marcado=e=>{if(e&&typeof e==='object')e.shown=true;return e};
-/* ajustes gravados antes da versão 46: a lista de categorias ganha as novas (uma vez só; depois de gravada com catsV, vale o que a pessoa deixar) */
+/* ajustes gravados antes da versão 46 (e da 54): a lista de categorias ganha as novas (uma vez só; depois de gravada com catsV, vale o que a pessoa deixar,
+   inclusive tirar uma das novas). Só acrescenta nomes: nenhum gasto muda */
 let memoCats=null;
-const comCatsNovas=c=>{if(!c||!Array.isArray(c.categorias)||c.catsV>=46)return c;if(memoCats&&memoCats[0]===c)return memoCats[1];
-  const n=Object.assign({},c,{categorias:Categoria.comNovas(c.categorias),catsV:46});memoCats=[c,n];return n};
+const comCatsNovas=c=>{if(!c||!Array.isArray(c.categorias)||c.catsV>=54)return c;if(memoCats&&memoCats[0]===c)return memoCats[1];
+  let L=c.categorias;if(!(c.catsV>=46))L=Categoria.comNovas(L);L=Categoria.comNovas54(L);
+  const n=Object.assign({},c,{categorias:L,catsV:54});memoCats=[c,n];return n};
 const cfg=()=>Object.assign({},DEF,comCatsNovas(S.config)||{});
 /* quem está logado: e-mail da sessão e o nome que a pessoa escolheu em Ajustes */
 const nomeDe=email=>{if(!email)return'';const u=(cfg().usuarios||{})[String(email).toLowerCase()];return u||String(email).split('@')[0]};
@@ -908,7 +911,7 @@ function formRegra(x){const c=cfg(),pag=x.forma&&c.formas.includes(x.forma)?x.fo
 /* renomear categoria: a lista, os gastos já lançados (todos os anos), as regras e o limite passam para o nome novo; Desfazer volta tudo */
 async function renomearCat(velho,novo){
   const G=rows('gastos').filter(g=>g.categoria===velho);
-  const ok=await saveConfig(f=>{const base=(f.catsV>=46?f.categorias:Categoria.comNovas(f.categorias))||[];if(!base.includes(velho))return null;
+  const ok=await saveConfig(f=>{const base=f.categorias||[];if(!base.includes(velho))return null;
     const o=Object.assign({},f.orcamentos||{});if(velho in o){o[novo]=o[velho];delete o[velho]}
     /* "pede itens da compra" continua como estava: a escolha da pessoa vai para o nome novo, e a de fábrica (que vem do nome)
        fica gravada quando o nome novo daria outra resposta ("Mercado" -> "Compras do mês") */
@@ -917,7 +920,7 @@ async function renomearCat(velho,novo){
     /* renomes: o gasto salvo depois com o nome antigo (formulário aberto antes, aqui ou no outro celular) vai para o nome novo */
     const rn=Object.assign({},f.renomes&&typeof f.renomes==='object'?f.renomes:{});rn[norm(velho)]=novo;delete rn[norm(novo)];
     {const ks=Object.keys(rn);if(ks.length>100)for(const k of ks.slice(0,ks.length-100))delete rn[k]}
-    return Object.assign({},f,{renomes:rn,catItens:ci,categorias:base.map(z=>z===velho?novo:z),catsV:Math.max(f.catsV||0,46),orcamentos:o,regrasCat:(f.regrasCat||[]).map(r=>r&&r.c===velho?Object.assign({},r,{c:novo}):r)})});
+    return Object.assign({},f,{renomes:rn,catItens:ci,categorias:base.map(z=>z===velho?novo:z),catsV:Math.max(f.catsV||0,54),orcamentos:o,regrasCat:(f.regrasCat||[]).map(r=>r&&r.c===velho?Object.assign({},r,{c:novo}):r)})});
   if(!ok)throw{field:1,message:'Não foi possível salvar agora. Tente de novo.'};
   return trocaEmLote(()=>rows('gastos').filter(g=>g.categoria===velho),g=>Object.assign({},g,{categoria:novo}))}
 /* troca em lote que não apaga a mudança do outro celular: grava conferindo a versão; o que tinha mudado volta com a versão nova
@@ -940,6 +943,49 @@ function formRenomearCat(velho){
       toastAcao('"'+velho+'" agora é "'+novo+'"'+(q?': '+q+(q===1?' gasto acertado.':' gastos acertados.'):'.'),
         [['Desfazer',()=>renomearCat(novo,velho).then(()=>toast('Voltou para "'+velho+'".'),()=>toast('Não foi possível desfazer agora.'))]])}})}
 
+/* versão 54: "Padaria e lanches" e "Restaurante e delivery" viram Padaria, Restaurante e iFood e lanches. Os gastos antigos de delivery e lanche
+   (iFood, lanchonete, hamburgueria… pela descrição ou pela loja da nota) vão para iFood e lanches; o resto segue o nome novo. Feito uma vez, a pedido,
+   em todos os anos; refazer depois de uma queda da internet continua de onde parou. Desfazer volta tudo */
+const IFOOD='iFood e lanches';
+const textoLanche=g=>[g.descricao,g.nota&&g.nota.loja].filter(Boolean).join(' ');
+const precisaSeparar=c=>(c.categorias||[]).some(x=>x===Categoria.PAD0||x===Categoria.RES0);
+async function separarLanches(){const P0=Categoria.PAD0,R0=Categoria.RES0,L=cfg().categorias,temP=L.includes(P0),temR=L.includes(R0);
+  for(const[t,velho,novo]of[[temP,P0,'Padaria'],[temR,R0,'Restaurante']]){const ja=t&&L.find(z=>norm(z)===norm(novo));
+    if(ja)throw{field:1,message:'Já existe a categoria "'+ja+'". Renomeie "'+velho+'" para outro nome em Ajustes, ou tire uma das duas.'}}
+  const lan=new Map(rows('gastos').filter(g=>(g.categoria===P0||g.categoria===R0)&&Categoria.ehLanche(textoLanche(g))).map(g=>[g.id,g.categoria]));
+  /* iFood e lanches na lista; as regras automáticas de delivery e lanche ("ifood" → Restaurante e delivery) passam para ela */
+  const regras=[];
+  const ok=await saveConfig(f=>{regras.length=0;const cats=f.categorias.includes(IFOOD)?f.categorias:Categoria.comNovas54(f.categorias);
+    const rg=(f.regrasCat||[]).map(r=>{if(r&&(r.c===P0||r.c===R0)&&Categoria.ehLanche(r.t)){regras.push([norm(r.t),r.c]);return Object.assign({},r,{c:IFOOD})}return r});
+    return Object.assign({},f,{categorias:cats,regrasCat:rg,catsV:Math.max(f.catsV||0,54)})},{quieto:true});
+  if(!ok)throw{field:1,message:'Não foi possível salvar agora. Tente de novo.'};
+  const nL=await trocaEmLote(()=>rows('gastos').filter(g=>lan.has(g.id)&&g.categoria===lan.get(g.id)),g=>Object.assign({},g,{categoria:IFOOD}));
+  const nP=temP?await renomearCat(P0,'Padaria'):0,nR=temR?await renomearCat(R0,'Restaurante'):0;
+  return{nL,nP,nR,lan,regras,temP,temR}}
+async function desfazerSeparar(r){const P0=Categoria.PAD0,R0=Categoria.RES0;
+  if(r.temR&&cfg().categorias.includes('Restaurante'))await renomearCat('Restaurante',R0);
+  if(r.temP&&cfg().categorias.includes('Padaria'))await renomearCat('Padaria',P0);
+  await trocaEmLote(()=>rows('gastos').filter(g=>r.lan.has(g.id)&&g.categoria===IFOOD),g=>Object.assign({},g,{categoria:r.lan.get(g.id)}));
+  if(r.regras.length){const m=new Map(r.regras);
+    await saveConfig(f=>Object.assign({},f,{regrasCat:(f.regrasCat||[]).map(x=>x&&x.c===IFOOD&&m.has(norm(x.t))?Object.assign({},x,{c:m.get(norm(x.t))}):x)}),{quieto:true})}}
+function formSepararLanches(){
+  const faltaAnos=()=>typeof anosTodos==='function'?anosTodos().length>0:false;faltaAnos();
+  const P0=Categoria.PAD0,R0=Categoria.RES0,conta=()=>{const G=rows('gastos'),lan=G.filter(g=>(g.categoria===P0||g.categoria===R0)&&Categoria.ehLanche(textoLanche(g))).length;
+    return{p:G.filter(g=>g.categoria===P0).length,r:G.filter(g=>g.categoria===R0).length,lan}};
+  openForm({title:'Separar padaria, restaurante e lanches',salvarTexto:'Separar',values:{},
+    fields:[{name:'qtd',type:'info',text:()=>{const n=conta(),L=cfg().categorias,lin=[];
+      if(L.includes(P0))lin.push('"'+P0+'" passa a se chamar "Padaria".');if(L.includes(R0))lin.push('"'+R0+'" passa a se chamar "Restaurante".');
+      lin.push('Nova categoria "'+IFOOD+'", para delivery e lanche na rua.');
+      lin.push(n.lan?n.lan+(n.lan===1?' gasto já lançado de iFood, lanchonete, hamburgueria ou parecido vai':' gastos já lançados de iFood, lanchonete, hamburgueria ou parecidos vão')+' para "'+IFOOD+'"; os outros '+(n.p+n.r-n.lan)+' ficam em Padaria ou Restaurante.':'Nenhum gasto já lançado parece delivery ou lanche: '+(n.p+n.r)+' ficam em Padaria ou Restaurante.');
+      lin.push('Vale para todos os anos, com as regras e os limites. Dá para desfazer logo depois.'+(faltaAnos()?' Ainda carregando os outros anos…':''));return lin.join(' ')}}],
+    async onSave(){if(faltaAnos())throw{field:1,message:'Ainda carregando os lançamentos de todos os anos. Tente de novo em instantes.'};
+      const r=await separarLanches(),t=r.nL+r.nP+r.nR;
+      toastAcao('Categorias separadas'+(t?': '+t+(t===1?' gasto acertado':' gastos acertados')+(r.nL?', '+r.nL+' em '+IFOOD:'')+'.':'.'),
+        [['Desfazer',()=>desfazerSeparar(r).then(()=>toast('Voltou como era antes.'),()=>toast('Não foi possível desfazer agora.'))]])}})}
+function cardSepararLanches(){
+  return card('Padaria, restaurante e lanches',null,null,h('p',{class:'note',style:'margin-bottom:8px'},'Agora são três categorias: Padaria, Restaurante e '+IFOOD+' (delivery e lanche na rua). Toque em Separar para passar os gastos já lançados: o que for iFood, lanchonete ou parecido vai para '+IFOOD+'.'),
+    h('div',{class:'card-pe'},h('button',{type:'button',class:'btn primary',onclick:formSepararLanches},'Separar')))}
+
 /* lançamento programado: com data depois de hoje, só mexe no saldo do local no dia marcado */
 const programado=x=>!!(x&&x.data&&x.data>hoje());
 const chipProg=x=>programado(x)?chip('programado para '+diaMes(x.data),'late'):null;
@@ -953,12 +999,16 @@ const perfilEntrada=tipo=>{const n=norm(tipo||'');return /salario|adiantamento|1
 /* ---------- o formulário do gasto muda conforme a categoria ----------
    Compra de produtos (mercado, farmácia, roupas…) pede os itens e a nota; serviço (Uber, restaurante, plano de saúde…) não mostra essa parte.
    A pessoa pode trocar categoria por categoria em Ajustes (config.catItens); o que ela não mexeu segue esta lista pelo nome. */
-const RE_COM_ITENS=/mercado|supermerc|atacad|mercearia|padaria|lanche|farmac|drogar|feira|hortifruti|acougue|vestuario|calcado|roupa|casa e manut|moveis|eletrodom|eletronic|compras online|\bpets?\b|presente|material|papelaria|beleza|cuidados pessoais|filhos|bebe\b|construc|ferrament|limpeza|higiene|bebidas|suplement|\botica|brinquedo|livros|cama, mesa|utensilio|joias|artigos esport|pecas e acess|festas/;
+const RE_COM_ITENS=/mercado|supermerc|atacad|mercearia|padaria|farmac|drogar|feira|hortifruti|acougue|vestuario|calcado|roupa|casa e manut|moveis|eletrodom|eletronic|compras online|\bpets?\b|presente|material|papelaria|beleza|cuidados pessoais|filhos|bebe\b|construc|ferrament|limpeza|higiene|bebidas|suplement|\botica|brinquedo|livros|cama, mesa|utensilio|joias|artigos esport|pecas e acess|festas/;
 const pedeItens=cat=>{const o=cfg().catItens||{};return Object.prototype.hasOwnProperty.call(o,cat)?!!o[cat]:RE_COM_ITENS.test(norm(cat||''))};
 /* o que escrever na descrição, conforme a categoria: [quando, rótulo, exemplo] */
 const PERFIS_DESC=[[/uber|taxi|apps? de transporte/,'Trajeto ou motivo','Ex.: casa ao trabalho'],[/transporte publico|onibus|metro\b|passagem/,'Trajeto ou motivo','Ex.: recarga do cartão'],
   [/combust|gasolina|etanol|\bposto\b/,'Posto','Ex.: Posto da esquina'],[/estacionamento|pedagio/,'Onde foi','Ex.: shopping'],[/manutencao do carro|oficina|mecanic/,'Oficina ou serviço','Ex.: troca de óleo'],
-  [/restaurante|delivery|\bbar\b|pizzar/,'Onde foi','Ex.: pizzaria, iFood'],[/saude|medic|consulta|exame|dentista|plano/,'Médico, clínica ou plano','Ex.: consulta com dentista'],
+  [/ifood|lanche|delivery/,'Onde foi','Ex.: iFood, lanchonete, pastelaria'],[/restaurante|\bbar\b|bares|pizzar|sorvet|doces/,'Onde foi','Ex.: nome do lugar'],
+  [/internet|celular|telefone|energia|agua e esgoto|gas de cozinha/,'Qual empresa','Ex.: Vivo, Enel, Ultragaz'],[/aluguel|condominio/,'Qual','Ex.: aluguel de janeiro'],
+  [/diarista|domestic/,'Serviço','Ex.: faxina da semana'],[/transporte escolar/,'Quem leva','Ex.: van da escola'],[/mesada/,'Para quem','Ex.: mesada da semana'],
+  [/veterinario/,'Clínica ou serviço','Ex.: vacina do cachorro'],[/terapia|psicolog/,'Profissional','Ex.: sessão de terapia'],
+  [/ipva|licenciamento|multa|documento|cartorio|seguro do carro/,'Qual','Ex.: IPVA 2027, multa, reconhecer firma'],[/passeio|parque|jogos/,'O que foi','Ex.: parque, jogo novo'],[/saude|medic|consulta|exame|dentista|plano/,'Médico, clínica ou plano','Ex.: consulta com dentista'],
   [/faculdade|curso|escola|educa/,'Curso ou escola','Ex.: mensalidade'],[/assinatura|streaming|academia|\besporte|\bseguro/,'Qual serviço','Ex.: Netflix'],[/doac|dizimo|oferta/,'Para quem','Ex.: igreja'],
   [/imposto|taxa|tarifa|divida|emprestimo|juros/,'Qual','Ex.: IPVA, parcela do empréstimo'],[/viage|ferias|lazer/,'O que foi','Ex.: cinema, hotel, passagem']];
 const perfilDesc=cat=>{const n=norm(cat||'');if(pedeItens(cat))return['Onde comprou','Ex.: nome do mercado ou da loja'];const p=PERFIS_DESC.find(x=>x[0].test(n));return p?[p[1],p[2]]:['Descrição','']};
@@ -2783,7 +2833,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='53',MODULOS={};let versaoNova=false;
+const VERSAO='54',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));
@@ -2836,6 +2886,7 @@ function viewAjustes(){
   const falta=faltando(['config']);
   if(falta.length){out.push(aguardando(falta,'os ajustes'));if(S.mode==='cloud')out.push(h('div',{class:'card-pe'},h('button',{type:'button',class:'btn small',onclick:sairDaConta},'Sair da conta')));return out}
   if(S.email)out.push(cardUsuario());
+  if(precisaSeparar(c))out.push(cardSepararLanches());
   out.push(cardLocaisCfg());
   out.push(h('div',{class:'cfg'},Object.keys(CFG_LABELS).map(k=>{
     const inp=h('input',{type:'text',id:'cfg-'+k,placeholder:'Novo item',maxLength:40,'aria-label':'Novo item em '+CFG_LABELS[k][0]});
