@@ -391,7 +391,7 @@ Em Ajustes › Categorias de gasto, toque no nome de uma categoria para renomear
 - Produtos: ração e petiscos pet, caldo e tempero (inclusive amaciante de carne) e pratos prontos ficam à parte, em vez de entrar como carne ou frango.
 - Ajustes: o que foi digitado e ainda não salvo não some quando chega uma atualização do outro celular; o "×" das listas, dos limites, das regras e dos tamanhos padrão deixa Desfazer.
 - "Mostrar menos" no Precisa de atenção traz o quadro de volta à vista; depois de lançar pelo "+", o foco volta para o "+".
-- Textos: "Mais opções" diz "de Francimar" (o campo é de quem é o gasto); o "Como é calculado" explica que a entrada programada soma no "por dia"; excluir sem internet diz "Não foi possível excluir"; README atualizado (rodapé com o "+", 4 categorias, a caixa da conta abre o pagamento).
+- Textos: "Mais opções" diz "de" e o nome da pessoa (o campo é de quem é o gasto); o "Como é calculado" explica que a entrada programada soma no "por dia"; excluir sem internet diz "Não foi possível excluir"; README atualizado (rodapé com o "+", 4 categorias, a caixa da conta abre o pagamento).
 - Tela do gasto: os botões "Lançar de novo" e "Criar regra" com a altura normal.
 
 ### Segunda revisão fria (4 agentes) antes de publicar a versão 51
