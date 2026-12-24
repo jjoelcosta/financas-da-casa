@@ -70,7 +70,11 @@ function mascaraMoeda(el){
    cair depois de o banco gravar, salvar de novo regrava o mesmo registro em vez de criar outro */
 let idsDoForm=null;
 const geraId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-const newId=()=>{const f=idsDoForm;if(!f)return geraId();if(f.k<f.L.length)return f.L[f.k++];const id=geraId();f.L.push(id);f.k++;return id};
+/* chave: o código fica preso ao que ele representa ("grupo", "conta|2026-12"), não à ordem em que foi pedido. Pela ordem, uma tentativa com
+   outro número de parcelas (à vista e depois 3x) ou com um mês a menos trocava os papéis dos códigos e deixava um registro a mais no banco */
+const newId=chave=>{const f=idsDoForm;if(!f)return geraId();const k=chave!=null?'k:'+chave:'#'+(f.k++);let id=f.M.get(k);if(!id){id=geraId();f.M.set(k,id)}f.usados.add(k);return id};
+/* o código que uma tentativa anterior deste formulário já deu para a chave (sem reservar) */
+const idDoForm=chave=>idsDoForm?idsDoForm.M.get('k:'+chave)||null:null;
 const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 /* forma de pagamento: o resultado fica guardado por texto (norm() é chamado milhares de vezes por desenho da tela) */
 const memoForma={credito:new Map(),debito:new Map()},pelaForma=(f,w)=>{const M=memoForma[w],k=f==null?'':String(f);let v=M.get(k);if(v===undefined){v=norm(k).includes(w);if(M.size<500)M.set(k,v)}return v};
@@ -386,7 +390,9 @@ let pilhaDesfazer={grupos:[],toast:-1,falhou:false};
 async function restaurarPilha(){
   const grupos=pilhaDesfazer.grupos;pilhaDesfazer={grupos:[],toast:-1,falhou:false};if(!grupos.length)return;
   let k=0;
-  try{for(;k<grupos.length;k++){const[c,r]=grupos[k];await putMany(c,r,{preservar:true});anotarApagados(r.map(x=>x.id),true);for(const x of r)if(x.ano)ensureYear(x.ano)}
+  /* ignorar: só volta o que não existe no banco. Uma exclusão sem confirmação (internet) que não aconteceu, ou um registro que o outro celular
+     mudou depois, não é regravado com a cópia antiga por cima */
+  try{for(;k<grupos.length;k++){const[c,r]=grupos[k];await putMany(c,r,{preservar:true,ignorar:true});anotarApagados(r.map(x=>x.id),true);for(const x of r)if(x.ano)ensureYear(x.ano)}
     toast(grupos.length>1?'Exclusões desfeitas.':(grupos[0][3]||'Exclusão desfeita.'))}
   catch(_){pilhaDesfazer.grupos=grupos.slice(k).concat(pilhaDesfazer.grupos);pilhaDesfazer.falhou=true;
     setTimeout(()=>{if(pilhaDesfazer.falhou&&pilhaDesfazer.grupos.length)pilhaDesfazer.toast=toastAcao('Não foi possível desfazer agora. Confira a internet.',[['Tentar de novo',restaurarPilha]],15000)},2600)}
@@ -394,9 +400,11 @@ async function restaurarPilha(){
 function oferecerDesfazer(col,recs,msg,msgFeito){
   const t=$('#toast'),visivel=pilhaDesfazer.toast===toastN&&!t.hidden;
   if(!visivel&&!pilhaDesfazer.falhou)pilhaDesfazer.grupos=[];
-  pilhaDesfazer.grupos.push([col,recs,msg,msgFeito]);
-  const g=pilhaDesfazer.grupos,n=sum(g,x=>x[1].length);
-  pilhaDesfazer.msg=g.length>1?n+' lançamentos excluídos.':msg;pilhaDesfazer.quando=Date.now();{const d=$('#dlg');if(d&&d.open)pilhaDesfazer.escondido=true}
+  /* excluir de novo o que já está no Desfazer (resposta perdida e nova tentativa) não entra duas vezes nem conta em dobro */
+  const ja=new Set();for(const x of pilhaDesfazer.grupos)for(const r of x[1])ja.add(x[0]+'|'+r.id);
+  const novos=recs.filter(r=>!ja.has(col+'|'+r.id));if(novos.length||!pilhaDesfazer.grupos.length)pilhaDesfazer.grupos.push([col,novos,msg,msgFeito]);
+  const g=pilhaDesfazer.grupos,n=new Set(g.flatMap(x=>x[1].map(r=>x[0]+'|'+r.id))).size;
+  pilhaDesfazer.msg=g.length>1?(n===1?'1 lançamento excluído.':n+' lançamentos excluídos.'):msg;pilhaDesfazer.quando=Date.now();{const d=$('#dlg');if(d&&d.open)pilhaDesfazer.escondido=true}
   pilhaDesfazer.toast=toastAcao(pilhaDesfazer.msg,[['Desfazer',restaurarPilha]],pilhaDesfazer.falhou?15000:7000);
 }
 /* o aviso de Desfazer fica atrás de um formulário aberto (não dá para tocar): quando o formulário fecha,
@@ -413,9 +421,23 @@ async function apagarComDesfazer(col,recs,msg,msgFeito){
   recs=recs.map(x=>Object.assign({},rows(col).find(r=>r.id===x.id)||x));if(!recs.length)return;
   /* se a conexão cair no meio, o que já foi apagado continua com Desfazer */
   /* sem resposta na exclusão em andamento, ela pode ter acontecido no banco: entra no Desfazer (regravar o que ainda existe não muda nada) */
-  const feitos=[];try{await emParalelo(recs,async x=>{try{await del(col,x.id)}catch(e){if(!(e&&e.message==='conflito')){feitos.push(x);anotarApagados([x.id],false)}throw e}feitos.push(x)})}catch(e){if(feitos.length)oferecerDesfazer(col,feitos,feitos.length+(feitos.length===1?' lançamento excluído.':' lançamentos excluídos.'),msgFeito);throw e}
-  oferecerDesfazer(col,recs,msg||(recs.length===1?'Lançamento excluído.':recs.length+' lançamentos excluídos.'),msgFeito);
+  /* sem resposta (internet): a exclusão pode ter acontecido ou não. Confere no banco: o que sumiu sai da tela e entra no Desfazer; o que existe fica.
+     Sem conseguir conferir, fica na tela e entra no Desfazer "sem confirmação" (o Desfazer só devolve o que não existir) */
+  const feitos=[],incertos=[];let erro=null;
+  try{await emParalelo(recs,async x=>{try{await del(col,x.id)}catch(e){if(!(e&&e.message==='conflito'))incertos.push(x);throw e}feitos.push(x)})}catch(e){erro=e}
+  const r=await resolverIncertos(col,incertos);for(const x of r.sumiram)feitos.push(x);
+  const resta=recs.length-feitos.length;
+  if(feitos.length===recs.length){oferecerDesfazer(col,recs,msg||(recs.length===1?'Lançamento excluído.':recs.length+' lançamentos excluídos.'),msgFeito);return}
+  if(feitos.length||r.duvida.length)oferecerDesfazer(col,feitos.concat(r.duvida),msgExcluidos(feitos.length,r.duvida.length,'lançamento','lançamentos'),msgFeito);
+  if(resta>0)throw erro||new Error('falha');
 }
+/* exclusões sem resposta: quais sumiram do banco (aconteceram) e quais ficaram sem confirmação (não deu para conferir) */
+async function resolverIncertos(col,L){const out={sumiram:[],duvida:[]};if(!L.length)return out;
+  let ex=null;if(S.mode==='cloud'){try{const{data,error}=await sb.from('registros').select('id').in('id',L.map(x=>x.id));if(!error)ex=new Set((data||[]).map(x=>x.id))}catch(_){}}
+  if(!ex){out.duvida=L.slice();return out}
+  for(const x of L)if(!ex.has(x.id)){removeLocal(col,x.id);anotarApagados([x.id],false);out.sumiram.push(x)}
+  if(out.sumiram.length)schedule();return out}
+const msgExcluidos=(n,d,um,varios,fem)=>{const o=fem?'a':'o';return(n?n+' '+(n===1?um+' excluíd'+o:varios+' excluíd'+o+'s'):'')+(d?(n?'; ':'')+d+' '+(d===1?um+' pode ter sido excluíd'+o:varios+' podem ter sido excluíd'+o+'s')+' (sem resposta da internet)':'')+'.'};
 /* exclusões de vários registros: até n ao mesmo tempo (antes, uma depois da outra: 100 lançamentos levavam ~20 s no celular).
    No primeiro erro não começa mais nenhuma, espera as que já estão em andamento e devolve esse primeiro erro */
 async function emParalelo(itens,fn,n){const L=itens.slice();let i=0,erro=null;
@@ -635,10 +657,12 @@ function voltarFoco(k){const app=$('#app');if(!k||!app||$('#dlg').open)return;
   if(k.foco){const e=[...app.querySelectorAll('[data-foco]')].find(x=>x.getAttribute('data-foco')===k.foco&&vis(x));if(e){try{e.focus({preventScroll:true})}catch(_){}return}k={sel:'h1 .titulo',i:0}}
   const l=app.querySelectorAll(k.sel);let el=l[Math.min(k.i,l.length-1)];
   if(!vis(el))el=[...app.querySelectorAll('.abas-per [aria-pressed="true"],h1 .titulo,h2')].find(vis)||null;if(el){if(!el.hasAttribute('tabindex')&&!/^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(el.tagName))el.setAttribute('tabindex','-1');try{el.focus({preventScroll:true})}catch(_){}}}
+/* a falha aqui não passa calada: o formulário continua aberto com o erro, e salvar de novo termina a limpeza (os códigos continuam guardados) */
 async function apagarSobras(ids){if(!ids.length)return;
-  if(S.mode==='cloud'){S.wseq++;const{error}=await sb.from('registros').delete().in('id',ids).then(r=>r,e=>({error:e}));S.wseq++;if(error)return}
+  if(S.mode==='cloud'){S.wseq++;const{error}=await sb.from('registros').delete().in('id',ids).then(r=>r,e=>({error:e}));S.wseq++;
+    if(error)throw{field:1,message:'Salvo, mas '+(ids.length===1?'um lançamento da tentativa anterior ainda não saiu':ids.length+' lançamentos da tentativa anterior ainda não saíram')+' do banco (internet). Toque em Salvar de novo para terminar.'}}
   for(const id of ids)removeAny(id);schedule()}
-function openForm(o){const idsForm=[];
+function openForm(o){const idsForm=new Map();
   const dlg=$('#dlg'),ctl={};
   if(!dlg.open){const k=chaveFoco(document.activeElement);if(k)dlg.addEventListener('close',()=>setTimeout(()=>voltarFoco(k),80),{once:true})}
   const err=h('p',{class:'err',hidden:true,role:'alert'});
@@ -720,9 +744,10 @@ function openForm(o){const idsForm=[];
         if(f.type==='money'&&f.required&&v[f.name]===0){foco(ctl[f.name].el);throw{field:1,message:'Informe em "'+f.label+'" um valor maior que zero.'}}
         if(f.type==='number'&&v[f.name]!=null){const mn=f.min||1,mx=f.max||48;if(isNaN(v[f.name])||v[f.name]<mn||v[f.name]>mx){foco(ctl[f.name].el);throw{field:1,message:'"'+f.label+'" vai de '+mn+' a '+mx+'.'}}}
         if(f.type==='date'&&v[f.name]){const d=v[f.name];if(!dataReal(d)){foco(ctl[f.name].el);throw{field:1,message:'Data inválida em "'+f.label+'". Confira o dia, o mês e o ano.'}}}}
-      const fid={L:idsForm,k:0};idsDoForm=fid;try{await o.onSave(v)}finally{if(idsDoForm===fid)idsDoForm=null}
-      /* uma tentativa anterior usou mais códigos (a pessoa mudou, por exemplo, o número de parcelas): os que sobraram saem do banco */
-      if(fid.k<idsForm.length)await apagarSobras(idsForm.splice(fid.k))},true)}},
+      const fid={M:idsForm,k:0,usados:new Set()};idsDoForm=fid;try{await o.onSave(v)}finally{if(idsDoForm===fid)idsDoForm=null}
+      /* uma tentativa anterior usou códigos que esta não usou (a pessoa mudou o número de parcelas ou os meses): saem do banco; só saem da lista
+         depois de apagados */
+      const sobra=[...idsForm.keys()].filter(k=>!fid.usados.has(k));if(sobra.length){await apagarSobras(sobra.map(k=>idsForm.get(k)));for(const k of sobra)idsForm.delete(k)}},true)}},
     h('div',{class:'form-top'},h('span',{class:'alca','aria-hidden':'true'}),h('h2',{id:'dlg-title'},o.title),h('button',{type:'button',class:'fechar','aria-label':'Fechar sem salvar',onclick:()=>dlg.close()},svgIco('fechar',20))),
     o.top||null,packed,err,
     h('div',{class:'actions acoes-form'},delBtn||extra.length?h('div',{class:'acoes-del'},delBtn,extra):null,salvar));
@@ -1079,7 +1104,7 @@ function formGasto(it,modelo,op){
         o.mes=mes;o.ano=anoDe(mes);await put('gastos',o);if(iv)lembrarProdutos(iv);if(!it.grupo)avisoGasto(o);
         else if(pulados)toast(plural(pulados,'parcela desta compra foi mudada','parcelas desta compra foram mudadas')+' no outro celular e '+(pulados===1?'ficou como estava':'ficaram como estavam')+'. Abra para conferir a data e o cartão.');
         else if(mesesNovos)toast('As parcelas desta compra foram para as faturas de '+nomeMes(mesesNovos[0])+' a '+nomeMes(mesesNovos[1])+', como no banco.');return}
-      const n=credito?Math.min(Math.max(v.parcelas||1,1),48):1,total=cents(v.valor),grupo=n>1?newId():'',r=regra(v),desloc=!credito?0:r!=null?r:(v.proximo?1:0),base=mesDaData(v.data,S.mes);
+      const n=credito?Math.min(Math.max(v.parcelas||1,1),48):1,total=cents(v.valor),grupo=n>1?newId('grupo'):'',r=regra(v),desloc=!credito?0:r!=null?r:(v.proximo?1:0),base=mesDaData(v.data,S.mes);
       if(total<n)throw{field:1,message:'O valor é pequeno demais para '+n+' parcelas.'};
       const ps=parcelas(total,n),agora=Date.now(),lista=[];
       for(let i=0;i<n;i++){const mes=addMes(base,i+desloc);
@@ -1101,9 +1126,15 @@ function formGasto(it,modelo,op){
       if(S.mode==='cloud'){const{data,error:e1}=await sb.from('registros').select('id,ano,dados').eq('col','gastos').eq('dados->>grupo',it.grupo);if(e1){writeErr(e1,'excluir');throw e1}
         grupo=(data||[]).map(r=>Object.assign({},r.dados,{id:r.id,ano:r.ano!=null?r.ano:r.dados.ano}));
         /* cada parcela só sai se ainda for a versão lida: a mudada no outro celular nesse meio-tempo fica (com a versão nova na tela) */
-        const feitas=[];
-        try{await emParalelo(grupo,async g=>{let r;try{r=await delCond(g.id,g.atualizado==null?null:g.atualizado)}catch(e){feitas.push(g);throw e}if(r==='ok'||r==='sumiu')feitas.push(g);else{mudadas++;applyLocal('gastos',r.id,daLinha(r))}})}
-        catch(e){if(feitas.length){for(const g of feitas)removeLocal('gastos',g.id);anotarApagados(feitas.map(g=>g.id),false);schedule();oferecerDesfazer('gastos',feitas,feitas.length+' parcelas excluídas antes de a conexão cair.','Parcelas restauradas.')}throw e}
+        /* sem resposta numa parcela: confere no banco se ela saiu (resolverIncertos); só a confirmada sai da tela e conta como excluída */
+        const feitas=[],incertas=[];let erro=null;
+        try{await emParalelo(grupo,async g=>{let r;try{r=await delCond(g.id,g.atualizado==null?null:g.atualizado)}catch(e){incertas.push(g);throw e}if(r==='ok'||r==='sumiu')feitas.push(g);else{mudadas++;applyLocal('gastos',r.id,daLinha(r))}})}
+        catch(e){erro=e}
+        if(erro){const rs=await resolverIncertos('gastos',incertas);for(const g of rs.sumiram)feitas.push(g);
+          const faltam=grupo.length-mudadas-feitas.length;
+          if(faltam>0){if(feitas.length||rs.duvida.length){for(const g of feitas)removeLocal('gastos',g.id);anotarApagados(feitas.map(g=>g.id),false);schedule();
+              oferecerDesfazer('gastos',feitas.concat(rs.duvida),msgExcluidos(feitas.length,rs.duvida.length,'parcela','parcelas',true).replace(/\.$/,' antes de a conexão cair.'),'Parcelas restauradas.')}
+            throw erro}}
         grupo=feitas;for(const g of grupo)removeLocal('gastos',g.id)}
       else for(const g of rows('gastos').filter(g=>g.grupo===it.grupo))removeLocal('gastos',g.id);
       anotarApagados(grupo.map(g=>g.id),false);schedule();
@@ -1175,12 +1206,13 @@ function formConta(it,marcando){
         for(const m of meses)ensureYear(anoDe(m));
         if(faltando([...new Set(meses.map(anoDe))].map(y=>keyOf('contas',y))).length)throw{field:1,message:'Ainda carregando os meses escolhidos. Tente de novo em instantes.'};
         /* mês que já tem conta com o mesmo nome fica de fora */
-        const n0=norm(v.nome),ja=meses.filter(m=>rows('contas').some(c=>c.mes===m&&norm(c.nome)===n0)),livres=meses.filter(m=>ja.indexOf(m)<0);
+        /* a conta gravada por uma tentativa anterior deste mesmo formulário (resposta perdida, eco já na tela) não é "já existia": é regravada */
+        const n0=norm(v.nome),ja=meses.filter(m=>rows('contas').some(c=>c.mes===m&&norm(c.nome)===n0&&c.id!==idDoForm('conta|'+m))),livres=meses.filter(m=>ja.indexOf(m)<0);
         if(!livres.length)throw{field:1,message:'"'+v.nome+'" já está lançada '+(ja.length===1?'em '+nomeMes(ja[0]):'em todos os meses escolhidos')+'.'};
         const agora=Date.now();
         const fz=v.forma||formaPadrao,crN=isCredito(fz),foN=contaFolha({forma:fz});
-        await putMany('contas',livres.map((m,k)=>Object.assign({nome:v.nome,planejado:val,valor:null,forma:fz,pago:false,dataPago:'',quem:crN||foN?v.quem||'':'',mes:m,ano:anoDe(m),criado:agora+k},
-          v.dia?{dia:v.dia}:{},crN&&v.cartao?{cartao:v.cartao}:{})));
+        await putMany('contas',livres.map((m,k)=>Object.assign({id:newId('conta|'+m),nome:v.nome,planejado:val,valor:null,forma:fz,pago:false,dataPago:'',quem:crN||foN?v.quem||'':'',mes:m,ano:anoDe(m),criado:agora+k},
+          v.dia?{dia:v.dia}:{},crN&&v.cartao?{cartao:v.cartao}:{})),{novo:true});
         toast('Conta lançada '+(livres.length===1?'em '+nomeMes(livres[0]):'em '+livres.length+' meses, de '+mesAbr(livres[0])+' a '+mesAbr(livres[livres.length-1]))+'.'
           +(ja.length?' Já existia em '+ja.map(mesAbr).join(', ')+': não repeti.':''));
         return}
@@ -1994,9 +2026,18 @@ function formFatura(m,cartao,total,it,opc){
       /* outro pagamento idêntico (mesma data, valor e local) seria tomado por cópia repetida */
       if(outros.some(x=>(x.dataPago||'')===v.dataPago&&vals.get(x)===cents(v.valor)&&(x.local||'')===v.local))throw{field:1,message:'Já existe um pagamento desta fatura com a mesma data, valor e local. Se foram dois pagamentos iguais, registre um só com a soma dos dois.'};
       exigirLocalAtivo(v.local,mp,(!!it&&it.local===v.local&&it.dataPago===v.dataPago)||antesDosLocais(mp,m));localLembrar(v.local);
+      /* pagamento novo: confere no banco (e na tela) se outro pagamento desta fatura entrou depois que o formulário abriu (o outro celular
+         pagou ao mesmo tempo). Se com este a fatura passa do total, avisa uma vez; Salvar de novo registra assim mesmo */
+      if(!it){const meu=idDoForm('pag'),abertos=new Set(pgs.map(x=>x.id));let L=rows('movs').filter(x=>x.tipo==='fatura'&&x.mes===m&&x.cartao===cartao);
+        if(S.mode==='cloud'){try{const{data,error}=await sb.from('registros').select('id,dados').eq('col','movs').eq('dados->>tipo','fatura').eq('dados->>mes',m).eq('dados->>cartao',cartao);
+          if(!error&&data)L=data.map(r=>Object.assign({},r.dados,{id:r.id}))}catch(_){}}
+        L=listaPagamentos(L.filter(x=>x.id!==meu));const novos=L.filter(x=>!abertos.has(x.id));
+        if(novos.length){const tot=totalFatura(m,cartao),vs=valoresPagamentos(L,tot),pago=sum(L,x=>vs.get(x)),sig=novos.map(x=>x.id).sort().join();
+          if(pago+cents(v.valor)>tot&&formFatura.confirmado!==sig){formFatura.confirmado=sig;
+            throw{field:1,message:'Esta fatura recebeu '+(novos.length===1?'outro pagamento':novos.length+' outros pagamentos')+' ('+brl(sum(novos,x=>vs.get(x)))+(novos[0].dataPago?' em '+dataBR(novos[0].dataPago):'')+') depois que você abriu este formulário: já foram pagos '+brl(pago)+' de '+brl(tot)+'. '+(pago>=tot?'A fatura já está quitada. ':'Faltam '+brl(tot-pago)+'. ')+'Feche para conferir, ou toque em Salvar de novo para registrar este pagamento assim mesmo.'}}}}
       if(it)await put('movs',Object.assign({},it,{local:v.local,dataPago:v.dataPago,valor:v.valor}));
       else{/* código próprio: um Desfazer ou outro aparelho registrando ao mesmo tempo nunca sobrescreve outro pagamento */
-        await putMany('movs',[{id:newId(),tipo:'fatura',mes:m,cartao,local:v.local,dataPago:v.dataPago,valor:v.valor,criado:Date.now()}],{novo:true})}},
+        await putMany('movs',[{id:newId('pag'),tipo:'fatura',mes:m,cartao,local:v.local,dataPago:v.dataPago,valor:v.valor,criado:Date.now()}],{novo:true})}},
     /* desfaz só este pagamento (e as cópias idênticas dele, que contavam como um só) */
     onDelete:it&&(()=>{const k=x=>(x.dataPago||'')+'|'+(numOk(x.valor)?cents(x.valor):'-')+'|'+(x.local||'');
       return apagarComDesfazer('movs',rows('movs').filter(x=>x.tipo==='fatura'&&x.mes===m&&x.cartao===cartao&&(x.id===it.id||k(x)===k(it))),'Pagamento da fatura removido.','Pagamento da fatura restaurado.')})});
