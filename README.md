@@ -542,3 +542,15 @@ Quatro agentes, cada um numa parte: otimizações (nota 8,5), código (8), telas
   - O teste de dízimo guarda o resultado.
   - As datas das faixas de Avisos são calculadas uma vez.
 
+
+## Categorias do dia a dia (versão 54)
+
+- **Padaria, restaurante e lanches separados:** "Padaria e lanches" e "Restaurante e delivery" viram três: **Padaria**, **Restaurante** e **iFood e lanches** (delivery e lanche na rua: iFood, Rappi, lanchonete, hamburgueria, pastelaria, cachorro-quente). Sorvete, açaí e doces têm categoria própria.
+- **Separar os gastos já lançados:** em Ajustes, o quadro "Padaria, restaurante e lanches" mostra quantos gastos mudam e, com um toque em Separar, troca os nomes em todos os anos (com as regras automáticas e os limites). O gasto de iFood, lanchonete ou parecido (pela descrição ou pela loja da nota) vai para iFood e lanches; o resto fica em Padaria ou Restaurante. Dá para desfazer logo depois. Um gasto mudado no outro celular ao mesmo tempo fica como lá. Enquanto não separar, nada muda nos gastos e a leitura da nota continua sugerindo os nomes antigos.
+- **20 categorias novas**, que entram na lista sozinhas (dá para tirar as que não usar em Ajustes):
+  - Contas da casa: Internet e TV, Celular e telefone, Energia elétrica, Água e esgoto, Gás de cozinha, Aluguel e condomínio.
+  - Serviços e família: Diarista e serviços domésticos, Transporte escolar, Mesada, Dentista, Terapia e psicólogo, Veterinário.
+  - Carro e documentos: IPVA e licenciamento, Seguro do carro, Multas, Documentos e cartório.
+  - Lazer do dia a dia: Sorveteria e doces, Bares e happy hour, Passeios e parques, Jogos e apps.
+- **Sugestão automática:** a nota fiscal e o extrato importado reconhecem as empresas de luz, água, gás, internet e celular, Detran, cartório, dentista, psicólogo, veterinário, lojas de jogos, parques, bares, sorveterias e delivery. Sem a categoria na lista, vale a mais próxima (Gás de cozinha → Casa e manutenção; Veterinário → Pets).
+- Ícone, grupo na lista e dica de descrição para cada categoria nova. Delivery e lanche não pedem os itens da compra; padaria continua pedindo.
