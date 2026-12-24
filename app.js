@@ -2737,7 +2737,7 @@ function cardDivisao(c){
 
 /* ---------- orçamento por categoria ---------- */
 /* campo das linhas de adicionar com o nome à vista (só o placeholder some ao digitar) */
-const miniCampo=(txt,el)=>h('label',{class:'mini'},h('span',{class:'lbl'},txt),el);
+const miniCampo=(txt,el)=>h('label',{class:'add-fld'},h('span',{class:'lbl'},txt),el);
 function cardOrcamento(c){
   const orc=c.orcamentos||{},itens=Object.entries(orc).filter(([,v])=>cents(v)>0).sort((a,b)=>a[0].localeCompare(b[0],'pt-BR'));
   const cat=h('select',{id:'orc-cat','aria-label':'Categoria do orçamento'},c.categorias.map(x=>h('option',{value:x},x)));
@@ -2916,9 +2916,10 @@ function abrirBusca(){
     const nFora=achou.filter(a=>a.fora).length;
     for(const a of achou){if(a.fora)continue;const y=a.mes.slice(0,4),k=a.v>0?'e':'s',v=Math.abs(a.v);T[k]+=v;(porAno[y]=porAno[y]||soma())[k]+=v;(porMes[a.mes]=porMes[a.mes]||soma())[k]+=v}
     const fmt=o=>[o.s||!o.e?(T.e?'saídas ':'')+brl(o.s):'',o.e?(T.s?'entradas ':'')+brl(o.e):''].filter(Boolean).join(' e ');
-    const LIM=150,out=[h('p',{class:'busca-tot num'},T.s&&T.e?[h('b',null,brl(T.s)),' de saídas e ',h('b',{class:'pos'},brl(T.e)),' de entradas']:h('b',null,brl(T.s||T.e)),' em '+achou.length+(achou.length===1?' lançamento':' lançamentos')),
+    const nConta=achou.length-nFora,LIM=150,out=[h('p',{class:'busca-tot num'},T.s&&T.e?[h('b',null,brl(T.s)),' de saídas e ',h('b',{class:'pos'},brl(T.e)),' de entradas']:h('b',null,brl(T.s||T.e)),
+        nConta?' em '+nConta+(nConta===1?' lançamento':' lançamentos'):' pagos até agora'),
       h('p',{class:'note num'},Object.keys(porAno).sort().reverse().map(y=>y+': '+fmt(porAno[y])).join(' · ')),
-      nFora?h('p',{class:'note'},plural(nFora,'conta fixa ainda não paga (ou prevista, ou desconto em folha) aparece','contas fixas ainda não pagas (ou previstas, ou desconto em folha) aparecem')+' na lista, fora dos totais.'):null];
+      nFora?h('p',{class:'note'},(nConta?'Além disso, ':'')+plural(nFora,'conta fixa ainda não paga (ou prevista, ou desconto em folha) aparece','contas fixas ainda não pagas (ou previstas, ou desconto em folha) aparecem')+' na lista, fora dos totais.'):null];
     let mesAtual='';
     for(const a of achou.slice(0,LIM)){if(a.mes!==mesAtual){mesAtual=a.mes;out.push(h('h3',{class:'sub num'},nomeMes(a.mes)+(porMes[a.mes]?' · '+fmt(porMes[a.mes]):'')))}
       const x=a.x,tit=a.col==='contas'?x.nome:a.col==='entradas'?(x.descricao?x.tipo+' · '+x.descricao:x.tipo):(x.descricao||x.categoria);
@@ -2926,7 +2927,7 @@ function abrirBusca(){
         h('span',{class:'ft'},tit,h('small',null,[a.col==='gastos'?x.categoria:a.col==='contas'?'Conta fixa'+(a.fora?' ('+a.fora+')':''):'Entrada',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',x.parcelas?x.parcela+'/'+x.parcelas:'',x.quem].filter(Boolean).join(' · '))),
         h('b',{class:'num '+(a.v>0?'pos':'')+(a.fora?' muted':'')},brl(Math.abs(a.v)))))}
     if(achou.length>LIM)out.push(h('p',{class:'note'},'Mostrando os '+LIM+' mais recentes. O total acima conta todos.'));
-    res.replaceChildren(...out)};
+    res.replaceChildren(...out.filter(Boolean))};
   q.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(desenhar,180)});tipo.addEventListener('change',desenhar);
   dlg.replaceChildren(h('div',{class:'folha busca'},h('h2',{id:'dlg-title'},'Buscar em todos os meses'),h('div',{class:'busca-campos'},q,tipo),res,
     h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));
