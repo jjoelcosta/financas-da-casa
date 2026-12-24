@@ -510,3 +510,35 @@ Quatro agentes, cada um numa parte: código (nota 8), dinheiro e números (8,5),
 - **Mesmo produto sempre junto:** o nome do produto perde o peso e o "de" do começo ("2KG DE MANDIOCA" → Mandioca, não "De mandioca"); singular e plural juntos ("Paçocas" e "Paçoca"), também no mês a mês e no tamanho padrão de Ajustes; o nome mostrado é o mais usado entre as grafias e mantém os acentos.
 - Lista de produtos ampliada: mandioca (aipim, macaxeira), tapioca, polvilho, cuscuz, aveia, granola, batata doce, cheiro-verde, couve-flor e as frutas e verduras mais comuns, água de coco (antes contava como água mineral).
 - **Miúdos** (fígado, moela, coração, bucho, mocotó, rabada) à parte da carne: o preço do quilo é outro e puxava a média. **Carne já preparada** ("FRANGO NA CHAPA", "BIFE A PARMEGIANA", empanado, assado, espetinho, marmita) vai para Pratos prontos, não para a carne do mercado. Correções feitas à mão em "É o mesmo produto?" continuam valendo antes de qualquer regra.
+
+## Correções da revisão fria das otimizações (versão 53)
+
+Quatro agentes, cada um numa parte: otimizações (nota 8,5), código (8), telas no celular (7,5), funcionamento como um todo (8,5).
+
+- Dinheiro e gravação:
+  - **Fatura paga duas vezes:** ao salvar um pagamento novo, o app confere no banco os pagamentos daquela fatura que entraram depois de abrir o formulário (por exemplo, no outro celular). Se o novo passar do total, avisa antes; tocar em Salvar de novo confirma.
+  - **Internet caiu na hora de salvar:** o código de cada registro novo fica preso ao que ele representa (as parcelas da compra, cada mês da conta fixa, o pagamento). Salvar de novo, mesmo depois de mudar o número de parcelas ou os meses, não duplica nem perde nada. Se a limpeza do que sobrou da tentativa anterior falhar, o formulário continua aberto com o aviso, e Salvar de novo termina.
+  - **Exclusão sem resposta:** o app confere no banco o que foi de fato apagado. Só isso sai da tela e entra na contagem. O Desfazer devolve só o que não existe mais, sem sobrescrever o que o outro celular mudou, e não conta duas vezes o mesmo lançamento.
+  - **Trocar o cartão de uma compra** para um cartão sem dia de fechamento: a "fatura do mês seguinte" só continua se o cartão de antes também não tinha fechamento.
+  - **Detalhes do saldo:** linha própria para o saldo inicial de um local novo, para a conta do começo do mês fechar. Aviso quando um cartão das faturas não tem dia de vencimento, porque cada tela então supõe um mês.
+- Buscar e Pergunte:
+  - **Buscar em todos os meses:** conta fixa ainda não paga, prevista ou descontada em folha aparece na lista, mas fora dos totais.
+  - **Pergunte:** o comércio de nome igual junta com os de nome parecido. Antes, "padaria" achava só "Padaria" e podia responder que não houve gasto. "UBER *TRIP" é Uber, porque marca antes do "*" não é prefixo de maquininha.
+- Telas:
+  - **Erro no formulário à vista:** a mensagem aparece logo abaixo do campo com problema, com o campo marcado em vermelho. Sem campo, a mensagem fica acima dos botões, e a rolagem não a deixa atrás da barra fixa.
+  - **Botões de 44 px no celular:** setas e mês do topo, Ajustes, setas de Períodos e do ano, "×" das etiquetas, campos e seletores. O calendário cabe em 320 px.
+  - **Tema escuro:** a borda dos campos ficou mais visível.
+  - **320 px:** a linha de lançamento usa ícone menor, e um valor grande não esconde a descrição. O nome do local no topo volta a cortar em 2 linhas.
+  - **Importar:** botão próprio para escolher o arquivo, com o nome do arquivo ao lado.
+  - **Ajustes:** nome à vista nos campos de Orçamento e Regras automáticas.
+  - **Leitor de tela:** a janela de escolher o mês diz o que é e o mês de cada botão.
+- PDF:
+  - Quadro fechado sai inteiro, com barras, legendas e gráficos no lugar.
+  - O Pergunte só sai quando tem uma resposta.
+  - "Precisa de atenção" pode passar de uma página para outra.
+  - Um título não fica sozinho no pé da página.
+- Mais rápido, com as mesmas telas:
+  - Cada ícone é montado uma vez e copiado.
+  - O teste de dízimo guarda o resultado.
+  - As datas das faixas de Avisos são calculadas uma vez.
+
