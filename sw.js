@@ -3,7 +3,8 @@
    Os dados não passam por aqui: lançamentos vão direto para o Supabase. */
 const CACHE='financas-v51';
 const APP=['./','index.html','app.js','importar.js','backup.js','viagem.js','evolucao.js','previsao.js','comercio.js','categoria.js','avisos.js','extras.js','nota.js','jsQR.js','styles.css','supabase.js','config.js','manifest.webmanifest','favicon.png','icon-192.png','apple-touch-icon.png'];
-self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(APP)).then(()=>self.skipWaiting()))});
+/* reload: a cópia guardada vem do servidor, nunca do cache de 10 min do navegador (que logo depois de publicar ainda tem a versão velha) */
+self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(APP.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{
   const r=e.request;if(r.method!=='GET')return;

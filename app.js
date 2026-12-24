@@ -2551,8 +2551,10 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='51',MODULOS={};
+const VERSAO='51',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
+  /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
+  if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));
   MODULOS[nome]=new Promise((ok,falha)=>{const el=document.createElement('script');el.src=nome+'.js?v='+VERSAO;el.onload=()=>ok();
     el.onerror=()=>{delete MODULOS[nome];el.remove();falha(new Error('Não foi possível abrir esta parte do app. Confira a internet e tente de novo.'))};document.head.appendChild(el)});
   return MODULOS[nome]}
@@ -2767,4 +2769,10 @@ if(window.visualViewport){const vv=window.visualViewport,raiz=document.documentE
   vv.addEventListener('resize',ajusta);vv.addEventListener('scroll',ajusta);ajusta()}
 route();connect();
 /* guarda os arquivos do app para abrir mesmo sem internet (sempre busca a versão nova quando há rede) */
-if('serviceWorker' in navigator&&window.isSecureContext)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+if('serviceWorker' in navigator&&window.isSecureContext){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+  /* o sw.js de uma versão nova assume este app aberto (skipWaiting/claim): oferece abrir de novo; na primeira instalação não há o que avisar */
+  const tinha=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!tinha||versaoNova)return;
+    /* a página pode já ser da versão nova (a rede vem primeiro): só avisa se o sw.js novo for de outra versão que este app.js */
+    fetch('sw.js',{cache:'no-store'}).then(r=>r.text()).then(t=>{const m=/financas-v(\d+)/.exec(t);if(!m||m[1]===VERSAO||versaoNova)return;versaoNova=true;
+      toastAcao('Saiu uma versão nova do app.',[['Atualizar',()=>location.reload()]],15000)}).catch(()=>{})})}
