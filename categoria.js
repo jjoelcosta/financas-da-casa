@@ -3,19 +3,44 @@
    Funciona no navegador (global Categoria) e no Node (testes/categoria.test.js). */
 (function(root){'use strict';
 const norm=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9%+]+/g,' ').replace(/\s+/g,' ').trim();
-const A={mer:'Mercado',fei:'Feira e hortifruti',aco:'Açougue e peixaria',beb:'Bebidas',lim:'Produtos de limpeza',pad:'Padaria e lanches',res:'Restaurante e delivery',far:'Farmácia',sup:'Suplementos e vitaminas',
+/* "Padaria e lanches" e "Restaurante e delivery" viraram três na versão 54: Padaria, Restaurante e iFood e lanches (delivery e lanche na rua).
+   Quem ainda tem os nomes antigos recebe a sugestão neles (VIZINHAS) até separar em Ajustes */
+const A={mer:'Mercado',fei:'Feira e hortifruti',aco:'Açougue e peixaria',beb:'Bebidas',lim:'Produtos de limpeza',pad:'Padaria',res:'Restaurante',ifo:'iFood e lanches',far:'Farmácia',sup:'Suplementos e vitaminas',
   bel:'Beleza e cuidados pessoais',bbe:'Bebê e infantil',pet:'Pets',com:'Combustível',ves:'Vestuário e calçados',joi:'Joias e acessórios',oti:'Ótica',con:'Material de construção',fer:'Ferramentas e jardim',
   cam:'Cama, mesa e banho',ute:'Utensílios e decoração',mov:'Móveis e eletrodomésticos',ele:'Eletrônicos',liv:'Livros e papelaria',bri:'Brinquedos',esp:'Artigos esportivos',pec:'Peças e acessórios do carro',
-  onl:'Compras online',est:'Estacionamento e pedágio',laz:'Lazer',aca:'Academia e esportes',sau:'Saúde (consultas e exames)',fes:'Festas e eventos',lav:'Lavanderia e costura',via:'Viagens'};
+  onl:'Compras online',est:'Estacionamento e pedágio',laz:'Lazer',aca:'Academia e esportes',sau:'Saúde (consultas e exames)',fes:'Festas e eventos',lav:'Lavanderia e costura',via:'Viagens',
+  sor:'Sorveteria e doces',bar:'Bares e happy hour',int:'Internet e TV',cel:'Celular e telefone',ene:'Energia elétrica',agu:'Água e esgoto',gas:'Gás de cozinha',alu:'Aluguel e condomínio',
+  dia:'Diarista e serviços domésticos',tes:'Transporte escolar',mes:'Mesada',den:'Dentista',ter:'Terapia e psicólogo',vet:'Veterinário',ipv:'IPVA e licenciamento',seg:'Seguro do carro',mul:'Multas',
+  doc:'Documentos e cartório',pas:'Passeios e parques',jog:'Jogos e apps'};
+const PAD0='Padaria e lanches',RES0='Restaurante e delivery';
 /* categorias de compra que entraram na versão 46 (na ordem em que aparecem na lista) */
 const NOVAS=[A.fei,A.aco,A.beb,A.lim,A.sup,A.oti,A.bbe,A.bri,A.liv,A.con,A.fer,A.cam,A.ute,A.joi,A.esp,A.pec,A.lav,A.fes];
+/* categorias do dia a dia que entraram na versão 54 (iFood e lanches vai logo depois da padaria; as outras antes de "Outros") */
+const NOVAS54=[A.ifo,A.sor,A.bar,A.int,A.cel,A.ene,A.agu,A.gas,A.alu,A.dia,A.den,A.ter,A.vet,A.tes,A.mes,A.ipv,A.seg,A.mul,A.doc,A.pas,A.jog];
 /* se a pessoa tirou a categoria da lista, a mais próxima que ela ainda tem */
-const VIZINHAS={[A.fei]:[A.mer],[A.aco]:[A.mer],[A.beb]:[A.mer],[A.lim]:[A.mer,'Casa e manutenção'],[A.pad]:[A.res,A.mer],[A.res]:[A.pad],[A.sup]:[A.far],[A.bbe]:['Filhos',A.far],[A.oti]:[A.sau],
+const VIZINHAS={[A.fei]:[A.mer],[A.aco]:[A.mer],[A.beb]:[A.mer],[A.lim]:[A.mer,'Casa e manutenção'],[A.pad]:[PAD0,A.ifo,A.res,RES0,A.mer],[A.res]:[RES0,A.ifo,A.pad,PAD0],
+  [A.ifo]:[RES0,PAD0,A.res,A.pad],[A.sor]:[A.pad,PAD0,A.ifo],[A.bar]:[A.res,RES0,A.laz],[A.int]:['Casa e manutenção','Assinaturas e streaming'],[A.cel]:[A.int,'Casa e manutenção'],
+  [A.ene]:['Casa e manutenção'],[A.agu]:['Casa e manutenção'],[A.gas]:['Casa e manutenção'],[A.alu]:['Casa e manutenção'],[A.dia]:['Casa e manutenção'],[A.tes]:['Escola e material','Filhos','Transporte público'],
+  [A.mes]:['Filhos'],[A.den]:[A.sau],[A.ter]:[A.sau],[A.vet]:[A.pet],[A.ipv]:['Impostos e taxas'],[A.seg]:['Seguros'],[A.mul]:['Impostos e taxas'],[A.doc]:['Impostos e taxas'],[A.pas]:[A.laz],
+  [A.jog]:['Assinaturas e streaming',A.laz],[A.sup]:[A.far],[A.bbe]:['Filhos',A.far],[A.oti]:[A.sau],
   [A.bri]:['Filhos','Presentes'],[A.liv]:['Escola e material'],[A.con]:['Casa e manutenção'],[A.fer]:['Casa e manutenção'],[A.cam]:['Casa e manutenção',A.mov],[A.ute]:['Casa e manutenção',A.mov],[A.mov]:['Casa e manutenção'],
   [A.joi]:[A.ves,'Presentes'],[A.esp]:[A.aca,A.ves],[A.pec]:['Manutenção do carro'],[A.fes]:[A.laz,'Presentes'],[A.lav]:[A.ves,'Casa e manutenção']};
 /* nome da loja -> categoria; a primeira que serve vale */
 const LOJAS=[[/\b(drogaria|drogarias|farmacia|farmacias|drogasil|droga|raia|panvel|farma|pague menos|farmaceutic\w*)\b/,A.far],
-  [/\b(pet ?shop|petz|cobasi|petlove|veterinari\w*|agropet|racoes)\b/,A.pet],
+  [/\b(veterinari\w*|clinica vet\w*|hospital vet\w*)\b/,A.vet],
+  [/\b(pet ?shop|petz|cobasi|petlove|agropet|racoes)\b/,A.pet],
+  /* contas e serviços da casa (empresas de luz, água, gás, internet e celular) */
+  [/\b(enel|neoenergia|cemig|copel|celesc|coelba|celpe|cosern|equatorial|energisa|cpfl|elektro|ceb|energia eletrica|conta de luz)\b/,A.ene],
+  [/\b(caesb|sabesp|copasa|cedae|sanepar|embasa|compesa|cagece|saneago|casan|corsan|agua e esgoto|saneamento)\b/,A.agu],
+  [/\b(ultragaz|liquigas|supergasbras|copagaz|nacional gas|consigaz|comgas|naturgy|gas de cozinha|botijao)\b/,A.gas],
+  [/\b(net virtua|claro net|net servicos|vivo fibra|oi fibra|sky|brisanet|internet|provedor|banda larga|fibra optica|tv por assinatura)\b/,A.int],
+  [/\b(vivo|claro|tim|oi movel|nextel|algar telecom|telefonica|operadora)\b/,A.cel],
+  [/\b(aluguel|condominio|imobiliaria)\b/,A.alu],[/\b(diarista|faxina|faxineira|empregada domestica|passadeira)\b/,A.dia],
+  [/\b(transporte escolar|van escolar|perua escolar)\b/,A.tes],[/\b(mesada)\b/,A.mes],
+  [/\b(odonto\w*|dentista|ortodont\w*|clinica dentaria)\b/,A.den],[/\b(psicolog\w*|terapia|terapeuta|psiquiatr\w*|psicanalis\w*)\b/,A.ter],
+  [/\b(detran|ipva|licenciamento)\b/,A.ipv],[/\b(multas?|infracao de transito)\b/,A.mul],[/\b(cartorio|tabeliao|tabelionato|despachante)\b/,A.doc],
+  [/\b(seguro auto|seguro do carro|seguro veicular)\b/,A.seg],
+  [/\b(steam|playstation store|psn|xbox live|nintendo eshop|google play|riot games|epic games|garena|roblox)\b/,A.jog],
   [/\b(mercado ?livre|amazon|shopee|shein|aliexpress|magalu|magazine luiza|americanas|temu)\b/,A.onl],
   [/\b(hortifruti\w*|sacolao|verdurao|quitanda|frutaria|hortifruti|hortalicas|feira)\b/,A.fei],
   [/\b(acougue|casa de carnes?|carnes|frigorifico|peixaria|pescados|boutique de carnes?|avicola)\b/,A.aco],
@@ -36,9 +61,13 @@ const LOJAS=[[/\b(drogaria|drogarias|farmacia|farmacias|drogasil|droga|raia|panv
   [/\b(boticario|natura|sephora|perfumaria|cosmeticos?|salao|barbearia|cabeleireir\w*|estetica|esmalteria)\b/,A.bel],
   [/\b(cama mesa|colchoes|tok stok|camicado|utilidades|decoracoes|decoracao|daiso|le biscuit)\b/,A.ute],
   [/\b(moveis|eletrodomesticos?|casas bahia|ponto frio|eletromoveis)\b/,A.mov],[/\b(eletronicos?|informatica|celulares|fast shop|kabum|samsung|iplace|tecnologia)\b/,A.ele],
-  [/\b(padaria|panificadora|panific\w*|paes|confeitaria|cafeteria|cafe|cafes|doceria|sorveteria|sorvetes?|lanchonete|lanches|salgados|acai|bolos|pamonharia)\b/,A.pad],
-  [/\b(restaurantes?|pizzaria|pizzas?|churrascaria|hamburgueria|burger|grill|sushi|temakeria|bar|bistro|ifood|mcdonald\w*|arcos dourados|bk brasil|subway|bobs|habibs|refeicoes|gastronomia|marmitaria|galeteria|espetinho\w*|cantina|choperia)\b/,A.res],
-  [/\b(adega|bebidas|distribuidora de bebidas|cervejaria)\b/,A.beb],[/\b(estacionamentos?|parking|estapar|pedagio)\b/,A.est],[/\b(cinema|cinemark|cinepolis|teatro|ingressos?|parque)\b/,A.laz],
+  [/\b(sorveteria|sorvetes?|gelateria|acai|acaiteria|doceria|chocolateria|cacau show|kopenhagen|brigaderia|bombonier\w*)\b/,A.sor],
+  [/\b(padaria|panificadora|panific\w*|paes|confeitaria|cafeteria|cafe|cafes|bolos|boleria)\b/,A.pad],
+  /* delivery e lanche na rua: depois da padaria ("Padaria e lanchonete" é padaria) e antes do restaurante ("Pizzaria delivery" é delivery) */
+  [/\b(ifood|i food|rappi|aiqfome|uber ?eats|ze delivery|delivery|lanchonete|lanches|lanche|lancheria|salgados|pastelaria|pastel|hamburgueria|hamburguer\w*|burger\w*|burguer\w*|mcdonald\w*|arcos dourados|bk brasil|burger king|subway|bobs|habibs|giraffas|spoleto|china in box|cachorro quente|hot dog|dogao|food ?truck|espetinho\w*|pamonharia|tapiocaria|creperia)\b/,A.ifo],
+  [/\b(restaurantes?|pizzaria|pizzas?|churrascaria|grill|sushi|temakeria|bistro|refeicoes|gastronomia|marmitaria|galeteria|cantina|self service|rodizio)\b/,A.res],
+  [/\b(bar|bares|boteco|botequim|choperia|chopperia|pub)\b/,A.bar],
+  [/\b(adega|bebidas|distribuidora de bebidas|cervejaria)\b/,A.beb],[/\b(estacionamentos?|parking|estapar|pedagio)\b/,A.est],[/\b(parque|parques|zoologico|aquario|museu|thermas|termas)\b/,A.pas],[/\b(cinema|cinemark|cinepolis|teatro|ingressos?)\b/,A.laz],
   [/\b(lavanderia|costura|costureira|5 a sec)\b/,A.lav],[/\b(hotel|hoteis|pousada|hospedagem)\b/,A.via],
   [/\b(produtos de limpeza|limpeza)\b/,A.lim]];
 /* nome do item -> categoria; as mais específicas primeiro */
@@ -51,8 +80,10 @@ const ITENS=[[/\b(gasolina|etanol|diesel|gnv|gas natural veicular|alcool hidrata
   [/\b(massa (p |para |de )?(pastel|pizza|lasanha|torta|empada|bolo)|disco (de )?pizza|mistura (p |para )?bolo|fermento)\b/,A.mer],
   [/\bforma de bolo\b/,A.ute],
   [/\b(fraldas?|mamadeira|chupeta|lenco umed\w*|lencos umed\w*|formula infantil|aptamil|nan|ninho fases|mucilon|papinha|pampers|huggies|pom pom|body bebe|carrinho bebe)\b/,A.bbe],
-  [/\b(x ?(salada|burguer|burger|bacon|tudo|egg|frango)|hamburguer artesanal|prato feito|prato|pf|marmit\w*|marmitex|rodizio|self service|refeicao|refeicoes|porcao|couvert|taxa de servico|chopp?|buffet|sushi|temaki|yakisoba|combo|executivo|almoco|jantar|petit gateau|espetinho|espeto|parmegiana|pizza (g|m|gd|grande|media|broto|gigante)|batata frita (p|m|g|grande|media)|sanduiche|milk ?shake|sundae|mcoferta|whopper)\b/,A.res],
-  [/\b(coxinha|pao de queijo|croissant|cafe (expresso|espresso|coado|com leite)|cappuccino|capuccino|empada|esfiha|esfirra|pastel|misto quente|salgado|quibe|kibe|enroladinho|sonho|bolo|torta|pao frances|pao|paes|baguete|rosca|broa|biscoito de queijo|acai|sorvete casquinha|picole|pudim|brigadeiro)\b/,A.pad],
+  [/\b(x ?(salada|burguer|burger|bacon|tudo|egg|frango)|hamburguer artesanal|combo|sanduiche|milk ?shake|sundae|mcoferta|whopper|batata frita (p|m|g|grande|media)|cachorro quente|hot dog|pastel|taxa de entrega)\b/,A.ifo],
+  [/\b(prato feito|prato|pf|marmit\w*|marmitex|rodizio|self service|refeicao|refeicoes|porcao|couvert|taxa de servico|chopp?|buffet|sushi|temaki|yakisoba|executivo|almoco|jantar|petit gateau|espetinho|espeto|parmegiana|pizza (g|m|gd|grande|media|broto|gigante))\b/,A.res],
+  [/\b(acai|sorvete casquinha|casquinha|picole|pudim|brigadeiros?|trufas?|bolo de pote|gelato)\b/,A.sor],
+  [/\b(coxinha|pao de queijo|croissant|cafe (expresso|espresso|coado|com leite)|cappuccino|capuccino|empada|esfiha|esfirra|misto quente|salgado|quibe|kibe|enroladinho|sonho|bolo|torta|pao frances|pao|paes|baguete|rosca|broa|biscoito de queijo)\b/,A.pad],
   [/\b(gin|vodka|vodca|whisky|cachaca|licor|tequila|espumante|vinho|cerveja|cerv|heineken|brahma|skol|budweiser|amstel|spaten|corona|refrig\w*|coca cola|coca|guarana|pepsi|fanta|sprite|energetico|red bull|monster|suco|agua (min\w*|c gas|s gas|mineral|de coco)|isotonico|gatorade|cha gelado|gelo)\b/,A.beb],
   [/\b(detergente|det liq|sabao|lava roupas?|lava loucas?|amaciante|amac|agua sanit\w*|candida|desinf\w*|alvejante|multiuso|limpador|limpa (vidros?|pisos?)|esponja|bombril|la de aco|saco (de )?lixo|sacos? p lixo|inseticida|vassoura|rodo|pano de (chao|prato)|flanela|veja|ype|omo|ariel|vanish|downy|comfort|papel toalha|lustra moveis|cera)\b/,A.lim],
   [/\b(shampoo|sh|condicionador|cond|sabonete|sab|creme dental|crem dent|escova (dental|de dentes|dent)|fio dental|enxaguante|desodorante|desod|antitransp\w*|perfume|colonia|batom|esmalte|base liq\w*|rimel|mascara capilar|hidratante|protetor solar|absorvente|papel hig\w*|algodao|hastes? flex\w*|cotonete|barbeador|gilette|gillette|creme (p )?(pentear|facial|corporal)|tintura|coloracao|acetona|maquiagem|serum|sabon)\b/,A.bel],
@@ -87,18 +118,19 @@ function daNota(d){const itens=(d.itens||[]).filter(x=>x&&x.nome),loja=daLoja(d.
   if(ord.length){it=ord[0];forca=parte(it);
     const saude=new Set([A.far,A.bel,A.bbe,A.sup]);
     if(parte(A.far)>=.3&&soma(saude)>=.8){it=A.far;forca=soma(saude)}
-    else if(parte(A.res)>=.35&&parte(A.res)+soma(COMIDA)>=.8){it=A.res;forca=parte(A.res)+soma(COMIDA)}
+    else if(Math.max(parte(A.res),parte(A.ifo))>=.35&&parte(A.res)+parte(A.ifo)+parte(A.sor)+soma(COMIDA)>=.8){it=parte(A.ifo)>parte(A.res)?A.ifo:A.res;forca=parte(A.res)+parte(A.ifo)+parte(A.sor)+soma(COMIDA)}
     else if(parte(A.pad)>=.5&&soma(COMIDA)>=.8&&nRec<=8){it=A.pad;forca=soma(COMIDA)}
     else if(ord.length>1&&forca<.8&&soma(CESTA)>=.6&&soma(COMIDA)>=.2){it=A.mer;forca=soma(CESTA)}}
   const txtItens=nRec+' de '+itens.length+(itens.length===1?' item':' itens'),certoItens=it&&cobre>=.5&&forca>=.6;
   let cat='',certeza='media',motivo='';
   if(loja){cat=loja;certeza='alta';motivo='pelo nome da loja';
     /* posto que vendeu lanche; loja de tudo (online): valem os itens */
-    if(loja===A.com&&certoItens&&it!==A.com){cat=COMIDA.has(it)||it===A.res?A.pad:it;motivo='pelos itens ('+txtItens+')'}
+    /* comida na loja de conveniência do posto é lanche na rua */
+    if(loja===A.com&&certoItens&&it!==A.com){cat=COMIDA.has(it)||it===A.res||it===A.ifo||it===A.sor?A.ifo:it;motivo='pelos itens ('+txtItens+')'}
     else if(loja===A.onl&&certoItens){cat=it;motivo='pelos itens ('+txtItens+')'}
     else if(certoItens&&it===loja)motivo='pela loja e pelos itens';
     /* mercado (nome que muitas lojas usam, como "Extra") cujos itens são de outro tipo, como gasolina: não escolhe sozinho, só sugere */
-    else if(certoItens&&CESTA.has(loja)&&!CESTA.has(it)&&!COMIDA.has(it)&&it!==A.res){certeza='media';motivo='pelo nome da loja (os itens parecem '+it+')'}}
+    else if(certoItens&&CESTA.has(loja)&&!CESTA.has(it)&&!COMIDA.has(it)&&it!==A.res&&it!==A.ifo&&it!==A.sor){certeza='media';motivo='pelo nome da loja (os itens parecem '+it+')'}}
   else if(it){cat=it;certeza=certoItens?'alta':'media';motivo='pelos itens ('+txtItens+')'}
   if(!cat)return null;
   const L=d.categorias||[],c1=naLista(cat,L),outras=[];
@@ -108,13 +140,23 @@ function daNota(d){const itens=(d.itens||[]).filter(x=>x&&x.nome),loja=daLoja(d.
 /* lista de categorias guardada antes da versão 46: entram as novas, antes de "Outros", sem repetir as que já existem */
 function comNovas(lista){const L=(lista||[]).slice(),tem=new Set(L.map(norm)),add=NOVAS.filter(x=>!tem.has(norm(x))),i=L.findIndex(x=>norm(x)==='outros');
   L.splice(i<0?L.length:i,0,...add);return L}
+/* lista guardada antes da versão 54: entram as do dia a dia, sem repetir. iFood e lanches logo depois da padaria (ou do restaurante);
+   as outras antes de "Outros". Os nomes antigos (Padaria e lanches, Restaurante e delivery) ficam: separar mexe nos gastos e é feito em Ajustes */
+function comNovas54(lista){const L=(lista||[]).slice(),tem=new Set(L.map(norm));
+  for(const x of NOVAS54){if(tem.has(norm(x)))continue;tem.add(norm(x));
+    let i=-1;if(x===A.ifo){for(const k of[A.pad,PAD0,A.res,RES0]){const j=L.findIndex(z=>norm(z)===norm(k));if(j>=0){i=j+1;break}}}
+    if(i<0){i=L.findIndex(z=>norm(z)==='outros');if(i<0)i=L.length}
+    L.splice(i,0,x)}
+  return L}
+/* gasto que é delivery ou lanche na rua, pela descrição ou pelo nome da loja (para separar os antigos de Padaria e lanches e de Restaurante e delivery) */
+const ehLanche=t=>daLoja(t)===A.ifo;
 /* grupos da lista completa, para achar mais rápido */
-const GRUPOS=[['Alimentação',/^(mercado|supermerc|feira|acougue|padaria|restaurante|bebidas)/],['Saúde e cuidados',/^(farmacia|saude|plano de saude|suplemento|otica|beleza|academia)/],
-  ['Casa',/^(casa|moveis|produtos de limpeza|material de constr|ferramentas|cama|utensilios|lavanderia|aluguel|condominio)/],['Compras',/^(vestuario|joias|eletronicos|compras online|livros|brinquedos|artigos esport|presentes|festas)/],
-  ['Transporte',/^(transporte|uber|combust|manutencao do carro|pecas|estacionamento)/],['Família e estudo',/^(filhos|bebe|pets|faculdade|cursos|escola)/],['Lazer e viagens',/^(lazer|viagens|ferias|assinaturas)/],
-  ['Contas, impostos e doações',/^(seguros|impostos|dividas|tarifas|doacoes|dizimo|ofertas)/]];
+const GRUPOS=[['Alimentação',/^(mercado|supermerc|feira|acougue|padaria|restaurante|ifood|lanche|sorveteria|bares|bebidas)/],['Saúde e cuidados',/^(farmacia|saude|plano de saude|dentista|terapia|suplemento|otica|beleza|academia)/],
+  ['Casa',/^(casa|moveis|produtos de limpeza|material de constr|ferramentas|cama|utensilios|lavanderia|aluguel|condominio|energia|agua|gas|internet|celular|telefone|diarista)/],['Compras',/^(vestuario|joias|eletronicos|compras online|livros|brinquedos|artigos esport|presentes|festas)/],
+  ['Transporte',/^(transporte(?! escolar)|uber|combust|manutencao do carro|pecas|estacionamento|ipva|seguro do carro|multas)/],['Família e estudo',/^(filhos|bebe|pets|veterinario|faculdade|cursos|escola|transporte escolar|mesada)/],['Lazer e viagens',/^(lazer|passeios|jogos|viagens|ferias|assinaturas)/],
+  ['Contas, impostos e doações',/^(seguros|impostos|documentos|dividas|tarifas|doacoes|dizimo|ofertas)/]];
 function agrupar(lista){const g=GRUPOS.map(x=>({nome:x[0],itens:[]})),resto=[];for(const c of lista||[]){const i=GRUPOS.findIndex(x=>x[1].test(norm(c)));(i<0?resto:g[i].itens).push(c)}
   return g.concat({nome:'Outras',itens:resto}).filter(x=>x.itens.length)}
-const api={NOVAS,daLoja,doItem,naLista,daNota,comNovas,agrupar};
+const api={NOVAS,NOVAS54,daLoja,doItem,naLista,daNota,comNovas,comNovas54,ehLanche,agrupar,PAD0,RES0,A};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Categoria=api;
 })(typeof self!=='undefined'?self:this);
