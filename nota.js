@@ -298,22 +298,24 @@
     var t = String(nomeOriginal || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(), m;
     var fator = { KG: ['kg', 1], G: ['kg', 0.001], GR: ['kg', 0.001], L: ['L', 1], LT: ['L', 1], LTS: ['L', 1], ML: ['L', 0.001] };
     /* quantas embalagens vêm juntas: "C/12", "12UN", "CX 12", "FD 6", "PCT C/12" (fardo de latas, caixa de leite) */
-    function multiplo(s) {
-      var x = /\b(?:CX|FD|FARDO|PCT|PC|PACK|BANDEJA|BDJ)\s*(?:C\s*\/?\s*|COM\s+)?(\d{1,3})\b(?!\s*(?:KG|G|GR|ML|L|LT|LTS)\b)/.exec(s) ||
-        /\bC\s*\/\s*(\d{1,3})\b(?!\s*(?:KG|G|GR|ML|L|LT|LTS)\b)/.exec(s) || /\b(\d{1,3})\s*(?:UN|UND|UNID|UNIDADES)\b/.exec(s);
+    /* peso (G, KG) com "C/6", "6UN" ou bandeja ("IOG BANDEJA 540G 6UN", "IOG 480G C/6") é o peso da bandeja inteira: não multiplica.
+       Só caixa, fardo e pacote ("CX 12 395G", "PACK C/3 85G") e os líquidos ("350ML C/12", lata por lata) multiplicam */
+    function multiplo(s, peso) {
+      var x = (peso ? /\b(?:CX|FD|FARDO|PCT|PC|PACK)\s*(?:C\s*\/?\s*|COM\s+)?(\d{1,3})\b(?!\s*(?:KG|G|GR|ML|L|LT|LTS)\b)/ : /\b(?:CX|FD|FARDO|PCT|PC|PACK|BANDEJA|BDJ)\s*(?:C\s*\/?\s*|COM\s+)?(\d{1,3})\b(?!\s*(?:KG|G|GR|ML|L|LT|LTS)\b)/).exec(s) ||
+        (peso ? null : /\bC\s*\/\s*(\d{1,3})\b(?!\s*(?:KG|G|GR|ML|L|LT|LTS)\b)/.exec(s) || /\b(\d{1,3})\s*(?:UN|UND|UNID|UNIDADES)\b/.exec(s));
       return x && Number(x[1]) > 1 ? Number(x[1]) : 1;
     }
     if ((m = /(?:(\d{1,3})\s*X\s*)?(\d+(?:[.,]\d+)?)\s*(KG|GR|G|LTS|LT|L|ML)\b/.exec(t))) {
       var num = m[2];
       /* "1.000G" e "1.500ML" são mil e mil e quinhentos, não 1,0 */
       var n = /^\d{1,3}\.\d{3}$/.test(num) && /^(G|GR|ML)$/.test(m[3]) ? Number(num.replace('.', '')) : Number(num.replace(',', '.'));
-      var vezes = m[1] ? Number(m[1]) : multiplo(t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length));
+      var vezes = m[1] ? Number(m[1]) : multiplo(t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length), fator[m[3]][0] === 'kg');
       var v = n * fator[m[3]][1] * vezes;
       if (v > 0) return { valor: Math.round(v * 10000) / 10000, base: fator[m[3]][0] };
     }
     if ((m = /\b(\d{1,2})\s*(?:DUZIAS?|DZ)\b/.exec(t))) { if (Number(m[1]) > 0) return { valor: 12 * Number(m[1]), base: 'un' }; }
     if ((m = /\b(?:CARTELA|CART|BANDEJA|BDJ|PENTE|CX|PCT)\s*(?:C\s*\/?\s*|COM\s+)?(\d{1,3})\b(?!\s*(?:KG|G|ML|L)\b)/.exec(t)) || (m = /\b(\d{1,3})\s*OVOS\b/.exec(t)) ||
-        (m = /\bC\s*\/\s*(\d{1,3})\b/.exec(t)) || (m = /\b(\d{1,3})\s*(?:UN|UND|UNID|UNIDADES)\b/.exec(t))) { if (Number(m[1]) > 1) return { valor: Number(m[1]), base: 'un' }; }
+        (m = /\bC\s*\/\s*(\d{1,3})\b/.exec(t)) || (m = /\b(\d{1,3})\s*(?:UN|UND|UNID|UNIDADES|ROLOS?|RL)\b/.exec(t))) { if (Number(m[1]) > 1) return { valor: Number(m[1]), base: 'un' }; }
     if (/\bDUZIA\b|\bDZ\b/.test(t)) return { valor: 12, base: 'un' };
     return null;
   }
