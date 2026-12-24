@@ -1490,3 +1490,15 @@ dialog::backdrop{touch-action:none}
   .imp-item.conta{border-color:var(--good)}
   .icq.s0,.icq.s1,.icq.s2,.icq.s3,.icq.s4,.icq.s5,.icq.s6{background:var(--line-in)}
 }
+/* Períodos em abas (periodos.js): só a parte escolhida aparece na tela; no PDF sai tudo */
+@media screen{.fora-aba{display:none!important}}
+.abas-per{padding-top:2px;padding-bottom:6px}
+.abas-per .pill{min-height:40px}
+@media (max-width:360px){.abas-per{gap:6px}.abas-per .pill{padding:0 12px;font-size:13.5px}}
+.meta-txt{font-weight:600;margin:6px 0 2px}
+.meta-de{margin:0 0 6px}
+.meta-txt.neg{color:var(--bad)}
+.meta-txt.pos{color:var(--good)}
+.metas-mes{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 10px}
+.metas-mes dt{color:var(--muted)}
+.metas-mes dd{margin:0;text-align:right;font-weight:600}

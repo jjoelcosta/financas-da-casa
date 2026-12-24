@@ -242,7 +242,7 @@ A conta fixa com forma Crédito só soma no dia em que é cobrada no cartão (o 
 
 - **Início mais curto:** "Para onde foi o dinheiro", "Gastos por categoria" e "Metas" passaram a ser quadros que recolhem (`cardDobra`), fechados por padrão; o aparelho lembra o que a pessoa abriu. No PDF saem sempre abertos.
 - **Cartões em um quadro só:** o limite de cada cartão aparece como barra dentro de "Cartões de crédito"; o quadro "Limite dos cartões" só aparece se algum limite não couber ali.
-- **Períodos:** fileira de atalhos no topo (Previsão, Viagens, Evolução, Produtos, Relatório) e gráfico de linha na previsão de caixa (`graficoPrevisao`).
+- **Períodos:** fileira de atalhos no topo (na versão 51 virou a faixa de abas, ver abaixo) e gráfico de linha na previsão de caixa (`graficoPrevisao`).
 - **Lançamentos:** filtros de gasto também por cartão e por marcador.
 - **Orçamento:** cada linha do aviso de orçamento abre a categoria e diz quanto resta.
 - **Aparência (Ajustes):** tema automático, claro ou escuro e cinco cores principais, guardados no aparelho (`fin.tema`, `fin.cor`); as cores são variáveis em `styles.css` (`:root[data-theme]`, `:root[data-cor]`).
@@ -421,3 +421,22 @@ Em Ajustes › Categorias de gasto, toque no nome de uma categoria para renomear
   - O saldo de 7 dígitos cabe em 320 px.
   - Os avisos têm as cores certas no iOS 15.4 a 16.1.
 - Versão nova publicada com o app aberto: o app avisa com "Atualizar" e não mistura arquivos de versões diferentes.
+
+## Períodos em abas e metas do mês (versão 51)
+
+Arquivo próprio: `periodos.js` (carregado pelo `index.html` antes do `extras.js`; se a página antiga do cache não o pedir, o `app.js` o carrega e redesenha).
+
+- **Abas no topo de Períodos:** Resumo · Categorias · Evolução · Previsão · Avisos · Produtos. Só aparece a aba escolhida, e o app lembra a última neste aparelho (`localStorage` `fin.perAba`). Aba sem nada no período (ex.: Produtos sem itens de nota) não aparece; se a lembrada não existe no período, mostra o Resumo sem esquecer a escolha.
+  - Resumo: os 4 totais, maiores saídas, categorias em poucas linhas (só na tela; "Ver todas as categorias" abre a aba), meta de gastos, planejei guardar × guardei, fixos e variáveis.
+  - Categorias: gastos por categoria, entradas por tipo, saídas por quem lançou, saídas por dia (semana), viagens e gasto por comércio.
+  - Evolução: entradas e saídas por mês, evolução por categoria, resumo mês a mês, evolução e comparativos, comparar dois meses e relatório do ano.
+  - Previsão: previsão de caixa. Avisos: os quadros de avisos ("Ver todos os alertas" no Início abre esta aba com os alertas abertos). Produtos: os quadros de produtos.
+- **Quadros fechados por padrão** fora do Resumo quando a aba tem 2 ou mais: aparece o título e o total; um toque abre e a escolha fica lembrada.
+- **PDF:** o esconder das abas só vale na tela (`@media screen`); o PDF continua saindo com todos os quadros. A faixa de abas e as categorias curtas não vão para o PDF.
+- **Variação nos totais:** Entradas e Saídas mostram ▲/▼ em % contra o período anterior do mesmo tamanho (ex.: "▲ 5,6% vs nov/2026"). Em Entradas subir é verde; em Saídas subir é vermelho. Sem base no período anterior, não mostra.
+- **Metas do mês** (Ajustes > Metas do mês, campos opcionais do config `metaGastos` e `metaGuardar`, em reais; vazio tira o campo):
+  - Meta de gastos do mês: barra "Gastou R$ x de R$ y" e "Ainda pode gastar" (no mês atual, também quanto dá por dia) ou "Passou da meta em". Conta só os gastos do dia a dia, como o orçamento por categoria; as contas fixas ficam fora. Com orçamentos por categoria, mostra "x de n categorias com limite estão dentro do orçamento". Só no período de um mês.
+  - Planejei guardar × guardei: o planejado é o `metaGuardar`; sem ele, a soma do "Guardar por mês" das metas com prazo (mesma conta do quadro Metas). Guardado = reservas do mês (aportes menos resgates). Só no período de um mês.
+- **Fixos e variáveis:** contas fixas pagas no período (as do cartão a partir da cobrança) e gastos do dia a dia, lado a lado, com o percentual.
+- **Previsão da meta** (quadro Metas, tela do mês): "No ritmo atual: chega lá em fev/2027", pela média mensal do que foi guardado na meta nos últimos meses (até 6, a partir do primeiro aporte, até o mês de hoje). Sem aportes no período: "Sem aportes nos últimos meses".
+

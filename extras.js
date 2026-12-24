@@ -281,8 +281,11 @@ function quadroComparar(){
       :h('p',{class:'empty'},'Nada lançado nesses dois meses.'))}
 /* todos os quadros novos de Períodos */
 function quadrosEvolucao(P){
-  const out=[],vg=cardViagens();{const pv=quadroPrevisao();if(pv)out.push(pv)}if(vg)out.push(vg);out.push(...quadrosAvisos());
-  if(!temEvolucao()){const rl=quadroRelatorio();if(rl)out.push(rl);return out}
+  /* cada quadro diz a sua aba em Períodos (periodos.js); sem o arquivo, fica tudo junto como antes */
+  const ab=(k,x)=>typeof naAba==='function'?naAba(k,x):x;
+  const out=[],vg=cardViagens();{const pv=quadroPrevisao();if(pv)out.push(ab('previsao',pv))}if(vg)out.push(ab('categorias',vg));out.push(...ab('avisos',quadrosAvisos()));
+  if(!temEvolucao()){const rl=quadroRelatorio();if(rl)out.push(ab('evolucao',rl));return out}
+  const n0=out.length;
   if(!P.semana){const ms=mesesEvo(P);
     if(ms.length<2)out.push(card('Evolução',null,null,h('p',{class:'empty'},'Ainda não há meses fechados suficientes para comparar.')));
     else{const anos=[...new Set([addMes(ms[0],-1)].concat(ms,[addMes(ms[ms.length-1],-12),addMes(ms[ms.length-1],2),addMes(ms[ms.length-1],-10)]).map(anoDe))];anos.forEach(ensureYear);
@@ -295,9 +298,10 @@ function quadrosEvolucao(P){
         out.push(quadroEvo('salarios','Salário mês a mês, por pessoa','salarios',ms,{vazio:'Nenhuma entrada do tipo Salário nesses meses.'}));
         const dz=quadroDizimo(ms);if(dz)out.push(dz)}}
     out.push(quadroComparar())}
-  {const qc=quadroComercios(P);if(qc)out.push(qc)}
-  const pr=quadrosProdutos(P);if(pr)out.push(...pr);
-  {const rl=quadroRelatorio();if(rl)out.push(rl)}
+  ab('evolucao',out.slice(n0));
+  {const qc=quadroComercios(P);if(qc)out.push(ab('categorias',qc))}
+  const pr=quadrosProdutos(P);if(pr)out.push(...ab('produtos',pr));
+  {const rl=quadroRelatorio();if(rl)out.push(ab('evolucao',rl))}
   return out}
 
 /* =====================================================================================
@@ -977,7 +981,9 @@ function corpoRitmo(r){const d=r.hoje.slice(8),abr=mesAbr(r.ateAnterior.slice(0,
     r.programado?h('p',{class:'note num'},'Fora da conta: '+brl(r.programado)+' lançados com data depois de hoje.'):null]}
 
 /* cartão do Início (um só, recolhível). Fora do mês de hoje mostra só o resumo daquele mês */
-function irAvisos(){const vai=()=>{const el=document.querySelector('.av-tit');if(el)el.scrollIntoView({block:'start'})};if(S.view==='periodos'){vai();return}
+function irAvisos(){if(typeof escolherAbaPer==='function')escolherAbaPer('avisos');
+  const vai=()=>{const b=document.querySelector('[data-aba-bt="avisos"]');if(b&&b.getAttribute('aria-pressed')!=='true')b.click();
+    const al=document.querySelector('section[data-dobra="av-alertas"].fechado .dobra-bt');if(al)al.click();const el=document.querySelector('.av-tit');if(el)el.scrollIntoView({block:'start'})};if(S.view==='periodos'){vai();return}
   addEventListener('hashchange',()=>setTimeout(vai,60),{once:true});location.hash='periodos'}
 function cardAvisos(m){if(!temAvisos()||m>S.mesHoje)return null;
   const atual=m===S.mesHoje,falta=faltaAvisos(m);

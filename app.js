@@ -1167,7 +1167,7 @@ function cardDobra(k,padrao,title,tot,actions,...body){const sec=card(title,tot,
   const bt=h('button',{type:'button',class:'dobra-bt','aria-expanded':String(ab),onclick(){const fechou=sec.classList.toggle('fechado');bt.setAttribute('aria-expanded',String(!fechou));dobraGuardar(k,!fechou);
       if(!fechou){sec.classList.add('abrindo');setTimeout(()=>sec.classList.remove('abrindo'),300)}}},
     h('span',null,title),h('span',{class:'dobra-seta','aria-hidden':'true'},'▾'));
-  h2.replaceChildren(bt);sec.classList.add('dobra');sec.setAttribute('data-titulo',title);if(!ab)sec.classList.add('fechado');return sec}
+  h2.replaceChildren(bt);sec.classList.add('dobra');sec.setAttribute('data-titulo',title);sec.setAttribute('data-dobra',k);if(!ab)sec.classList.add('fechado');return sec}
 /* dia em que a conta vence: o dia informado (limitado ao fim do mês) ou o último dia do mês */
 function vencConta(x){const[y,mo]=x.mes.split('-').map(Number),ult=new Date(y,mo,0).getDate();return x.mes+'-'+pad(Math.min(x.dia||ult,ult))}
 /* faturas que vencem no mês m (uma linha por cartão): total, situação e, ao tocar, as compras e o pagamento */
@@ -2156,7 +2156,7 @@ function viewMes(){
     return h('button',{class:'meta',type:'button',onclick:()=>formMeta(mt),'aria-label':'Editar meta '+mt.nome},
       h('h3',null,h('span',null,mt.nome),h('span',{class:'num'},brl(alvo))),
       h('dl',{class:'num'},h('dt',null,'Reservado neste mês'),h('dd',null,brl(mesV)),h('dt',null,'Total já reservado'),h('dd',null,brl(tot)),h('dt',null,'Falta para completar'),h('dd',null,falta?brl(falta):'Meta completa'),
-        planoMeta(mt,m,tot,mesV,alvo)),
+        planoMeta(mt,m,tot,mesV,alvo),typeof previsaoMeta==='function'?previsaoMeta(mt,m,falta):null),
       h('div',{class:'track'},h('i',{class:'res',style:'width:'+Math.min(100,alvo?tot/alvo*100:0)+'%'})))
   })):h('p',{class:'empty'},'Crie uma meta (reserva de emergência, um curso, uma viagem) e ligue a ela os valores guardados em Reservas e investimentos.')));
 
@@ -2338,8 +2338,11 @@ function viewPeriodos(){
   if(falta.length){out.push(aguardando(falta,'os lançamentos de '+P.label.toLowerCase().replace(/^semana/,'a semana')));return out}
   out.push(h('p',{class:'print-only'},'Finanças da casa · Resumo '+(P.semana?'da '+P.label.toLowerCase():'de '+P.label)+' · gerado em '+dataBR(hoje())));
   const tot=(cls,label,v)=>h('div',{class:'kpi '+cls},h('small',null,label),h('strong',{class:'num'},brl(v)));
-  out.push(h('div',{class:'kpis'},tot('in','Entradas',D.entradas),tot('out','Saídas',D.saidas),tot('res','Guardado',D.reservas),tot('pay','Saldo do período',D.saldo)));
-  if(P.semana)out.push(...comoCalc('A semana usa a data de cada lançamento. Contas fixas entram pela data do pagamento, e de uma compra parcelada só entra a primeira parcela.'));
+  /* abas de Períodos (periodos.js): cada quadro diz a que aba pertence; sem o arquivo, a tela fica como antes, tudo junto */
+  const temAbas=typeof abasPeriodo==='function',aba=(k,x)=>temAbas?naAba(k,x):x;
+  const kpis=aba('resumo',h('div',{class:'kpis'},tot('in','Entradas',D.entradas),tot('out','Saídas',D.saidas),tot('res','Guardado',D.reservas),tot('pay','Saldo do período',D.saldo)));
+  out.push(kpis);
+  if(P.semana)out.push(...aba('resumo',comoCalc('A semana usa a data de cada lançamento. Contas fixas entram pela data do pagamento, e de uma compra parcelada só entra a primeira parcela.')));
   const bars=(obj,total,vazio)=>{const l=Object.entries(obj).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...l.map(x=>x[1]));
     return l.length?h('div',{class:'hb'},l.map(([n,v])=>h('div',{class:'hb-row'},h('div',{class:'lab'},h('span',null,n),h('span',{class:'num'},brl(v)+' · '+pct(v,total))),h('div',{class:'track'},h('i',{style:'width:'+(v/mx*100)+'%'}))))):h('p',{class:'empty'},vazio)};
   const cats={},tipos={};
@@ -2348,6 +2351,8 @@ function viewPeriodos(){
   const Pant=P.semana?{semana:true,ini:addDias(P.ini,-7),fim:addDias(P.fim,-7)}:{meses:P.meses.map(mm=>addMes(mm,-P.passo)),passo:P.passo},
     Dant=dadosPeriodo(Pant),antOk=!faltando((Pant.semana?anosSemana(Pant):[...new Set(Pant.meses.map(anoDe))]).flatMap(y=>YEARLY.map(col=>keyOf(col,y)))).length,
     antRot=P.semana?'semana anterior':P.passo===1?MESES_ABR[Number(Pant.meses[0].slice(5))-1]:'período anterior',antTit=P.semana?'Semana anterior':P.passo===1?nomeMes(Pant.meses[0]):'Período anterior',catsAnt={};
+  /* Entradas e Saídas: ▲/▼ em % contra o período anterior do mesmo tamanho */
+  if(antOk&&temAbas){const rA=rotuloAnterior(P),ks=kpis.children,a=variacaoTotal(D.entradas,Dant.entradas,rA,true),b=variacaoTotal(D.saidas,Dant.saidas,rA,false);if(a)ks[0].append(a);if(b)ks[1].append(b)}
   for(const g of Dant.G)catsAnt[g.categoria||'Outros']=(catsAnt[g.categoria||'Outros']||0)+cents(g.valor);
   const catsPeriodo=()=>{const l=Object.entries(cats).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...l.map(x=>x[1])),da=(G,n)=>G.filter(g=>(g.categoria||'Outros')===n);
     const cores=coresCategorias(P.semana?P.ini.slice(0,7):P.meses[0]);
@@ -2362,26 +2367,31 @@ function viewPeriodos(){
     .concat(D.C.map(c=>({t:c.nome,v:contaValor(c),m:[chip('Conta fixa','acc'),chip(dataBR(c.dataPago)),porChip(c)]}))).sort((a,b)=>b.v-a.v).slice(0,5);
   const topCat=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
   out.push(h('div',{class:'panels'},
-    card('Maiores saídas do período',null,null,maiores.length?[topCat&&h('p',{class:'note num',style:'margin-bottom:6px'},'Categoria que mais pesou: '+topCat[0]+', com '+brl(topCat[1])+' ('+pct(topCat[1],D.gastos)+' dos gastos)'),
-      h('div',{class:'rows'},maiores.map((x,i)=>h('div',{class:'row nocheck'},h('div',{class:'hit'},h('span',{class:'t'},(i+1)+'. '+x.t),h('span',{class:'v num'},brl(x.v)),h('span',{class:'m'},x.m.filter(Boolean))))))]:h('p',{class:'empty'},'Nenhum gasto ou conta paga neste período.')),
-    card('Gastos por categoria',brl(D.gastos),null,catsPeriodo()),
-    card('Entradas por tipo',brl(D.entradas),null,bars(tipos,D.entradas,'Salário, 13º, férias e bônus do período aparecem aqui.')),
+    aba('resumo',card('Maiores saídas do período',null,null,maiores.length?[topCat&&h('p',{class:'note num',style:'margin-bottom:6px'},'Categoria que mais pesou: '+topCat[0]+', com '+brl(topCat[1])+' ('+pct(topCat[1],D.gastos)+' dos gastos)'),
+      h('div',{class:'rows'},maiores.map((x,i)=>h('div',{class:'row nocheck'},h('div',{class:'hit'},h('span',{class:'t'},(i+1)+'. '+x.t),h('span',{class:'v num'},brl(x.v)),h('span',{class:'m'},x.m.filter(Boolean))))))]:h('p',{class:'empty'},'Nenhum gasto ou conta paga neste período.'))),
+    aba('categorias',card('Gastos por categoria',brl(D.gastos),null,catsPeriodo())),
+    aba('categorias',card('Entradas por tipo',brl(D.entradas),null,bars(tipos,D.entradas,'Salário, 13º, férias e bônus do período aparecem aqui.'))),
     (()=>{/* saídas (gastos e contas pagas) agrupadas por quem lançou */
       const porQuem={},nome=x=>x.lancadoPor?nomeDe(x.lancadoPor):'Sem registro';
       for(const g of D.G)porQuem[nome(g)]=(porQuem[nome(g)]||0)+cents(g.valor);
       for(const c of D.C)porQuem[nome(c)]=(porQuem[nome(c)]||0)+contaValor(c);
-      return card('Saídas por quem lançou',brl(D.gastos+D.contas),null,bars(porQuem,D.gastos+D.contas,'Os gastos e as contas pagas do período aparecem aqui, separados por quem lançou.'))})()));
+      return aba('categorias',card('Saídas por quem lançou',brl(D.gastos+D.contas),null,bars(porQuem,D.gastos+D.contas,'Os gastos e as contas pagas do período aparecem aqui, separados por quem lançou.')))})()));
+  /* Resumo enxuto: categorias em poucas linhas (só na tela), meta de gastos, planejei guardar × guardei, fixos e variáveis */
+  if(temAbas){const cores=coresCategorias(P.semana?P.ini.slice(0,7):P.meses[0]),abreCat=n=>dlgCategoria({nome:n,titulo:P.label,rotTotal:'Total do período',L:D.G.filter(g=>(g.categoria||'Outros')===n),total:D.gastos,ant:antOk?{rot:antTit,v:catsAnt[n]||0}:null,variosAnos:false});
+    const cc=quadroCategoriasCurto(cats,D.gastos,cores,abreCat);if(cc)cc.classList.add('so-tela');
+    const novos=[cc,quadroMetaGastos(P,D,cats),quadroGuardar(P,D),quadroFixosVariaveis(D)].filter(Boolean);
+    if(novos.length)out.push(aba('resumo',h('div',{class:'panels'},novos)))}
   if(P.semana){
     const dias=Array.from({length:7},(_,i)=>addDias(P.ini,i)),nomes=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
     const porDia=dias.map(d=>sum(D.G.filter(g=>g.data===d),g=>cents(g.valor))+sum(D.C.filter(c=>(contaCredito(c)?dataItem(c):c.dataPago)===d),contaValor)),mx=Math.max(1,...porDia);
-    out.push(card('Saídas por dia',null,null,h('div',{class:'hb'},dias.map((d,i)=>h('div',{class:'hb-row'},h('div',{class:'lab'},h('span',null,nomes[i]+' '+dataBR(d).slice(0,5)),h('span',{class:'num'},brl(porDia[i]))),h('div',{class:'track'},h('i',{style:'width:'+(porDia[i]/mx*100)+'%'})))))));
+    out.push(aba('categorias',card('Saídas por dia',null,null,h('div',{class:'hb'},dias.map((d,i)=>h('div',{class:'hb-row'},h('div',{class:'lab'},h('span',null,nomes[i]+' '+dataBR(d).slice(0,5)),h('span',{class:'num'},brl(porDia[i]))),h('div',{class:'track'},h('i',{style:'width:'+(porDia[i]/mx*100)+'%'}))))))));
   }else if(P.meses.length>1){
     const cs=P.meses.map(calc),max=Math.max(1,...cs.map(c=>Math.max(c.entradas,c.saidas))),T=k=>sum(cs,c=>c[k]),nm=m=>MESES[Number(m.slice(5))-1];
     /* muitos meses: no celular só a inicial, em letra legível */
     const rotMes=mm=>P.meses.length>6?h('small',null,h('span',{class:'so-largo'},nm(mm).slice(0,3)),h('span',{class:'so-curto'},nm(mm)[0])):h('small',null,nm(mm).slice(0,3));
-    out.push(card('Entradas e saídas por mês',null,h('span',{class:'note leg-ano'},h('i',{class:'sw ent','aria-hidden':'true'}),'Entradas',h('i',{class:'sw sai','aria-hidden':'true'}),'Saídas'),h('div',{class:'year-chart'},cs.map((c,i)=>
+    out.push(aba('evolucao',card('Entradas e saídas por mês',null,h('span',{class:'note leg-ano'},h('i',{class:'sw ent','aria-hidden':'true'}),'Entradas',h('i',{class:'sw sai','aria-hidden':'true'}),'Saídas'),h('div',{class:'year-chart'},cs.map((c,i)=>
       h('button',{class:'col',type:'button',title:nm(P.meses[i])+': entradas '+brl(c.entradas)+', saídas '+brl(c.saidas),onclick:()=>abrirMes(P.meses[i])},
-        h('div',{class:'bars'},h('i',{style:'height:'+(c.entradas/max*100)+'%'}),h('i',{style:'height:'+(c.saidas/max*100)+'%'})),rotMes(P.meses[i]))))));
+        h('div',{class:'bars'},h('i',{style:'height:'+(c.entradas/max*100)+'%'}),h('i',{style:'height:'+(c.saidas/max*100)+'%'})),rotMes(P.meses[i])))))));
     /* evolução de uma categoria mês a mês */
     const porCat={};for(const g of D.G){const k=g.categoria||'Outros';const mv=mesVisto(g);(porCat[k]=porCat[k]||{})[mv]=((porCat[k]||{})[mv]||0)+cents(g.valor)}
     const catsOrd=Object.keys(porCat).sort((a,b)=>sum(Object.values(porCat[b]),x=>x)-sum(Object.values(porCat[a]),x=>x));
@@ -2391,19 +2401,21 @@ function viewPeriodos(){
       /* média só a partir do primeiro mês com lançamentos (quem começou em outubro não divide por 12) */
       const ateN=P.meses.filter(mm=>mm<=hoje().slice(0,7)).length,ate=ateN||P.meses.length,ini=Math.min(Math.max(0,cs.findIndex(c=>c.entradas||c.saidas)),Math.max(0,ate-1)),
         totMed=sum(vals.slice(ini,ate),x=>x),nMed=Math.max(1,ate-ini),iMax=vals.indexOf(Math.max(...vals));
-      out.push(card('Evolução por categoria',null,h('select',{'aria-label':'Categoria',class:'sel-cat',onchange(e){S.catEvo=e.target.value;render(true)}},catsOrd.map(k=>h('option',{value:k,selected:k===S.catEvo},k))),
+      out.push(aba('evolucao',card('Evolução por categoria',null,h('select',{'aria-label':'Categoria',class:'sel-cat',onchange(e){S.catEvo=e.target.value;render(true)}},catsOrd.map(k=>h('option',{value:k,selected:k===S.catEvo},k))),
         h('div',{class:'year-chart uma'},vals.map((v,i)=>h('button',{class:'col',type:'button',title:nm(P.meses[i])+': '+brl(v),onclick:()=>abrirMes(P.meses[i])},
           h('div',{class:'bars'},h('i',{style:'height:'+(v/mxv*100)+'%'})),rotMes(P.meses[i])))),
-        h('p',{class:'note num',style:'margin-top:8px'},'Total: '+brl(totv)+' · média por mês'+(ini>0?' desde '+nm(P.meses[ini]).toLowerCase():'')+(ateN&&ateN<P.meses.length?' até agora':'')+': '+brl(Math.round(totMed/nMed))+(totv?' · maior mês: '+nm(P.meses[iMax])+' ('+brl(vals[iMax])+')':''))));
+        h('p',{class:'note num',style:'margin-top:8px'},'Total: '+brl(totv)+' · média por mês'+(ini>0?' desde '+nm(P.meses[ini]).toLowerCase():'')+(ateN&&ateN<P.meses.length?' até agora':'')+': '+brl(Math.round(totMed/nMed))+(totv?' · maior mês: '+nm(P.meses[iMax])+' ('+brl(vals[iMax])+')':'')))));
     }
     const td=(v,cls)=>h('td',{class:'num '+(cls||'')},brl(v));
-    out.push(card('Resumo mês a mês',null,null,h('div',{class:'scroll'},h('table',null,
+    out.push(aba('evolucao',card('Resumo mês a mês',null,null,h('div',{class:'scroll'},h('table',null,
       h('thead',null,h('tr',null,['Mês','Entradas','Contas','Gastos','Reservas','Saldo'].map(x=>h('th',null,x)))),
       h('tbody',null,cs.map((c,i)=>h('tr',{tabindex:0,title:'Abrir '+nomeMes(P.meses[i]),onclick:()=>abrirMes(P.meses[i]),onkeydown:e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();abrirMes(P.meses[i])}}},h('td',null,nm(P.meses[i])),td(c.entradas),td(c.contasPagas),td(c.gastos),td(c.reservas),td(c.restante,c.restante<0?'neg':'')))),
-      h('tfoot',null,h('tr',null,h('td',null,'Total'),td(T('entradas')),td(T('contasPagas')),td(T('gastos')),td(T('reservas')),td(T('restante'),T('restante')<0?'neg':'')))))));
+      h('tfoot',null,h('tr',null,h('td',null,'Total'),td(T('entradas')),td(T('contasPagas')),td(T('gastos')),td(T('reservas')),td(T('restante'),T('restante')<0?'neg':''))))))));
   }
   if(typeof quadrosEvolucao==='function')out.push(...quadrosEvolucao(P));
-  /* atalhos: a aba ficou comprida; cada botão rola até a parte e abre o quadro se estiver recolhido */
+  /* abas (periodos.js): só a parte escolhida aparece na tela; o PDF imprime tudo */
+  if(temAbas)return abasPeriodo(out);
+  /* sem periodos.js (página antiga no cache): atalhos que rolam até cada parte */
   {const tit=el=>el.getAttribute('data-titulo')||(el.matches('h2')?el.textContent:(el.querySelector('header h2')||{}).textContent)||'';
     const alvos=[['Previsão',/^Previsão de caixa/],['Viagens',/^Viagens/],['Avisos',/^Avisos$/],['Evolução',/^Evolução/],['Comércios',/^Gasto por comércio/],['Produtos',/produto/i],['Relatório',/^Relatório do ano/]]
       .map(([rot,re])=>[rot,out.find(el=>el&&el.nodeType===1&&re.test(tit(el)))]).filter(x=>x[1]);
@@ -2610,6 +2622,7 @@ function viewAjustes(){
   out.push(cardFechamento(c));
   out.push(cardDivisao(c));
   out.push(cardAparencia());
+  if(typeof cardMetasMes==='function')out.push(cardMetasMes(c));
   out.push(cardOrcamento(c));out.push(cardCatItens(c));out.push(cardRegras(c));if(typeof cardPadroes==='function')out.push(cardPadroes());
   out.push(cardBackup());
   out.push(h('p',{class:'note'},'Remover um item de uma lista não altera os lançamentos já feitos com ele.'));
@@ -2757,6 +2770,8 @@ else{/* index.html antigo (guardado) com o app.js novo: busca a página de novo 
    evolucao.js e extras.js. Sem eles as opções novas sumiam sem aviso; este app.js carrega o que faltar e redesenha a tela */
 if(typeof campoItens==='undefined')(typeof Viagem==='undefined'?modulo('viagem'):Promise.resolve())
   .then(()=>typeof Evolucao==='undefined'?modulo('evolucao'):null).then(()=>modulo('extras')).then(()=>render(true),()=>{});
+/* periodos.js (abas de Períodos, versão 51) pela mesma razão: página antiga no cache não pede o arquivo */
+if(typeof abasPeriodo==='undefined')modulo('periodos').then(()=>render(true),()=>{});
 /* iPhone: o teclado cobre a parte de baixo da tela sem o layout saber, e o Safari ainda desloca a página.
    Mede a área que continua visível (começo e fim) e centraliza o formulário exatamente nela. */
 if(window.visualViewport){const vv=window.visualViewport,raiz=document.documentElement;let tk=0;
