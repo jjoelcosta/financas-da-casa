@@ -1,8 +1,11 @@
 /* Finanças da casa: guarda os arquivos do app para ele abrir mesmo sem internet.
    Sempre tenta a rede primeiro (pega a versão nova na hora) e só usa a cópia guardada quando a rede falha.
    Os dados não passam por aqui: lançamentos vão direto para o Supabase. */
-const CACHE='financas-v54';
-const APP=['./','index.html','app.js','importar.js','backup.js','viagem.js','evolucao.js','previsao.js','comercio.js','categoria.js','avisos.js','periodos.js','extras.js','nota.js','jsQR.js','styles.css','supabase.js','config.js','manifest.webmanifest','favicon.png','icon-192.png','apple-touch-icon.png'];
+const CACHE='financas-v54',V=CACHE.replace('financas-v','');
+/* scripts e estilo com a versão no endereço (index.html pede "app.js?v=54"; os módulos, "importar.js?v=54"): uma página nova nunca recebe
+   um arquivo guardado de outra versão (com sinal ruim, esperaria a rede), e a página guardada usa os arquivos guardados da mesma versão */
+const VERS=['app.js','importar.js','backup.js','viagem.js','evolucao.js','previsao.js','comercio.js','categoria.js','avisos.js','periodos.js','extras.js','nota.js','jsQR.js','styles.css','supabase.js','config.js'];
+const APP=['./','index.html'].concat(VERS.map(u=>u+'?v='+V),['manifest.webmanifest','favicon.png','icon-192.png','apple-touch-icon.png']);
 /* no-cache: a cópia guardada é sempre conferida no servidor, nunca vem do cache de 10 min do navegador (que logo depois de publicar ainda
    tem a versão velha); o que não mudou (jsQR, supabase…) responde "não mudou" em vez de baixar de novo */
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(APP.map(u=>new Request(u,{cache:'no-cache'})))).then(()=>self.skipWaiting()))});
@@ -18,8 +21,11 @@ self.addEventListener('fetch',e=>{
      se o endereço redireciona, segue o pedido normal do navegador */
   const rede=local?fetch(r.url,{cache:'no-cache',credentials:'same-origin'}).then(res=>r.mode==='navigate'&&res.redirected?fetch(r):res):fetch(r);
   let salvo=null;
-  const pronta=rede.then(res=>{if(res.ok){const copia=res.clone();salvo=caches.open(CACHE).then(c=>c.put(u.origin+u.pathname,copia)).catch(()=>{})}return res});
+  /* endereço com versão é guardado com ela (outra versão é outro arquivo); o resto, sem a parte depois do "?" */
+  const comVersao=local&&u.searchParams.has('v'),chave=u.origin+u.pathname+(comVersao?'?v='+u.searchParams.get('v'):'');
+  const pronta=rede.then(res=>{if(res.ok){const copia=res.clone();salvo=caches.open(CACHE).then(c=>c.put(chave,copia)).catch(()=>{})}return res});
   e.waitUntil(pronta.then(()=>salvo,()=>{}));
-  const lento=new Promise(ok=>setTimeout(ok,5000)).then(()=>caches.match(r,{ignoreSearch:true})).then(m=>m||pronta);
-  e.respondWith(Promise.race([pronta,lento]).catch(()=>caches.match(r,{ignoreSearch:true}).then(m=>m||(r.mode==='navigate'?caches.match('index.html'):Response.error()))));
+  const guardado=()=>comVersao?caches.match(chave):caches.match(r,{ignoreSearch:true});
+  const lento=new Promise(ok=>setTimeout(ok,5000)).then(guardado).then(m=>m||pronta);
+  e.respondWith(Promise.race([pronta,lento]).catch(()=>guardado().then(m=>m||(r.mode==='navigate'?caches.match('index.html'):Response.error()))));
 });
