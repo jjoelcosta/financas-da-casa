@@ -72,4 +72,8 @@ for(const[n,c]of[['Supermercado Rio Claro','Mercado'],['Auto Posto Rio Claro','C
  eq('frio54: itens de outro ramo baixam a certeza',cc('SUPERMERCADO RIO CLARO',I(['GASOLINA COMUM',200]),N.concat(['Combustível'])),['Mercado','media']);
  eq('frio54: é lanche por app',['iFood Padaria Real','Ifood Auto Posto','UBER *EATS'].map(C.ehLanche),[true,true,true]);}
 
+/* casos reais que passaram (dez/2026): nome com espaço, cachorro-quente, salgado, açaí, prato pronto */
+for(const[n,c]of[['Mc Donalds','iFood e lanches'],['MC DONALDS','iFood e lanches'],['DOG DA IGREJINHA PATIO BRASIL LTDA','iFood e lanches'],['HOT DOG DO ZE','iFood e lanches'],['Salgado do Paraíba','iFood e lanches'],['PIX TRANSF TOP ACA','Sorveteria e doces'],['HADCO COMERCIO DE ALIMENTOS LTDA','iFood e lanches'],['DOG SHOP PET',''],['Dogs e Cats',''],['Banho e Tosa Dog',''],['Dr Joao Salgado','']])eq('real loja '+n,C.daLoja(n),c);
+for(const[n,c]of[['COMBO DOG SIMPLES','iFood e lanches'],['FRANGO NA CHAPA','Restaurante'],['Cafezinho','Padaria'],['Sun Choco BL','iFood e lanches'],['PEITO DE FRANGO KG','Açougue e peixaria'],['PAO NA CHAPA','Padaria'],['FILE FRANGO EMPANADO SADIA','Açougue e peixaria'],['ESPETO DE MADEIRA',''],['Espetinho','Restaurante']])eq('real item '+n,C.doItem(n),c);
+
 console.log('\n'+ok+' verificações passaram, '+f+' falharam');process.exit(f?1:0);
