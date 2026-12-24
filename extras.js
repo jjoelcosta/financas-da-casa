@@ -674,7 +674,7 @@ function dlgProduto(produto){
   const nm=m=>/^\d{4}-\d\d$/.test(m)?nomeMes(m):'Sem data';
   /* consumo numa janela até hoje (15 dias, 30 dias, 2 meses…): quanto comprou, gastou, preço médio e média por semana e por mês.
      O app conta o que foi comprado como consumido no período */
-  const resumoJanela=h('div',{class:'prod-jan','aria-live':'polite'}),aj=ajustesNota(),alvo=Nota.normalizar(produto),hj=hoje();
+  const resumoJanela=h('div',{class:'prod-jan','aria-live':'polite'}),aj=ajustesNota(),chP=Nota.chave||Nota.normalizar,alvo=chP(produto),hj=hoje();
   /* média: unidade com 1 casa ("36,4 un"), quilo e litro com 3 ("0,759 kg") */
   const qa=(v,b)=>(b==='un'?NF_PCT:NF_QTD).format(v);
   const JAN=[[15,'15 dias'],[30,'30 dias'],[61,'2 meses'],[182,'6 meses'],[365,'1 ano'],[0,'Tudo']];
@@ -683,7 +683,7 @@ function dlgProduto(produto){
   const datadas=C.filter(c=>/^\d{4}-\d\d-\d\d$/.test(c.data)&&c.data<=hj),pri=datadas.reduce((a,c)=>!a||c.data<a?c.data:a,'');
   const mostrar=n=>{for(const b of seg.children)b.setAttribute('aria-pressed',String(Number(b.dataset.n)===n));S.prodJanela=n;
     const jan=n?addDias(hj,1-n):'',corta=!!(pri&&(!n||pri>jan)),ini=corta?pri:jan,Cw=ini?datadas.filter(c=>c.data>=ini):datadas;
-    const dias=ini?Math.round((Date.parse(hj)-Date.parse(ini))/864e5)+1:0,rp=Nota.resumoProdutos(Cw,aj).filter(p=>Nota.normalizar(p.produto)===alvo),lin=(a,b)=>h('div',{class:'vg-lin'},h('span',null,a),h('b',{class:'num'},b));
+    const dias=ini?Math.round((Date.parse(hj)-Date.parse(ini))/864e5)+1:0,rp=Nota.resumoProdutos(Cw,aj).filter(p=>chP(p.produto)===alvo),lin=(a,b)=>h('div',{class:'vg-lin'},h('span',null,a),h('b',{class:'num'},b));
     /* dentro de um h(): ele abre a lista de blocos (replaceChildren do navegador escreveria "[object ...]") */
     resumoJanela.replaceChildren(h('div',null,h('p',{class:'note'},(!ini?'Todas as compras':(!n?'Desde a primeira nota com itens no app, ':'De ')+dataBR(ini)+' a '+dataBR(hj))+(dias?' ('+dias+(dias===1?' dia':' dias')+')':'')+'.'+(n&&corta?' As notas com itens começam em '+dataBR(pri)+', por isso o período é mais curto.':'')),
       rp.length?rp.map(p=>h('div',{class:'vg-dados'},rp.length>1?h('p',{class:'note'},p.semMedida?'Sem peso ou tamanho (só o gasto)':'Medido em '+(p.base==='un'?'unidades':p.base==='kg'?'quilos':'litros')):null,

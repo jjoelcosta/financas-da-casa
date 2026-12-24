@@ -283,5 +283,25 @@ eq('rápido: "arroz 12,90 2" é ambíguo e volta para a pessoa', N.lerItemRapido
 eq('rápido: "agua 10 3,50" continua com 10 no nome', R('agua 10 3,50'), ['Agua 10', 1, 3.5, 3.5]);
 eq('rápido: "12 ovos 9,00" continua sendo 12 unidades', R('12 ovos 9,00'), ['Ovos', 12, 0.75, 9]);
 
+/* ---- v53: produtos sempre juntos e peso no começo do nome ---- */
+const resumo1 = (itens, aj) => N.resumoProdutos([{ data: '2026-12-21', loja: 'Feira', itens }], aj || {}).map(p => [p.produto, p.qtd, p.base, p.gasto, p.unitMedio]);
+eq('mandioca gravada como "2kg de mandioca," 2 x 7: 2 kg a R$ 7 o quilo (antes 4 kg, "De mandioca")', resumo1([{ nome: '2kg de mandioca,', qtd: 2, un: 'UN', unit: 7, total: 14 }]), [['Mandioca', 2, 'kg', 14, 7]]);
+eq('"2kg de mandioca" com quantidade 1: 2 kg', resumo1([{ nome: '2kg de mandioca', qtd: 1, un: 'UN', unit: 14, total: 14 }]), [['Mandioca', 2, 'kg', 14, 7]]);
+eq('"1kg de feijão" em 3 pacotes: 3 kg', resumo1([{ nome: '1kg de feijao', qtd: 3, un: 'UN', unit: 8, total: 24 }]), [['Feijão', 3, 'kg', 24, 8]]);
+eq('"ARROZ 5KG" em 2 pacotes continua 10 kg (tamanho no fim é embalagem)', resumo1([{ nome: 'ARROZ TIPO 1 5KG', qtd: 2, un: 'UN', unit: 25, total: 50 }]), [['Arroz', 10, 'kg', 50, 5]]);
+eq('"COCA COLA 2L" 2 garrafas continua 4 L', resumo1([{ nome: 'COCA COLA 2L', qtd: 2, un: 'UN', unit: 9, total: 18 }]), [['Refrigerante', 4, 'L', 18, 4.5]]);
+eq('mandioca de várias formas fica junta', resumo1([{ nome: '2kg de mandioca,', qtd: 2, un: 'UN', unit: 7, total: 14 }, { nome: 'MANDIOCA KG', qtd: 1.5, un: 'KG', unit: 6, total: 9 }, { nome: 'Aipim', qtd: 1, un: 'KG', unit: 6, total: 6 }]), [['Mandioca', 4.5, 'kg', 29, 6.44]]);
+eq('rápido: "2kg de mandioca, 2x7" vira 2 kg a R$ 7 o quilo', (i => [i.nome, i.qtd, i.un, i.unit, i.total])(N.lerItemRapido('2kg de mandioca, 2x7')), ['Mandioca', 2, 'KG', 7, 14]);
+eq('rápido: "arroz 5kg 2x25" continua 2 pacotes de 5 kg', (i => [i.nome, i.qtd, i.un, i.total])(N.lerItemRapido('arroz 5kg 2x25')), ['Arroz 5kg', 2, 'UN', 50]);
+eq('rápido: vírgula no fim sai do nome ("Manteiga, 25")', R('Manteiga, 25'), ['Manteiga', 1, 25, 25]);
+eq('nome próprio sem o "de" do começo', ['2KG DE MANDIOCA', 'Coco seco,', 'BISNAGUINHA PAO 300G'].map(x => N.padronizar(x).produto), ['Mandioca', 'Coco', 'Pão']);
+eq('lanche com carne é prato pronto, não a carne do mercado', ['FRANGO NA CHAPA', 'BIFE A PARMEGIANA', 'FILE DE TILAPIA EMPANADO', 'FRANGO INTEIRO CONGELADO KG', 'PEITO DE FRANGO KG'].map(x => N.padronizar(x).produto), ['Pratos prontos', 'Pratos prontos', 'Pratos prontos', 'Frango', 'Frango']);
+eq('miúdos à parte da carne', ['FIGADO BOVINO kg', 'CORACAO DE FRANGO', 'MOELA FGO', 'AT CUPIM KG', 'CARNE MOIDA'].map(x => N.padronizar(x).produto), ['Miúdos', 'Miúdos', 'Miúdos', 'Carne bovina', 'Carne bovina']);
+eq('hortifruti com nome próprio', ['BATATA DOCE KG', 'BATATA INGLESA', 'CEBOLINHA MACO', 'CEBOLA KG', 'AGUA DE COCO 1L', 'AGUA MINERAL 500ML', 'CAMISETA MANGA LONGA', 'MANGA PALMER KG', 'FLOCAO DE MILHO', 'MILHO VERDE 5UN'].map(x => N.padronizar(x).produto),
+  ['Batata doce', 'Batata', 'Cheiro-verde', 'Cebola', 'Água de coco', 'Água mineral', 'Camiseta manga longa', 'Manga', 'Cuscuz', 'Milho']);
+eq('singular e plural juntos', N.resumoProdutos([{ data: '2026-12-01', itens: [{ nome: 'Paçocas', qtd: 2, total: 2 }, { nome: 'Paçoca', qtd: 1, total: 1 }, { nome: 'Paçoca', qtd: 1, total: 1 }] }], {}).map(p => [p.produto, p.qtd]), [['Paçoca', 4]]);
+eq('mês a mês acha o produto pelo nome no plural', N.consumoMensal([{ data: '2026-12-01', itens: [{ nome: 'Paçoca', qtd: 1, total: 1 }] }], {}, 'Paçocas').length, 1);
+eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas', qtd: 2, un: 'UN', unit: 5, total: 10 }], { padroes: { BISNAGUINHA: { valor: 10, base: 'un' } } }), [['Bisnaguinhas', 20, 'un', 10, 0.5]]);
+
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
 process.exit(falhas.length ? 1 : 0);

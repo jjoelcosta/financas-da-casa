@@ -104,7 +104,8 @@
   var FIM_ITENS = /^\s*(?:(?:sub)?\s*total\b|valor\s+(?:a\s+pagar|total)\b|qtde?\.?\s*(?:total|de\s+itens)|total\s+de\s+itens)/i;
 
   function limparNome(s) {
-    return String(s || '').replace(/\s+/g, ' ').replace(/^[\s\-*.:]+|[\s\-*.:]+$/g, '').trim();
+    /* também vírgula e ponto e vírgula soltos nas pontas ("Manteiga, 25" deixava "Manteiga,") */
+    return String(s || '').replace(/\s+/g, ' ').replace(/^[\s\-*.:,;]+|[\s\-*.:,;]+$/g, '').trim();
   }
 
   function item(nome, cod, qtd, un, unit, total) {
@@ -256,11 +257,14 @@
     ['Arroz', /\bARROZ/], ['Feijão', /\bFEIJ/], ['Açúcar', /\bACUCAR|\bACUC\b/], ['Adoçante', /\bADOCANTE/], ['Sal', /\bSAL\b/],
     ['Café', /\bCAFE\b/], ['Azeite', /\bAZEITE/], ['Óleo', /\bOLEO\b/], ['Vinagre', /\bVINAGRE/],
     ['Macarrão instantâneo', /\bMIOJO|\bLAMEN|\b(MACARR\w*|MAC|MASSA)\s+INST/], ['Macarrão', /\bMACARR|\bMAC\b|\bESPAGUET|\bPENNE|\bFARFALLE|\bFUSILLI|\bTALHARIM|\bPARAFUSO/],
-    ['Farinha de mandioca', /\bFAR\w*\s+(DE\s+)?MAND/], ['Farinha de trigo', /\bFAR\w*\s+(DE\s+)?TRIGO|\bFARINHA\b/], ['Fubá', /\bFUBA\b/],
+    ['Farinha de mandioca', /\bFAR\w*\s+(DE\s+)?MAND/], ['Tapioca', /\bTAPIOCA|\bGOMA\b/], ['Polvilho', /\bPOLVILHO/],
+    ['Mandioca', /\bMANDIOCA|\bAIPIM|\bMACAXEIRA/], ['Cuscuz', /\bCUSCUZ|\bFLOCAO|\bFLOCOS?\s+(DE\s+)?MILHO/], ['Aveia', /\bAVEIA/], ['Granola', /\bGRANOLA/], ['Farinha de trigo', /\bFAR\w*\s+(DE\s+)?TRIGO|\bFARINHA\b/], ['Fubá', /\bFUBA\b/],
     ['Pão de queijo', /\bPAO\s+(DE\s+)?QUEIJO/], ['Pão de forma', /\bPAO\s+(DE\s+)?FORMA/], ['Pão', /\bPAO\b|\bPAES\b/],
     ['Biscoito', /\bBISC|\bBOLACHA/], ['Manteiga', /\bMANT(EIGA)?\b/], ['Margarina', /\bMARG(ARINA)?\b/], ['Requeijão', /\bREQUEIJ|\bREQ\b/],
     ['Queijo', /\bQUEIJO|\bQJO?\b|\bMUSSARELA|\bMUCARELA|\bMUSS\b|\bPARMESAO/], ['Presunto', /\bPRESUNTO|\bPRES\b/], ['Iogurte', /\bIOG/],
-    ['Ovos', /\bOVOS?\b/], ['Linguiça', /\bLINGUICA|\bLING\b/], ['Salsicha', /\bSALSICHA/],
+    ['Ovos', /\bOVOS?\b/],
+    /* miúdos ficam à parte da carne: o preço do quilo é outro e puxaria a média da carne ("FIGADO BOVINO", "CORACAO DE FRANGO") */
+    ['Miúdos', /\bFIGADO|\bMOELA|\bCORACA?O\b|\bCORACOES|\bDOBRADINHA|\bBUCHO|\bMOCOTO|\bRABADA/], ['Linguiça', /\bLINGUICA|\bLING\b/], ['Salsicha', /\bSALSICHA/],
     /* produtos que têm o nome de uma carne no meio ("RACAO ... CARNE", "CALDO DE GALINHA", "LASANHA ... FRANGO") não são carne: a palavra do produto vem antes
        e ganha (vale a que aparece primeiro no nome; no empate, a que vem antes nesta lista, por isso "AMACIANTE DE CARNE" fica aqui e não no amaciante de roupa) */
     ['Ração e petiscos pet', /\bRACAO|\bPEDIGREE|\bWHISKAS|\bFRISKIES|\bPETISCO|\b(SACHE|PATE)\b.*\b(GATOS?|CAES|CAO|CACHORROS?|PET)\b/],
@@ -269,19 +273,26 @@
        a palavra deles vem antes e ganha; salgadinho de pacote também não é prato */
     ['Fermento', /\bFERMENTO\b/], ['Massa pronta', /\bMASSA\b.*\b(PASTEL|PIZZA|LASANHA|TORTA|EMPADA)\b|\bDISCO\s+(DE\s+)?PIZZA/],
     ['Frango', /\bFRANGO|\bFGO\b|\bFRGO\b|\bSOBRECOXA|\bCOXA\b|\bCOXINHAS?\s+(DA\s+|DE\s+)?ASA|\bASINHAS?\b|\bSASSAMI|\bCHESTER/],
-    ['Pratos prontos', /\bLASANHA|\bNUGGETS?\b|\bEMPANADO|\bSOPA\b|\bPIZZA|\bCOXINHA|\bPASTEL\b|\bESFIHA/],
+    ['Pratos prontos', /\bPARMEGIANA|\bMARMITA|\bREFEICAO|\bPRATO\s+FEITO|\bLASANHA|\bNUGGETS?\b|\bEMPANADO|\bSOPA\b|\bPIZZA|\bCOXINHA|\bPASTEL\b|\bESFIHA/],
     ['Hambúrguer', /\bHAMBURG/],
     ['Bacon', /\bBACON/], ['Carne suína', /\bCARNE\s+(DE\s+)?(SUIN|PORCO)|\bSUIN|\bPERNIL|\bLOMBO\b|\bBISTECA|\bCOSTELINHA/],
     /* corte que também existe suíno ou de peixe ("PICANHA SUINA", "COSTELA DE TAMBAQUI") só é bovino sem essa palavra logo depois */
-    ['Carne bovina', /\bCARNE\b|\bBOVIN|\bACEM\b|\bPATINHO|\bALCATRA|\bCONTRA\s*FILE|\bCOXAO|\bMUSCULO|\bFRALDINHA|\bMAMINHA|\bCUPIM|\bLAGARTO|\bCHULETA|\bMIOLO\s+(DE\s+)?ALCATRA|\b(PICANHA|COSTELA|PALETA|FILE\s+MIGNON|MIGNON)\b(?!\s+(DE\s+)?(SUIN|PORCO|TAMBAQUI|PEIXE|CORDEIRO|FRANGO))/],
+    ['Carne bovina', /\bCARNE\b|\bBOVIN|\bBIFES?\b|\bACEM\b|\bPATINHO|\bALCATRA|\bCONTRA\s*FILE|\bCOXAO|\bMUSCULO|\bFRALDINHA|\bMAMINHA|\bCUPIM|\bLAGARTO|\bCHULETA|\bMIOLO\s+(DE\s+)?ALCATRA|\b(PICANHA|COSTELA|PALETA|FILE\s+MIGNON|MIGNON)\b(?!\s+(DE\s+)?(SUIN|PORCO|TAMBAQUI|PEIXE|CORDEIRO|FRANGO))/],
     ['Atum', /\bATUM/], ['Sardinha', /\bSARDINHA/], ['Camarão', /\bCAMARAO/],
     ['Peixe', /\bPEIXE|\bTILAPIA|\bSALMAO|\bMERLUZA|\bPESCADA|\bBACALHAU|\bTAMBAQUI|\bPANGA\b|\bTRUTA|\bDOURADO\b|\bPINTADO\b|\bCORVINA|\bLINGUADO|\bPESCADO/],
     ['Molho de tomate', /\bMOLHO\b.*\b(TOM|PIZZA)/], ['Extrato de tomate', /\bEXT\w*\s+(DE\s+)?TOM/], ['Maionese', /\bMAIONESE|\bMAION\b/], ['Ketchup', /\bKETCHUP|\bCATCHUP/],
     ['Milho', /\bMILHO/], ['Ervilha', /\bERVILHA/], ['Batata palha', /\bBATATA\s+PALHA/],
+    ['Batata doce', /\bBATATA\s+DOCE/], ['Cheiro-verde', /\bCHEIRO\s+VERDE|\bSALSINHA|\bCEBOLINHA/], ['Couve-flor', /\bCOUVE\s*FLOR/],
     ['Banana', /\bBANANA/], ['Maçã', /\bMACA\b/], ['Laranja', /\bLARANJA/], ['Limão', /\bLIMAO/], ['Mamão', /\bMAMAO/], ['Tomate', /\bTOMATE/],
     ['Batata', /\bBATATA/], ['Cebola', /\bCEBOLA/], ['Alho', /\bALHO\b/], ['Cenoura', /\bCENOURA/], ['Alface', /\bALFACE/],
+    ['Abacaxi', /\bABACAXI/], ['Melancia', /\bMELANCIA/], ['Melão', /\bMELAO/], ['Uva', /\bUVAS?\b/], ['Pera', /\bPERAS?\b/],
+    ['Manga', /\bMANGAS?\b(?!\s+(LONGA|CURTA))/], ['Goiaba', /\bGOIABA\b(?!\s*DA)/], ['Abacate', /\bABACATE/], ['Morango', /\bMORANGO/], ['Maracujá', /\bMARACUJA/],
+    ['Tangerina', /\bTANGERINA|\bMEXERICA|\bPONKAN|\bBERGAMOTA/], ['Coco', /\bCOCO\b/], ['Abobrinha', /\bABOBRINHA/], ['Abóbora', /\bABOBORA/],
+    ['Chuchu', /\bCHUCHU/], ['Pepino', /\bPEPINO/], ['Pimentão', /\bPIMENTAO/], ['Beterraba', /\bBETERRABA/], ['Repolho', /\bREPOLHO/],
+    ['Couve', /\bCOUVE\b/], ['Brócolis', /\bBROCOLI/], ['Coentro', /\bCOENTRO/], ['Inhame', /\bINHAME/], ['Gengibre', /\bGENGIBRE/],
+    ['Quiabo', /\bQUIABO/], ['Jiló', /\bJILO\b/], ['Vagem', /\bVAGEM/], ['Rúcula', /\bRUCULA/], ['Espinafre', /\bESPINAFRE/],
     ['Refrigerante', /\bREFRIG|\bREFRI\b|\bCOCA\s*COLA|\bGUARANA|\bFANTA|\bSPRITE|\bPEPSI/], ['Suco', /\bSUCO|\bNECTAR/], ['Cerveja', /\bCERVEJA|\bCERV\b/],
-    ['Água sanitária', /\bAGUA\s+SANIT|\bAG\s+SANIT|\bQBOA/], ['Água mineral', /\bAGUA\b|\bAG\s+MIN/],
+    ['Água sanitária', /\bAGUA\s+SANIT|\bAG\s+SANIT|\bQBOA/], ['Água de coco', /\bAGUA\s+(DE\s+)?COCO/], ['Água mineral', /\bAGUA\b|\bAG\s+MIN/],
     ['Detergente', /\bDETERG|\bDET\b/], ['Sabão em pó', /\b(SABAO|SAB|LAVA\s+ROUPAS?)\b.*\bPO\b|\bOMO\b/], ['Sabão líquido', /\bLAVA\s+ROUPAS?|\b(SABAO|SAB)\s+LIQ/],
     ['Sabonete', /\bSABONETE|\bSABON\b/], ['Sabão em barra', /\bSABAO/], ['Amaciante', /\bAMAC/], ['Desinfetante', /\bDESINF/],
     ['Papel higiênico', /\bPAP\w*\s+HIG/], ['Papel toalha', /\bPAP\w*\s+TOALHA/], ['Shampoo', /\bSHAMPOO|\bSH\b/], ['Condicionador', /\bCONDICIONADOR|\bCOND\b/],
@@ -292,6 +303,9 @@
   var CARNES = { 'Carne bovina': 1, 'Carne suína': 1 };
   var ESPECIE = [['Carne suína', /\b(SUIN\w*|PORCO)\b/], ['Carne bovina', /\bBOVIN/], ['Frango', /\bFRANGO\b/],
     ['Peixe', /\bPEIXE|\bTILAPIA|\bSALMAO|\bMERLUZA|\bPESCADA|\bBACALHAU|\bTAMBAQUI|\bPANGA\b|\bTRUTA|\bDOURADO\b|\bPINTADO\b|\bCORVINA|\bLINGUADO|\bPESCADO/]];
+
+  var PREPARO_DE = { 'Frango': 1, 'Carne bovina': 1, 'Carne suína': 1, 'Peixe': 1, 'Linguiça': 1, 'Bacon': 1 };
+  var PREPARADO = /\bNA\s+CHAPA\b|\bPARMEGIANA|\bMILANESA|\bACEBOLAD|\bGRELHAD|\bASSAD[OA]S?\b|\bFRIT[OA]S?\b|\bEMPANAD|\bESPETINHO|\bMARMITA|\bREFEICAO|\bPRATO\s+FEITO|\bPF\b|\bAO\s+MOLHO|\bXIS\b|\bX\s+(SALADA|BURGUER|TUDO|EGG|BACON)\b/;
 
   /* tamanho da embalagem tirado do nome: "5KG", "1L", "500 G", "12X200ML", "C/12" */
   function tamanho(nomeOriginal) {
@@ -328,15 +342,26 @@
     for (var i = 0; i < REGRAS.length; i++) { var m = REGRAS[i][1].exec(n); if (m && m.index < pos) { pos = m.index; melhor = REGRAS[i][0]; } }
     /* carne: o animal escrito em qualquer parte do nome decide ("BISTECA BOVINA", "CARNE MOIDA DE PORCO", "PICANHA RESFRIADA SUINA") */
     if (melhor && CARNES[melhor]) { for (var j = 0; j < ESPECIE.length; j++) if (ESPECIE[j][1].test(n)) { melhor = ESPECIE[j][0]; break; } }
+    /* carne já preparada (lanchonete, restaurante, rotisseria: "FRANGO NA CHAPA", "BIFE A PARMEGIANA") é prato pronto, não a carne crua do mercado */
+    if (melhor && PREPARO_DE[melhor] && PREPARADO.test(n)) melhor = 'Pratos prontos';
     /* certeza alta só quando a palavra do produto abre o nome; no meio do nome ("CAFE COM LEITE", "UHT LEITE") vale conferir */
     if (melhor) return { produto: melhor, conhecido: true, certeza: pos === 0 ? 'alta' : 'media', tamanho: tam };
     /* fora da lista: o próprio nome, sem números nem tamanho, para ao menos juntar grafias iguais */
-    return { produto: nomeProprio(n), conhecido: false, certeza: 'baixa', tamanho: tam };
+    return { produto: nomeProprio(n, nome), conhecido: false, certeza: 'baixa', tamanho: tam };
   }
   /* o nome do item como produto próprio, sem números, tamanho nem marca de embalagem ("BISNAGUINHA PAO 300G" -> "Bisnaguinha pao") */
-  function nomeProprio(n) {
-    var resto = n.replace(/\bC\s+\d{1,3}\b/g, ' ').replace(/\b\d+(\s*X\s*\d+)?\s*(KG|GR|G|LTS|LT|L|ML|UN|UND|UNID)?\b/g, ' ').replace(/\b(KG|UN|UND|PCT|CX)\b/g, ' ').replace(/\s+/g, ' ').trim() || n;
-    return resto.charAt(0) + resto.slice(1).toLowerCase();
+  function nomeProprio(n, original) {
+    /* com o nome original, mantém os acentos ("Paçoca", não "Pacoca"), se o resultado for o mesmo sem eles */
+    if (original != null) { var a = limpaProprio(String(original).toUpperCase().replace(/[^0-9A-ZÀ-Ý]+/g, ' ').trim()), b = limpaProprio(n);
+      if (a && normalizar(a) === normalizar(b)) return a.charAt(0) + a.slice(1).toLowerCase(); }
+    var r = limpaProprio(n);
+    return r.charAt(0) + r.slice(1).toLowerCase();
+  }
+  function limpaProprio(n) {
+    /* "2KG DE MANDIOCA" -> "Mandioca": o número, a medida e o "de" que sobra no começo saem (antes ficava "De mandioca", separado de "Mandioca") */
+    var resto = n.replace(/\bC\s+\d{1,3}\b/g, ' ').replace(/\b\d+(\s+\d+)?(\s*X\s*\d+)?\s*(KG|GR|G|LTS|LT|L|ML|UN|UND|UNID)?\b/g, ' ').replace(/\b(KG|UN|UND|UNID|PCT|CX|BDJ|BANDEJA|PACOTE|MACO|QUILOS?|GRAMAS?|LITROS?)\b/g, ' ')
+      .replace(/\s+/g, ' ').trim().replace(/^((DE|DA|DO|DAS|DOS|COM|C|P|PARA|E)\s+)+/, '').replace(/(\s+(DE|DA|DO|DAS|DOS|COM|C|P|PARA|E))+$/, '').trim() || n;
+    return resto;
   }
 
   /* Itens em que vale perguntar ao usuário "é o mesmo produto?". Não pergunta o que ele já confirmou (apelidos)
@@ -349,7 +374,7 @@
       var n = normalizar(it.nome); if (vistos[n]) return; vistos[n] = true;
       var pd = padronizar(it.nome, apelidos); if (pd.confirmado || pd.certeza === 'alta') return;
       /* outro: a resposta para "É outro produto", já calculada (o próprio nome do item, fora da lista) */
-      if (pd.certeza === 'media') { out.push({ nome: it.nome, produto: pd.produto, motivo: 'incerto', sugestoes: [pd.produto], outro: nomeProprio(n) }); return; }
+      if (pd.certeza === 'media') { out.push({ nome: it.nome, produto: pd.produto, motivo: 'incerto', sugestoes: [pd.produto], outro: nomeProprio(n, it.nome) }); return; }
       /* fora da lista: só pergunta se parecer com um produto que o usuário já tem (mesma palavra de 4 letras ou mais) */
       var palavras = n.split(' ').filter(function (w) { return w.length >= 4 && !/^\d/.test(w); });
       var sug = conhecidos.filter(function (c) { var cn = normalizar(c).split(' '); return normalizar(c) !== normalizar(pd.produto) && palavras.some(function (w) { return cn.indexOf(w) >= 0; }); });
@@ -380,10 +405,19 @@
     if (un === 'G' || un === 'GR') return { base: 'kg', emBase: qtd / 1000, emb: 0, origem: 'peso' };
     if (un === 'L' || un === 'LT') return { base: 'L', emBase: qtd, emb: 0, origem: 'peso' };
     if (un === 'ML') return { base: 'L', emBase: qtd / 1000, emb: 0, origem: 'peso' };
+    /* peso ou volume escrito no COMEÇO do nome ("2kg de mandioca", "1,5 kg carne", "500g presunto") é quanto foi comprado, não o tamanho de uma
+       embalagem: com a quantidade 1, ou repetindo o mesmo número ("2kg de mandioca" com 2 x R$ 7), conta uma vez só — antes dava 4 kg.
+       Com outra quantidade ("1kg de feijão", 3 pacotes) multiplica, como embalagem */
+    var ini = pd.tamanho && pd.tamanho.base !== 'un' ? /^\s*(\d+(?:[.,]\d+)?)\s*(KG|GR|G|LTS|LT|L|ML)\b/i.exec(String(it.nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')) : null;
+    if (ini && (qtd === 1 || Math.abs(qtd - Number(ini[1].replace(',', '.'))) < 1e-9)) return { base: pd.tamanho.base, emBase: pd.tamanho.valor, emb: 0, origem: 'peso' };
     if (pd.tamanho) return { base: pd.tamanho.base, emBase: qtd * pd.tamanho.valor, emb: qtd, origem: 'nome', tam: pd.tamanho };
-    var pad = padroes[normalizar(produto)];
+    var pad = padroes[normalizar(produto)] || padroes[chave(produto)];
     if (pad && pad.valor > 0 && /^(un|kg|L)$/.test(pad.base)) return { base: pad.base, emBase: qtd * pad.valor, emb: qtd, origem: 'padrao' };
     return { base: 'un', emBase: qtd, emb: qtd, origem: null };
+  }
+  /* chave que junta o mesmo produto escrito no singular e no plural ("PAÇOCAS" e "PAÇOCA", "BISNAGUINHAS"/"BISNAGUINHA") */
+  function chave(produto) {
+    return normalizar(produto).split(' ').map(function (w) { return w.length > 3 && /[AEIOU]S$/.test(w) ? w.slice(0, -1) : w; }).join(' ');
   }
   function produtoDoItem(it, apelidos) { var pd = padronizar(it.nome, apelidos); return { pd: pd, produto: it.produto ? String(it.produto) : pd.produto }; }
   /* hábitos de cada produto no histórico: { 'PRODUTO': { tam:{valor,base}|null, granel:'kg'|'L'|null } }
@@ -394,7 +428,8 @@
       if (!c) return;
       (c.itens || []).forEach(function (it) {
         if (!it || !it.nome || !(it.total > 0)) return;
-        var x = produtoDoItem(it, aj.apelidos), m = medidaDe(it, x.pd, padroes, x.produto), k = normalizar(x.produto), o = cont[k] || (cont[k] = { tams: {}, granel: {} });
+        var x = produtoDoItem(it, aj.apelidos), m = medidaDe(it, x.pd, padroes, x.produto), k = chave(x.produto), o = cont[k] || (cont[k] = { tams: {}, granel: {}, nomes: {} });
+        o.nomes[normalizar(x.produto)] = 1;
         if (m.origem === 'nome') { var t = m.tam.valor + '|' + m.tam.base, e = o.tams[t] || (o.tams[t] = { n: 0, data: '', tam: m.tam }); e.n++; if ((c.data || '') > e.data) e.data = c.data || ''; }
         else if (m.origem === 'peso') o.granel[m.base] = (o.granel[m.base] || 0) + 1;
         if (m.base !== 'un') o.medido = m.base;
@@ -405,6 +440,8 @@
       Object.keys(o.tams).forEach(function (t) { var e = o.tams[t]; if (!melhor || e.n > melhor.n || (e.n === melhor.n && e.data > melhor.data)) melhor = e; });
       var g = Object.keys(o.granel).sort(function (a, b) { return o.granel[b] - o.granel[a]; })[0] || null;
       out[k] = { tam: melhor ? { valor: melhor.tam.valor, base: melhor.tam.base } : null, granel: g, medido: o.medido || null };
+      /* também pelo nome escrito por extenso ("OVOS"), para quem procura assim; as contas daqui usam a chave (singular) */
+      Object.keys(o.nomes).forEach(function (nn) { if (!out[nn]) out[nn] = out[k]; });
     });
     return out;
   }
@@ -418,11 +455,14 @@
       (c.itens || []).forEach(function (it) {
         if (!it || !it.nome || !(it.total > 0)) return;
         var x = produtoDoItem(it, apelidos), produto = x.produto, m = medidaDe(it, x.pd, padroes, produto), presumido = false, semMedida = false;
-        if (!m.origem) { var hb = hab[normalizar(produto)], qtd = it.qtd > 0 ? it.qtd : 1;
+        if (!m.origem) { var hb = hab[chave(produto)], qtd = it.qtd > 0 ? it.qtd : 1;
           if (hb && hb.tam) { m = { base: hb.tam.base, emBase: qtd * hb.tam.valor, emb: qtd }; presumido = true; }
           else if (hb && (hb.granel || hb.medido)) semMedida = true; }
-        var k = normalizar(produto) + '|' + m.base + (semMedida ? '|sem' : '');
-        var p = mapa[k] || (mapa[k] = { chave: k, produto: produto, base: m.base, nomes: [], registros: [], semMedida: semMedida });
+        var k = chave(produto) + '|' + m.base + (semMedida ? '|sem' : '');
+        var p = mapa[k] || (mapa[k] = { chave: k, produto: produto, base: m.base, nomes: [], registros: [], semMedida: semMedida, contaNome: {} });
+        /* o nome mostrado é o mais usado entre as grafias juntadas (empate: ordem alfabética), igual em qualquer período */
+        p.contaNome[produto] = (p.contaNome[produto] || 0) + 1;
+        p.produto = Object.keys(p.contaNome).sort(function (a, b) { return p.contaNome[b] - p.contaNome[a] || (a < b ? -1 : a > b ? 1 : 0); })[0];
         if (p.nomes.indexOf(it.nome) < 0) p.nomes.push(it.nome);
         var r = { data: c.data || '', loja: c.loja || '', nome: it.nome, emb: m.emb, qtd: Math.round(m.emBase * 10000) / 10000, total: it.total, unit: Math.round(it.total / m.emBase * 10000) / 10000 };
         if (presumido) r.presumido = true;
@@ -433,7 +473,7 @@
   }
   /* para a tela, na hora de digitar um item: como ele vai ser medido -> { base, tam, presumido, semMedida, granel } */
   function comoMede(it, ajustes) {
-    var aj = lerAjustes(ajustes), x = produtoDoItem(it, aj.apelidos), m = medidaDe(it, x.pd, aj.padroes || {}, x.produto), hb = ((ajustes && ajustes.habitos) || {})[normalizar(x.produto)] || null;
+    var aj = lerAjustes(ajustes), x = produtoDoItem(it, aj.apelidos), m = medidaDe(it, x.pd, aj.padroes || {}, x.produto), hb = ((ajustes && ajustes.habitos) || {})[chave(x.produto)] || null;
     if (m.origem) return { produto: x.produto, base: m.base, presumido: false, semMedida: false };
     if (hb && hb.tam) return { produto: x.produto, base: hb.tam.base, tam: hb.tam, presumido: true, semMedida: false };
     if (hb && (hb.granel || hb.medido)) return { produto: x.produto, base: 'un', presumido: false, semMedida: true, granel: hb.granel || hb.medido };
@@ -463,8 +503,8 @@
   /* mês a mês: quanto comprou, quanto gastou e o preço médio de cada produto. produto (opcional) filtra um só.
      -> [{ produto, base, total:{qtd,embalagens,gasto,unitMedio}, meses:[{ mes:'2026-12', qtd, embalagens, gasto, unitMedio, vezes }] }] */
   function consumoMensal(compras, ajustes, produto) {
-    var mapa = indice(compras, ajustes), alvo = produto ? normalizar(produto) : '';
-    return Object.keys(mapa).filter(function (k) { return !alvo || normalizar(mapa[k].produto) === alvo; }).map(function (k) {
+    var mapa = indice(compras, ajustes), alvo = produto ? chave(produto) : '';
+    return Object.keys(mapa).filter(function (k) { return !alvo || chave(mapa[k].produto) === alvo; }).map(function (k) {
       var p = mapa[k], porMes = {};
       p.registros.forEach(function (r) {
         var mes = (r.data || '').slice(0, 7) || 'sem data', x = porMes[mes] || (porMes[mes] = { mes: mes, qtd: 0, embalagens: 0, gasto: 0, vezes: 0 });
@@ -548,6 +588,9 @@
       if (u === 'g' || u === 'gr') { qtd = qtd / 1000; un = 'KG'; } else if (u === 'kg') un = 'KG';
       else if (Math.round(qtd) !== qtd) un = 'KG';
       total = Math.round(qtd * unit * 100) / 100;
+      /* "2kg de mandioca 2x7": o peso no começo do nome é o mesmo número da quantidade, então é o preço do quilo (2 kg a R$ 7), não 2 pacotes de 2 kg */
+      var pz = un === 'UN' ? /^\s*(\d+(?:[.,]\d+)?)\s*(kg|l|lt)\b\s*(?:de\s+|d[aeo]s?\s+)?/i.exec(limparNome(nome)) : null;
+      if (pz && numero(pz[1]) === qtd) { un = /^k/i.test(pz[2]) ? 'KG' : 'L'; nome = limparNome(nome).slice(pz[0].length); }
     } else {
       /* o valor é o último número da linha; se a linha começa pelo valor ("12,90 arroz"), vale o do começo */
       if ((m = new RegExp('(?:^|\\s)' + DIN + '$').exec(t))) {
@@ -573,6 +616,6 @@
   }
 
   var api = { lerItemRapido: lerItemRapido, lerItensRapidos: lerItensRapidos, numero: numero, lerChave: lerChave, lerQr: lerQr, enderecoFazenda: enderecoFazenda, eanValido: eanValido, lerNotaTexto: lerNotaTexto,
-    normalizar: normalizar, padronizar: padronizar, conferir: conferir, tamanho: tamanho, habitos: habitos, comoMede: comoMede, resumoProdutos: resumoProdutos, consumoMensal: consumoMensal, alertasPreco: alertasPreco, compararMercados: compararMercados };
+    normalizar: normalizar, chave: chave, padronizar: padronizar, conferir: conferir, tamanho: tamanho, habitos: habitos, comoMede: comoMede, resumoProdutos: resumoProdutos, consumoMensal: consumoMensal, alertasPreco: alertasPreco, compararMercados: compararMercados };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Nota = api;
 })(typeof window !== 'undefined' ? window : this);
