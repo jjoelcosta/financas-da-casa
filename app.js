@@ -934,13 +934,24 @@ function formGasto(it,modelo,op){
           const off=!credito?0:r!=null?r:isCredito(it.forma)?(it.desloc!=null?it.desloc:(it.data&&it.mes===addMes(it.data.slice(0,7),1)?1:0)):0;
           mes=addMes(mesDaData(v.data,it.mes),off);if(off)o.desloc=off;else delete o.desloc}
         if(iv)aplicarItens(o,iv);
-        /* a data é da compra, igual em todas as parcelas: mudar numa muda nas outras (que ainda tinham a data antiga).
-           As parcelas podem estar em outros anos: precisam estar carregadas */
-        let irm=[];if(it.grupo&&v.data!==it.data){const np=nParc(it)||1,y0=anoDe(addMes(it.mes,1-np)),y1=anoDe(addMes(it.mes,(Number(it.parcelas)||np)-np)),ks=[];
-          for(let y=y0;y<=y1;y++){ensureYear(y);ks.push(keyOf('gastos',y))}
+        /* data, forma e cartão são da compra, iguais em todas as parcelas: mudar numa muda nas outras. No crédito, o mês de cada parcela
+           é refeito como no lançamento (mês da data + parcela − 1 + fatura seguinte do cartão), para seguir a fatura do banco.
+           As parcelas podem estar em outros anos (os de antes e os de depois): precisam estar carregadas */
+        let irm=[],mesesNovos=null;const mudouF=v.forma!==it.forma||(v.cartao||'')!==(it.cartao||'');
+        if(it.grupo&&(mudouF||v.data!==it.data)){const np=nParc(it)||1,tot=Math.max(Number(it.parcelas)||np,np);
+          const offAnt=isCredito(it.forma)&&it.data?Math.max(0,mesesEntre(mesDaData(it.data,it.mes),it.mes)-(np-1)):0,r=credito?regra(v):null;
+          const off=!credito?0:r!=null?r:it.desloc!=null&&isCredito(it.forma)?Number(it.desloc)||0:offAnt;
+          const mesDe=pc=>credito?addMes(mesDaData(v.data,it.mes),pc-1+off):null;
+          const ys=new Set();for(let y=anoDe(addMes(it.mes,1-np));y<=anoDe(addMes(it.mes,tot-np));y++)ys.add(y);if(credito){ys.add(anoDe(mesDe(1)));ys.add(anoDe(mesDe(tot)))}
+          const ks=[];for(const y of ys){ensureYear(y);ks.push(keyOf('gastos',y))}
           if(faltando(ks).length)throw{field:1,message:'Ainda carregando as outras parcelas desta compra. Tente de novo em instantes.'};
-          irm=rows('gastos').filter(g=>g.grupo===it.grupo&&g.id!==it.id&&g.data===it.data).map(g=>Object.assign({},g,{data:v.data}))}
-        o.mes=mes;o.ano=anoDe(mes);await put('gastos',o);if(irm.length)await putMany('gastos',irm);if(iv)lembrarProdutos(iv);if(!it.grupo)avisoGasto(o);return}
+          const ajusta=(g,pc)=>{g.data=v.data;g.forma=v.forma;g.cartao=v.cartao||'';if(mudouF){if(v.local)g.local=v.local;else delete g.local}
+            if(credito){g.mes=mesDe(pc);g.ano=anoDe(g.mes);if(off)g.desloc=off;else delete g.desloc}return g};
+          irm=rows('gastos').filter(g=>g.grupo===it.grupo&&g.id!==it.id).map(g=>ajusta(Object.assign({},g),Number(g.parcela)||1));
+          if(credito){mes=mesDe(np);if(off)o.desloc=off;else delete o.desloc;
+            const ms=irm.map(g=>g.mes).concat([mes]).sort();if(ms.join()!==rows('gastos').filter(g=>g.grupo===it.grupo).map(g=>g.mes).sort().join())mesesNovos=[ms[0],ms[ms.length-1]]}}
+        o.mes=mes;o.ano=anoDe(mes);await put('gastos',o);if(irm.length)await putMany('gastos',irm);if(iv)lembrarProdutos(iv);if(!it.grupo)avisoGasto(o);
+        else if(mesesNovos)toast('As parcelas desta compra foram para as faturas de '+nomeMes(mesesNovos[0])+' a '+nomeMes(mesesNovos[1])+', como no banco.');return}
       const n=credito?Math.min(Math.max(v.parcelas||1,1),48):1,total=cents(v.valor),grupo=n>1?newId():'',r=regra(v),desloc=!credito?0:r!=null?r:(v.proximo?1:0),base=mesDaData(v.data,S.mes);
       if(total<n)throw{field:1,message:'O valor é pequeno demais para '+n+' parcelas.'};
       const ps=parcelas(total,n),agora=Date.now(),lista=[];
