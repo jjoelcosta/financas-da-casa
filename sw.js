@@ -1,7 +1,7 @@
 /* Finanças da casa: guarda os arquivos do app para ele abrir mesmo sem internet.
    Sempre tenta a rede primeiro (pega a versão nova na hora) e só usa a cópia guardada quando a rede falha.
    Os dados não passam por aqui: lançamentos vão direto para o Supabase. */
-const CACHE='financas-v51';
+const CACHE='financas-v52';
 const APP=['./','index.html','app.js','importar.js','backup.js','viagem.js','evolucao.js','previsao.js','comercio.js','categoria.js','avisos.js','periodos.js','extras.js','nota.js','jsQR.js','styles.css','supabase.js','config.js','manifest.webmanifest','favicon.png','icon-192.png','apple-touch-icon.png'];
 /* reload: a cópia guardada vem do servidor, nunca do cache de 10 min do navegador (que logo depois de publicar ainda tem a versão velha) */
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(APP.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting()))});

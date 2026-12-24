@@ -807,7 +807,7 @@ function quadroPrevisao(){if(typeof Previsao==='undefined')return null;if(!rows(
     h('div',{class:'prev-lista'},pr.linhas.map(l=>{const sai=l.saidas+(comM?l.variavel:0);
       return h('button',{type:'button',class:'prev-lin',onclick:()=>dlgPrevisaoMes(l,comM),'aria-label':'Ver a previsão de '+nomeMes(l.mes)},
         h('span',{class:'pl-m'},h('b',null,mesAbr(l.mes)),l.hoje?h('small',null,'resto do mês'):null),
-        h('span',{class:'pl-d num'},l.hoje?[l.entradas?h('span',{class:'pos'},'a receber '+brl(l.entradas)):null,h('span',null,'a pagar '+brl(sai))]:[h('span',{class:'pos'},'+ '+brl(l.entradas)+(l.entEst?' (média)':'')),h('span',null,'− '+brl(sai)+(l.contasEst?' (contas repetidas)':''))]),
+        h('span',{class:'pl-d num'},l.hoje?[l.entradas?h('span',{class:'pos'},'a receber '+brl(l.entradas)):null,h('span',null,'a pagar '+brl(sai))]:[h('span',{class:'pos'},h('span',{class:'nw'},'+ '+brl(l.entradas)),l.entEst?h('small',null,' média'):null),h('span',null,h('span',{class:'nw'},'− '+brl(sai)),l.contasEst?h('small',null,' repetidas'):null)]),
         h('span',{class:'pl-s num'+(l[k]<0?' neg':'')},brl(l[k]),h('small',{class:'so-tela'},'ver ›')))})),
     comoCalc('Começa no dinheiro que está hoje nos locais. Em cada mês soma as entradas (as já lançadas; sem lançamento, a média dos últimos salários) e tira as contas fixas (as lançadas; sem lançamento, repete as do último mês) e as faturas que vencem no mês (só o que já está lançado: compras, parcelas e contas no cartão). ',
       '"Com a média do dia a dia" tira também a média do que foi gasto fora de parcelas nos últimos três meses'+(d.mediaVar?' ('+brl(d.mediaVar)+' por mês)':'')+'. É uma estimativa: serve para ver a tendência, não o centavo.'))}
@@ -981,9 +981,9 @@ function corpoRitmo(r){const d=r.hoje.slice(8),abr=mesAbr(r.ateAnterior.slice(0,
     r.programado?h('p',{class:'note num'},'Fora da conta: '+brl(r.programado)+' lançados com data depois de hoje.'):null]}
 
 /* cartão do Início (um só, recolhível). Fora do mês de hoje mostra só o resumo daquele mês */
-function irAvisos(){if(typeof escolherAbaPer==='function')escolherAbaPer('avisos');
-  const vai=()=>{const b=document.querySelector('[data-aba-bt="avisos"]');if(b&&b.getAttribute('aria-pressed')!=='true')b.click();
-    const al=document.querySelector('section[data-dobra="av-alertas"].fechado .dobra-bt');if(al)al.click();const el=document.querySelector('.av-tit');if(el)el.scrollIntoView({block:'start'})};if(S.view==='periodos'){vai();return}
+/* leva à aba Avisos de Períodos com o quadro pedido aberto e com o foco nele (padrão: Alertas deste mês) */
+function irAvisos(qual){const q=typeof qual==='string'?qual:'av-alertas';if(typeof escolherAbaPer==='function')escolherAbaPer('avisos');
+  const vai=()=>{if(typeof irQuadroPer==='function'){irQuadroPer('avisos',q);return}const el=document.querySelector('.av-tit');if(el)el.scrollIntoView({block:'start'})};if(S.view==='periodos'){vai();return}
   addEventListener('hashchange',()=>setTimeout(vai,60),{once:true});location.hash='periodos'}
 function cardAvisos(m){if(!temAvisos()||m>S.mesHoje)return null;
   const atual=m===S.mesHoje,falta=faltaAvisos(m);
@@ -997,7 +997,7 @@ function cardAvisos(m){if(!temAvisos()||m>S.mesHoje)return null;
   if(!fr.length&&!n&&!as.lista.length)return h('p',{class:'note av-linha'},'Avisos: nada fora do padrão neste mês.');
   const c=cardDobra('avisos',false,'Avisos',n?plural(n,'alerta','alertas'):'sem alertas',null,
     parte('Alertas',corpoAlertas(al,4)),frases,parte('Ritmo do mês',corpoRitmo(r)),
-    h('button',{type:'button',class:'av-assin',onclick:irAvisos},h('span',null,h('b',null,as.lista.length?plural(as.lista.length,'assinatura ou cobrança repetida','assinaturas e cobranças repetidas'):'Nenhuma assinatura encontrada'),
+    h('button',{type:'button',class:'av-assin',onclick:()=>irAvisos('av-assinaturas')},h('span',null,h('b',null,as.lista.length?plural(as.lista.length,'assinatura ou cobrança repetida','assinaturas e cobranças repetidas'):'Nenhuma assinatura encontrada'),
       h('small',{class:'num'},as.lista.length?brl(as.totalMes)+' por mês'+(nr?' · '+plural(nr,'mudou ou não veio','mudaram ou não vieram'):''):'Ver assinaturas e fazer perguntas')),svgIco('dir',16)));
   c.classList.add('av-card');return c}
 

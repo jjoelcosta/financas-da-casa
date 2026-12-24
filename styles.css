@@ -1285,6 +1285,8 @@ dialog .form-top{position:sticky;top:0;z-index:4;background:var(--surface);paddi
 .pl-m{display:grid}.pl-m small{color:var(--muted);font-size:11.5px}
 .pl-d{display:grid;font-size:12.5px;color:var(--muted);min-width:0;overflow-wrap:anywhere}
 .pl-d .pos{color:var(--good)}
+/* o valor não quebra no meio ("+" sozinho numa linha a 320 px); a marca "média"/"repetidas" vai ao lado ou embaixo */
+.pl-d .nw{white-space:nowrap}.pl-d small{font-size:11.5px}
 .pl-s{display:grid;justify-items:end;font-weight:700;white-space:nowrap}
 .pl-s small{color:var(--muted);font-size:12px;font-weight:400}
 .pl-s.neg,.vg-valor>b.neg,.rel-tab td.neg{color:var(--bad)}
@@ -1492,11 +1494,14 @@ dialog::backdrop{touch-action:none}
 }
 /* Períodos em abas (periodos.js): só a parte escolhida aparece na tela; no PDF sai tudo */
 @media screen{.fora-aba{display:none!important}}
+/* a barra do mês fica presa no topo do celular: ao rolar até a faixa ou um quadro, eles param abaixo dela */
+.abas-per,#app [data-aba]{scroll-margin-top:76px}
 .abas-per{padding-top:2px;padding-bottom:6px}
 .abas-per .pill{min-height:40px}
 @media (max-width:360px){.abas-per{gap:6px}.abas-per .pill{padding:0 12px;font-size:13.5px}}
 .meta-txt{font-weight:600;margin:6px 0 2px}
 .meta-de{margin:0 0 6px}
+.meta-txt+.note.num{margin-bottom:6px}
 .meta-txt.neg{color:var(--bad)}
 .meta-txt.pos{color:var(--good)}
 .metas-mes{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:0 0 10px}

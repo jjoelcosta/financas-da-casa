@@ -440,3 +440,33 @@ Arquivo próprio: `periodos.js` (carregado pelo `index.html` antes do `extras.js
 - **Fixos e variáveis:** contas fixas pagas no período (as do cartão a partir da cobrança) e gastos do dia a dia, lado a lado, com o percentual.
 - **Previsão da meta** (quadro Metas, tela do mês): "No ritmo atual: chega lá em fev/2027", pela média mensal do que foi guardado na meta nos últimos meses (até 6, a partir do primeiro aporte, até o mês de hoje). Sem aportes no período: "Sem aportes nos últimos meses".
 
+## Correções da revisão fria da versão 51 (versão 52)
+
+Quatro agentes, cada um numa parte: código (nota 8), dinheiro e números (8,5), telas no celular (7,5), importação e dados (6,5).
+
+- Períodos:
+  - **Variação nos totais:** no período em andamento compara até hoje com o anterior até o mesmo dia ("▲ 18% vs nov/2026 até 23/11"); período que ainda não começou não mostra; valor zero ou negativo (resgate maior que os gastos) não mostra. Trimestre, semestre e ano dizem "vs 3º tri/2026", "vs 1º sem/2026", "vs 2025".
+  - **PDF:** antes de imprimir (botão PDF ou Imprimir do navegador), o que é de outra aba volta a aparecer, e depois some de novo. O Chrome perdia quadros ao imprimir com eles escondidos.
+  - "Ver todas as categorias", "Ver todos os alertas" e o botão das assinaturas abrem a aba e o quadro certo, já aberto, com o foco nele. A faixa e os quadros param abaixo da barra do mês presa no topo.
+  - O foco depois de um formulário só volta a algo visível (antes podia ir para um botão de outra aba e cair no topo da página).
+  - "x de n categorias com limite" só conta as categorias que ainda existem.
+  - Planejei guardar × guardei: com o planejado vindo das metas, o guardado é o que entrou nessas metas.
+  - **Previsão da meta:** sempre a partir de hoje e com o que falta hoje; o mês de hoje entra na média só se já tem aporte.
+  - Previsão de caixa a 320 px: o valor não quebra no meio.
+- Dinheiro:
+  - **Conta fixa marcada como paga com data depois de hoje:** aparece "Pagamento programado para dd/mm" (e "Vencida em …" se já venceu), sem riscar; o resumo da aba Contas diz "1 conta programada"; vencida e programada continua em "Precisa de atenção".
+  - Fatura com o pagamento marcado para depois do vencimento continua em "Precisa de atenção" ("vence 10/01 · pagamento programado para 15/01").
+  - **Editar uma parcela:** as outras parcelas são gravadas antes, conferindo a versão de cada uma; a mudada no outro celular fica como estava, com aviso. Se a internet cair, nada da compra muda e salvar de novo refaz tudo.
+  - **Ajustes salvos ao mesmo tempo nos dois celulares:** a gravação confere a versão (campo `cfgV` do config) e, se o outro salvou antes, lê de novo e refaz a mudança por cima da dele; as duas ficam.
+- Importação:
+  - Parcela lançada à mão com a data até 3 dias diferente da do banco é reconhecida ("parece já lançado") e não cria as parcelas seguintes de novo.
+  - O mesmo extrato em outro formato não duplica nas bordas do período (a comparação vai até 3 dias antes e depois do arquivo).
+  - "Pagar juntas" só vem marcado quando alguma das contas tem o nome na linha; a soma por coincidência fica só como opção na lista.
+  - "UBER TRIP 05/12" numa compra de 05/12 é a data, não "parcela 5 de 12" (sem "parc" escrito e com o número igual ao dia e ao mês da linha).
+  - CSV com vírgula dentro da descrição sem aspas ("LOJA A, B") não perde a linha.
+  - **Desfazer importação:** não apaga o que o outro celular mudou depois (nem o que ele mesmo tinha importado); a versão de cada registro é guardada logo depois de gravado, também quando a importação para no meio; conflito no meio do Desfazer não é mais descrito como falta de internet.
+- Não corrigido:
+  - A conferência de versão das trocas em lote (renomear categoria, regra "trocar também os já lançados") lê e depois grava sem condição; uma mudança do outro celular na mesma fração de segundo se perde. Resolver de vez pede uma função no banco (mudança no Supabase).
+  - Restaurar uma cópia antiga traz de volta o que foi apagado depois (categorias, locais, metas): a restauração soma, não sabe o que foi apagado.
+  - Avisos de meses passados mostram os alertas do mês de hoje; na Semana, a aba Evolução só tem o Relatório do ano.
+

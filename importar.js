@@ -93,7 +93,9 @@ function lerCSV(t){
   /* CSV separado por vírgula com o valor em vírgula decimal sem aspas ("-12,50" vira "-12" e "50"): a linha fica com colunas a mais que o
      cabeçalho; junta de volta o número com os centavos (sem isso os centavos se perdiam calados) */
   if(hi>=0&&sep===','){const nh=dividirLinha(linhas[hi],sep).length;
-    for(const c of corpo)for(let k=0;c.length>nh&&k<6;k++){const j=c.findIndex((x,q)=>q+1<c.length&&/^\s*[-+(]?\s*(R\$\s*)?\d{1,3}(\.\d{3})*\s*$|^\s*[-+(]?\s*(R\$\s*)?\d+\s*$/.test(x)&&/^\d{2}\s*\)?\s*$/.test(c[q+1]));if(j<0)break;c.splice(j,2,c[j]+','+c[j+1])}}
+    for(const c of corpo)for(let k=0;c.length>nh&&k<6;k++){const j=c.findIndex((x,q)=>q+1<c.length&&/^\s*[-+(]?\s*(R\$\s*)?\d{1,3}(\.\d{3})*\s*$|^\s*[-+(]?\s*(R\$\s*)?\d+\s*$/.test(x)&&/^\d{2}\s*\)?\s*$/.test(c[q+1]));if(j<0)break;c.splice(j,2,c[j]+','+c[j+1])}
+    /* ainda sobrando coluna: vírgula dentro da descrição sem aspas ("LOJA A, B"); junta de volta na coluna da descrição (antes a linha sumia calada) */
+    if(col.t>=0)for(const c of corpo)if(c.length>nh){const ex=c.length-nh;c.splice(col.t,ex+1,c.slice(col.t,col.t+ex+1).join(','))}}
   /* datas sem ano: o ano vem da data completa mais recente do arquivo (ou de hoje) */
   const completas=corpo.map(c=>lerDataExtrato(c[col.d])).filter(Boolean).sort(),ref=completas.length?completas[completas.length-1]:hoje();
   const itens=[];
@@ -516,12 +518,13 @@ function revisar(r,opc){
   const entAprendida={};for(const e of rows('entradas').slice().sort((a,b)=>(a.criado||0)-(b.criado||0)))if(e.descricao)entAprendida[norm(e.descricao)]=e.tipo;
   const ids=new Set([...rows('gastos'),...rows('entradas'),...rows('movs')].map(x=>x.id)),contasImp=new Set(rows('contas').map(x=>x.imp).filter(Boolean));
   /* parcela ("LOJA 04/10"): a data é a da compra, igual em todas; vale a data, o valor e o mês da fatura */
-  const numParc=g=>g.parcela||(parcelaNaDesc(g.descricao||'')||{}).parcela||0;
+  const numParc=g=>g.parcela||(parcelaNaDesc(g.descricao||'',g.data)||{}).parcela||0;
   /* descrição sem o "Parcela 2 de 3" do fim; parcela q da mesma compra já no app (mesmo cartão, data, valor) ou em outra linha deste arquivo */
   const descSemParc=d=>d.replace(/\s*(?:parc(?:ela)?\.?\s*)?\d{1,2}\s*(?:\/|de)\s*\d{1,2}\s*$/i,'').trim()||d;
   /* mesma compra: mesma data, mesmo número de parcelas e valor igual ou com a diferença de centavos da divisão (até 1 centavo por parcela) */
-  const totParc=g=>g.parcelas||(parcelaNaDesc(g.descricao||'')||{}).parcelas||0;
-  const mesmaParc=(g,x,q)=>g.data===x.data&&numParc(g)===q&&(!totParc(g)||totParc(g)===x.parc.parcelas)&&Math.abs(cents(g.valor)-cv(x))<=x.parc.parcelas;
+  const totParc=g=>g.parcelas||(parcelaNaDesc(g.descricao||'',g.data)||{}).parcelas||0;
+  /* a data pode diferir em até 3 dias (lançada à mão no dia seguinte ou o banco com a data da compensação) */
+  const mesmaParc=(g,x,q)=>!!g.data&&(g.data===x.data||dif(g.data,x.data)<=3)&&numParc(g)===q&&(!totParc(g)||totParc(g)===x.parc.parcelas)&&Math.abs(cents(g.valor)-cv(x))<=x.parc.parcelas;
   const parcJa=(x,q)=>rows('gastos').some(g=>isCredito(g.forma)&&(g.cartao||'')===(opc.cartao||'')&&mesmaParc(g,x,q))
     ||itens.some(y=>y!==x&&y.parc&&y.parc.parcela===q&&y.parc.parcelas===x.parc.parcelas&&y.data===x.data&&Math.abs(cv(y)-cv(x))<=x.parc.parcelas);
   /* conta fixa no cartão não tem data exata: vale o mês e o valor */
@@ -569,7 +572,8 @@ function revisar(r,opc){
       const casar=(cand,lista,chaveReg,chaveLin)=>{const m={};for(const o of lista){const k=chaveReg(o);(m[k]=m[k]||[]).push(o)}
         for(const i of cand){const l=m[chaveLin(i)];if(l)for(const o of l)add(i,o,parecida(o.descricao||o.nome||'',i.desc)?0:2,0,'parece')}};
       const G=rows('gastos').filter(g=>!daqui.has(g.id)&&mesmaEspecie(g)),E=rows('entradas').filter(e=>!daqui.has(e.id)&&!outroLocal(e)),C=rows('contas').filter(x=>!daqui.has(x.imp));
-      for(const i of sai.filter(i=>i.parc))for(const o of G)if(numParc(o)&&mesmaParc(o,i,i.parc.parcela))add(i,o,parecida(o.descricao||'',i.desc)?0:2,Math.abs(cents(o.valor)-cv(i)),'parece');
+      for(const i of sai.filter(i=>i.parc))for(const o of G)if(numParc(o)&&mesmaParc(o,i,i.parc.parcela)){const mesmo=o.data===i.data,pr=parecida(o.descricao||'',i.desc);
+        add(i,o,mesmo?(pr?0:2):(pr?1:3),Math.abs(cents(o.valor)-cv(i))+(mesmo?0:100*dif(o.data,i.data)),'parece')}
       casar(sai.filter(i=>i.parc),G.filter(g=>!numParc(g)),g=>g.data+'|'+cents(g.valor)+'|'+g.mes,i=>k0(i)+'|'+mesGasto(i));
       casar(sai.filter(i=>!i.parc),G,g=>g.data+'|'+cents(g.valor),k0);
       /* gasto lançado à mão com a data um pouco diferente da do banco (lançado no dia seguinte, ou a compra passou no banco antes): mesmo valor,
@@ -605,7 +609,7 @@ function revisar(r,opc){
       /* outro formato (OFX com a data de compensação, PDF com a da operação): já importado, até 3 dias, palavra em comum, data no período do arquivo; parcela não entra (todas têm a mesma data, valor e nome) */
       const ds=itens.map(i=>i.data).sort(),ini=ds[0],fim=ds[ds.length-1];
       for(const[lista,cand]of[[gImp.filter(g=>!daqui.has(g.id)&&mesmaEspecie(g)),sai.filter(i=>!i.parc)],[eImp.filter(e=>!daqui.has(e.id)),ent]])
-        for(const g of lista){if(g.data<ini||g.data>fim)continue;const cg=cents(g.valor);
+        for(const g of lista){if(!g.data||g.data<addDias(ini,-3)||g.data>addDias(fim,3))continue;const cg=cents(g.valor);
           for(const i of cand)if(cv(i)===cg&&dif(g.data,i.data)<=3&&parecida(g.descricao,i.desc))add(i,g,i.data===g.data?0:1,dif(g.data,i.data),'parece')}
       /* transferência entre locais já lançada (pelo outro extrato ou à mão): até 1 dia, mesmo valor e sentido */
       if(usaLocal)for(const t of rows('movs')){if(t.tipo!=='transf'||!t.data||(t.de!==opc.local&&t.para!==opc.local)||t.de===t.para||daqui.has(t.id))continue;
@@ -639,14 +643,18 @@ function revisar(r,opc){
   /* Desfazer: apaga pelos códigos que a própria importação criou (mesmo que ainda não tenham chegado na tela) e volta as contas e parcelas
      alteradas — só as que ninguém mexeu depois (o outro celular pode ter mudado nesse meio-tempo) */
   const desfazerImp=async()=>{try{let pulou=0;
-      for(const col of['gastos','entradas','movs'])for(const id of[...sessao.criados[col]]){await del(col,id);sessao.criados[col].delete(id)}
+      /* o que a importação criou: apaga, menos o que o outro celular mudou depois (ou que ele mesmo tinha importado: a versão não é a gravada aqui) */
+      for(const col of['gastos','entradas','movs'])for(const id of[...sessao.criados[col]]){const cur=rows(col).find(q=>q.id===id),meu=sessao.depois.get(col+'|'+id);
+        if(cur&&meu!=null&&(cur.atualizado||0)!==meu){pulou++;sessao.criados[col].delete(id);continue}
+        await del(col,id);sessao.criados[col].delete(id)}
       for(const col of['gastos','contas']){const M=sessao.antes[col];for(const[id,a]of[...M]){const cur=rows(col).find(q=>q.id===id);
         if(!cur){M.delete(id);continue}
         const meu=sessao.depois.get(col+'|'+id);if(meu!=null&&(cur.atualizado||0)!==meu){pulou++;M.delete(id);continue}
         await put(col,Object.assign({},a,{atualizado:cur.atualizado}));M.delete(id)}}
       toast('Importação desfeita.'+(pulou?' '+pulou+(pulou===1?' registro foi alterado no outro celular depois da importação e ficou como está.':' registros foram alterados no outro celular depois da importação e ficaram como estão.'):''))}
     /* sem conexão no meio: o que falta continua guardado; tentar de novo apaga o resto e volta as contas e parcelas */
-    catch(e){setTimeout(()=>toastAcao('Não foi possível desfazer a importação toda agora. Confira a internet.',[['Tentar de novo',desfazerImp]],20000),2600)}};
+    catch(e){const conf=!!e&&/conflito|apagado/.test(e.message||'');
+      setTimeout(()=>toastAcao(conf?'Um registro mudou no outro celular durante o Desfazer. Toque em "Tentar de novo" para terminar com a versão atual.':'Não foi possível desfazer a importação toda agora. Confira a internet.',[['Tentar de novo',desfazerImp]],20000),2600)}};
   /* planilha da fatura com o nome do portador: a compra do cartão adicional vai para a pessoa dele */
   const pal=t=>norm(t).split(/[^a-z0-9]+/).filter(Boolean);
   const quemDe=x=>{if(!x.pessoa||tipoDoc!=='fatura')return opc.quem;const ws=pal(x.pessoa);let melhor=[],top=0;
@@ -656,7 +664,7 @@ function revisar(r,opc){
     return melhor[0]||opc.quem};
   let sinal=r.sinal;const vistos={};
   const itens=r.itens.map(x=>{const n=norm(x.desc),base=x.data+'|'+Math.round(x.valor*100)+'|'+n+'|'+(x.ref||'')+'|'+norm(opc.forma)+'|'+norm(opc.cartao);vistos[base]=(vistos[base]||0)+1;
-    return Object.assign({},x,{id:'imp-'+hashTxt(base+'|'+vistos[base]),cat:adivinharCategoria(x.desc,aprendido),parc:credImp?parcelaNaDesc(x.desc):null})});
+    return Object.assign({},x,{id:'imp-'+hashTxt(base+'|'+vistos[base]),cat:adivinharCategoria(x.desc,aprendido),parc:credImp?parcelaNaDesc(x.desc,x.data):null})});
   /* contas fixas a pagar que a saída do extrato pode estar pagando (mesmo mês ou o anterior) */
   const abertas=tipoDoc==='conta'?rows('contas').filter(k=>!contaQuitada(k)):[];
   const candidatas=x=>{const m=x.data.slice(0,7),ant=addMes(m,-1);return abertas.filter(k=>k.mes===m||k.mes===ant)};
@@ -672,7 +680,9 @@ function revisar(r,opc){
     for(const x of itens){if(sugestao[x.id]||!ehSaida(x)||ids.has(x.id)||contasImp.has(x.id)||x.rep||explicada(x)||localFam(x))continue;
       /* uma conta sozinha com o mesmo valor deixa a escolha em aberto */
       const cs=candidatas(x).filter(k=>!usadas.has(k.id));if(cs.some(k=>contaValor(k)===cv(x)))continue;
-      const gs=somaContas(cs,cv(x));if(gs.length===1){sugGrupo[x.id]=gs[0].map(k=>k.id).join(',');for(const k of gs[0])usadas.add(k.id)}}};
+      /* só vem marcado se alguma das contas tem o nome na linha: soma igual por coincidência ("SUPERMERCADO" = luz + água) não basta;
+         sem o nome, "Pagar juntas" continua na lista para escolher */
+      const gs=somaContas(cs,cv(x));if(gs.length===1&&gs[0].some(k=>nomeBate(k,x))){sugGrupo[x.id]=gs[0].map(k=>k.id).join(',');for(const k of gs[0])usadas.add(k.id)}}};
   /* nome de alguém cadastrado em Pessoas na descrição (Pix para o cônjuge): dinheiro que fica na família */
   const nomesFam=c.pessoas.map(p=>norm(p).split(/\s+/)[0]).filter(w=>w.length>=3),familia=n=>tipoDoc==='conta'&&/\b(pix|ted|doc|transf|transferencia)\b/.test(n)&&n.split(/[^a-z]+/).some(p=>p.length>=3&&nomesFam.some(w=>w===p||(p.length>=6&&w.startsWith(p))));
   /* com locais cadastrados, o Pix entre as contas da casa é transferência: sai de um local e entra no outro, sem virar gasto nem entrada */
@@ -841,19 +851,19 @@ function revisar(r,opc){
       for(const[col,L]of[['gastos',AJ],['contas',C.concat(NF)]])for(const o of L){const a=rows(col).find(q=>q.id===o.id);if(a&&!sessao.antes[col].has(o.id))sessao.antes[col].set(o.id,Object.assign({},a))}
       for(const[col,L]of[['gastos',G],['entradas',E],['movs',T.concat(F)]])for(const o of L)if(!ja.has(o.id))sessao.criados[col].add(o.id);
       /* ignorar: um lançamento que já existe nunca é sobrescrito */
-      try{for(let k=0;k<G.length;k+=500){await putMany('gastos',G.slice(k,k+500),{novo:true,ignorar:true});sessao.gravou=true}
-        for(const o of AJ){await put('gastos',o);sessao.gravou=true}
-        for(let k=0;k<E.length;k+=500){await putMany('entradas',E.slice(k,k+500),{novo:true,ignorar:true});sessao.gravou=true}
-        for(const o of C){await put('contas',o);sessao.gravou=true}
-        for(const o of NF){await put('contas',o);sessao.gravou=true}
-        for(let k=0;k<T.length;k+=500){await putMany('movs',T.slice(k,k+500),{novo:true,ignorar:true});sessao.gravou=true}
-        if(F.length){await putMany('movs',F,{novo:true,ignorar:true});sessao.gravou=true;for(const o of F)ensureYear(anoDe(o.mes))}}
+      /* a versão de cada registro logo depois de gravado (também se parar no meio): o Desfazer só mexe no que ninguém mudou depois */
+      const vs=sessao.depois,depoisDe=(col,o)=>{const a=rows(col).find(q=>q.id===o.id);if(a)vs.set(col+'|'+o.id,a.atualizado||0)};
+      try{for(let k=0;k<G.length;k+=500){await putMany('gastos',G.slice(k,k+500),{novo:true,ignorar:true,versoes:vs});sessao.gravou=true}
+        for(const o of AJ){await put('gastos',o);sessao.gravou=true;depoisDe('gastos',o)}
+        for(let k=0;k<E.length;k+=500){await putMany('entradas',E.slice(k,k+500),{novo:true,ignorar:true,versoes:vs});sessao.gravou=true}
+        for(const o of C){await put('contas',o);sessao.gravou=true;depoisDe('contas',o)}
+        for(const o of NF){await put('contas',o);sessao.gravou=true;depoisDe('contas',o)}
+        for(let k=0;k<T.length;k+=500){await putMany('movs',T.slice(k,k+500),{novo:true,ignorar:true,versoes:vs});sessao.gravou=true}
+        if(F.length){await putMany('movs',F,{novo:true,ignorar:true,versoes:vs});sessao.gravou=true;for(const o of F)ensureYear(anoDe(o.mes))}}
       catch(e){
         /* parou no meio: o que já foi gravado continua. Fechar sem lançar de novo oferece desfazer o que entrou */
         if(sessao.gravou&&!sessao.avisoMetade){sessao.avisoMetade=true;dlg.addEventListener('close',()=>{if(!sessao.concluida)setTimeout(()=>toastAcao('A importação ficou pela metade: parte dos lançamentos foi gravada.',[['Desfazer o que entrou',desfazerImp]],20000),300)},{once:true})}
         throw e}
-      /* versão de cada registro alterado logo depois da importação: o Desfazer só volta o que ninguém mexeu depois */
-      for(const[col,L]of[['gastos',AJ],['contas',C.concat(NF)]])for(const o of L){const a=rows(col).find(q=>q.id===o.id);if(a)sessao.depois.set(col+'|'+o.id,a.atualizado||0)}
       for(const y of new Set(G.concat(E).map(o=>o.ano)))ensureYear(y);
       sessao.concluida=true;
       dlg.close();(msg=>toastAcao(msg,[['Desfazer importação',desfazerImp]],20000))((G.length-fut)+(G.length-fut===1?' gasto':' gastos')+(fut?' (mais '+fut+(fut===1?' parcela seguinte':' parcelas seguintes')+' nas próximas faturas)':'')+' e '+E.length+(E.length===1?' entrada lançada':' entradas lançadas')+(C.length?'; '+C.length+(C.length===1?' conta fixa paga':' contas fixas pagas'):'')+(T.length?'; '+T.length+(T.length===1?' transferência':' transferências'):'')+(F.length?'; '+F.length+(F.length===1?' fatura paga':' pagamentos de fatura'):'')+'.'+(AJ.length?' Parcela'+(AJ.length===1?' prevista confirmada':'s previstas confirmadas')+' pela fatura.':'')+(semLocal?' '+semLocal+(semLocal===1?' ficou':' ficaram')+' sem local por ser de antes do início do local.':'')+(jaPagas?' '+jaPagas+(jaPagas===1?' conta já estava paga e ficou':' contas já estavam pagas e ficaram')+' de fora.':''));

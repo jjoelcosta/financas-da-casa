@@ -58,15 +58,41 @@ function abasPeriodo(out){
 
 /* ---------- variação de um total contra o período anterior (▲/▼ e %) ---------- */
 function variacaoTotal(v,ant,rot,subirBom){
-  if(ant==null||!(ant>0))return null;
+  /* só com os dois valores positivos: um resgate maior que os gastos deixa "Saídas" negativa e o % perde o sentido */
+  if(!(v>0)||!(ant>0))return null;
   const d=v-ant;if(d===0)return h('em',null,'Igual a '+rot);
   const p=Math.abs(d)/ant*100,txt=NF_PCT.format(p>=10?Math.round(p):p)+'%';
   return h('em',{class:(d>0)===subirBom?'pos':'neg'},(d>0?'▲ ':'▼ ')+txt+' vs '+rot)}
-/* nome curto do período anterior: "set/2026", "semana anterior" ou "período anterior" */
+/* nome curto do período anterior: "set/2026", "3º tri/2026", "1º sem/2026", "2025" ou "semana anterior" */
 function rotuloAnterior(P){
   if(P.semana)return'semana anterior';
-  if(P.passo===1){const a=addMes(P.meses[0],-1);return MESES_ABR[Number(a.slice(5))-1].toLowerCase()+'/'+a.slice(0,4)}
-  return'período anterior'}
+  const a=addMes(P.meses[0],-P.passo),mo=Number(a.slice(5)),y=a.slice(0,4);
+  if(P.passo===1)return MESES_ABR[mo-1].toLowerCase()+'/'+y;
+  if(P.passo===3)return(Math.floor((mo-1)/3)+1)+'º tri/'+y;
+  if(P.passo===6)return(mo<=6?1:2)+'º sem/'+y;
+  return y}
+/* dia em que o lançamento conta, preso ao mês em que ele aparece no período (parcela do cartão no 1º dia do mês dela) */
+const fimDoMes=m=>{const[y,mo]=m.split('-').map(Number);return m+'-'+pad(new Date(y,mo,0).getDate())};
+function dataNoPeriodo(x,col,P){
+  const d=col==='contas'?(contaCredito(x)?dataItem(x):x.dataPago):x.data;
+  if(P.semana)return d||'';
+  const mi=col==='gastos'?mesVisto(x):x.mes;
+  if(!d||d.slice(0,7)<mi)return mi+'-01';
+  return d.slice(0,7)>mi?fimDoMes(mi):d}
+function totaisAte(D,corte,P){const ate=(L,col,f)=>sum(L.filter(x=>dataNoPeriodo(x,col,P)<=corte),f);
+  const g=ate(D.G,'gastos',x=>cents(x.valor)),c=ate(D.C,'contas',contaValor),r=ate(D.R,'reservas',x=>cents(x.valor));
+  return{entradas:ate(D.E,'entradas',x=>cents(x.valor)),saidas:g+c+r}}
+/* o mesmo dia n meses antes (limitado ao fim do mês) */
+function diaMesesAntes(d,n){const m=addMes(d.slice(0,7),-n),f=fimDoMes(m);return m+'-'+(d.slice(8)<f.slice(8)?d.slice(8):f.slice(8))}
+/* ▲/▼ de Entradas e Saídas. Período em andamento: compara até hoje com o anterior até o mesmo dia
+   (no dia 3, os 3 primeiros dias contra os 3 primeiros do mês passado). Período que ainda não começou: nada */
+function variacoesTotais(P,D,Dant){
+  const hj=hoje(),ini=P.semana?P.ini:P.meses[0]+'-01',ult=P.semana?P.fim:fimDoMes(P.meses[P.meses.length-1]);
+  if(ini>hj)return null;
+  let rot=rotuloAnterior(P),cur=D,ant=Dant;
+  if(ult>=hj){const corte=P.semana?addDias(hj,-7):diaMesesAntes(hj,P.passo);
+    cur=totaisAte(D,hj,P);ant=totaisAte(Dant,corte,P);rot+=' até '+dataBR(corte).slice(0,5)}
+  return{e:variacaoTotal(cur.entradas,ant.entradas,rot,true),s:variacaoTotal(cur.saidas,ant.saidas,rot,false)}}
 
 /* ---------- metas do mês (Ajustes): gastos do dia a dia e quanto guardar. Campos opcionais do config ---------- */
 function formMetasMes(){
@@ -101,7 +127,8 @@ function barraMeta(v,lim,cls){return h('div',{class:'track pr',role:'img','aria-
 function quadroMetaGastos(P,D,cats){
   if(P.semana||P.meses.length!==1)return null;
   const m=P.meses[0],conf=cfg(),meta=cents(conf.metaGastos),g=D.gastos;
-  const orc=Object.entries(conf.orcamentos||{}).map(([k,v])=>[k,cents(v)]).filter(x=>x[1]>0);
+  /* só as categorias que ainda existem (igual à aba Mês): limite de categoria tirada da lista não conta */
+  const orc=Object.entries(conf.orcamentos||{}).map(([k,v])=>[k,cents(v)]).filter(x=>x[1]>0&&conf.categorias.includes(x[0]));
   const dentro=orc.filter(([k,lim])=>(cats[k]||0)<=lim).length;
   const linhaCats=orc.length?h('p',{class:'note num'},dentro+' de '+plural(orc.length,'categoria com limite','categorias com limite')+(dentro===1?' está dentro':' estão dentro')+' do orçamento.'):null;
   if(!(meta>0))return card('Meta de gastos do mês',null,null,
@@ -118,34 +145,53 @@ function quadroMetaGastos(P,D,cats){
 /* contas fixas pagas e gastos do dia a dia, lado a lado */
 function quadroFixosVariaveis(D){
   const f=D.contas,v=D.gastos,t=f+v;if(!(t>0))return null;
-  const lin=(rot,x,cls)=>h('div',{class:'hb-row'},h('div',{class:'lab'},h('span',null,rot),h('span',{class:'num'},brl(x)+' · '+pct(x,t))),h('div',{class:'track'},h('i',{class:cls,style:'width:'+(x/t*100)+'%'})));
+  const lin=(rot,x,cls)=>h('div',{class:'hb-row'},h('div',{class:'lab'},h('span',null,rot),h('span',{class:'num'},brl(x)+' · '+pct(x,t))),h('div',{class:'track'},h('i',{class:cls,style:'width:'+(x/t*100)+'%;background:var(--'+cls+')'})));
   return card('Fixos e variáveis',brl(t),null,h('div',{class:'hb'},lin('Contas fixas',f,'s1'),lin('Gastos do dia a dia',v,'s2')),
     h('p',{class:'note'},'Contas fixas pagas no período (as do cartão, a partir da cobrança) e os gastos lançados.'))}
 /* planejei guardar × guardei (só no mês) */
 function quadroGuardar(P,D){
   if(P.semana||P.meses.length!==1)return null;
-  const m=P.meses[0],conf=cfg(),fixo=cents(conf.metaGuardar),plan=fixo>0?fixo:guardarPelasMetas(m),g=D.reservas;
+  const m=P.meses[0],conf=cfg(),fixo=cents(conf.metaGuardar),plan=fixo>0?fixo:guardarPelasMetas(m);
   if(!(plan>0))return null;
-  const txt=g>=plan?'✓ Guardou o planejado'+(g>plan?' e mais '+brl(g-plan):''):'Faltam '+brl(plan-g);
+  /* planejado pelas metas: conta o que foi guardado nessas metas; planejado em Ajustes: tudo o que foi guardado no mês */
+  const ids=new Set(rows('metas').filter(mt=>mt.prazo&&/^\d{4}-\d\d$/.test(mt.prazo)).map(mt=>mt.id)),
+    g=fixo>0?D.reservas:sum(D.R.filter(r=>ids.has(r.metaId)),r=>cents(r.valor));
+  const txt=g>=plan?'✓ Guardou o planejado'+(g>plan?' e mais '+brl(g-plan):''):g<0?'Retirou mais do que guardou · faltam '+brl(plan-g):'Faltam '+brl(plan-g);
   return card('Planejei guardar × guardei',brl(plan),null,h('p',{class:'num meta-de'},'Guardou '+brl(g)+' de '+brl(plan)),barraMeta(Math.max(0,g),plan,'res'),
     h('p',{class:'num meta-txt'+(g>=plan?' pos':'')},txt),
-    h('p',{class:'note'},fixo>0?'Planejado em Ajustes, em Metas do mês.':'Planejado: o que as metas com prazo pedem neste mês.'))}
+    h('p',{class:'note'},fixo>0?'Planejado em Ajustes, em Metas do mês. Guardado: todas as reservas do mês (aportes menos resgates).':'Planejado: o que as metas com prazo pedem neste mês. Guardado: o que entrou nessas metas no mês.'))}
 /* resumo das categorias no Resumo (só na tela; a lista completa fica na aba Categorias) */
 function quadroCategoriasCurto(cats,total,cores,abre){
   const l=Object.entries(cats).sort((a,b)=>b[1]-a[1]);if(!l.length)return null;
   return card('Categorias',brl(total),null,barraCategorias(l,total,cores,abre),
     h('div',{class:'hb'},l.slice(0,3).map(([n,v])=>h('button',{class:'hb-row cat-lin',type:'button',title:'Ver os gastos de '+n,onclick:()=>abre(n)},
       h('span',{class:'lab'},h('span',null,h('i',{class:'sw s'+(cores[n]||0),'aria-hidden':'true'}),n),h('span',{class:'num'},brl(v)+' · '+pct(v,total)))))),
-    h('button',{type:'button',class:'btn small ghost',onclick(){const b=document.querySelector('[data-aba-bt="categorias"]');if(b)b.click()}},'Ver todas as categorias ›'))}
+    h('button',{type:'button',class:'btn small ghost',onclick:()=>irQuadroPer('categorias','Gastos por categoria')},'Ver todas as categorias ›'))}
+/* leva à aba e ao quadro: abre o quadro se estiver fechado e põe o foco nele (o botão tocado some com a troca de aba,
+   e sem isso o leitor de tela voltava ao topo). quadro = data-dobra ou título do quadro */
+function irQuadroPer(aba,quadro){
+  const b=document.querySelector('[data-aba-bt="'+aba+'"]');if(b&&b.getAttribute('aria-pressed')!=='true')b.click();
+  const secs=[...document.querySelectorAll('#app section.card')],sec=secs.find(s=>s.getAttribute('data-dobra')===quadro)||secs.find(s=>s.getAttribute('data-titulo')===quadro);
+  if(!sec)return;const bt=sec.querySelector('.dobra-bt');
+  if(sec.classList.contains('fechado')&&bt)bt.click();
+  const alvo=bt||sec.querySelector('h2');if(alvo){if(!/^BUTTON$/.test(alvo.tagName))alvo.setAttribute('tabindex','-1');try{alvo.focus({preventScroll:true})}catch(_){}}
+  sec.scrollIntoView({block:'start'})}
+/* PDF: o que está escondido por ser de outra aba volta só durante a impressão (o Chrome perdia quadros ao imprimir
+   com eles fora da tela); vale para o botão PDF e para o Imprimir do navegador */
+addEventListener('beforeprint',()=>{for(const el of document.querySelectorAll('.fora-aba')){el.classList.remove('fora-aba');el.classList.add('fora-aba-imp')}});
+addEventListener('afterprint',()=>{for(const el of document.querySelectorAll('.fora-aba-imp')){el.classList.remove('fora-aba-imp');el.classList.add('fora-aba')}});
 
-/* ---------- previsão da meta: no ritmo dos últimos meses (até 6), quando completa ---------- */
-function previsaoMeta(mt,m,falta){
-  if(!(falta>0))return null;
-  const fim=m<S.mesHoje?m:S.mesHoje,minhas=rows('reservas').filter(r=>r.metaId===mt.id&&r.mes<=fim);
-  if(!minhas.length)return null;
-  const prim=minhas.reduce((a,r)=>r.mes<a?r.mes:a,fim),ini=prim>addMes(fim,-5)?prim:addMes(fim,-5);
-  const n=mesesEntre(ini,fim)+1,soma=sum(minhas.filter(r=>r.mes>=ini),r=>cents(r.valor)),media=Math.floor(soma/n);
+/* ---------- previsão da meta: sempre a partir de hoje, no ritmo dos últimos meses (até 6), quando completa.
+   O mês de hoje entra na média só se já tem aporte (no começo do mês ele puxava a média para baixo);
+   o que falta é o de hoje (aporte lançado com data futura ainda não conta) ---------- */
+function previsaoMeta(mt){
+  const hj=hoje(),mh=S.mesHoje,feitas=rows('reservas').filter(r=>r.metaId===mt.id&&r.mes<=mh&&(!r.data||r.data<=hj));
+  const falta=cents(mt.alvo)-sum(feitas,r=>cents(r.valor));
+  if(!(falta>0)||!feitas.length)return null;
+  const fim=feitas.some(r=>r.mes===mh)?mh:addMes(mh,-1),prim=feitas.reduce((a,r)=>r.mes<a?r.mes:a,fim),ini=prim>addMes(fim,-5)?prim:addMes(fim,-5);
   const dt=h('dt',null,'No ritmo atual');
-  if(!(media>0))return[dt,h('dd',null,'Sem aportes nos últimos meses')];
+  if(ini>fim)return null;
+  const n=mesesEntre(ini,fim)+1,soma=sum(feitas.filter(r=>r.mes>=ini&&r.mes<=fim),r=>cents(r.valor)),media=Math.floor(soma/n);
+  if(!(media>0))return[dt,h('dd',null,'Nada guardado nos últimos meses (aportes menos resgates)')];
   const k=Math.ceil(falta/media),q=addMes(fim,k);
   return[dt,h('dd',null,k>120?'Mais de 10 anos':'Chega lá em '+MESES_ABR[Number(q.slice(5))-1].toLowerCase()+'/'+q.slice(0,4))]}
