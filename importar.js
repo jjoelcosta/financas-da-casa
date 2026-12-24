@@ -369,20 +369,33 @@ function lerLinhasExtrato(linhas0,tipoEscolhido){
 async function lerPdfExtrato(buf,senha){return lerLinhasExtrato(await linhasPdf(buf,senha))}
 /* código fixo por lançamento do extrato: importar o mesmo arquivo de novo não duplica */
 function hashTxt(t){let a=0x811c9dc5,b=0x01000193;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,16777619);b=Math.imul(b^c,2246822519)}return(a>>>0).toString(36)+(b>>>0).toString(36)}
-const PALAVRAS_CAT=[[/mercado ?livre|mercadolivre|mercado ?pago|amazon|shopee|magalu|magazine|aliexpress|shein|americanas/,'Compras online'],[/supermerc|mercado|atacad|assai|atacadao|carrefour|pao de acucar|hortifruti|sacolao|big box|dia%|extra hiper/,'Mercado'],
-  /* versão 54: delivery e lanche na rua à parte da padaria e do restaurante (sem a categoria na lista, vale a vizinha: Restaurante e delivery, Padaria e lanches) */
-  [/ifood|rappi|aiqfome|ze delivery|uber ?eats|lanchonete|lanches|burger|burguer|hamburgu|mcdonald|bobs|subway|habibs|giraffas|pastel|hot dog|cachorro quente|delivery/,'iFood e lanches'],
-  [/sorvete|sorveteria|acai|\btop aca|doceria|cacau show|kopenhagen/,'Sorveteria e doces'],[/padaria|panific|confeitaria|cafeteria|cafe /,'Padaria'],
+/* palavras do extrato -> categoria. Decide a palavra que aparece PRIMEIRO na descrição (o nome da loja vem antes do resto: "DROGARIA SP DELIVERY" é farmácia,
+   "PADARIA PAO E LANCHES" é padaria); empate: a mais comprida ("UBER *EATS" é delivery, "UBER *TRIP" é Uber). Junta com o reconhecimento da nota
+   (Categoria.lojaPos), para o extrato e a nota darem a mesma resposta. Marcas com nome de palavra comum (Vivo, Claro, Tim, Oi, Sky, Net) só no começo
+   ou com o nome da empresa */
+const INI_CONTA='(?:^|deb(?:ito)? aut\\w* |da |pagto |pgto |pag |pagamento |conta )';
+const PALAVRAS_CAT=[[/mercado ?livre|mercadolivre|mercado ?pago|amazon|shopee|magalu|magazine ?luiza|aliexpress|shein|americanas|\btemu\b/,'Compras online'],[/supermerc|mercado|atacad|assai|atacadao|carrefour|pao de acucar|hortifruti|sacolao|big box|dia%|extra hiper/,'Mercado'],
+  [/ifood|rappi|aiqfome|ze delivery|uber ?\*? ?eats|lanchonete|lanches|burger|burguer|hamburgu|mc ?donald|bobs|subway|habibs|giraffas|pastel|hot dog|cachorro quente|delivery|bk brasil|burger king|dogao|china in box|spoleto/,'iFood e lanches'],
+  [/sorvete|sorveteria|acai|\btop aca|doceria|cacau show|kopenhagen/,'Sorveteria e doces'],[/padaria|panific|confeitaria|cafeteria|\bcafe\b/,'Padaria'],
   [/restaurante|pizza|churrasc|sushi|self service|rodizio/,'Restaurante'],[/\bbar\b|boteco|choperia|\bpub\b/,'Bares e happy hour'],
-  [/drogaria|farmacia|droga ?raia|\braia\b|drogasil|\brd saude|\bdroga\b|pague menos|panvel/,'Farmácia'],[/uber|99 ?app|99pop|cabify|indriver/,'Uber e apps de transporte'],[/posto|combust|shell|ipiranga|petrobras|br mania|ale /,'Combustível'],
+  [/drogaria|farmacia|droga ?raia|\braia\b|drogasil|\brd saude|\bdroga\b|pague menos|panvel/,'Farmácia'],[/uber|99 ?app|99pop|cabify|indriver/,'Uber e apps de transporte'],[/posto|combust|shell|ipiranga|petrobras|br mania|\bale\b/,'Combustível'],
   [/netflix|spotify|prime video|disney|hbo|max\.com|youtube|globoplay|deezer|apple\.com|icloud|google one|paramount/,'Assinaturas e streaming'],
-  [/amazon|mercado ?livre|mercadolivre|shopee|magalu|magazine|aliexpress|shein|americanas/,'Compras online'],[/universida|faculdade|centro universitario|\bestacio\b|anhanguera|\bunip\b|uniceub|mensalidade escolar/,'Faculdade'],[/igreja|paroquia|dizimo|\boferta\b|congregacao/,'Doações e dízimo'],[/consigaz|ultragaz|liquigas|supergasbras|copagaz|nacional gas|\bgas (glp|de cozinha)/,'Gás de cozinha'],
+  [/universida|faculdade|centro universitario|\bestacio\b|anhanguera|\bunip\b|uniceub|mensalidade escolar/,'Faculdade'],[/igreja|paroquia|dizimo|\boferta\b|congregacao/,'Dízimos e ofertas'],[/consigaz|ultragaz|liquigas|supergasbras|copagaz|nacional gas|\bgas (glp|de cozinha)/,'Gás de cozinha'],
   [/\benel\b|neoenergia|cemig|copel|celesc|coelba|equatorial|energisa|cpfl|\bceb\b|conta de luz/,'Energia elétrica'],[/caesb|sabesp|copasa|cedae|sanepar|embasa|compesa|saneago/,'Água e esgoto'],
-  [/vivo fibra|claro net|net virtua|\bsky\b|brisanet|internet|banda larga/,'Internet e TV'],[/\bvivo\b|\bclaro\b|\btim\b|celular/,'Celular e telefone'],[/condominio|aluguel|imobiliaria/,'Aluguel e condomínio'],
-  [/detran|ipva|licenciamento/,'IPVA e licenciamento'],[/\bmulta/,'Multas'],[/cartorio|tabeli/,'Documentos e cartório'],[/odonto|dentista|ortodon/,'Dentista'],[/psicolog|terapia|terapeuta/,'Terapia e psicólogo'],
+  [new RegExp(INI_CONTA+'(sky|net)\\b|vivo fibra|claro net|net virtua|net servicos|net combo|sky (brasil|tv|servicos)|brisanet|internet|banda larga'),'Internet e TV'],
+  [new RegExp(INI_CONTA+'(vivo|claro|tim|oi)\\b|\\b(vivo|claro|tim|oi) (s ?a|movel|celular|fixo|pos|controle|telecom|brasil)\\b|recarga (de )?celular|telefonia'),'Celular e telefone'],
+  [/condominio|aluguel(?! de (carros?|veiculos?|roupas?|trajes?|brinquedos?|equipamentos?|maquinas?|festas?))|imobiliaria/,'Aluguel e condomínio'],
+  [/detran|ipva|licenciamento/,'IPVA e licenciamento'],[/multas? (de )?transito|infracao de transito|auto de infracao/,'Multas'],[/cartorio|tabeli/,'Documentos e cartório'],[/odonto|dentista|ortodon/,'Dentista'],[/psicolog|terapia|terapeuta/,'Terapia e psicólogo'],
   [/veterin/,'Veterinário'],[/steam|playstation|\bpsn\b|xbox|nintendo|google play|riot games|epic games|garena|roblox/,'Jogos e apps'],[/diarista|faxina/,'Diarista e serviços domésticos'],[/academia|smart ?fit|bluefit|crossfit|wellhub|gympass|totalpass|natacao/,'Academia e esportes'],
-  [/estacion|sem parar|conectcar|veloe|pedagio/,'Estacionamento e pedágio'],[/parque|zoologico|aquario|museu/,'Passeios e parques'],[/cinema|ingresso|cinemark|teatro|show/,'Lazer'],[/pet ?shop|petz|cobasi|veterin/,'Pets'],
+  [/estacion|sem parar|conectcar|veloe|pedagio/,'Estacionamento e pedágio'],[/parque (aquatico|de diversoes|tematico)|zoologico|aquario|museu|beto carrero|hopi hari|beach park/,'Passeios e parques'],[/cinema|ingresso|cinemark|teatro|\bshow\b/,'Lazer'],[/pet ?shop|petz|cobasi/,'Pets'],
   [/hotel|airbnb|booking|latam|gol linhas|azul linhas|decolar/,'Viagens'],[/tarifa|\btar\b|pacote (de )?serv|cesta (de )?serv|anuidade|juros|iof\b|encargos/,'Tarifas bancárias e juros']];
+/* prefixo da maquininha ou do intermediário ("MERCADO PAGO*PADARIA", "PG *TON LANCHES"): a loja é o que vem depois do "*" */
+const semIntermediario=n=>{for(let k=0;k<2;k++)n=n.replace(/^(mercado ?pago|mercadopago|mp|pg|pag|pagseguro|sumup|picpay|ton|stone|cielo|getnet|ec|ebanx|paypal)\s?\*\s?/,'');return n};
+/* as categorias que servem para a descrição, da palavra que aparece primeiro para a última */
+function palavrasDaDesc(n){const x=semIntermediario(n),ach=[];
+  PALAVRAS_CAT.forEach((p,k)=>{const r=p[0].exec(x);if(r)ach.push({i:r.index,t:r[0].length,k,c:p[1]})});
+  const lp=typeof Categoria==='object'?Categoria.lojaPos(x):null;if(lp)ach.push({i:lp.i,t:lp.t,k:PALAVRAS_CAT.length,c:lp.c});
+  return ach.sort((a,b)=>a.i-b.i||b.t-a.t||a.k-b.k).map(a=>a.c)}
 const semDataFim=n=>n.replace(/\s?\d{2}[\/ ]\d{2}$/,'').trim();
 function adivinharCategoria(desc,aprendido){const conf=cfg(),c=conf.categorias,n=norm(desc),n2='\u0001'+semDataFim(n);
   /* regra escrita em Ajustes ("descrição com IFOOD → Restaurante"): vale antes de tudo; entre duas que servem, a de texto mais comprido */
@@ -390,7 +403,7 @@ function adivinharCategoria(desc,aprendido){const conf=cfg(),c=conf.categorias,n
   if(aprendido[n]&&c.includes(aprendido[n]))return aprendido[n];
   if(aprendido[n2]&&c.includes(aprendido[n2]))return aprendido[n2];
   /* a categoria da palavra, ou a mais próxima que a pessoa tem (Gás de cozinha → Casa e manutenção; iFood e lanches → Restaurante e delivery) */
-  for(const[re,cat]of PALAVRAS_CAT)if(re.test(n)){const x=c.includes(cat)?cat:Categoria.naLista(cat,c);if(x)return x}
+  for(const cat of palavrasDaDesc(n)){const x=c.includes(cat)?cat:Categoria.naLista(cat,c);if(x)return x}
   return c.includes('Outros')?'Outros':c[0]}
 /* espera os anos das datas do arquivo carregarem, para reconhecer o que já foi lançado */
 function esperarAnos(anos){for(const y of anos)ensureYear(y);const keys=anos.flatMap(y=>['gastos','entradas','contas'].map(c=>keyOf(c,y)));
@@ -697,9 +710,10 @@ function revisar(r,opc){
     for(const x of itens){if(sugestao[x.id]||!ehSaida(x)||ids.has(x.id)||contasImp.has(x.id)||x.rep||explicada(x)||localFam(x))continue;
       /* uma conta sozinha com o mesmo valor deixa a escolha em aberto */
       const cs=candidatas(x).filter(k=>!usadas.has(k.id));if(cs.some(k=>contaValor(k)===cv(x)))continue;
-      /* só vem marcado se alguma das contas tem o nome na linha: soma igual por coincidência ("SUPERMERCADO" = luz + água) não basta;
+      /* só vem marcado se todas as contas têm o nome na linha: soma igual por coincidência ("SUPERMERCADO" = luz + água) não basta;
          sem o nome, "Pagar juntas" continua na lista para escolher */
-      const gs=somaContas(cs,cv(x));if(gs.length===1&&gs[0].some(k=>nomeBate(k,x))){sugGrupo[x.id]=gs[0].map(k=>k.id).join(',');for(const k of gs[0])usadas.add(k.id)}}};
+      /* todas as contas do grupo com o nome na linha: "SABESP CONTA AGUA" não marca Internet + Água só porque a água bate */
+      const gs=somaContas(cs,cv(x));if(gs.length===1&&gs[0].every(k=>nomeBate(k,x))){sugGrupo[x.id]=gs[0].map(k=>k.id).join(',');for(const k of gs[0])usadas.add(k.id)}}};
   /* nome de alguém cadastrado em Pessoas na descrição (Pix para o cônjuge): dinheiro que fica na família */
   const nomesFam=c.pessoas.map(p=>norm(p).split(/\s+/)[0]).filter(w=>w.length>=3),familia=n=>tipoDoc==='conta'&&/\b(pix|ted|doc|transf|transferencia)\b/.test(n)&&n.split(/[^a-z]+/).some(p=>p.length>=3&&nomesFam.some(w=>w===p||(p.length>=6&&w.startsWith(p))));
   /* com locais cadastrados, o Pix entre as contas da casa é transferência: sai de um local e entra no outro, sem virar gasto nem entrada */
@@ -718,11 +732,17 @@ function revisar(r,opc){
      (já importada, repetida, transferência, conta fixa) e que não é Pix, TED ou compra */
   const livreBase=x=>tipoDoc==='conta'&&ehSaida(x)&&cv(x)>=1000&&!salvoAqui(x)&&!x.rep&&!sugestao[x.id]&&!sugGrupo[x.id]&&!explicada(x)&&!localFam(x),
     livreFat=x=>livreBase(x)&&!GASTO_NATO.test(norm(x.desc));
+  /* valor igual ao que falta numa fatura só vira "Pagar fatura" marcado quando a linha fala de fatura ou cartão, ou quando não tem nome de loja e a fatura
+     já fechou na data da linha. "BAR DO ZE -80,00" com uma fatura aberta de 80,00 é o gasto no bar (antes quitava a fatura e o gasto sumia) */
+  const fechaFatura=(m,ct)=>{const cc=cartaoCfg(ct),df=diaFechamento(cc),dv=vencFatura(m,ct);if(df==null||!dv)return null;
+    const mf=df<Number(dv.slice(8))?m:addMes(m,-1),[y,mo]=mf.split('-').map(Number);return mf+'-'+pad(Math.min(df,new Date(y,mo,0).getDate()))};
+  const temLoja=x=>palavrasDaDesc(norm(x.desc)).length>0;
+  const podeSerFatura=(x,f)=>{if(PAG_FATURA.test(norm(x.desc)))return true;if(temLoja(x))return false;const fe=fechaFatura(f.m,f.ct);return!!fe&&x.data>=fe};
   /* as que falam de fatura ("PAGTO FATURA", "DEB AUTOM CARTAO") têm a preferência; depois, a ordem do arquivo */
   const ordemFat=L=>L.slice().sort((a,b)=>(PAG_FATURA.test(norm(b.desc))?1:0)-(PAG_FATURA.test(norm(a.desc))?1:0));
   /* a fatura que cada saída paga: o valor é exatamente o que ainda falta, descontando as linhas já atribuídas a ela */
   let fatSug=null,fatSugSinal=null,fatUsado={};const fatSugs=()=>{if(fatSug&&fatSugSinal===sinal)return fatSug;fatSug={};fatSugSinal=sinal;const usado=fatUsado={};
-    for(const x of ordemFat(itens.filter(livreFat))){const f=fatAbertas(x).find(q=>q.falta-(usado[q.k]||0)===cv(x));if(f){fatSug[x.id]=f;usado[f.k]=(usado[f.k]||0)+cv(x)}}
+    for(const x of ordemFat(itens.filter(livreFat))){const f=fatAbertas(x).find(q=>q.falta-(usado[q.k]||0)===cv(x)&&podeSerFatura(x,q));if(f){fatSug[x.id]=f;usado[f.k]=(usado[f.k]||0)+cv(x)}}
     return fatSug};
   const fatDe=x=>fatSugs()[x.id]||null;
   /* nota da linha: a fatura sugerida, ou (Pix, TED, compra) uma fatura em aberto com o mesmo valor, só como aviso */
@@ -748,7 +768,7 @@ function revisar(r,opc){
   const desenharTotal=()=>{const t=conferirTotal(Object.assign({},r,{tipo:tipoDoc}),itens,sinal);totalBox.hidden=!t;if(t){totalBox.textContent=t.texto;totalBox.className='banner'+(t.ok===true?' ok':t.ok===false?' aviso':'')}};
   const desenhar=()=>{sugerir();desenharTotal();linhas.length=0;lista.replaceChildren(...itens.map(x=>{
     const ks=ehSaida(x)?candidatas(x):[],gs=ks.length>1?somaContas(ks,cv(x)):[];
-    const tipo=h('select',{'aria-label':'O que fazer com '+x.desc},[['gasto','Gasto'],['entrada','Entrada'],['ignorar','Não lançar']].concat(ks.map(k=>['c:'+k.id,'Pagar: '+k.nome+(k.mes!==x.data.slice(0,7)?' ('+nomeMes(k.mes)+')':'')]),gs.map(g=>['cs:'+g.map(k=>k.id).join(','),'Pagar juntas: '+g.map(k=>k.nome).join(' + ')]),outrosLocais(x).map(l=>['t:'+l.id,(ehSaida(x)?'Transf. para ':'Transf. de ')+localRot(l)]),usaLocal&&localAtivo(opc.local,x.data.slice(0,7))?fatAbertas(x).map(f=>['f:'+f.k,'Pagar fatura: '+f.rot]):[]).map(([v,l])=>h('option',{value:v},l)));
+    const tipo=h('select',{'aria-label':'O que fazer com '+x.desc},[['gasto','Gasto'],['entrada','Entrada'],['ignorar','Não lançar']].concat(ks.map(k=>['c:'+k.id,'Pagar: '+k.nome+(k.mes!==x.data.slice(0,7)?' ('+nomeMes(k.mes)+')':'')]),gs.map(g=>['cs:'+g.map(k=>k.id).join(','),'Pagar juntas: '+g.map(k=>k.nome).join(' + ')]),outrosLocais(x).map(l=>['t:'+l.id,(ehSaida(x)?'Transf. para ':'Transf. de ')+localRot(l)]),usaLocal&&localAtivo(opc.local,x.data.slice(0,7))?fatAbertas(x).map(f=>['f:'+f.k,'Fatura '+(f.ct==='Crédito'?'crédito':f.ct)+' '+mesAbr(f.m)]):[]).map(([v,l])=>h('option',{value:v},l)));
     tipo.value=tipoInicial(x);
     const cat=h('select',{'aria-label':'Categoria de '+x.desc,onchange(){x.cat=cat.value}}),tent=h('select',{'aria-label':'Tipo de entrada de '+x.desc,onchange(){x.tent=tent.value}});
     const encher=(sel,lista,val)=>{if(sel.options.length)return;sel.append(...lista.map(k=>h('option',{value:k},k)));sel.value=lista.includes(val)?val:lista[0]};
