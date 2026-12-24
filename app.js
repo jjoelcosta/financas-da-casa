@@ -318,6 +318,19 @@ async function put(col,obj){
   }
   applyLocal(col,l.id,l.dados);return l.id;
 }
+/* gravação em lote que confere a versão: antes, lê no banco a versão atual de cada registro e só grava os que não mudaram desde que chegaram
+   aqui (a mudança do outro celular cujo aviso ao vivo não chegou não é apagada); os que mudaram ficam como estão e a tela recebe a versão nova */
+async function putManyConferido(col,objs){
+  if(S.mode!=='cloud'){for(let i=0;i<objs.length;i+=300)await putMany(col,objs.slice(i,i+300));return{feitos:objs.length,pulados:0}}
+  let feitos=0,pulados=0;
+  for(let i=0;i<objs.length;i+=300){const L=objs.slice(i,i+300),{data,error}=await sb.from('registros').select('id,ano,dados').in('id',L.map(o=>o.id));
+    if(error){writeErr(error);throw error}
+    const no=new Map((data||[]).map(r=>[r.id,r])),ok=[];
+    for(const o of L){const r=no.get(o.id);if(r&&(r.dados.atualizado||0)===(o.atualizado||0)){ok.push(o);continue}pulados++;
+      if(r)applyLocal(col,r.id,Object.assign({},r.dados,{ano:r.ano!=null?r.ano:r.dados.ano}));else removeLocal(col,o.id)}
+    if(ok.length){await putMany(col,ok);feitos+=ok.length}}
+  if(pulados)schedule();
+  return{feitos,pulados}}
 async function del(col,id){
   podeGravar();
   if(S.mode==='cloud'){S.wseq++;const{error}=await sb.from('registros').delete().eq('id',id);if(error){writeErr(error,'excluir');throw error}S.wseq++}
@@ -745,9 +758,8 @@ function formRegra(x){const c=cfg(),pag=x.forma&&c.formas.includes(x.forma)?x.fo
       const atuais=(cfg().regrasCat||[]).filter(r=>r&&r.t);if(atuais.length>=200&&!atuais.some(r=>norm(r.t)===norm(t)))throw{field:1,message:'Limite de 200 regras. Apague alguma em Ajustes.'};
       const r={t,c:v.c};if(pag&&v.usarPag){r.f=x.forma;if(isCredito(x.forma)&&x.cartao&&c.cartoes.includes(x.cartao))r.k=x.cartao}
       const ok=await saveConfig(f=>Object.assign({},f,{regrasCat:(f.regrasCat||[]).filter(q=>q&&norm(q.t)!==norm(t)).concat([r])}));if(!ok)throw{field:1,message:'Não foi possível salvar a regra agora. Tente de novo.'};
-      const mud=v.todos?iguais(t).filter(g=>g.categoria!==v.c):[];
-      for(let i=0;i<mud.length;i+=300)await putMany('gastos',mud.slice(i,i+300).map(g=>Object.assign({},g,{categoria:v.c})));
-      toast('Regra salva: "'+t+'" vai para '+v.c+(regraPag(r)?', '+regraPag(r):'')+(mud.length?'. '+mud.length+(mud.length===1?' gasto acertado.':' gastos acertados.'):'.'))}})}
+      const n=v.todos?await trocaEmLote(()=>iguais(t).filter(g=>g.categoria!==v.c),g=>Object.assign({},g,{categoria:v.c})):0;
+      toast('Regra salva: "'+t+'" vai para '+v.c+(regraPag(r)?', '+regraPag(r):'')+(n?'. '+n+(n===1?' gasto acertado.':' gastos acertados.'):'.'))}})}
 
 /* renomear categoria: a lista, os gastos já lançados (todos os anos), as regras e o limite passam para o nome novo; Desfazer volta tudo */
 async function renomearCat(velho,novo){
@@ -760,8 +772,12 @@ async function renomearCat(velho,novo){
     if(meu||RE_COM_ITENS.test(norm(novo))!==era)ci[novo]=era;else delete ci[novo];
     return Object.assign({},f,{catItens:ci,categorias:base.map(z=>z===velho?novo:z),catsV:Math.max(f.catsV||0,46),orcamentos:o,regrasCat:(f.regrasCat||[]).map(r=>r&&r.c===velho?Object.assign({},r,{c:novo}):r)})});
   if(!ok)throw{field:1,message:'Não foi possível salvar agora. Tente de novo.'};
-  for(let i=0;i<G.length;i+=300)await putMany('gastos',G.slice(i,i+300).map(g=>Object.assign({},g,{categoria:novo})));
-  return G.length}
+  return trocaEmLote(()=>rows('gastos').filter(g=>g.categoria===velho),g=>Object.assign({},g,{categoria:novo}))}
+/* troca em lote que não apaga a mudança do outro celular: grava conferindo a versão; o que tinha mudado volta com a versão nova
+   e a troca é feita de novo em cima dela (até 3 vezes). Devolve quantos foram trocados */
+async function trocaEmLote(quais,troca){let feitos=0;
+  for(let t=0;t<3;t++){const L=quais();if(!L.length)break;const r=await putManyConferido('gastos',L.map(troca));feitos+=r.feitos;if(!r.pulados)break}
+  return feitos}
 function formRenomearCat(velho){
   const faltaAnos=()=>typeof anosTodos==='function'?anosTodos().length>0:false;faltaAnos();
   const n=()=>rows('gastos').filter(g=>g.categoria===velho).length;
@@ -940,7 +956,7 @@ function formGasto(it,modelo,op){
         let irm=[],mesesNovos=null;const mudouF=v.forma!==it.forma||(v.cartao||'')!==(it.cartao||'');
         if(it.grupo&&(mudouF||v.data!==it.data)){const np=nParc(it)||1,tot=Math.max(Number(it.parcelas)||np,np);
           const offAnt=isCredito(it.forma)&&it.data?Math.max(0,mesesEntre(mesDaData(it.data,it.mes),it.mes)-(np-1)):0,r=credito?regra(v):null;
-          const off=!credito?0:r!=null?r:it.desloc!=null&&isCredito(it.forma)?Number(it.desloc)||0:offAnt;
+          const off=!credito?0:r!=null?r:offAnt;
           const mesDe=pc=>credito?addMes(mesDaData(v.data,it.mes),pc-1+off):null;
           const ys=new Set();for(let y=anoDe(addMes(it.mes,1-np));y<=anoDe(addMes(it.mes,tot-np));y++)ys.add(y);if(credito){ys.add(anoDe(mesDe(1)));ys.add(anoDe(mesDe(tot)))}
           const ks=[];for(const y of ys){ensureYear(y);ks.push(keyOf('gastos',y))}
