@@ -2404,7 +2404,7 @@ function cardLocaisCfg(){
 /* de onde saiu cada saída do mês: os mesmos lançamentos e o mesmo total do card Saídas (gastos, contas fixas pagas e guardado), separados
    pelo meio: cartão de crédito (um card, com cada cartão dentro), Pix, débito de cada conta, vale pelo nome do local (Caju), dinheiro… */
 function gruposSaidas(m){const c=calc(m),G={};
-  /* nome curto do local ("Conta da Francimar" → "Francimar"); local apagado ou sem local → '' (o rótulo fica sem o " · ") */
+  /* nome curto do local ("Conta da Ana" → "Ana"); local apagado ou sem local → '' (o rótulo fica sem o " · ") */
   const curto=id=>{const n=localNome(id);return n.replace(/^conta\s+(d[aeo]s?\s+)?/i,'').trim()||n};
   const poe=(k,rot,ordem,it,sub)=>{const g=G[k]||(G[k]={k,rot,ordem,itens:[],total:0,sub:{}});g.itens.push(it);g.total+=it.v;if(sub!=null)g.sub[sub]=(g.sub[sub]||0)+it.v};
   /* ordem: guardado, cartão, vale pelo local (Caju: o que saiu de lá, mesmo lançado como Pix/Débito), Pix, débito por conta, outras formas */
