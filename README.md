@@ -615,3 +615,14 @@ Um agente (nota 8), sem erro grave:
 
 - Com um marcador escolhido em Lançamentos, a tela fica só com ele: o seletor, o total em destaque, "Ver o detalhe", "Ver todos os lançamentos" e os lançamentos do marcador (data, categoria, forma e valor). Busca, tipos, "Filtrar gastos", os botões de lançar, "Lançar de novo", o resumo pequeno, o rodapé e a etiqueta do próprio marcador em cada linha saem. Tudo volta ao tocar em "Ver todos os lançamentos".
 - Com o marcador escolhido, só ele filtra: uma busca ou um tipo escolhidos antes (e agora escondidos) não tiram lançamentos do marcador da lista.
+
+## Telas de Saídas e de Entradas (versão 59)
+
+- No Mês, tocar no card **Saídas** abre a tela Saídas: o total do mês em destaque e um card para cada lugar de onde saiu o dinheiro. São eles: **Todos**, **Cartão** (com cada cartão dentro), **Pix**, **Débito** de cada conta, o **vale** pelo nome do local (Caju), **Dinheiro** e **Guardado**. Tocar num card mostra só os lançamentos dele. A soma dos cards é o total (nada fica de fora nem conta duas vezes).
+- Se houver **marcadores** com saídas no mês, eles aparecem embaixo, num grupo próprio (são as mesmas saídas, vistas por marcador; não somam de novo). Cada linha mostra a etiqueta do marcador, e "Ver o marcador completo" abre o detalhe. Os marcadores continuam em Lançamentos e no detalhe, como antes.
+- Tocar em **Entradas** abre a tela Entradas: o total em destaque e um card por pessoa, com cada entrada (tipo, data, conta e valor) e o botão "+ Entrada".
+- A tela de **Lançamentos** continua igual.
+
+### Entrada agendada só soma no dia
+
+- Uma entrada do mês de hoje com data depois de hoje fica **"a receber"** e só passa a somar no dia marcado. Vale para o card Entradas (que mostra "+ R$ X a receber"), "Resta para gastar", a divisão entre as pessoas, Períodos e o relatório do ano, como o saldo do topo já fazia. Mês passado e mês futuro continuam vistos inteiros. A entrada continua aparecendo nas listas.
