@@ -742,11 +742,12 @@ function openForm(o){const idsForm=new Map();
     let at=null;
     if(f.atalhos&&f.lista&&f.lista.length&&el.tagName==='INPUT'){const inp=el,N=8,nn=t=>norm(String(t).replace(/\s+/g,' ').trim());
       const sync=()=>bts.forEach(b=>b.setAttribute('aria-pressed',String(!!nn(inp.value)&&nn(inp.value)===nn(b.textContent))));
-      const bts=f.lista.map((x,i)=>h('button',{type:'button',class:'atalho','aria-pressed':'false',hidden:i>=N,onclick(){
+      const bts=f.lista.map((x,i)=>h('button',{type:'button',class:'marc-bt','aria-pressed':'false',hidden:i>=N&&!(nn(inp.value)&&nn(inp.value)===nn(x)),onclick(){
         inp.value=nn(inp.value)&&nn(inp.value)===nn(x)?'':x;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change'));sync()}},x));
-      const mais=f.lista.length>N?h('button',{type:'button',class:'atalho atalho-mais',onclick(){bts.forEach(b=>{b.hidden=false});mais.remove()}},'mais '+(f.lista.length-N)):null;
+      /* o que já está escolhido aparece mesmo sendo antigo; "mais N" conta só os escondidos e, ao abrir, o foco vai para o primeiro que apareceu */
+      const esc=bts.filter(b=>b.hidden),mais=esc.length?h('button',{type:'button',class:'marc-bt marc-mais',onclick(){esc.forEach(b=>{b.hidden=false});try{esc[0].focus({preventScroll:true})}catch(_){}mais.remove()}},'mais '+esc.length):null;
       inp.addEventListener('input',sync);sync();
-      at=h('div',{class:'atalhos',role:'group','aria-label':'Escolher um '+f.label.replace(/ \(opcional\)$/,'').toLowerCase()+' que já existe'},bts,mais)}
+      at=h('div',{class:'marc-bts',role:'group','aria-label':'Escolher um '+f.label.replace(/ \(opcional\)$/,'').toLowerCase()+' que já existe'},bts,mais)}
     const wrap=f.type==='check'?h('div',{class:'fld check'},el,h('label',{for:id},f.label))
       :h('div',{class:'fld'+(f.grande?' valor-grande':'')},h('label',{for:id},f.label),el,at,f.lista&&f.lista.length?h('datalist',{id:id+'-lst'},f.lista.map(x=>h('option',{value:x}))):null,f.hint&&h('small',null,f.hint));
     ctl[f.name]={el,wrap};return wrap;
@@ -2069,18 +2070,22 @@ function dlgCategoria(o){
 function abrirCategoria(nome,m){const da=G=>G.filter(g=>(g.categoria||'Outros')===nome),c=calc(m),ant=addMes(m,-1);
   dlgCategoria({nome,titulo:nomeMes(m),rotTotal:'Total do mês',L:da(c.G),total:c.gastos,ant:{rot:nomeMes(ant),v:sum(da(calc(ant).G),x=>cents(x.valor))},lim:cents((cfg().orcamentos||{})[nome]),mes:m})}
 /* ---------- marcadores: um nome livre no gasto ("Viagem a Natal") que soma gastos de várias categorias e meses ---------- */
-function marcadores(){const por={},de=(r,k)=>por[k]=por[k]||{nome:r.marcador,total:0,n:0,ini:r.mes,fim:r.mes,G:[],outros:0},faixa=(o,r)=>{o.n++;if(r.mes<o.ini)o.ini=r.mes;if(r.mes>o.fim)o.fim=r.mes};
-  for(const g of rows('gastos')){if(!g.marcador)continue;const o=de(g,norm(g.marcador));o.total+=cents(g.valor);o.G.push(g);faixa(o,g)}
+function marcadores(){const por={},de=(r,k)=>por[k]=por[k]||{nome:String(r.marcador).replace(/\s+/g,' ').trim(),total:0,n:0,ini:r.mes,fim:r.mes,G:[],outros:0},faixa=(o,r)=>{o.n++;if(r.mes<o.ini)o.ini=r.mes;if(r.mes>o.fim)o.fim=r.mes};
+  /* a chave junta espaços a mais ("Casa  nova" é "Casa nova"), como o resumo da viagem e o marcadorLimpo */
+  const ch=m=>norm(String(m).replace(/\s+/g,' ').trim());
+  for(const g of rows('gastos')){if(!g.marcador)continue;const o=de(g,ch(g.marcador));o.total+=cents(g.valor);o.G.push(g);faixa(o,g)}
   /* conta fixa com marcador soma; entrada com marcador (reembolso) abate. O detalhe desses abre pelo resumo de viagem */
-  for(const c of rows('contas')){if(!c.marcador)continue;const o=de(c,norm(c.marcador));o.total+=contaValor(c);o.outros++;faixa(o,c)}
-  for(const e of rows('entradas')){if(!e.marcador)continue;const o=de(e,norm(e.marcador));o.total-=cents(e.valor);o.outros++;faixa(o,e)}
+  for(const c of rows('contas')){if(!c.marcador)continue;const o=de(c,ch(c.marcador));o.total+=contaValor(c);o.outros++;faixa(o,c)}
+  for(const e of rows('entradas')){if(!e.marcador)continue;const o=de(e,ch(e.marcador));o.total-=cents(e.valor);o.outros++;faixa(o,e)}
   return Object.values(por).sort((a,b)=>b.fim.localeCompare(a.fim)||b.total-a.total)}
 /* marcador digitado num formulário: tira espaços a mais e usa a grafia do que já existe */
 function marcadorLimpo(t){const m=String(t||'').replace(/\s+/g,' ').trim();if(!m)return'';const vg=typeof viagemDoNome==='function'?viagemDoNome(m):null;if(vg)return vg.nome;const igual=marcadores().find(x=>norm(x.nome)===norm(m));return igual?igual.nome:m}
 /* total do marcador (ou da viagem) em destaque, no alto do detalhe: é o número que a família quer ver */
-const totalMarcador=(c,sub)=>h('div',{class:'hero total-marc',role:'group','aria-label':'Total'},h('div',{class:'hero-top'},h('span',null,'Total'),h('strong',{class:'num'},brl(c))),sub?h('p',{class:'hero-info num'},sub):null);
+const totalMarcador=(c,sub,carregando)=>{const rot=carregando?'Total até agora':'Total';
+  return h('div',{class:'hero total-marc'+(c<0?' neg':''),role:'group','aria-label':rot},h('div',{class:'hero-top'},h('span',null,rot),h('strong',{class:'num'},brl(c))),sub?h('p',{class:'hero-info num'},sub):null)};
 /* nomes para escolher: marcadores já usados e viagens cadastradas (mesmo sem gasto ainda), do mais recente para o mais antigo */
-function nomesMarcadores(){const M=marcadores().map(x=>({nome:x.nome,k:String(x.fim||'')})),vs=typeof viagensCfg==='function'?viagensCfg():[];
+function nomesMarcadores(){const vd=n=>typeof viagemDoNome==='function'?viagemDoNome(n):null;
+  const M=marcadores().map(x=>{const v=vd(x.nome);return{nome:v?v.nome:x.nome,k:String(x.fim||'')}}),vs=typeof viagensCfg==='function'?viagensCfg():[];
   for(const v of vs)if(!M.some(x=>norm(x.nome)===norm(v.nome)))M.push({nome:v.nome,k:String(v.fim||'').slice(0,7)});
   return M.sort((a,b)=>b.k.localeCompare(a.k)).map(x=>x.nome)}
 const campoMarcador=()=>({name:'marcador',label:'Marcador (opcional)',max:30,lista:nomesMarcadores(),atalhos:true,hint:'Liga este lançamento a uma viagem ou a outro marcador ("Férias de janeiro", "Reforma").',mais:true});
@@ -2094,7 +2099,7 @@ function abrirMarcadores(qual){
   if(um){const cats={};for(const g of um.G)cats[g.categoria||'Outros']=(cats[g.categoria||'Outros']||0)+cents(g.valor);
     const L=um.G.slice().sort((a,b)=>(b.data||'').localeCompare(a.data||'')||b.criado-a.criado);
     dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},um.nome),
-      totalMarcador(um.total,um.n+(um.n===1?' gasto':' gastos')+(um.ini===um.fim?' · '+nomeMes(um.ini):' · de '+mesCurto(um.ini)+' a '+mesCurto(um.fim))+(S.mode==='cloud'&&!S.anosOk?' · ainda carregando os outros anos…':'')),
+      (c=>totalMarcador(um.total,um.n+(um.n===1?' gasto':' gastos')+(um.ini===um.fim?' · '+nomeMes(um.ini):' · de '+mesCurto(um.ini)+' a '+mesCurto(um.fim))+(c?' · ainda carregando os outros anos…':''),c))(S.mode==='cloud'&&(!S.anosOk||(typeof anosTodos==='function'&&anosTodos().length>0))),
       h('div',{class:'tags'},Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>h('span',{class:'tag fixa num'},k+' · '+brl(v)))),
       h('div',{class:'rows cat-rows'},L.map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>verGasto(x),icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.forma+(x.cartao?' '+x.cartao:''),dataBR(x.data),x.quem,x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null]}))),fechar))}
   else dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},'Marcadores'),
@@ -2570,7 +2575,7 @@ function listaLancamentos(c,m,metas,allR){
   const rotDia=d=>{if(!d)return'Sem data';const dt=new Date(d+'T12:00:00'),sem=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'][dt.getDay()];
     return(d===hj?'Hoje':d===ontem?'Ontem':sem)+', '+Number(d.slice(8))+' '+MESES_ABR[Number(d.slice(5,7))-1]+(d.slice(0,4)!==hj.slice(0,4)?' '+d.slice(0,4):'')};
   const linha=it=>{const ch=it.chips.filter(Boolean);
-    return it.el=h('button',{type:'button',class:'lan-row','data-tipo':it.tipo,onclick:it.abrir,title:'Abrir para ver ou editar'},it.ico,
+    return it.el=h('button',{type:'button',class:'lan-row','data-tipo':it.tipo,'data-foco':it.x&&it.x.id?'lan:'+it.tipo+':'+it.x.id:null,onclick:it.abrir,title:'Abrir para ver ou editar'},it.ico,
       h('span',{class:'lan-txt'},h('span',{class:'lan-t'},it.t),h('span',{class:'lan-d'},it.det.filter(Boolean).join(' · ')),ch.length?h('span',{class:'lan-ch'},ch):null),
       h('span',{class:'lan-v num'+(it.sinal>0?' pos':'')},(it.sinal>0?'+ ':'− ')+brl(it.v)),h('span',{class:'lan-seta'},svgIco('dir',18)))};
   const grupos=[];for(const it of itens){const g=grupos[grupos.length-1];if(g&&g.d===it.data)g.L.push(it);else grupos.push({d:it.data,L:[it]})}
@@ -3072,7 +3077,9 @@ function render(force){
   pending=false;
   /* botão (ou caixa) em foco na tela: o redesenho troca os elementos e o foco ia para o BODY (o leitor de tela voltava ao topo a cada
      atualização do outro celular). Guarda qual era e devolve ao equivalente; campo de texto fica de fora (não abre o teclado sozinho) */
-  const kFoco=ae&&ae!==document.body&&app.contains(ae)&&!(/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)&&ae.type!=='checkbox')?chaveFoco(ae):null;
+  /* só na mesma tela: trocar de tela (ou de mês, ou de período) começa do topo, como antes */
+  const telaK=[S.view,S.mes,S.per||'',S.semana||''].join('|'),mesmaTela=render.ultTela===telaK;render.ultTela=telaK;
+  const kFoco=mesmaTela&&ae&&ae!==document.body&&app.contains(ae)&&!(/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)&&ae.type!=='checkbox')?chaveFoco(ae):null;
   const y=window.scrollY;
   /* dia de fechamento, vencimento e limite digitados e ainda não salvos: uma atualização vinda do outro celular não apaga */
   /* o que foi digitado e ainda não salvo nos formulários da tela (Ajustes: nome, novo item, orçamento, regra, produto; fechamento dos cartões):

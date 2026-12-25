@@ -113,7 +113,7 @@ function abrirViagem(nome){
       h('div',{class:'track'},h('i',{style:'width:'+(cents(x.total)/mx*100)+'%'}))))):null};
   const sem=comDatas?Viagem.semMarcador(lancViagem().filter(x=>!x.col),v):[];
   const corpo=falta?[h('p',{class:'banner',role:'status'},'Carregando os lançamentos de todos os anos para somar a viagem…')]:[
-    totalMarcador(cents(r.total),r.lancamentos+(r.itens.some(x=>x.col)?(r.lancamentos===1?' lançamento':' lançamentos'):(r.lancamentos===1?' gasto':' gastos'))+(comDatas&&cents(r.antes)?' · '+brl(cents(r.antes))+' já antes de sair':'')),
+    totalMarcador(cents(r.total),r.lancamentos+(r.itens.some(x=>x.col)?(r.lancamentos===1?' lançamento':' lançamentos'):(r.lancamentos===1?' gasto':' gastos'))+(comDatas&&cents(r.antes)>0?' · '+brl(cents(r.antes))+' já antes de sair':''),falta),
     h('div',{class:'cat-nums'},
       comDatas?num('Custo por dia',brl(cents(r.mediaDia)),'tudo ÷ '+r.dias+(r.dias===1?' dia':' dias')):null,
       comDatas?num('No destino, por dia',brl(cents(r.mediaDiaLocal)),'só os dias da viagem'):null,
