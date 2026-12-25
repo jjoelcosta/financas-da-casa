@@ -605,3 +605,8 @@ Um agente (nota 8), sem erro grave:
 - Reembolso antes da viagem não mostra "já antes de sair" negativo; total negativo aparece em vermelho.
 - Enquanto os outros anos carregam, o destaque diz "Total até agora".
 - Os botões do marcador têm estilo próprio (o nome antigo era o mesmo do menu "Ir para").
+
+## Total do marcador onde ele é usado (versão 57)
+
+- **Filtro de Lançamentos:** ao escolher um marcador em "Marcadores", o total dele aparece logo abaixo, em destaque (o mesmo bloco do detalhe), somando todos os meses, não só o mês aberto. Embaixo: quantos lançamentos e de quando; "neste mês" quando o mês aberto não é tudo (só com o marcador como único filtro); e "Ver o detalhe". O número é o mesmo do detalhe do marcador ou da viagem.
+- **Buscar em todos os meses:** digitar o nome de um marcador mostra o total dele em destaque antes da soma da busca.
