@@ -3070,6 +3070,9 @@ function render(force){
   const app=$('#app'),ae=document.activeElement;
   if(!force&&ae&&app.contains(ae)&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)&&ae.type!=='checkbox'){pending=true;return}
   pending=false;
+  /* botão (ou caixa) em foco na tela: o redesenho troca os elementos e o foco ia para o BODY (o leitor de tela voltava ao topo a cada
+     atualização do outro celular). Guarda qual era e devolve ao equivalente; campo de texto fica de fora (não abre o teclado sozinho) */
+  const kFoco=ae&&ae!==document.body&&app.contains(ae)&&!(/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)&&ae.type!=='checkbox')?chaveFoco(ae):null;
   const y=window.scrollY;
   /* dia de fechamento, vencimento e limite digitados e ainda não salvos: uma atualização vinda do outro celular não apaga */
   /* o que foi digitado e ainda não salvo nos formulários da tela (Ajustes: nome, novo item, orçamento, regra, produto; fechamento dos cartões):
@@ -3090,6 +3093,7 @@ function render(force){
     $('#top-mes').replaceChildren(vm?pilulaMes():'');$('#top-aj').hidden=!dentro||S.naoMembro;
     if(S.view==='ajustes')$('#top-aj').setAttribute('aria-current','page');else $('#top-aj').removeAttribute('aria-current')}
   window.scrollTo(0,y);
+  if(kFoco&&!app.contains(document.activeElement))voltarFoco(kFoco);
   if(!separarSozinho.parou)setTimeout(separarSozinho,0);
   document.querySelectorAll('.tabs a').forEach(a=>{if(a.dataset.view===S.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   const st=$('#status'),sp=st.querySelector('span');
