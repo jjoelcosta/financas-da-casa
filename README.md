@@ -593,3 +593,5 @@ Dois agentes, um no código (nota 6,5) e um no funcionamento e nas telas (7).
 ## Marcador com um toque (versão 56)
 
 - No gasto, na entrada e na edição da conta fixa, embaixo do campo **Marcador** aparecem os marcadores que já existem e as viagens cadastradas (mesmo sem gasto ainda), do mais recente para o mais antigo. Um toque escolhe; tocar de novo no escolhido limpa. Aparecem os 8 mais recentes e "mais N" mostra o resto. Digitar continua valendo, e o nome digitado com outra grafia (sem acento, maiúscula, espaço a mais) usa a grafia que já existe.
+- **Total em destaque:** no detalhe do marcador e da viagem, o total aparece no alto, grande, com quantos gastos e de quando. Na viagem com datas, mostra também quanto já foi pago antes de sair (passagem, hotel e seguro pagos meses antes). O gráfico "Gasto por dia" só aparece quando já há gasto nos dias da viagem.
+- **Foco:** quando a tela é redesenhada em segundo plano (atualização do outro celular), o foco volta ao mesmo botão em vez de ir para o topo da página (leitor de tela). Campo de texto fica de fora, para não abrir o teclado sozinho.
