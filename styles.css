@@ -1570,3 +1570,6 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 /* total em destaque no detalhe do marcador e da viagem */
 .total-marc{border-radius:16px;margin:6px 0 12px}
 .total-marc .hero-top strong{font-size:clamp(30px,10vw,44px)}
+/* total do marcador escolhido no filtro de Lançamentos */
+.lan-marc-tot{margin:8px 0 4px}
+.lan-marc-tot .total-marc{margin:0 0 6px}

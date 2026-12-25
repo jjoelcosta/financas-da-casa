@@ -2081,8 +2081,14 @@ function marcadores(){const por={},de=(r,k)=>por[k]=por[k]||{nome:String(r.marca
 /* marcador digitado num formulário: tira espaços a mais e usa a grafia do que já existe */
 function marcadorLimpo(t){const m=String(t||'').replace(/\s+/g,' ').trim();if(!m)return'';const vg=typeof viagemDoNome==='function'?viagemDoNome(m):null;if(vg)return vg.nome;const igual=marcadores().find(x=>norm(x.nome)===norm(m));return igual?igual.nome:m}
 /* total do marcador (ou da viagem) em destaque, no alto do detalhe: é o número que a família quer ver */
-const totalMarcador=(c,sub,carregando)=>{const rot=carregando?'Total até agora':'Total';
+const totalMarcador=(c,sub,carregando,nome)=>{const rot=(carregando?'Total até agora':'Total')+(nome?' · '+nome:'');
   return h('div',{class:'hero total-marc'+(c<0?' neg':''),role:'group','aria-label':rot},h('div',{class:'hero-top'},h('span',null,rot),h('strong',{class:'num'},brl(c))),sub?h('p',{class:'hero-info num'},sub):null)};
+/* total de um marcador em todos os meses, o mesmo número do detalhe: com viagem cadastrada (ou com conta fixa e entrada), o resumo
+   da viagem; marcador só de gastos, a lista de marcadores. null se não há nada com esse nome */
+function totalDoMarcador(nome){const ch=norm(String(nome||'').replace(/\s+/g,' ').trim());if(!ch)return null;
+  const um=marcadores().find(x=>norm(x.nome)===ch),vg=typeof viagemDoNome==='function'?viagemDoNome(nome):null,v=vg||(um&&um.outros?{nome:um.nome}:null);
+  if(v&&typeof Viagem!=='undefined'&&typeof lancViagem==='function'){const r=Viagem.resumoViagem(lancViagem(),v);return{nome:v.nome,c:cents(r.total),n:r.lancamentos,ini:um?um.ini:'',fim:um?um.fim:''}}
+  return um?{nome:um.nome,c:um.total,n:um.n,ini:um.ini,fim:um.fim}:null}
 /* nomes para escolher: marcadores já usados e viagens cadastradas (mesmo sem gasto ainda), do mais recente para o mais antigo */
 function nomesMarcadores(){const vd=n=>typeof viagemDoNome==='function'?viagemDoNome(n):null;
   const M=marcadores().map(x=>{const v=vd(x.nome);return{nome:v?v.nome:x.nome,k:String(x.fim||'')}}),vs=typeof viagensCfg==='function'?viagensCfg():[];
@@ -2607,6 +2613,8 @@ function listaLancamentos(c,m,metas,allR){
   const TIPOS=[['tudo','Tudo'],['gastos','Gastos'],['entradas','Entradas'],['contas','Contas'],['reservas','Reservas']];
   const pills=TIPOS.map(([k,l])=>h('button',{type:'button',class:'pill','data-t':k,'aria-pressed':String(f.tipo===k),onclick(){f.tipo=k;aplicar()}},l));
   const info=h('p',{class:'note num filtro-info','aria-live':'polite'});
+  /* marcador escolhido no filtro: o total dele em todos os meses fica em destaque (a lista abaixo é só deste mês) */
+  const totM=h('div',{class:'lan-marc-tot',hidden:true});
   const limpar=h('button',{class:'btn small ghost',type:'button',onclick(){S.filtro={q:'',cat:'',quem:'',forma:'',cartao:'',marcador:'',tipo:f.tipo};render(true)}},'Limpar filtros');
   const acum={};for(const r of allR)if(r.mes<=m)acum[r.tipo||'Outros']=(acum[r.tipo||'Outros']||0)+cents(r.valor);
   const accRes=Object.keys(acum).length?h('p',{class:'note num acc-res'},'Reservas acumuladas até '+nomeMes(m)+': '+brl(sum(Object.values(acum),x=>x))+' ('+Object.entries(acum).map(([k,v])=>k+' '+brl(v)).join(' · ')+')'):null;
@@ -2626,10 +2634,16 @@ function listaLancamentos(c,m,metas,allR){
     pills.forEach(b=>b.setAttribute('aria-pressed',String(b.getAttribute('data-t')===f.tipo)));
     if(filtrosG)filtrosG.hidden=!(f.tipo==='tudo'||f.tipo==='gastos');if(accRes)accRes.hidden=f.tipo!=='reservas';
     limpar.hidden=!(q||f.cat||f.quem||f.forma||f.cartao||f.marcador);
-    info.textContent=!itens.length?'':n?n+(n===1?' lançamento':' lançamentos')+(ent?' · entradas '+brl(ent):'')+(sai?' · saídas '+brl(sai):''):'Nenhum lançamento encontrado com esses filtros.'};
+    info.textContent=!itens.length?'':n?n+(n===1?' lançamento':' lançamentos')+(ent?' · entradas '+brl(ent):'')+(sai?' · saídas '+brl(sai):''):'Nenhum lançamento encontrado com esses filtros.';
+    const tM=f.marcador?totalDoMarcador(f.marcador):null;totM.hidden=!tM;
+    if(tM){const carr=S.mode==='cloud'&&(!S.anosOk||(typeof anosTodos==='function'&&anosTodos().length>0)),per=tM.ini?(tM.ini===tM.fim?nomeMes(tM.ini):'de '+mesAbr(tM.ini)+' a '+mesAbr(tM.fim)):'';
+      /* "neste mês" só com o marcador como único filtro, quando o mês não é tudo */
+      const soMarc=!q&&f.tipo==='tudo'&&!filG,noMes=sai-ent;
+      totM.replaceChildren(totalMarcador(tM.c,tM.n+(tM.n===1?' lançamento':' lançamentos')+(per?' · '+per:'')+(soMarc&&n&&noMes!==tM.c?' · neste mês '+brl(noMes):'')+(carr?' · ainda carregando os outros anos…':''),carr,tM.nome),
+        h('button',{type:'button',class:'btn small ghost',onclick:()=>abrirMarcadores(tM.nome)},'Ver o detalhe ›'))}};
   const rap=frequentes();
   const el=h('section',{class:'lancs','aria-label':'Lançamentos de '+nomeMes(m)},
-    busca,h('div',{class:'pills',role:'group','aria-label':'Tipo de lançamento'},pills),filtrosG,filtroM,
+    busca,h('div',{class:'pills',role:'group','aria-label':'Tipo de lançamento'},pills),filtrosG,filtroM,totM,
     h('div',{class:'filtro-pe'},info,limpar),accRes,
     h('div',{class:'lan-add'},addBtn('Gasto',()=>formGasto()),addBtn('Entrada',()=>formEntrada()),addBtn('Reserva',()=>formReserva())),
     rap.length?h('div',{class:'rapidos no-form'},h('span',{class:'note'},'Lançar de novo:'),rap.map(x=>h('button',{class:'chip-btn',type:'button',title:x.categoria+' · '+x.forma+(x.cartao?' '+x.cartao:''),onclick:()=>formGasto(null,x)},rotFreq(x,rap)))):null,
@@ -2910,7 +2924,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='56',MODULOS={};let versaoNova=false;
+const VERSAO='57',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));
@@ -3045,7 +3059,10 @@ function abrirBusca(){
     const nFora=achou.filter(a=>a.fora).length;
     for(const a of achou){if(a.fora)continue;const y=a.mes.slice(0,4),k=a.v>0?'e':'s',v=Math.abs(a.v);T[k]+=v;(porAno[y]=porAno[y]||soma())[k]+=v;(porMes[a.mes]=porMes[a.mes]||soma())[k]+=v}
     const fmt=o=>[o.s||!o.e?(T.e?'saídas ':'')+brl(o.s):'',o.e?(T.s?'entradas ':'')+brl(o.e):''].filter(Boolean).join(' e ');
-    const nConta=achou.length-nFora,LIM=150,out=[h('p',{class:'busca-tot num'},T.s&&T.e?[h('b',null,brl(T.s)),' de saídas e ',h('b',{class:'pos'},brl(T.e)),' de entradas']:h('b',null,brl(T.s||T.e)),
+    /* o texto é o nome de um marcador: o total dele (o mesmo do detalhe) vem em destaque antes da soma da busca */
+    const tM=marcadores().some(x=>norm(x.nome)===norm(q.value.replace(/\s+/g,' ').trim()))?totalDoMarcador(q.value):null;
+    const nConta=achou.length-nFora,LIM=150,out=[tM?h('div',{class:'lan-marc-tot'},totalMarcador(tM.c,tM.n+(tM.n===1?' lançamento':' lançamentos')+' com o marcador'+(tM.ini?' · '+(tM.ini===tM.fim?nomeMes(tM.ini):'de '+mesAbr(tM.ini)+' a '+mesAbr(tM.fim)):''),S.mode==='cloud'&&!S.anosOk,tM.nome),
+        h('button',{type:'button',class:'btn small ghost',onclick:()=>abrirMarcadores(tM.nome)},'Ver o detalhe ›')):null,h('p',{class:'busca-tot num'},T.s&&T.e?[h('b',null,brl(T.s)),' de saídas e ',h('b',{class:'pos'},brl(T.e)),' de entradas']:h('b',null,brl(T.s||T.e)),
         nConta?' em '+nConta+(nConta===1?' lançamento':' lançamentos'):' pagos até agora'),
       h('p',{class:'note num'},Object.keys(porAno).sort().reverse().map(y=>y+': '+fmt(porAno[y])).join(' · ')),
       nFora?h('p',{class:'note'},(nConta?'Além disso, ':'')+plural(nFora,'conta fixa ainda não paga (ou prevista, ou desconto em folha) aparece','contas fixas ainda não pagas (ou previstas, ou desconto em folha) aparecem')+' na lista, fora dos totais.'):null];
