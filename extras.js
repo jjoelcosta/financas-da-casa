@@ -191,8 +191,8 @@ let DIZn=null;const memoDiz=new Map(),ehDizimo=t=>{const s=String(t||'');let v=m
 function lancEvo(tipo,ms){const set=new Set(ms),out=[];
   if(tipo==='contas'){for(const c of rows('contas'))if(set.has(c.mes))out.push({grupo:nomeLimpo(c.nome)||'Sem nome',mes:c.mes,valor:contaValor(c)/100})}
   else if(tipo==='categorias'){for(const g of rows('gastos')){const mv=mesVisto(g);if(set.has(mv))out.push({grupo:g.categoria||'Outros',mes:mv,valor:Number(g.valor)||0})}}
-  else if(tipo==='entradas'){for(const e of rows('entradas'))if(set.has(e.mes))out.push({grupo:e.tipo||'Outros',mes:e.mes,valor:Number(e.valor)||0})}
-  else if(tipo==='salarios'){for(const e of rows('entradas'))if(set.has(e.mes)&&norm(e.tipo||'')==='salario')out.push({grupo:e.quem||'Sem pessoa',mes:e.mes,valor:Number(e.valor)||0})}
+  else if(tipo==='entradas'){for(const e of rows('entradas'))if(set.has(e.mes)&&!entradaAReceber(e))out.push({grupo:e.tipo||'Outros',mes:e.mes,valor:Number(e.valor)||0})}
+  else if(tipo==='salarios'){for(const e of rows('entradas'))if(set.has(e.mes)&&!entradaAReceber(e)&&norm(e.tipo||'')==='salario')out.push({grupo:e.quem||'Sem pessoa',mes:e.mes,valor:Number(e.valor)||0})}
   else if(tipo==='cartoes'){const ks=new Set();for(const g of rows('gastos'))if(isCredito(g.forma)&&set.has(g.mes))ks.add(cartaoKey(g));for(const c of rows('contas'))if(contaCredito(c)&&set.has(mesFaturaConta(c)))ks.add(cartaoKey(c));
     for(const m of ms)for(const k of ks){const t=totalFatura(m,k);if(t)out.push({grupo:k==='Crédito'?'Crédito sem cartão':k,mes:m,valor:t/100})}}
   else if(tipo==='dizimo'){for(const g of rows('gastos')){const mv=mesVisto(g);if(set.has(mv)&&ehDizimo(g.categoria))out.push({grupo:g.categoria,mes:mv,valor:Number(g.valor)||0})}
@@ -824,7 +824,7 @@ function quadroPrevisao(){if(typeof Previsao==='undefined')return null;if(!rows(
 const RE_IR=[['Saúde',/saude|medic|dentist|odonto|hospital|psicolog|fisioter|exame|consulta|clinica/],['Educação',/faculdade|escola|educa|mensalidade|colegio|universid|creche|curso/],['Doações, dízimos e ofertas',/doac|dizimo|oferta/],['Previdência',/previd|pgbl|vgbl/]];
 function anosComDados(){const a=new Set(S.mode==='cloud'?[...(S.anos||[])]:[]);for(const k in S.store){const x=k.match(/:(\d{4})$/);if(x&&(S.store[k]||[]).length)a.add(Number(x[1]))}a.add(anoDe(S.mesHoje));return[...a].sort((x,y)=>y-x)}
 function dadosAno(ano){const ms=Array.from({length:12},(_,i)=>ano+'-'+pad(i+1)),E=[],G=[],C=[],R=[],meses=[],tot={entradas:0,gastos:0,contas:0,reservas:0,resultado:0};
-  for(const m of ms){const c=calc(m);E.push(...c.Erec);G.push(...c.G);C.push(...c.C.filter(x=>contaQuitada(x)&&contaCobrada(x)));R.push(...c.R);
+  for(const m of ms){const c=calc(m);E.push(...c.E);G.push(...c.G);C.push(...c.C.filter(x=>contaQuitada(x)&&contaCobrada(x)));R.push(...c.R);
     meses.push({mes:m,entradas:c.entradas,gastos:c.gastos,contas:c.contasPagas,reservas:c.reservas,resultado:c.restante});
     tot.entradas+=c.entradas;tot.gastos+=c.gastos;tot.contas+=c.contasPagas;tot.reservas+=c.reservas;tot.resultado+=c.restante}
   const mz=(L,grupo,valor,mes)=>Planilha.matriz(L.map(x=>({grupo:grupo(x),mes:mes?mes(x):x.mes,valor:valor(x)})),ano);
@@ -833,11 +833,11 @@ function dadosAno(ano){const ms=Array.from({length:12},(_,i)=>ano+'-'+pad(i+1)),
       for(const c of C)if(re.test(norm(c.nome||'')))itens.push({data:c.dataPago||dataItem(c),nome:c.nome,valor:contaValor(c)});
       for(const r of R)if(re.test(norm((r.tipo||'')+' '+(r.nome||'')))&&cents(r.valor)>0)itens.push({data:r.data,nome:r.nome,valor:cents(r.valor)});
       return{nome,itens:itens.sort((a,b)=>(a.data||'').localeCompare(b.data||'')),total:sum(itens,x=>x.valor)}}).filter(x=>x.itens.length);
-  return{ano,meses,tot,E,G,C,R,ir,tipos:mz(E,x=>x.tipo||'Outros',x=>cents(x.valor)),salarios:mz(E.filter(x=>norm(x.tipo||'')==='salario'),x=>x.quem||'Sem pessoa',x=>cents(x.valor)),
+  return{ano,meses,tot,E,G,C,R,ir,tipos:mz(E.filter(x=>!entradaAReceber(x)),x=>x.tipo||'Outros',x=>cents(x.valor)),salarios:mz(E.filter(x=>!entradaAReceber(x)&&norm(x.tipo||'')==='salario'),x=>x.quem||'Sem pessoa',x=>cents(x.valor)),
     cats:mz(G,x=>x.categoria||'Outros',x=>cents(x.valor),mesVisto),fixas:mz(C,x=>nomeLimpo(x.nome)||'Sem nome',contaValor)}}
 const MES3=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 function csvLancamentos(d){const L=[['Tipo','Data','Mês','Descrição','Categoria ou tipo','Forma de pagamento','Cartão','Local','Quem','Parcela','Marcador','Valor','Situação']],dt=x=>x?dataBR(x):'';
-  for(const e of d.E)L.push(['Entrada',dt(e.data),e.mes,e.descricao||e.tipo||'',e.tipo||'','','',localNome(e.local)||'',e.quem||'','',e.marcador||'',cents(e.valor)/100,'']);
+  for(const e of d.E)L.push(['Entrada',dt(e.data),e.mes,e.descricao||e.tipo||'',e.tipo||'','','',localNome(e.local)||'',e.quem||'','',e.marcador||'',cents(e.valor)/100,entradaAReceber(e)?'a receber':'']);
   for(const g of d.G){const cr=isCredito(g.forma);L.push(['Gasto',dt(g.data),mesVisto(g),g.descricao||'',g.categoria||'',g.forma||'',g.cartao||'',cr?'':localNome(g.local)||'',g.quem||'',g.parcelas>1&&g.parcela?g.parcela+'/'+g.parcelas:'',g.marcador||'',-cents(g.valor)/100,cr?'fatura de '+mesAbr(g.mes):''])}
   for(const c of d.C)L.push(['Conta fixa',dt(c.dataPago||dataItem(c)),c.mes,c.nome||'','Conta fixa',c.forma||'',c.cartao||'',contaCredito(c)?'':localNome(c.local)||'',c.quem||'','',c.marcador||'',-contaValor(c)/100,contaCredito(c)?'no cartão':'paga']);
   for(const r of d.R)L.push(['Reserva',dt(r.data),r.mes,r.nome||'',r.tipo||'','','',localNome(r.local)||'',r.quem||'','','',-cents(r.valor)/100,cents(r.valor)<0?'resgate':'aporte']);

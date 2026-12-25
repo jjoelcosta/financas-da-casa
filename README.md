@@ -626,3 +626,13 @@ Um agente (nota 8), sem erro grave:
 ### Entrada agendada só soma no dia
 
 - Uma entrada do mês de hoje com data depois de hoje fica **"a receber"** e só passa a somar no dia marcado. Vale para o card Entradas (que mostra "+ R$ X a receber"), "Resta para gastar", a divisão entre as pessoas, Períodos e o relatório do ano, como o saldo do topo já fazia. Mês passado e mês futuro continuam vistos inteiros. A entrada continua aparecendo nas listas.
+
+### Correções da revisão fria da versão 59
+
+- O vale (Caju) junta tudo o que saiu dele, mesmo lançado como Pix ou Débito. Formas como "Débito automático" contam como débito, e espaço sobrando na forma ("Pix ") não cria outro card.
+- "‹ Mês" volta no histórico: o voltar do celular não reabre Saídas.
+- Em Lançamentos, o resumo pequeno mostra as entradas que já entraram e, à parte, "(+ R$ X a receber)". O percentual de cada entrada continua como antes.
+- Na semana, nada com data depois de hoje soma, em qualquer mês. O gráfico de evolução também deixa de fora a entrada a receber.
+- A planilha do relatório do ano continua com todas as entradas, e a agendada vem com Situação "a receber". Os totais e quadros do relatório contam só o que já entrou.
+- "Exportar PDF" aberto em Saídas ou Entradas imprime o resumo do mês, como em Lançamentos e Contas.
+- O nome de cada marcador na tela Saídas é calculado uma vez por marcador, e não a cada linha.
