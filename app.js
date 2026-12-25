@@ -737,8 +737,18 @@ function openForm(o){const idsForm=new Map();
     else el=h('input',{id,type:f.type||'text',value:val==null?'':val,autocomplete:'off',maxLength:f.type==='date'||f.type==='month'?null:(f.max||80),placeholder:f.type==='month'?'AAAA-MM':null,list:f.lista&&f.lista.length?id+'-lst':null});
     el.addEventListener('change',()=>{if(o.aoMudar)o.aoMudar(f.name,ctl,vals);show()});
     if(f.type==='money'&&o.fields.some(z=>z&&z.type==='info'))el.addEventListener('input',show);
+    /* atalhos: os nomes que já existem (marcadores e viagens) viram botões para escolher com um toque, sem digitar; tocar no escolhido limpa.
+       Os 8 mais recentes aparecem; "mais N" mostra o resto. Digitar continua valendo (com a lista de sugestões) */
+    let at=null;
+    if(f.atalhos&&f.lista&&f.lista.length&&el.tagName==='INPUT'){const inp=el,N=8,nn=t=>norm(String(t).replace(/\s+/g,' ').trim());
+      const sync=()=>bts.forEach(b=>b.setAttribute('aria-pressed',String(!!nn(inp.value)&&nn(inp.value)===nn(b.textContent))));
+      const bts=f.lista.map((x,i)=>h('button',{type:'button',class:'atalho','aria-pressed':'false',hidden:i>=N,onclick(){
+        inp.value=nn(inp.value)&&nn(inp.value)===nn(x)?'':x;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change'));sync()}},x));
+      const mais=f.lista.length>N?h('button',{type:'button',class:'atalho atalho-mais',onclick(){bts.forEach(b=>{b.hidden=false});mais.remove()}},'mais '+(f.lista.length-N)):null;
+      inp.addEventListener('input',sync);sync();
+      at=h('div',{class:'atalhos',role:'group','aria-label':'Escolher um '+f.label.replace(/ \(opcional\)$/,'').toLowerCase()+' que já existe'},bts,mais)}
     const wrap=f.type==='check'?h('div',{class:'fld check'},el,h('label',{for:id},f.label))
-      :h('div',{class:'fld'+(f.grande?' valor-grande':'')},h('label',{for:id},f.label),el,f.lista&&f.lista.length?h('datalist',{id:id+'-lst'},f.lista.map(x=>h('option',{value:x}))):null,f.hint&&h('small',null,f.hint));
+      :h('div',{class:'fld'+(f.grande?' valor-grande':'')},h('label',{for:id},f.label),el,at,f.lista&&f.lista.length?h('datalist',{id:id+'-lst'},f.lista.map(x=>h('option',{value:x}))):null,f.hint&&h('small',null,f.hint));
     ctl[f.name]={el,wrap};return wrap;
   });
   /* campos com "mais" ficam recolhidos em "Mais opções", com um resumo do que está escolhido */
@@ -1178,7 +1188,7 @@ function formGasto(it,modelo,op){
       {name:'parcelas',label:'Número de parcelas',type:'number',hint:'Cada parcela entra em um mês, a partir do mês escolhido.',showIf:v=>cred(v)&&!it,mais:true},
       {name:'proximo',label:'Primeira parcela na fatura do mês seguinte',type:'check',showIf:v=>cred(v)&&!it&&regra(v)==null,mais:true},
       {name:'essencial',label:'Gasto essencial',type:'check',mais:true},
-      {name:'marcador',label:'Marcador (opcional)',max:30,lista:marcadores().map(x=>x.nome),hint:'Junta gastos de categorias e meses diferentes: "Viagem a Natal", "Reforma".',mais:true}]
+      {name:'marcador',label:'Marcador (opcional)',max:30,lista:nomesMarcadores(),atalhos:true,hint:'Junta gastos de categorias e meses diferentes: "Viagem a Natal", "Reforma".',mais:true}]
 ),
     async onSave(v){{const t=v.naViagem?viagemNa(v):null;delete v.naViagem;if(t)v.marcador=t.nome}
       const iv=comItens?prepararItens(v,it):null;delete v.itens;delete v.pedirItens;
@@ -2067,7 +2077,11 @@ function marcadores(){const por={},de=(r,k)=>por[k]=por[k]||{nome:r.marcador,tot
   return Object.values(por).sort((a,b)=>b.fim.localeCompare(a.fim)||b.total-a.total)}
 /* marcador digitado num formulário: tira espaços a mais e usa a grafia do que já existe */
 function marcadorLimpo(t){const m=String(t||'').replace(/\s+/g,' ').trim();if(!m)return'';const vg=typeof viagemDoNome==='function'?viagemDoNome(m):null;if(vg)return vg.nome;const igual=marcadores().find(x=>norm(x.nome)===norm(m));return igual?igual.nome:m}
-const campoMarcador=()=>({name:'marcador',label:'Marcador (opcional)',max:30,lista:marcadores().map(x=>x.nome),hint:'Liga este lançamento a uma viagem ou a outro marcador ("Férias de janeiro", "Reforma").',mais:true});
+/* nomes para escolher: marcadores já usados e viagens cadastradas (mesmo sem gasto ainda), do mais recente para o mais antigo */
+function nomesMarcadores(){const M=marcadores().map(x=>({nome:x.nome,k:String(x.fim||'')})),vs=typeof viagensCfg==='function'?viagensCfg():[];
+  for(const v of vs)if(!M.some(x=>norm(x.nome)===norm(v.nome)))M.push({nome:v.nome,k:String(v.fim||'').slice(0,7)});
+  return M.sort((a,b)=>b.k.localeCompare(a.k)).map(x=>x.nome)}
+const campoMarcador=()=>({name:'marcador',label:'Marcador (opcional)',max:30,lista:nomesMarcadores(),atalhos:true,hint:'Liga este lançamento a uma viagem ou a outro marcador ("Férias de janeiro", "Reforma").',mais:true});
 function abrirMarcadores(qual){
   if(qual&&typeof viagemDoNome==='function'&&viagemDoNome(qual)){abrirViagem(qual);return}
   const dlg=$('#dlg'),M=marcadores(),um=qual&&M.find(x=>norm(x.nome)===norm(qual)),

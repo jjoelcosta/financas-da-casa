@@ -1562,3 +1562,8 @@ dialog::backdrop{touch-action:none}
 @media (pointer:coarse){.cat-barra button{pointer-events:none}}
 /* campo com erro (o formulário marca aria-invalid e mostra a mensagem logo abaixo) */
 input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="true"]{border-color:var(--bad)!important;box-shadow:0 0 0 2px var(--bad)!important}
+/* atalhos do marcador: escolher um que já existe com um toque */
+.atalhos{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.atalho{min-height:44px;max-width:100%;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:14px;line-height:1.2;overflow-wrap:anywhere;text-align:left;cursor:pointer}
+.atalho[aria-pressed="true"]{background:var(--acc-bg);color:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 .5px var(--accent)}
+.atalho-mais{color:var(--accent);border-style:dashed}
