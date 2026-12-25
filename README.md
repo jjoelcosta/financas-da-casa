@@ -594,4 +594,14 @@ Dois agentes, um no código (nota 6,5) e um no funcionamento e nas telas (7).
 
 - No gasto, na entrada e na edição da conta fixa, embaixo do campo **Marcador** aparecem os marcadores que já existem e as viagens cadastradas (mesmo sem gasto ainda), do mais recente para o mais antigo. Um toque escolhe; tocar de novo no escolhido limpa. Aparecem os 8 mais recentes e "mais N" mostra o resto. Digitar continua valendo, e o nome digitado com outra grafia (sem acento, maiúscula, espaço a mais) usa a grafia que já existe.
 - **Total em destaque:** no detalhe do marcador e da viagem, o total aparece no alto, grande, com quantos gastos e de quando. Na viagem com datas, mostra também quanto já foi pago antes de sair (passagem, hotel e seguro pagos meses antes). O gráfico "Gasto por dia" só aparece quando já há gasto nos dias da viagem.
-- **Foco:** quando a tela é redesenhada em segundo plano (atualização do outro celular), o foco volta ao mesmo botão em vez de ir para o topo da página (leitor de tela). Campo de texto fica de fora, para não abrir o teclado sozinho.
+- **Foco:** quando a tela é redesenhada em segundo plano (atualização do outro celular), o foco volta ao mesmo botão em vez de ir para o topo da página (leitor de tela). As linhas de Lançamentos voltam pelo próprio lançamento, mesmo que outro entre acima. Trocar de tela, de mês ou de período começa do topo, como antes. Campo de texto fica de fora, para não abrir o teclado sozinho.
+
+### Correções da revisão fria da versão 56
+
+Um agente (nota 8), sem erro grave:
+- Ao editar um gasto com um marcador antigo, o botão dele aparece mesmo fora dos 8 mais recentes; "mais N" conta só os escondidos, e ao tocar nele o foco vai para o primeiro que apareceu.
+- "Casa  nova" (espaço duplo) e "Casa nova" são o mesmo marcador, na lista, no total e nos botões.
+- O botão da viagem usa a grafia da viagem.
+- Reembolso antes da viagem não mostra "já antes de sair" negativo; total negativo aparece em vermelho.
+- Enquanto os outros anos carregam, o destaque diz "Total até agora".
+- Os botões do marcador têm estilo próprio (o nome antigo era o mesmo do menu "Ir para").
