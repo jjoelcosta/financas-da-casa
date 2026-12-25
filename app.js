@@ -1539,7 +1539,7 @@ function escolherMes(){
   desenha();mostraDlg(dlg);
 }
 const chip=(t,cls)=>t?h('span',{class:'chip'+(cls?' '+cls:'')},t):null;
-const chipMarc=t=>h('span',{class:'chip chip-ic'},svgIco('marcador',12),t);
+const chipMarc=t=>h('span',{class:'chip chip-ic chip-marc'},svgIco('marcador',12),t);
 function stepper(label,prev,next,extra,onTitle){
   return h('div',{class:'bar-top'},h('div',{class:'stepper'},
     h('button',{type:'button','aria-label':'Anterior',onclick:prev},'‹'),
@@ -2626,7 +2626,7 @@ function listaLancamentos(c,m,metas,allR){
   const casaValor=(n,qn)=>qn.indexOf(',')>=0?n.startsWith(qn):n.split(',')[0]===qn;
   const aplicar=()=>{const q=sp(f.q.trim()),qd=/^[\d.,\sr$]+$/i.test(q)&&/\d/.test(q)?numTxt(q):'',filG=!!filtrosG&&(f.tipo==='tudo'||f.tipo==='gastos')&&!!(f.cat||f.quem||f.forma||f.cartao);let n=0,ent=0,sai=0;
     for(const g of grupos){let t=0,vis=0;
-      for(const it of g.L){const ok=(f.tipo==='tudo'||it.tipo===f.tipo)&&(!filG||it.tipo==='gastos'&&(!f.cat||it.x.categoria===f.cat)&&(!f.quem||it.x.quem===f.quem)&&(!f.forma||it.x.forma===f.forma)&&(!f.cartao||it.x.cartao===f.cartao))&&(!f.marcador||norm(String(it.x.marcador||''))===norm(f.marcador))
+      for(const it of g.L){const ok=f.marcador?norm(String(it.x.marcador||''))===norm(f.marcador):(f.tipo==='tudo'||it.tipo===f.tipo)&&(!filG||it.tipo==='gastos'&&(!f.cat||it.x.categoria===f.cat)&&(!f.quem||it.x.quem===f.quem)&&(!f.forma||it.x.forma===f.forma)&&(!f.cartao||it.x.cartao===f.cartao))&&(!f.marcador||norm(String(it.x.marcador||''))===norm(f.marcador))
           &&(!q||it.busca.includes(q)||!!qd&&casaValor(it.num,qd));
         /* resgate de reserva diminui as saídas (como no cálculo do mês), em vez de contar como entrada */
         it.el.hidden=!ok;if(ok){vis++;n++;t+=it.sinal*it.v;if(it.tipo==='reservas')sai-=it.sinal*it.v;else if(it.sinal>0)ent+=it.v;else sai+=it.v}}
@@ -2638,17 +2638,23 @@ function listaLancamentos(c,m,metas,allR){
     const tM=f.marcador?totalDoMarcador(f.marcador):null;totM.hidden=!tM;
     if(tM){const carr=S.mode==='cloud'&&(!S.anosOk||(typeof anosTodos==='function'&&anosTodos().length>0)),per=tM.ini?(tM.ini===tM.fim?nomeMes(tM.ini):'de '+mesAbr(tM.ini)+' a '+mesAbr(tM.fim)):'';
       /* "neste mês" só com o marcador como único filtro, quando o mês não é tudo */
-      const soMarc=!q&&f.tipo==='tudo'&&!filG,noMes=sai-ent;
+      const soMarc=true,noMes=sai-ent;
       totM.replaceChildren(totalMarcador(tM.c,tM.n+(tM.n===1?' lançamento':' lançamentos')+(per?' · '+per:'')+(soMarc&&n&&noMes!==tM.c?' · neste mês '+brl(noMes):'')+(carr?' · ainda carregando os outros anos…':''),carr,tM.nome),
-        h('button',{type:'button',class:'btn small ghost',onclick:()=>abrirMarcadores(tM.nome)},'Ver o detalhe ›'))}};
+        h('button',{type:'button',class:'btn small ghost',onclick:()=>abrirMarcadores(tM.nome)},'Ver o detalhe ›'))}
+    soMarcador()};
   const rap=frequentes();
+  const pillsEl=h('div',{class:'pills',role:'group','aria-label':'Tipo de lançamento'},pills),
+    addEl=h('div',{class:'lan-add'},addBtn('Gasto',()=>formGasto()),addBtn('Entrada',()=>formEntrada()),addBtn('Reserva',()=>formReserva())),
+    rapEl=rap.length?h('div',{class:'rapidos no-form'},h('span',{class:'note'},'Lançar de novo:'),rap.map(x=>h('button',{class:'chip-btn',type:'button',title:x.categoria+' · '+x.forma+(x.cartao?' '+x.cartao:''),onclick:()=>formGasto(null,x)},rotFreq(x,rap)))):null;
+  /* com um marcador escolhido, a tela fica só com ele: o seletor, o total, os gastos dele e o botão de voltar. Busca, tipos, filtros,
+     botões de lançar, "Lançar de novo", rodapé e a etiqueta do próprio marcador em cada linha saem (voltam ao tirar o marcador) */
+  function soMarcador(){const mk=!!f.marcador;for(const e of[busca,pillsEl,addEl,rapEl,peEl])if(e)e.hidden=mk;
+    if(mk){if(filtrosG)filtrosG.hidden=true;if(accRes)accRes.hidden=true}info.hidden=mk;limpar.textContent=mk?'Ver todos os lançamentos':'Limpar filtros';
+    for(const it of itens)for(const cm of it.el.querySelectorAll('.chip-marc'))cm.hidden=mk}
+  const peEl=h('div',{class:'card-pe'},h('button',{class:'btn small ghost',type:'button',onclick:()=>abrirBusca()},svgIco('busca',16),' Buscar em todos os meses'),marcadores().length?h('button',{class:'btn small ghost',type:'button',onclick:()=>abrirMarcadores()},svgIco('marcador',16),' Marcadores'):null,h('button',{class:'btn small ghost',type:'button',onclick:()=>abrirImportar()},svgIco('importar',16),' Importar extrato do banco ou do cartão'));
   const el=h('section',{class:'lancs','aria-label':'Lançamentos de '+nomeMes(m)},
-    busca,h('div',{class:'pills',role:'group','aria-label':'Tipo de lançamento'},pills),filtrosG,filtroM,totM,
-    h('div',{class:'filtro-pe'},info,limpar),accRes,
-    h('div',{class:'lan-add'},addBtn('Gasto',()=>formGasto()),addBtn('Entrada',()=>formEntrada()),addBtn('Reserva',()=>formReserva())),
-    rap.length?h('div',{class:'rapidos no-form'},h('span',{class:'note'},'Lançar de novo:'),rap.map(x=>h('button',{class:'chip-btn',type:'button',title:x.categoria+' · '+x.forma+(x.cartao?' '+x.cartao:''),onclick:()=>formGasto(null,x)},rotFreq(x,rap)))):null,
-    itens.length?grupos.map(g=>g.el):h('div',{class:'card'},h('p',{class:'empty'},'Nenhum lançamento em '+nomeMes(m)+'. Use o + para lançar gastos, entradas, contas e reservas.')),
-    h('div',{class:'card-pe'},h('button',{class:'btn small ghost',type:'button',onclick:()=>abrirBusca()},svgIco('busca',16),' Buscar em todos os meses'),marcadores().length?h('button',{class:'btn small ghost',type:'button',onclick:()=>abrirMarcadores()},svgIco('marcador',16),' Marcadores'):null,h('button',{class:'btn small ghost',type:'button',onclick:()=>abrirImportar()},svgIco('importar',16),' Importar extrato do banco ou do cartão')));
+    busca,pillsEl,filtrosG,filtroM,totM,h('div',{class:'filtro-pe'},info,limpar),accRes,addEl,rapEl,
+    itens.length?grupos.map(g=>g.el):h('div',{class:'card'},h('p',{class:'empty'},'Nenhum lançamento em '+nomeMes(m)+'. Use o + para lançar gastos, entradas, contas e reservas.')),peEl);
   aplicar();return el;
 }
 function periodoAtual(){
@@ -2924,7 +2930,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='57',MODULOS={};let versaoNova=false;
+const VERSAO='58',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));
