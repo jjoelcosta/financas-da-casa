@@ -589,3 +589,7 @@ Dois agentes, um no código (nota 6,5) e um no funcionamento e nas telas (7).
 - **Sem o botão Separar:** a separação de Padaria, Restaurante e iFood e lanches acontece sozinha, uma vez, assim que o app abre com os ajustes e os lançamentos de todos os anos carregados. Se a internet cair no meio, tenta de novo sozinho (15 s, 30 s… até 5 min) e continua de onde parou. No outro celular, vê que já foi feito e não repete. Se já existir uma categoria com o nome novo ("Padaria" junto com "Padaria e lanches"), não mexe em nada e avisa uma vez o que fazer.
 - Padaria, Restaurante e iFood e lanches nunca entram em "Tirar as que nunca usei".
 - **Lanche reconhecido pelos gastos reais:** "Mc Donalds" com espaço, a empresa que opera o McDonald's na nota, cachorro-quente ("Dog da …", "Hot dog"), "Salgado do …", o "Top Açaí" cortado do extrato, combo de dog e as sobremesas do McDonald's. "Cafezinho" é padaria e "frango na chapa" é prato de restaurante. Ficam de fora pet shop ("Dogs e Cats", "Banho e Tosa Dog"), sobrenome ("Salgado"), pão na chapa (padaria) e espeto de madeira.
+
+## Marcador com um toque (versão 56)
+
+- No gasto, na entrada e na edição da conta fixa, embaixo do campo **Marcador** aparecem os marcadores que já existem e as viagens cadastradas (mesmo sem gasto ainda), do mais recente para o mais antigo. Um toque escolhe; tocar de novo no escolhido limpa. Aparecem os 8 mais recentes e "mais N" mostra o resto. Digitar continua valendo, e o nome digitado com outra grafia (sem acento, maiúscula, espaço a mais) usa a grafia que já existe.
