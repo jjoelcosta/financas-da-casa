@@ -610,3 +610,8 @@ Um agente (nota 8), sem erro grave:
 
 - **Filtro de Lançamentos:** ao escolher um marcador em "Marcadores", o total dele aparece logo abaixo, em destaque (o mesmo bloco do detalhe), somando todos os meses, não só o mês aberto. Embaixo: quantos lançamentos e de quando; "neste mês" quando o mês aberto não é tudo (só com o marcador como único filtro); e "Ver o detalhe". O número é o mesmo do detalhe do marcador ou da viagem.
 - **Buscar em todos os meses:** digitar o nome de um marcador mostra o total dele em destaque antes da soma da busca.
+
+## Marcador sem poluição (versão 58)
+
+- Com um marcador escolhido em Lançamentos, a tela fica só com ele: o seletor, o total em destaque, "Ver o detalhe", "Ver todos os lançamentos" e os lançamentos do marcador (data, categoria, forma e valor). Busca, tipos, "Filtrar gastos", os botões de lançar, "Lançar de novo", o resumo pequeno, o rodapé e a etiqueta do próprio marcador em cada linha saem. Tudo volta ao tocar em "Ver todos os lançamentos".
+- Com o marcador escolhido, só ele filtra: uma busca ou um tipo escolhidos antes (e agora escondidos) não tiram lançamentos do marcador da lista.
