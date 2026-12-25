@@ -113,12 +113,13 @@ function abrirViagem(nome){
       h('div',{class:'track'},h('i',{style:'width:'+(cents(x.total)/mx*100)+'%'}))))):null};
   const sem=comDatas?Viagem.semMarcador(lancViagem().filter(x=>!x.col),v):[];
   const corpo=falta?[h('p',{class:'banner',role:'status'},'Carregando os lançamentos de todos os anos para somar a viagem…')]:[
-    h('div',{class:'cat-nums'},num('Total',brl(cents(r.total)),r.lancamentos+(r.itens.some(x=>x.col)?(r.lancamentos===1?' lançamento':' lançamentos'):(r.lancamentos===1?' gasto':' gastos'))),
+    totalMarcador(cents(r.total),r.lancamentos+(r.itens.some(x=>x.col)?(r.lancamentos===1?' lançamento':' lançamentos'):(r.lancamentos===1?' gasto':' gastos'))+(comDatas&&cents(r.antes)?' · '+brl(cents(r.antes))+' já antes de sair':'')),
+    h('div',{class:'cat-nums'},
       comDatas?num('Custo por dia',brl(cents(r.mediaDia)),'tudo ÷ '+r.dias+(r.dias===1?' dia':' dias')):null,
       comDatas?num('No destino, por dia',brl(cents(r.mediaDiaLocal)),'só os dias da viagem'):null,
       r.maior?num('Maior gasto',brl(cents(r.maior.valor)),r.maior.descricao):null),
     comDatas?h('p',{class:'note num'},'Antes de sair: '+brl(cents(r.antes))+' · Durante: '+brl(cents(r.durante))+' · Depois de voltar: '+brl(cents(r.depois))+(r.semData?' · Sem data: '+brl(cents(r.semData)):'')+(r.maiorDia?' · Dia mais caro: '+dataBR(r.maiorDia.data).slice(0,5)+' ('+brl(cents(r.maiorDia.total))+')':'')):null,
-    comDatas&&r.porDia.length>1&&r.porDia.length<=62?h('div',null,h('h3',{class:'sub'},'Gasto por dia'),h('div',{class:'hb'},(()=>{const mx=Math.max(1,...r.porDia.map(x=>cents(x.total)));
+    comDatas&&r.porDia.length>1&&r.porDia.length<=62&&r.porDia.some(x=>cents(x.total))?h('div',null,h('h3',{class:'sub'},'Gasto por dia'),h('div',{class:'hb'},(()=>{const mx=Math.max(1,...r.porDia.map(x=>cents(x.total)));
       return r.porDia.map(x=>h('div',{class:'hb-row'},h('div',{class:'lab'},h('span',null,dataBR(x.data).slice(0,5)),h('span',{class:'num'},brl(cents(x.total)))),h('div',{class:'track'},h('i',{style:'width:'+(cents(x.total)/mx*100)+'%'}))))})())):null,
     r.porCategoria.some(x=>x.total>0)?h('div',null,h('h3',{class:'sub'},'Por categoria'),barras(r.porCategoria,'categoria')):null,
     r.porPessoa.length>1?h('div',null,h('h3',{class:'sub'},'Por pessoa'),barras(r.porPessoa,'quem')):null,

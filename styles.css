@@ -1567,3 +1567,6 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 .atalho{min-height:44px;max-width:100%;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:14px;line-height:1.2;overflow-wrap:anywhere;text-align:left;cursor:pointer}
 .atalho[aria-pressed="true"]{background:var(--acc-bg);color:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 .5px var(--accent)}
 .atalho-mais{color:var(--accent);border-style:dashed}
+/* total em destaque no detalhe do marcador e da viagem */
+.total-marc{border-radius:16px;margin:6px 0 12px}
+.total-marc .hero-top strong{font-size:clamp(30px,10vw,44px)}

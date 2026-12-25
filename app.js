@@ -2077,6 +2077,8 @@ function marcadores(){const por={},de=(r,k)=>por[k]=por[k]||{nome:r.marcador,tot
   return Object.values(por).sort((a,b)=>b.fim.localeCompare(a.fim)||b.total-a.total)}
 /* marcador digitado num formulário: tira espaços a mais e usa a grafia do que já existe */
 function marcadorLimpo(t){const m=String(t||'').replace(/\s+/g,' ').trim();if(!m)return'';const vg=typeof viagemDoNome==='function'?viagemDoNome(m):null;if(vg)return vg.nome;const igual=marcadores().find(x=>norm(x.nome)===norm(m));return igual?igual.nome:m}
+/* total do marcador (ou da viagem) em destaque, no alto do detalhe: é o número que a família quer ver */
+const totalMarcador=(c,sub)=>h('div',{class:'hero total-marc',role:'group','aria-label':'Total'},h('div',{class:'hero-top'},h('span',null,'Total'),h('strong',{class:'num'},brl(c))),sub?h('p',{class:'hero-info num'},sub):null);
 /* nomes para escolher: marcadores já usados e viagens cadastradas (mesmo sem gasto ainda), do mais recente para o mais antigo */
 function nomesMarcadores(){const M=marcadores().map(x=>({nome:x.nome,k:String(x.fim||'')})),vs=typeof viagensCfg==='function'?viagensCfg():[];
   for(const v of vs)if(!M.some(x=>norm(x.nome)===norm(v.nome)))M.push({nome:v.nome,k:String(v.fim||'').slice(0,7)});
@@ -2092,7 +2094,7 @@ function abrirMarcadores(qual){
   if(um){const cats={};for(const g of um.G)cats[g.categoria||'Outros']=(cats[g.categoria||'Outros']||0)+cents(g.valor);
     const L=um.G.slice().sort((a,b)=>(b.data||'').localeCompare(a.data||'')||b.criado-a.criado);
     dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},um.nome),
-      h('p',{class:'note num'},brl(um.total)+' em '+um.n+(um.n===1?' gasto':' gastos')+(um.ini===um.fim?' · '+nomeMes(um.ini):' · de '+mesCurto(um.ini)+' a '+mesCurto(um.fim))+(S.mode==='cloud'&&!S.anosOk?' · ainda carregando os outros anos…':'')),
+      totalMarcador(um.total,um.n+(um.n===1?' gasto':' gastos')+(um.ini===um.fim?' · '+nomeMes(um.ini):' · de '+mesCurto(um.ini)+' a '+mesCurto(um.fim))+(S.mode==='cloud'&&!S.anosOk?' · ainda carregando os outros anos…':'')),
       h('div',{class:'tags'},Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>h('span',{class:'tag fixa num'},k+' · '+brl(v)))),
       h('div',{class:'rows cat-rows'},L.map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>verGasto(x),icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.forma+(x.cartao?' '+x.cartao:''),dataBR(x.data),x.quem,x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null]}))),fechar))}
   else dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},'Marcadores'),
