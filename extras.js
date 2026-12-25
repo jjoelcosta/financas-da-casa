@@ -824,7 +824,7 @@ function quadroPrevisao(){if(typeof Previsao==='undefined')return null;if(!rows(
 const RE_IR=[['Saúde',/saude|medic|dentist|odonto|hospital|psicolog|fisioter|exame|consulta|clinica/],['Educação',/faculdade|escola|educa|mensalidade|colegio|universid|creche|curso/],['Doações, dízimos e ofertas',/doac|dizimo|oferta/],['Previdência',/previd|pgbl|vgbl/]];
 function anosComDados(){const a=new Set(S.mode==='cloud'?[...(S.anos||[])]:[]);for(const k in S.store){const x=k.match(/:(\d{4})$/);if(x&&(S.store[k]||[]).length)a.add(Number(x[1]))}a.add(anoDe(S.mesHoje));return[...a].sort((x,y)=>y-x)}
 function dadosAno(ano){const ms=Array.from({length:12},(_,i)=>ano+'-'+pad(i+1)),E=[],G=[],C=[],R=[],meses=[],tot={entradas:0,gastos:0,contas:0,reservas:0,resultado:0};
-  for(const m of ms){const c=calc(m);E.push(...c.E);G.push(...c.G);C.push(...c.C.filter(x=>contaQuitada(x)&&contaCobrada(x)));R.push(...c.R);
+  for(const m of ms){const c=calc(m);E.push(...c.Erec);G.push(...c.G);C.push(...c.C.filter(x=>contaQuitada(x)&&contaCobrada(x)));R.push(...c.R);
     meses.push({mes:m,entradas:c.entradas,gastos:c.gastos,contas:c.contasPagas,reservas:c.reservas,resultado:c.restante});
     tot.entradas+=c.entradas;tot.gastos+=c.gastos;tot.contas+=c.contasPagas;tot.reservas+=c.reservas;tot.resultado+=c.restante}
   const mz=(L,grupo,valor,mes)=>Planilha.matriz(L.map(x=>({grupo:grupo(x),mes:mes?mes(x):x.mes,valor:valor(x)})),ano);

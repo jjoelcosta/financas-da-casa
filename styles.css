@@ -1573,3 +1573,18 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 /* total do marcador escolhido no filtro de Lançamentos */
 .lan-marc-tot{margin:8px 0 4px}
 .lan-marc-tot .total-marc{margin:0 0 6px}
+/* telas de Saídas e de Entradas */
+.tela-said{display:grid;gap:10px}
+.tela-volta{display:flex}
+.said-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.said-card{display:grid;gap:2px;align-content:start;text-align:left;min-height:44px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;min-width:0}
+.said-card .said-rot{font-size:13px;font-weight:600;color:var(--muted);overflow-wrap:anywhere}
+.said-card strong{font-size:clamp(16px,4.6vw,19px);line-height:1.15;overflow-wrap:anywhere}
+.said-card small{font-size:12px;color:var(--muted)}
+.said-card .said-sub{display:grid;gap:1px;font-size:12px;color:var(--muted);margin-top:2px}
+.said-card[aria-pressed="true"]{background:var(--acc-bg);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.said-card[aria-pressed="true"] .said-rot{color:var(--accent)}
+.said-todos{grid-column:1/-1}
+/* "+ R$ X a receber" aparece também no celular (onde as outras linhas do card ficam escondidas) */
+.kpi .kpi-arec{display:block;font-size:12px;font-weight:600;color:var(--accent)}
+.said-nota{margin:-6px 0 0}
