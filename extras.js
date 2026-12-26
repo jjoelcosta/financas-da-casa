@@ -29,6 +29,102 @@ const lancViagem=()=>{const out=rows('gastos').map(g=>({valor:Number(g.valor)||0
 const abrirLancViagem=x=>verRegistro(x.col==='contas'||x.col==='entradas'?x.col:'gastos',x.ref);
 /* todo lançamento (gasto, conta fixa ou entrada) que carrega um marcador: para renomear ou tirar o marcador de todos */
 const comMarcadorDe=nome=>{const k=norm(nomeLimpo(nome)),out=[];for(const col of['gastos','contas','entradas'])for(const r of rows(col))if(r.marcador&&norm(nomeLimpo(r.marcador))===k)out.push({col,r});return out};
+
+/* ---------- partes do marcador (v61): uma etiqueta a mais, opcional, dentro de qualquer marcador ("Natal": Ceia, Presentes, Uber;
+   "Férias": Passagens, Hospedagem…). Não muda nenhuma soma: o lançamento continua no mês, na categoria, no saldo e no total do marcador.
+   A lista de cada marcador fica nos Ajustes (partesMarc, pela chave do nome); o lançamento guarda o nome da parte no campo "parte" ---------- */
+const chaveMarc=t=>norm(String(t==null?'':t).replace(/\s+/g,' ').trim());
+const PARTE_MAX=30,PARTES_MAX=30;
+const partesDe=nome=>{const k=chaveMarc(nome),m=k?(cfg().partesMarc||{})[k]:null;return Array.isArray(m)?m.filter(x=>typeof x==='string'&&x.trim()):[]};
+/* a grafia que já existe (na lista do marcador ou num lançamento dele): "uber" vira "Uber" */
+function parteLimpa(nome,p){const t=String(p==null?'':p).replace(/\s+/g,' ').trim().slice(0,PARTE_MAX);if(!t||!chaveMarc(nome))return'';const k=chaveMarc(t);
+  const l=partesDe(nome).find(x=>chaveMarc(x)===k);if(l)return l;
+  const r=comMarcadorDe(nome).find(o=>o.r.parte&&chaveMarc(o.r.parte)===k);return r?String(r.r.parte).replace(/\s+/g,' ').trim():t}
+const listaPartes=L=>{const out=[];for(const x of L||[]){const t=String(x==null?'':x).replace(/\s+/g,' ').trim().slice(0,PARTE_MAX);if(t&&!out.some(y=>chaveMarc(y)===chaveMarc(t))&&out.length<PARTES_MAX)out.push(t)}return out};
+async function guardarPartes(nome,L,quieto){const k=chaveMarc(nome);if(!k)return false;const lista=listaPartes(L);
+  return saveConfig(f=>{const o=Object.assign({},f.partesMarc&&typeof f.partesMarc==='object'&&!Array.isArray(f.partesMarc)?f.partesMarc:{});
+    if(lista.length)o[k]=lista;else delete o[k];return Object.assign({},f,{partesMarc:o})},quieto?{quieto:true}:undefined)}
+/* parte nova digitada no lançamento entra na lista do marcador (sem aviso; se falhar, a parte continua no lançamento) */
+function lembrarParte(nome,p){if(!p||!chaveMarc(nome))return;const L=partesDe(nome);if(L.some(x=>chaveMarc(x)===chaveMarc(p))||L.length>=PARTES_MAX)return;
+  guardarPartes(nome,L.concat([p]),true).catch(()=>{})}
+const valorMarc=(col,r)=>col==='entradas'?-cents(r.valor):col==='contas'?contaValor(r):cents(r.valor);
+/* lançamentos do marcador por parte, somando como o total do marcador (gasto e conta somam, entrada abate). Partes da lista sem lançamento
+   aparecem com zero; "Sem parte" junta o resto */
+function partesDoMarcador(nome){const L=partesDe(nome),G={},ordem=[],itens=comMarcadorDe(nome).map(o=>({col:o.col,x:o.r,v:valorMarc(o.col,o.r)}));
+  const g=(k,rot)=>G[k]||(ordem.push(k),G[k]={k,rot,itens:[],total:0});
+  for(const p of L)g(chaveMarc(p),p);
+  for(const it of itens){const k=chaveMarc(it.x.parte),o=g(k,k?String(it.x.parte).replace(/\s+/g,' ').trim():'Sem parte');o.itens.push(it);o.total+=it.v}
+  const grupos=ordem.map(k=>G[k]).filter(x=>x.k||x.itens.length).sort((a,b)=>(a.k?0:1)-(b.k?0:1));
+  return{grupos,itens,total:itens.reduce((s,x)=>s+x.v,0),usadas:itens.some(x=>chaveMarc(x.x.parte))}}
+const linhaParte=it=>{const x=it.x,col=it.col,d=col==='contas'?(/^\d{4}-\d\d-\d\d$/.test(x.dataPago||'')?x.dataPago:dataItem(x)):(x.data||'');
+  return row({title:col==='contas'?x.nome:(x.descricao||x.categoria||x.tipo||'Entrada'),value:brl(it.v),acao:'ver',onclick:()=>abrirRegistro(col,x),icon:icone(col==='entradas'?(x.tipo||''):(x.categoria||x.nome||'')),
+    meta:[col==='contas'?'Conta fixa':col==='entradas'?'Entrada (abate)':x.descricao?x.categoria:'',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',d?dataBR(d):'',x.quem]})};
+/* bloco "Partes" do detalhe do marcador (e da viagem): um card por parte; tocar abre a janela dela */
+function secaoPartes(nome,voltar){const P=partesDoMarcador(nome);
+  if(!P.usadas&&!partesDe(nome).length)return h('div',{class:'partes-conv'},h('p',{class:'note'},'Separe este marcador em partes ("Passagens", "Hospedagem", "Uber", "Presentes"). Tudo continua somando no total.'),
+    h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Criar partes'));
+  const pct=v=>P.total>0&&v>0?' · '+Math.round(v/P.total*100)+'%':'';
+  return h('div',{class:'partes'},h('h3',{class:'sub'},'Partes'),
+    h('div',{class:'said-cards',role:'group','aria-label':'Partes de '+nome},P.grupos.map(g=>h('button',{type:'button',class:'said-card'+(g.k?'':' parte-sem'),'aria-haspopup':'dialog',onclick:()=>abrirParte(nome,g.k,voltar)},
+      h('span',{class:'said-rot'},g.rot),h('strong',{class:'num'},brl(g.total)),h('small',{class:'num'},nLanc(g.itens.length)+pct(g.total)+' ›')))),
+    h('div',{class:'partes-acoes'},h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Organizar partes'),
+      P.itens.length?h('button',{type:'button',class:'btn small ghost',onclick:()=>abrirEscolherPartes(nome,voltar)},'Escolher a parte de vários'):null))}
+function abrirParte(nome,k,voltar){const dlg=$('#dlg'),P=partesDoMarcador(nome),g=P.grupos.find(x=>x.k===k)||{k,rot:k?k:'Sem parte',itens:[],total:0};
+  const L=g.itens.slice().sort((a,b)=>String(b.x.data||b.x.mes||'').localeCompare(String(a.x.data||a.x.mes||''))||(b.x.criado||0)-(a.x.criado||0));
+  dlg.replaceChildren(h('div',{class:'folha folha-parte'},
+    h('div',{class:'folha-volta'},h('button',{type:'button',class:'btn small ghost',onclick:()=>voltar()},'‹ Voltar')),
+    h('h2',{id:'dlg-title'},g.rot),h('p',{class:'note'},'Parte do marcador "'+nome+'"'),
+    totalMarcador(g.total,nLanc(L.length)+(P.total>0&&g.total>0?' · '+Math.round(g.total/P.total*100)+'% do marcador':''),false),
+    L.length?h('div',{class:'rows cat-rows'},L.map(linhaParte)):h('p',{class:'empty'},'Nenhum lançamento nesta parte ainda. Escolha a parte no lançamento (em "Mais opções") ou em "Escolher a parte de vários".'),
+    h('div',{class:'actions'},h('div',{class:'left'},g.k?h('button',{type:'button',class:'btn ghost',onclick:()=>formRenomearParte(nome,g,()=>abrirParte(nome,chaveMarc(g.novo||g.rot),voltar))},'Renomear'):null),
+      h('button',{type:'button',class:'btn',onclick:()=>voltar()},'‹ Voltar ao marcador'))));
+  mostraDlg(dlg)}
+const PARTES_GERAIS=['Alimentação','Transporte','Compras','Presentes','Serviços'];
+const MODELO_VIAGEM=['Passagens aéreas','Hospedagem','Hotéis e pousadas','Locação de veículo','Alimentação','Passeios','Transporte','Farmácia','Roupas e compras'];
+function formPartes(nome,voltar){const usadas=partesDoMarcador(nome).grupos.filter(g=>g.k&&g.itens.length).map(g=>g.rot),inicial=listaPartes(partesDe(nome).concat(usadas));
+  const cats=listaPartes(comMarcadorDe(nome).filter(o=>o.col==='gastos'&&o.r.categoria).map(o=>o.r.categoria));
+  openForm({title:'Partes de '+nome,salvarTexto:'Salvar partes',values:{lista:inicial},
+    fields:[{name:'lista',label:'Partes',type:'custom',render(val){let L=listaPartes(val);
+      const inp=h('input',{id:'f-lista',type:'text',maxLength:PARTE_MAX,autocomplete:'off',placeholder:'Nova parte (ex.: Uber)'}),caixa=h('div',{class:'partes-lista'}),sug=h('div',{class:'marc-bts'}),sugT=h('small',null,'Sugestões (um toque para pôr):');
+      const desenha=()=>{caixa.replaceChildren(...L.map((p,i)=>h('span',{class:'parte-item'},h('span',null,p),h('button',{type:'button',class:'parte-x','aria-label':'Tirar '+p,onclick(){L.splice(i,1);desenha()}},'×'))));
+        /* sugestões: as categorias dos lançamentos deste marcador e algumas gerais; o modelo de viagem entra todo de uma vez, num botão */
+        caixa.hidden=!L.length;const tem=x=>L.some(y=>chaveMarc(y)===chaveMarc(x)),s=listaPartes(cats.concat(PARTES_GERAIS)).filter(x=>!tem(x)).slice(0,10),fv=MODELO_VIAGEM.filter(x=>!tem(x));
+        sug.replaceChildren(...s.map(x=>h('button',{type:'button',class:'marc-bt',onclick(){L=listaPartes(L.concat([x]));desenha()}},'+ '+x)),
+          fv.length>2?h('button',{type:'button',class:'marc-bt marc-mais',onclick(){L=listaPartes(L.concat(fv));desenha()}},'+ Modelo de viagem ('+fv.length+' partes)'):null);
+        sug.hidden=sugT.hidden=!sug.children.length||L.length>=PARTES_MAX};
+      const add=()=>{const t=inp.value.replace(/\s+/g,' ').trim();if(!t)return;L=listaPartes(L.concat([t]));inp.value='';desenha();try{inp.focus()}catch(_){}};
+      inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();add()}});desenha();
+      const wrap=h('div',{class:'fld'},h('label',{for:'f-lista'},'Partes deste marcador'),caixa,h('div',{class:'parte-add'},inp,h('button',{type:'button',class:'btn small tonal',onclick:add},'Adicionar')),sugT,sug,
+        h('small',null,'Vale para qualquer marcador. Tirar uma parte daqui não muda os lançamentos que já têm ela; para trocar o nome em todos, use "Renomear" na parte.'));
+      return{el:inp,wrap,get:()=>listaPartes(L.concat([inp.value])),atualizar(){}}}}],
+    async onSave(v){const ok=await guardarPartes(nome,v.lista||[]);if(!ok)throw marcado(new Error('config'));toast('Partes de "'+nome+'" salvas.');setTimeout(()=>{if(!$('#dlg').open)voltar()},0)}})}
+/* troca o nome da parte na lista e em todos os lançamentos dela (cada um gravado só se ainda for a versão da tela) */
+function formRenomearParte(nome,g,depois){
+  openForm({title:'Renomear a parte',salvarTexto:'Renomear',values:{novo:g.rot},fields:[{name:'novo',label:'Novo nome',max:PARTE_MAX,required:true}],
+    async onSave(v){const t=String(v.novo||'').replace(/\s+/g,' ').trim().slice(0,PARTE_MAX);if(!t)throw{field:1,message:'Escreva o nome da parte.'};
+      const L=partesDe(nome),k=chaveMarc(g.rot),nl=L.some(x=>chaveMarc(x)===k)?L.map(x=>chaveMarc(x)===k?t:x):L.concat([t]);
+      const ok=await guardarPartes(nome,nl,true);if(!ok)throw marcado(new Error('config'));
+      let n=0;for(const it of g.itens){const r=rows(it.col).find(z=>z.id===it.x.id);if(!r||chaveMarc(r.parte)!==k)continue;
+        try{await put(it.col,Object.assign({},r,{parte:t}));n++}catch(e){if(!(e&&e.shown))toast('Parei depois de '+n+'. Salve de novo para terminar.');throw marcado(e||new Error('parte'))}}
+      g.novo=t;toast('Parte renomeada'+(n?' em '+n+(n===1?' lançamento.':' lançamentos.'):'.'));setTimeout(()=>{if(!$('#dlg').open)depois()},0)}})}
+/* escolher a parte de vários lançamentos do marcador de uma vez (os de antes das partes, por exemplo) */
+function abrirEscolherPartes(nome,voltar){const dlg=$('#dlg'),P=partesDoMarcador(nome),nomes=listaPartes(partesDe(nome).concat(P.grupos.filter(g=>g.k).map(g=>g.rot))),marcados=new Set();let alvo=null,folha=null;
+  if(!nomes.length){formPartes(nome,()=>abrirEscolherPartes(nome,voltar));return}
+  const L=P.itens.slice().sort((a,b)=>(chaveMarc(a.x.parte)?1:0)-(chaveMarc(b.x.parte)?1:0)||String(b.x.data||b.x.mes||'').localeCompare(String(a.x.data||a.x.mes||'')));
+  const bt=h('button',{type:'button',class:'btn primary',disabled:true,async onclick(){bt.disabled=true;let n=0;
+    try{for(const it of L.filter(z=>marcados.has(z))){const r=rows(it.col).find(z=>z.id===it.x.id);if(!r||!r.marcador||chaveMarc(r.marcador)!==chaveMarc(nome))continue;
+        const o=Object.assign({},r);if(alvo)o.parte=alvo;else delete o.parte;if(chaveMarc(o.parte)===chaveMarc(r.parte)&&(!!o.parte)===(!!r.parte))continue;await put(it.col,o);n++}}
+    catch(e){if(!(e&&e.shown))toast('Parei depois de '+n+'. Tente de novo.');bt.disabled=false;return}
+    toast(n+(n===1?' lançamento':' lançamentos')+(alvo?' em "'+alvo+'".':' sem parte.'));if(dlg.open&&folha.isConnected)voltar()}},'Escolha a parte');
+  const conta=()=>{bt.disabled=!marcados.size||alvo===null;bt.textContent=alvo===null?'Escolha a parte':(alvo?'Pôr em "'+alvo+'"':'Tirar a parte')+(marcados.size?' ('+marcados.size+')':'')};
+  const ops=nomes.map(p=>[p,p]).concat([['','Sem parte']]),chips=ops.map(([val,rot])=>h('button',{type:'button',class:'marc-bt','aria-pressed':'false',onclick(){alvo=val;chips.forEach((c,i)=>c.setAttribute('aria-pressed',String(ops[i][0]===val)));conta()}},rot));
+  dlg.replaceChildren(folha=h('div',{class:'folha'},h('div',{class:'folha-volta'},h('button',{type:'button',class:'btn small ghost',onclick:()=>voltar()},'‹ Voltar')),
+    h('h2',{id:'dlg-title'},'Escolher a parte'),h('p',{class:'note'},'1. Toque na parte. 2. Marque os lançamentos de "'+nome+'" que são dela.'),
+    h('div',{class:'marc-bts',role:'group','aria-label':'Parte'},chips),
+    h('div',{class:'rows'},L.map(it=>h('label',{class:'row sel-lin'},h('input',{type:'checkbox',onchange(ev){if(ev.target.checked)marcados.add(it);else marcados.delete(it);conta()}}),
+      h('span',{class:'t'},(it.col==='contas'?it.x.nome:(it.x.descricao||it.x.categoria||it.x.tipo||''))+(it.x.data?' · '+dataBR(it.x.data).slice(0,5):'')+(it.x.parte?' · '+it.x.parte:' · sem parte')),h('b',{class:'num'},brl(it.v))))),
+    h('div',{class:'actions'},h('div',{class:'left'},h('button',{type:'button',class:'btn ghost',onclick:()=>voltar()},'‹ Voltar')),bt)));
+  mostraDlg(dlg)}
 /* PDF de uma folha aberta (resumo da viagem): copia o conteúdo para fora do diálogo, imprime e desfaz */
 function imprimirFolha(folha,titulo){
   const antiga=document.querySelector('.impressao');if(antiga)antiga.remove();
@@ -121,12 +217,13 @@ function abrirViagem(nome){
     comDatas?h('p',{class:'note num'},'Antes de sair: '+brl(cents(r.antes))+' · Durante: '+brl(cents(r.durante))+' · Depois de voltar: '+brl(cents(r.depois))+(r.semData?' · Sem data: '+brl(cents(r.semData)):'')+(r.maiorDia?' · Dia mais caro: '+dataBR(r.maiorDia.data).slice(0,5)+' ('+brl(cents(r.maiorDia.total))+')':'')):null,
     comDatas&&r.porDia.length>1&&r.porDia.length<=62&&r.porDia.some(x=>cents(x.total))?h('div',null,h('h3',{class:'sub'},'Gasto por dia'),h('div',{class:'hb'},(()=>{const mx=Math.max(1,...r.porDia.map(x=>cents(x.total)));
       return r.porDia.map(x=>h('div',{class:'hb-row'},h('div',{class:'lab'},h('span',null,dataBR(x.data).slice(0,5)),h('span',{class:'num'},brl(cents(x.total)))),h('div',{class:'track'},h('i',{style:'width:'+(cents(x.total)/mx*100)+'%'}))))})())):null,
+    secaoPartes(v.nome,()=>abrirViagem(v.nome)),
     r.porCategoria.some(x=>x.total>0)?h('div',null,h('h3',{class:'sub'},'Por categoria'),barras(r.porCategoria,'categoria')):null,
     r.porPessoa.length>1?h('div',null,h('h3',{class:'sub'},'Por pessoa'),barras(r.porPessoa,'quem')):null,
     r.porForma.length>1?h('div',null,h('h3',{class:'sub'},'Por forma de pagamento'),barras(r.porForma,'forma')):null,
     sem.length?h('button',{type:'button',class:'btn',onclick:()=>abrirSemMarcador(v)},'Há '+sem.length+(sem.length===1?' gasto nestas datas sem marcador':' gastos nestas datas sem marcador')):null,
     r.itens.length?[h('h3',{class:'sub'},r.itens.some(x=>x.col)?'Lançamentos':'Gastos'),h('div',{class:'rows cat-rows'},r.itens.slice().reverse().map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>abrirLancViagem(x),
-      icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.forma,dataBR(x.data),x.quem,x.partes&&x.partes.length>1?chip(x.partes.length+' parcelas','acc'):null]})))]
+      icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.forma,dataBR(x.data),x.quem,x.partes&&x.partes.length>1?chip(x.partes.length+' parcelas','acc'):null,x.ref&&x.ref.parte?chip(x.ref.parte):null]})))]
       :h('p',{class:'empty'},'Nenhum lançamento com o marcador "'+v.nome+'" ainda.')];
   dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},v.nome),
     h('p',{class:'note num'},comDatas?periodoViagem(v)+' · '+r.dias+(r.dias===1?' dia':' dias')+(v.ativa===false?' · marcação automática desligada':''):'Marcador sem datas: cadastre as datas para ver o custo por dia e marcar sozinho os gastos.'),

@@ -875,10 +875,10 @@ function formEntrada(it){
     salvarTexto:it?'Salvar alterações':'Salvar entrada',
     fields:[{name:'valor',label:'Valor',type:'money',required:true,grande:true},{name:'tipo',label:'Tipo',type:'select',options:cfg().tiposEntrada},
       {name:'descricao',label:'Descrição (opcional)'},{name:'data',label:'Data',type:'date',required:true,half:true},quemField(),
-      {name:'progTxt',type:'info',text:v=>v.data&&v.data>hoje()?'Data futura: o valor só entra no saldo em '+diaMes(v.data)+'. Até lá aparece como "a receber".':''}].concat(localCampo('Onde o valor entrou'),[Object.assign(campoMarcador(),{hint:'Reembolso ou ajuda de custo de uma viagem: abate do total dela.'})]),
+      {name:'progTxt',type:'info',text:v=>v.data&&v.data>hoje()?'Data futura: o valor só entra no saldo em '+diaMes(v.data)+'. Até lá aparece como "a receber".':''}].concat(localCampo('Onde o valor entrou'),[Object.assign(campoMarcador(),{hint:'Reembolso ou ajuda de custo de uma viagem: abate do total dela.'}),campoParte()]),
     async onSave(v){const mes=mesDaData(v.data,it?it.mes:S.mes);exigirLocalAtivo(v.local,mes,!!it&&(it.local||'')===(v.local||'')&&it.data===v.data);lsSet(quemKey(),v.quem);localLembrar(v.local);
-      v.marcador=marcadorLimpo(v.marcador);const oE=Object.assign({},it,v,{mes,ano:anoDe(mes),criado:it?it.criado:Date.now()});if(!oE.marcador)delete oE.marcador;
-      const id=await put('entradas',oE);avisoSalvo('entradas',id,it||null,(it?'Entrada salva: ':'Entrada lançada: ')+brl(cents(oE.valor))+'.',mes)},
+      v.marcador=marcadorLimpo(v.marcador);pareParte(v);const oE=Object.assign({},it,v,{mes,ano:anoDe(mes),criado:it?it.criado:Date.now()});if(!oE.marcador)delete oE.marcador;fimParte(oE);
+      const id=await put('entradas',oE);lembraParte(oE);avisoSalvo('entradas',id,it||null,(it?'Entrada salva: ':'Entrada lançada: ')+brl(cents(oE.valor))+'.',mes)},
     onDelete:it&&(()=>apagarComDesfazer('entradas',[it],'Entrada excluída.'))});
   {const[r,ex]=perfilEntrada(it?it.tipo:t0);rotuloCampo('descricao',r+' (opcional)',ex)}
 }
@@ -1192,15 +1192,15 @@ function formGasto(it,modelo,op){
       {name:'parcelas',label:'Número de parcelas',type:'number',hint:'Cada parcela entra em um mês, a partir do mês escolhido.',showIf:v=>cred(v)&&!it,mais:true},
       {name:'proximo',label:'Primeira parcela na fatura do mês seguinte',type:'check',showIf:v=>cred(v)&&!it&&regra(v)==null,mais:true},
       {name:'essencial',label:'Gasto essencial',type:'check',mais:true},
-      {name:'marcador',label:'Marcador (opcional)',max:30,lista:nomesMarcadores(),atalhos:true,hint:'Junta gastos de categorias e meses diferentes: "Viagem a Natal", "Reforma".',mais:true}]
+      {name:'marcador',label:'Marcador (opcional)',max:30,lista:nomesMarcadores(),atalhos:true,hint:'Junta gastos de categorias e meses diferentes: "Viagem a Natal", "Reforma".',mais:true},campoParte()]
 ),
     async onSave(v){{const t=v.naViagem?viagemNa(v):null;delete v.naViagem;if(t)v.marcador=t.nome}
       const iv=comItens?prepararItens(v,it):null;delete v.itens;delete v.pedirItens;
-      lsSet(quemKey(),v.quem);v.descricao=v.descricao||'';v.marcador=marcadorLimpo(v.marcador);if(!it)lsSet(ultKey(v.quem),JSON.stringify({forma:v.forma,cartao:isCredito(v.forma)?v.cartao||'':''}));
+      lsSet(quemKey(),v.quem);v.descricao=v.descricao||'';v.marcador=marcadorLimpo(v.marcador);pareParte(v);if(!it)lsSet(ultKey(v.quem),JSON.stringify({forma:v.forma,cartao:isCredito(v.forma)?v.cartao||'':''}));
       const credito=isCredito(v.forma);if(!credito)v.cartao='';
       /* no crédito o dinheiro só sai do local quando a fatura é paga */
       if(credito){if(locais().length)v.local=''}else{exigirLocalAtivo(v.local,it&&it.grupo?it.mes:mesDaData(v.data,it?it.mes:S.mes),!!it&&(it.local||'')===(v.local||'')&&it.data===v.data&&!isCredito(it.forma));localLembrar(v.local)}
-      if(it){const o=Object.assign({},it,v);delete o.proximo;if(!o.marcador)delete o.marcador;if(it.parcelas)o.parcelas=it.parcelas;else delete o.parcelas;
+      if(it){const o=Object.assign({},it,v);delete o.proximo;if(!o.marcador)delete o.marcador;fimParte(o);if(it.parcelas)o.parcelas=it.parcelas;else delete o.parcelas;
         /* parcela fica no mês dela; gasto avulso só muda de mês se a data (ou crédito/não crédito) mudar,
            e o crédito lançado na fatura do mês seguinte continua um mês depois da data */
         let mes=it.mes;
@@ -1233,7 +1233,7 @@ function formGasto(it,modelo,op){
         /* as outras parcelas primeiro, cada uma gravada só se ainda for a versão da tela (a mudada no outro celular não é apagada); se a internet
            cair no meio, salvar de novo termina (o que já foi gravado daqui é reconhecido). Depois a parcela aberta, com a conferência de sempre */
         let pulados=0;if(irm.length)pulados=(await putManyConferido('gastos',irm)).pulados;
-        o.mes=mes;o.ano=anoDe(mes);await put('gastos',o);if(iv)lembrarProdutos(iv);if(!it.grupo)avisoGasto(o,null,false,it);
+        o.mes=mes;o.ano=anoDe(mes);await put('gastos',o);lembraParte(o);if(iv)lembrarProdutos(iv);if(!it.grupo)avisoGasto(o,null,false,it);
         else if(pulados)toast(plural(pulados,'parcela desta compra foi mudada','parcelas desta compra foram mudadas')+' no outro celular e '+(pulados===1?'ficou como estava':'ficaram como estavam')+'. Abra para conferir a data e o cartão.');
         else if(mesesNovos)toast('As parcelas desta compra foram para as faturas de '+nomeMes(mesesNovos[0])+' a '+nomeMes(mesesNovos[1])+', como no banco.');return}
       const n=credito?Math.min(Math.max(v.parcelas||1,1),48):1,total=cents(v.valor),grupo=n>1?newId('grupo'):'',r=regra(v),desloc=!credito?0:r!=null?r:(v.proximo?1:0),base=mesDaData(v.data,S.mes);
@@ -1241,12 +1241,12 @@ function formGasto(it,modelo,op){
       const ps=parcelas(total,n),agora=Date.now(),lista=[];
       for(let i=0;i<n;i++){const mes=addMes(base,i+desloc);
         const o={descricao:v.descricao,categoria:v.categoria,forma:v.forma,cartao:v.cartao||'',data:v.data,essencial:v.essencial,quem:v.quem,valor:ps[i]/100,mes,ano:anoDe(mes),criado:agora+i};
-        if(v.local)o.local=v.local;if(v.marcador)o.marcador=v.marcador;
+        if(v.local)o.local=v.local;if(v.marcador){o.marcador=v.marcador;if(v.parte)o.parte=v.parte}
         if(n>1){o.parcela=i+1;o.parcelas=n;o.grupo=grupo}
         if(desloc)o.desloc=desloc;
         if(iv&&i===0)aplicarItens(o,iv);
         lista.push(o)}
-      const idsG=await putMany('gastos',lista);if(iv)lembrarProdutos(iv);
+      const idsG=await putMany('gastos',lista);if(lista[0])lembraParte(lista[0]);if(iv)lembrarProdutos(iv);
       for(const o of lista)ensureYear(o.ano);
       if(n>1)toast(n+' parcelas lançadas, uma por mês de '+mesAbr(mesVisto(lista[0]))+' a '+mesAbr(mesVisto(lista[n-1]))+' (faturas de '+mesAbr(lista[0].mes)+' a '+mesAbr(lista[n-1].mes)+').');else avisoGasto(Object.assign({},lista[0],{id:idsG&&idsG[0]}),!!desloc,!!(idsG&&idsG[0]))},
     onDelete:it&&(()=>apagarComDesfazer('gastos',[it],it.grupo?'Parcela '+it.parcela+'/'+it.parcelas+' excluída.':'Gasto excluído.')),
@@ -1329,7 +1329,7 @@ function formConta(it,marcando){
       {name:'avisoCartao',type:'info',text:v=>fol(v)?'Descontada no contracheque: já vem fora do salário líquido, não sai de nenhum local e não entra nas saídas.':!cred(v)?'':'Entra na fatura '+(v.cartao?'do cartão '+v.cartao:'do crédito')+' de '+nomeMes(mesFaturaConta({mes:mesF,dia:v.dia,cartao:v.cartao,dataCartao:it&&it.dataCartao}))+' e é paga junto com ela: não fica "a pagar" separada.',mais:true},
       {name:'ate',label:'Repete até (opcional)',type:'month',hint:'Último mês desta conta para o "Copiar do mês anterior".',mais:true},
       /* só nesta conta deste mês: não vai para os próximos meses nem para a cópia do mês seguinte */
-      campoMarcador()])).filter(Boolean),
+      campoMarcador(),campoParte()])).filter(Boolean),
     async onSave(v){delete v.avisoCartao;delete v.avisoForma;delete v.avisoProx;const prox=!novo&&!!v.proximos;delete v.proximos;const val=v.valorC;delete v.valorC;
       if(prox&&faltaSeguintes(mesF))throw{field:1,message:'Ainda carregando os próximos meses. Tente de novo em instantes.'};
       if(v.dia!=null&&(v.dia<1||v.dia>31))throw{field:1,message:'O dia do vencimento vai de 1 a 31.'};
@@ -1363,9 +1363,9 @@ function formConta(it,marcando){
       exigirLocalAtivo(v.local,mesDaData(v.dataPago,mesF),(!!it&&!!it.pago&&!marcando&&(it.local||'')===(v.local||'')&&it.dataPago===v.dataPago)||antesDosLocais(mesDaData(v.dataPago,mesF),mesF));localLembrar(v.local)}if(v.valor==null)v.valor=null;
       if(v.dia!=null&&(v.dia<1||v.dia>31))throw{field:1,message:'O dia do vencimento vai de 1 a 31.'};
       if(!v.ate)delete v.ate;if(!v.cartao)delete v.cartao;
-      if('marcador' in v)v.marcador=marcadorLimpo(v.marcador);
-      const o=Object.assign({},it,v,{mes:mesF,ano:anoDe(mesF),criado:it?it.criado:Date.now()});if(!v.ate)delete o.ate;if(!v.cartao)delete o.cartao;if(!cred(v))delete o.dataCartao;if(!o.marcador)delete o.marcador;
-      await put('contas',o);
+      if('marcador' in v){v.marcador=marcadorLimpo(v.marcador);pareParte(v)}
+      const o=Object.assign({},it,v,{mes:mesF,ano:anoDe(mesF),criado:it?it.criado:Date.now()});if(!v.ate)delete o.ate;if(!v.cartao)delete o.cartao;if(!cred(v))delete o.dataCartao;if(!o.marcador)delete o.marcador;fimParte(o);
+      await put('contas',o);lembraParte(o);
       if(prox){const seg=contasSeguintes(it,o.ate),r={feitos:[],pulados:[]};let erro=false;
         try{await aplicarSeguintes(seg,{nome:o.nome,planejado:contaValor(o)/100,forma:o.forma||'',cartao:o.cartao||'',quem:o.quem||'',dia:o.dia||null},r)}catch(e){erro=true}
         toastAcao(o.nome+': salva em '+nomeMes(mesF)+'.'+msgSeguintes(r)+(erro?' Parei antes do fim (alteração em outro aparelho?): confira os meses seguintes.':''),
@@ -1542,7 +1542,8 @@ function escolherMes(){
   desenha();mostraDlg(dlg);
 }
 const chip=(t,cls)=>t?h('span',{class:'chip'+(cls?' '+cls:'')},t):null;
-const chipMarc=t=>h('span',{class:'chip chip-ic chip-marc'},svgIco('marcador',12),t);
+const chipMarc=(t,p)=>h('span',{class:'chip chip-ic chip-marc'},svgIco('marcador',12),t+(p?' · '+p:''));
+const chipParte=p=>p?h('span',{class:'chip chip-parte',hidden:true},p):null;
 function stepper(label,prev,next,extra,onTitle){
   return h('div',{class:'bar-top'},h('div',{class:'stepper'},
     h('button',{type:'button','aria-label':'Anterior',onclick:prev},'‹'),
@@ -2067,7 +2068,7 @@ function dlgCategoria(o){
       maior?num('Maior gasto',brl(cents(maior.valor)),maior.descricao||''):null),
     o.lim?h('div',{class:'track',role:'img','aria-label':'Usado '+Math.round(tot/o.lim*100)+'% do orçamento'},h('i',{class:tot>o.lim?'over':'',style:'width:'+Math.min(100,tot/o.lim*100)+'%'})):null,
     L.length?[h('p',{class:'note'},L.length+(L.length===1?' gasto. Toque para ver os itens ou editar.':' gastos. Toque em um para ver os itens ou editar.')),h('div',{class:'rows cat-rows'},L.map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>verGasto(x),
-      icon:icone(x.categoria),meta:[x.forma?x.forma+(x.cartao?' '+x.cartao:''):null,dataBR(x.data).slice(0,o.variosAnos?10:5),x.quem,x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.marcador?chipMarc(x.marcador):null,x.essencial?chip('Essencial','ok'):null]})))]
+      icon:icone(x.categoria),meta:[x.forma?x.forma+(x.cartao?' '+x.cartao:''):null,dataBR(x.data).slice(0,o.variosAnos?10:5),x.quem,x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.marcador?chipMarc(x.marcador,x.parte):null,x.marcador?chipParte(x.parte):null,x.essencial?chip('Essencial','ok'):null]})))]
       :h('p',{class:'empty'},'Nenhum gasto nesta categoria.'),
     h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));mostraDlg(dlg)}
 function abrirCategoria(nome,m){const da=G=>G.filter(g=>(g.categoria||'Outros')===nome),c=calc(m),ant=addMes(m,-1);
@@ -2097,6 +2098,23 @@ function nomesMarcadores(){const vd=n=>typeof viagemDoNome==='function'?viagemDo
   const M=marcadores().map(x=>{const v=vd(x.nome);return{nome:v?v.nome:x.nome,k:String(x.fim||'')}}),vs=typeof viagensCfg==='function'?viagensCfg():[];
   for(const v of vs)if(!M.some(x=>norm(x.nome)===norm(v.nome)))M.push({nome:v.nome,k:String(v.fim||'').slice(0,7)});
   return M.sort((a,b)=>b.k.localeCompare(a.k)).map(x=>x.nome)}
+/* parte do marcador (opcional): aparece com um marcador escolhido, com as partes dele em botões de um toque. Parte nova digitada aqui entra na lista dele ao salvar */
+const campoParte=()=>({name:'parte',label:'Parte do marcador (opcional)',type:'custom',mais:true,showIf:v=>!!String(v.marcador||'').trim(),
+  render(val,o){const inp=h('input',{id:'f-parte',type:'text',value:val||'',maxLength:30,autocomplete:'off'}),bts=h('div',{class:'marc-bts',role:'group','aria-label':'Escolher uma parte deste marcador'}),dica=h('small',null,'');
+    const nn=t=>norm(String(t==null?'':t).replace(/\s+/g,' ').trim());let ult=null,mAnt=null;
+    const marca=()=>{for(const b of bts.children)b.setAttribute('aria-pressed',String(!!nn(inp.value)&&nn(inp.value)===nn(b.textContent)))};
+    const atualizar=()=>{const m=String(o.vals().marcador||'').trim(),L=m&&typeof partesDe==='function'?partesDe(m):[],sig=nn(m)+'|'+L.join('|');
+      /* trocou de um marcador para outro: a parte do anterior que não existe no novo sai (não leva "Uber" do Natal para a Reforma) */
+      if(mAnt!==null&&nn(m)!==mAnt&&mAnt&&nn(m)&&nn(inp.value)&&!L.some(p=>nn(p)===nn(inp.value)))inp.value='';mAnt=nn(m);
+      if(sig!==ult){ult=sig;bts.replaceChildren(...L.map(p=>h('button',{type:'button',class:'marc-bt','aria-pressed':'false',onclick(){inp.value=nn(inp.value)===nn(p)?'':p;inp.dispatchEvent(new Event('input',{bubbles:true}));marca()}},p)));
+        bts.hidden=!L.length;dica.textContent=L.length?'Separa o marcador em partes. Continua somando no total do marcador.':'Este marcador ainda não tem partes: digite uma ("Uber", "Presentes") e ela entra na lista dele.'}
+      marca()};
+    inp.addEventListener('input',marca);
+    return{el:inp,wrap:h('div',{class:'fld'},h('label',{for:'f-parte'},'Parte do marcador (opcional)'),inp,bts,dica),get:()=>inp.value.replace(/\s+/g,' ').trim(),atualizar}}});
+/* grava a parte só com marcador, na grafia que já existe; e lembra a parte nova na lista do marcador */
+const pareParte=v=>{v.parte=v.marcador&&typeof parteLimpa==='function'?parteLimpa(v.marcador,v.parte):''};
+const fimParte=o=>{if(!o.marcador||!o.parte)delete o.parte};
+const lembraParte=o=>{if(o.marcador&&o.parte&&typeof lembrarParte==='function')lembrarParte(o.marcador,o.parte)};
 const campoMarcador=()=>({name:'marcador',label:'Marcador (opcional)',max:30,lista:nomesMarcadores(),atalhos:true,hint:'Liga este lançamento a uma viagem ou a outro marcador ("Férias de janeiro", "Reforma").',mais:true});
 function abrirMarcadores(qual){
   if(qual&&typeof viagemDoNome==='function'&&viagemDoNome(qual)){abrirViagem(qual);return}
@@ -2110,7 +2128,8 @@ function abrirMarcadores(qual){
     dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},um.nome),
       (c=>totalMarcador(um.total,um.n+(um.n===1?' gasto':' gastos')+(um.ini===um.fim?' · '+nomeMes(um.ini):' · de '+mesCurto(um.ini)+' a '+mesCurto(um.fim))+(c?' · ainda carregando os outros anos…':''),c))(S.mode==='cloud'&&(!S.anosOk||(typeof anosTodos==='function'&&anosTodos().length>0))),
       h('div',{class:'tags'},Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>h('span',{class:'tag fixa num'},k+' · '+brl(v)))),
-      h('div',{class:'rows cat-rows'},L.map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>verGasto(x),icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.forma+(x.cartao?' '+x.cartao:''),dataBR(x.data),x.quem,x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null]}))),fechar))}
+      typeof secaoPartes==='function'?secaoPartes(um.nome,()=>abrirMarcadores(um.nome)):null,
+      h('div',{class:'rows cat-rows'},L.map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>verGasto(x),icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.forma+(x.cartao?' '+x.cartao:''),dataBR(x.data),x.quem,x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.parte?chip(x.parte):null]}))),fechar))}
   else dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},'Marcadores'),
     h('p',{class:'note'},'O marcador é um nome livre que você põe no gasto, em "Mais opções". Aqui aparece o total de cada um, somando todos os meses.'+(S.mode==='cloud'&&!S.anosOk?' Ainda carregando os outros anos…':'')),
     M.length?h('div',{class:'rows cat-rows'},M.map(x=>row({title:x.nome,icon:'marcador',value:brl(x.total),acao:'ver ›',onclick:()=>abrirMarcadores(x.nome),meta:[x.n+(x.outros?(x.n===1?' lançamento':' lançamentos'):(x.n===1?' gasto':' gastos')),x.ini===x.fim?nomeMes(x.ini):'de '+mesCurto(x.ini)+' a '+mesCurto(x.fim)]})))
@@ -2423,7 +2442,7 @@ const dataSaida=it=>it.col==='contas'?(/^\d{4}-\d\d-\d\d$/.test(it.x.dataPago||'
 const linhaSaida=(it,nomeM)=>{const x=it.x,col=it.col,d=dataSaida(it);
   return row({title:col==='contas'?x.nome:col==='reservas'?(x.descricao||x.tipo||'Guardado'):(x.descricao||x.categoria),value:brl(it.v),acao:'ver',onclick:()=>abrirRegistro(col,x),
     icon:icone(col==='reservas'?(x.tipo||'reserva'):(x.categoria||x.nome||'')),
-    meta:[col==='contas'?'Conta fixa':col==='reservas'?'Guardado':x.descricao?x.categoria:'',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',localNome(x.local),d?dataBR(d).slice(0,5):'',x.quem,x.marcador?chipMarc(nomeM?nomeM(x.marcador):marcadorLimpo(x.marcador)):null]})};
+    meta:[col==='contas'?'Conta fixa':col==='reservas'?'Guardado':x.descricao?x.categoria:'',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',localNome(x.local),d?dataBR(d).slice(0,5):'',x.quem,x.marcador?chipMarc(nomeM?nomeM(x.marcador):marcadorLimpo(x.marcador),x.parte):null]})};
 const voltaMes=()=>h('div',{class:'tela-volta'},h('button',{class:'btn small ghost',type:'button',onclick:()=>{if(S.veioDoMes){S.veioDoMes=false;history.back()}else location.replace('#mes')}},'‹ Mês'));
 /* os cards de Saídas de um mês: Todos, de onde saiu (soma = total) e os marcadores com saídas no mês (as mesmas saídas, não somam de novo).
    Os marcadores continuam também em Lançamentos e no detalhe do marcador, como antes */
@@ -2664,7 +2683,7 @@ function listaLancamentos(c,m,metas,allR){
     det:['Entrada',pct(v,c.entradas+c.aReceber)+' do total'].concat(quemLocal(x)),chips:[chipProg(x),porChip(x)],abrir:()=>verRegistro('entradas',x),txt:[x.tipo,x.descricao,x.quem,localNome(x.local)]})}
   for(const x of c.G){const v=cents(x.valor),cr=isCredito(x.forma);itens.push({tipo:'gastos',x,data:x.data||'',v,sinal:-1,t:x.descricao||x.categoria,ico:icq(x.categoria,'s'+(cores[x.categoria||'Outros']||0)),
     det:[x.descricao?x.categoria:'',x.forma?x.forma+(x.cartao?' '+x.cartao:''):''].concat(cr?[x.quem]:quemLocal(x),[cr&&x.mes!==m?'fatura de '+mesAbr(x.mes):'']),
-    chips:[x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.marcador?chipMarc(x.marcador):null,x.essencial?chip('Essencial','ok'):null,Array.isArray(x.itens)&&x.itens.length?chip(x.itens.length+(x.itens.length===1?' item':' itens')):null,!isCredito(x.forma)?chipProg(x):null,porChip(x)],abrir:()=>verGasto(x),
+    chips:[x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.marcador?chipMarc(x.marcador,x.parte):null,x.marcador?chipParte(x.parte):null,x.essencial?chip('Essencial','ok'):null,Array.isArray(x.itens)&&x.itens.length?chip(x.itens.length+(x.itens.length===1?' item':' itens')):null,!isCredito(x.forma)?chipProg(x):null,porChip(x)],abrir:()=>verGasto(x),
     txt:[x.descricao,x.categoria,x.forma,x.cartao,x.quem,dataBR(x.data),x.marcador]})}
   for(const x of c.C.filter(x=>contaQuitada(x)&&contaCobrada(x))){const v=contaValor(x),cr=contaCredito(x);itens.push({tipo:'contas',x,data:cr?dataItem(x):(x.dataPago||''),v,sinal:-1,t:x.nome,ico:icq(x.nome),
     det:[cr?'Conta fixa no cartão':'Conta fixa paga',cr?(x.cartao||''):x.forma,cr?'':localNome(x.local)],chips:[porChip(x)],abrir:()=>verRegistro('contas',x),txt:[x.nome,x.forma,x.cartao,localNome(x.local)]})}
@@ -2745,7 +2764,7 @@ function listaLancamentos(c,m,metas,allR){
      botões de lançar, "Lançar de novo", rodapé e a etiqueta do próprio marcador em cada linha saem (voltam ao tirar o marcador) */
   function soMarcador(){const mk=!!f.marcador;for(const e of[busca,pillsEl,addEl,rapEl,peEl])if(e)e.hidden=mk;
     if(mk){if(filtrosG)filtrosG.hidden=true;if(accRes)accRes.hidden=true}info.hidden=mk;limpar.textContent=mk?'Ver todos os lançamentos':'Limpar filtros';
-    for(const it of itens)for(const cm of it.el.querySelectorAll('.chip-marc'))cm.hidden=mk}
+    for(const it of itens){for(const cm of it.el.querySelectorAll('.chip-marc'))cm.hidden=mk;for(const cp of it.el.querySelectorAll('.chip-parte'))cp.hidden=!mk}}
   const peEl=h('div',{class:'card-pe'},h('button',{class:'btn small ghost',type:'button',onclick:()=>abrirBusca()},svgIco('busca',16),' Buscar em todos os meses'),marcadores().length?h('button',{class:'btn small ghost',type:'button',onclick:()=>abrirMarcadores()},svgIco('marcador',16),' Marcadores'):null,h('button',{class:'btn small ghost',type:'button',onclick:()=>abrirImportar()},svgIco('importar',16),' Importar extrato do banco ou do cartão'));
   const el=h('section',{class:'lancs','aria-label':'Lançamentos de '+nomeMes(m)},
     busca,pillsEl,filtrosG,filtroM,totM,h('div',{class:'filtro-pe'},info,limpar),accRes,addEl,rapEl,
@@ -3025,7 +3044,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='60',MODULOS={};let versaoNova=false;
+const VERSAO='61',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));

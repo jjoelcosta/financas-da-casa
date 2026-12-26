@@ -1594,3 +1594,13 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 /* "+ R$ X a receber" aparece também no celular (onde as outras linhas do card ficam escondidas) */
 .kpi .kpi-arec{display:block;font-size:12px;font-weight:600;color:var(--accent)}
 .said-nota{margin:-6px 0 0}
+/* partes do marcador */
+.partes,.partes-conv{display:grid;gap:8px;margin:6px 0 10px}
+.partes-acoes{display:flex;flex-wrap:wrap;gap:8px}
+.parte-sem{border-style:dashed}
+.partes-lista{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.parte-item{display:inline-flex;align-items:center;gap:4px;min-height:36px;padding:2px 4px 2px 12px;border-radius:999px;background:var(--acc-bg);color:var(--ink);font-size:14px;max-width:100%}
+.parte-item>span{overflow-wrap:anywhere}
+.parte-x{min-width:36px;min-height:36px;border:0;border-radius:999px;background:transparent;color:var(--ink);font-size:20px;line-height:1;cursor:pointer}
+.parte-add{display:flex;gap:8px;align-items:center}
+.parte-add input{flex:1;min-width:0}
