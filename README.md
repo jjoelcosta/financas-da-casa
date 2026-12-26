@@ -684,3 +684,11 @@ Um agente (nota 8), sem erro grave:
 - Conta de mês passado ainda não paga (Pix, boleto) fica em **Falta pagar**; no cartão ela já foi na fatura.
 - **Parcelas no Pix ou boleto:** lance como conta fixa. A conta nova tem marcador e parte (em "Mais opções") e, escolhendo os meses (ex.: 10), todos já saem no marcador. Os meses seguintes ("Aplicar também aos próximos meses") e o "Copiar do mês anterior" também levam o marcador e a parte.
 - Conta nova com marcador em mais de um mês vira parcelas de um pagamento: em Contas fixas cada mês mostra "3/10", "até set/27" (ou "último mês") e o nome do marcador, e o "Repete até" fica no último mês. Continua sendo um lançamento só: aparece em Contas fixas e no marcador, sem duplicar.
+
+## Card do marcador em todos os meses e "Começa na parcela" (versão 65)
+
+- **Saídas:** o card de um marcador aparece em todo mês que tiver lançamento dele, inclusive conta fixa ainda não paga. O que falta pagar aparece à parte ("a pagar R$ X") e não entra no total de Saídas, que continua sendo só o que já saiu. Ao pagar, o valor passa para as saídas do card.
+- Na janela do card (marcador sem partes), as contas a pagar ficam numa lista "A pagar" abaixo das saídas. Aberta pelo card, a tela do marcador mostra quanto foi pago e quanto falta no mês.
+- **Começa na parcela:** na conta fixa nova com marcador em vários meses, um campo opcional diz o número da primeira parcela. Ex.: a 1ª já foi paga de outro jeito; com "2" e 9 meses, os meses ficam 2/10 … 10/10.
+- Um gasto também pode ser marcado como parcela de um pagamento ("1/10"), mostrado nas listas como as contas.
+
