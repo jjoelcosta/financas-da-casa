@@ -661,3 +661,9 @@ Um agente (nota 8), sem erro grave:
 - **Renomear** uma parte troca o nome na lista e em todos os lançamentos dela.
 - Em Lançamentos, a etiqueta mostra "Natal · Ceia". Com o marcador escolhido no filtro, aparece só a parte. A busca também acha pela parte, e a planilha de lançamentos ganhou a coluna "Parte" (no fim).
 - Renomear a viagem leva a lista de partes junto. "Excluir e tirar o marcador dos gastos" tira também a parte.
+
+## Marcador organizado em partes (versão 62)
+
+- Quando o marcador tem partes, o detalhe dele fica organizado só por elas. Cada lançamento aparece dentro da sua parte, e os ainda sem parte ficam no card "Sem parte". Saem a lista geral repetida e as etiquetas e barras "Por categoria". No PDF da viagem, a lista completa continua.
+- Marcador sem partes continua como antes.
+- Nada muda nos totais: o lançamento continua no mês, em Lançamentos, nas faturas e no saldo.
