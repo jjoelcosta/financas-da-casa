@@ -27,7 +27,7 @@ async def abrir(pw,pasta,w=390):
     ctx=await br.new_context(viewport={'width':w,'height':844},service_workers='block',is_mobile=True,has_touch=True)
     p=await ctx.new_page()
     async def rc(route): await route.fulfill(body='window.FINANCAS_CONFIG={}',content_type='application/javascript')
-    await p.route('**/config.js',rc)
+    await p.route('**/config.js*',rc)
     async def ab(route): await route.abort()
     await p.route('https://**',ab)
     errs=[]; p.on('pageerror',lambda e:errs.append(str(e)[:300])); p.on('console',lambda m:errs.append('console:'+m.text[:200]) if m.type=='error' and 'ERR_FAILED' not in m.text and 'net::' not in m.text else None)
