@@ -636,3 +636,9 @@ Um agente (nota 8), sem erro grave:
 - A planilha do relatório do ano continua com todas as entradas, e a agendada vem com Situação "a receber". Os totais e quadros do relatório contam só o que já entrou.
 - "Exportar PDF" aberto em Saídas ou Entradas imprime o resumo do mês, como em Lançamentos e Contas.
 - O nome de cada marcador na tela Saídas é calculado uma vez por marcador, e não a cada linha.
+
+## Cards de Saídas abrem numa janela (versão 60)
+
+- Em Saídas, a tela fica só com os cards. Tocar num card (Todos, Cartão, Pix, Débito, Caju, Dinheiro, Guardado ou um marcador) abre uma janela com o total do card, a divisão por cartão ou por conta quando houver, e os lançamentos dele.
+- A janela tem "‹ Voltar" no alto e "‹ Voltar aos cards" no fim. Os dois fecham a janela e voltam aos cards, com o foco no card que foi tocado. No card de marcador, "Ver o marcador completo ›" abre o detalhe de todos os meses.
+- Tocar num lançamento abre o lançamento, como antes. Nada mudou nos valores nem em Lançamentos.
