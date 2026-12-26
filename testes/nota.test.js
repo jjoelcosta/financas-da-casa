@@ -303,5 +303,40 @@ eq('singular e plural juntos', N.resumoProdutos([{ data: '2026-12-01', itens: [{
 eq('mês a mês acha o produto pelo nome no plural', N.consumoMensal([{ data: '2026-12-01', itens: [{ nome: 'Paçoca', qtd: 1, total: 1 }] }], {}, 'Paçocas').length, 1);
 eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas', qtd: 2, un: 'UN', unit: 5, total: 10 }], { padroes: { BISNAGUINHA: { valor: 10, base: 'un' } } }), [['Bisnaguinhas', 20, 'un', 10, 0.5]]);
 
+
+/* ---------- nota lida de uma FOTO (texto com letras trocadas; loja, CNPJ e itens fictícios) ---------- */
+{ const F=N.lerNotaFoto, A=N.acertarItem;
+  eq('conta fecha: nada muda', (r=>[r.qtd,r.unit,r.total,r.ok,r.consertou])(A('2,000','4,50','9,00')), [2,4.5,9,true,'']);
+  eq('preço lido errado (19,93 por 19,99)', (r=>[r.qtd,r.unit,r.total,r.ok])(A('0,260','19,93','5,20')), [0.26,19.99,5.2,true]);
+  eq('preço com número a mais (29,539)', (r=>[r.unit,r.total,r.ok])(A('0,200','29,539','6,00')), [29.99,6,true]);
+  eq('quantidade lida errada (0,695 por 0,895)', (r=>[r.qtd,r.unit,r.total,r.ok])(A('0,695','2,99','2,68')), [0.895,2.99,2.68,true]);
+  eq('empate: guarda a outra saída para a soma decidir', (r=>[r.total,r.outro])(A('0,340','35,99','12,28')), [12.28,12.24]);
+  eq('não dá para consertar: marca para conferir', (r=>[r.ok,r.total])(A('3,000','7,77','99,99')), [false,99.99]);
+  eq('CNPJ: dígitos conferidos', [N.cnpjValido('11222333000181'),N.cnpjValido('11222333000182'),N.cnpjValido('11111111111111')], [true,false,false]);
+  const limpo=['NPJ: 11222333000181 - MERCADO EXEMPLO LTDA','RUA DAS FLORES 100','eee. EMITIDA EM CONTINGEM"ERA','PF/CNPJ do Consumidor: 00000000191','o... WICOD] DESCI QTD| UN| VL UN R$] ML ITEM R$',
+    '1 0000000001234 PRO FRANCES KG        0,260Kg 19,93     5,20','2 000000000774] PAO ESPECIAIS KG      0,200K4 29,899     6,00','3 000000N007633 LARAHJA PERA KG       0,695Kg 2,99     2,68',
+    '14 06060000075723 BANANA NANICA KG      0,605Kg 4,99     4,02','5 0000900009539 KIWI KG               0,340Ka 35,99    12,24','6 0ONNNNNNAGII9 SACOLA BIO VERDE      1,000Un — 0,25     0,25',
+    'Itde, Total de Ttens:                                       6','OTAL R$                                                    30,39','artao de Debito                                          30,39','X/Serie:609 Nun. NFCe:50093 Enis:26:12:2026 10:45:19'].join('\n');
+  const r=F([limpo]);
+  eq('foto: 6 itens, soma fecha com o total, confiança alta', [r.formato,r.itens.length,r.total,r.soma,r.confianca,r.avisos.length], ['foto',6,30.39,30.39,'alta',0]);
+  eq('foto: números consertados pela conta', r.itens.map(x=>[x.qtd,x.un,x.unit,x.total]), [[0.26,'KG',19.99,5.2],[0.2,'KG',29.99,6],[0.895,'KG',2.99,2.68],[0.805,'KG',4.99,4.02],[0.34,'KG',35.99,12.24],[1,'UN',0.25,0.25]]);
+  eq('foto: nomes sem lixo e sem acento inventado', [r.itens[2].nome,r.itens[5].nome,r.itens.some(x=>x.conferir)], ['LARAHJA PERA KG','SACOLA BIO VERDE',false]);
+  eq('foto: loja, CNPJ, data e contingência; nada do consumidor', [r.loja,r.cnpj,r.data,r.contingencia,JSON.stringify(r).includes('00000000191')], ['MERCADO EXEMPLO LTDA','11222333000181','2026-12-26',true,false]);
+  /* segunda leitura da mesma foto: erros em outros lugares; juntas, dão a nota certa e os nomes mais repetidos */
+  const outra=limpo.replace('PRO FRANCES','PAO FRANCES').replace('LARAHJA','LARANJA').replace('12,24','12,28').replace('1 0000000001234','| 0000000001234').replace('29,899','29,539');
+  const r2=F([outra]); eq('foto: valor do item lido errado (12,28): a soma com o TOTAL decide', [r2.itens[4].total,r2.itens[4].qtd,r2.soma,r2.confianca], [12.24,0.34,30.39,'alta']);
+  const r3=F([limpo,outra]); eq('foto: duas leituras não duplicam item', [r3.itens.length,r3.soma,r3.confianca], [6,30.39,'alta']);
+  const r4=F([outra,limpo,outra]); eq('foto: nome mais repetido entre as leituras', [r4.itens[0].nome,r4.itens[2].nome], ['PAO FRANCES KG','LARANJA PERA KG']);
+  /* item que ficou de fora numa leitura entra pela outra */
+  const falta=limpo.split('\n').filter(l=>!/KIWI/.test(l)).join('\n'); const r5=F([falta,limpo]);
+  eq('foto: item que uma leitura perdeu vem da outra, na ordem', [r5.itens.length,r5.itens[4].nome,r5.soma], [6,'KIWI KG',30.39]);
+  const r6=F([falta]); eq('foto: faltando item, avisa que a soma não fecha', [r6.itens.length,r6.confianca,/diferente do total/.test(r6.avisos.join(' '))], [5,'baixa',true]);
+  /* não inventa */
+  eq('foto sem nota: nenhum item', [F(['uma paisagem qualquer\n12 34']).itens.length,F(['']).itens.length,F([]).itens.length], [0,0,0]);
+  eq('foto: linha de total e de pagamento não viram item', F([limpo]).itens.some(x=>/TOTAL|DEBITO|CARTAO/i.test(x.nome)), false);
+  eq('foto: CNPJ com dígito errado não é aceito', F([limpo.replace('11222333000181','11222333000189')]).cnpj, '');
+  eq('foto: chave só entra se o dígito confere', [F([limpo+'\n5323 0205 9016 8800 0102 6500 2000 2174 9818 4963 9893']).chave.length, F([limpo+'\n5323 0205 9016 8800 0102 6500 2000 2174 9818 4963 9890']).chave], [0,'']);
+  const semTotal=limpo.split('\n').filter(l=>!/30,39/.test(l)).join('\n'); eq('foto sem o total: avisa', [F([semTotal]).confianca,/Não achei o total/.test(F([semTotal]).avisos.join(' '))], ['media',true]);
+}
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
 process.exit(falhas.length ? 1 : 0);
