@@ -666,6 +666,9 @@
   }
   var UN_FOTO = [[/^k/i, 'KG'], [/^u/i, 'UN'], [/^l/i, 'L'], [/^g/i, 'G'], [/^m/i, 'ML'], [/^p/i, 'PC'], [/^c/i, 'CX'], [/^d/i, 'DZ'], [/^f/i, 'FD']];
   function unFoto(s) { for (var i = 0; i < UN_FOTO.length; i++) if (UN_FOTO[i][0].test(s)) return UN_FOTO[i][1]; return 'UN'; }
+  /* código do produto lido com letras no lugar dos zeros ("000P0POOPNO1234 ARROZ"): não faz parte do nome.
+     É a primeira palavra, comprida, sem minúsculas e com número no meio, seguida do nome de verdade */
+  function codigoFora(s) { var m = /^\W*([0-9A-Z|)\]]{8,16})\W{0,2}\s+(.*[A-Za-z]{2}.*)$/.exec(String(s)); return m && /\d/.test(m[1]) && (m[1].match(/[0-9OQD]/g) || []).length >= m[1].length / 2 ? m[2] : s; }
   var LINHA_FOTO = /^\W{0,4}(?:([0-9IlOo|]{1,3})\W{0,2}\s+)?(?:([0-9OoNnDdCcQIlGgEeASsBb|)\]]{6,16})\W{0,2}\s+)?(.+?)\s+(\d{1,3}[.,]\s?\d{3})\s*([A-Za-z][A-Za-z0-9]{0,3})\W{0,4}\s+\W{0,3}(\d{1,5}[.,]\d{2,3})\s+\W{0,3}(\d{1,5}[.,]\d{2})\W{0,3}$/;
   var FIM_FOTO = /total|itens|cart[aã]o|d[eé]bito|cr[eé]dito|dinheiro|\bpix\b|troco|desconto|tribut|consumidor|chave de acesso/i;
   function lerUmaFoto(texto) {
@@ -674,7 +677,7 @@
     for (i = 0; i < linhas.length; i++) {
       var l = linhas[i];
       if ((m = LINHA_FOTO.exec(l)) && /[A-Za-z]{2}/.test(m[3])) {
-        var a = acertarItem(m[4].replace(/\s/g, ''), m[6], m[7]), nome = limparNome(semAcento(m[3]).replace(/^[^A-Za-z0-9]+/, '').replace(/[^A-Za-z0-9%.,+/ -]/g, ' ').replace(/\s+/g, ' ')).toUpperCase();
+        var a = acertarItem(m[4].replace(/\s/g, ''), m[6], m[7]), nome = limparNome(semAcento(codigoFora(m[3])).replace(/^[^A-Za-z0-9]+/, '').replace(/[^A-Za-z0-9%.,+/ -]/g, ' ').replace(/\s+/g, ' ')).toUpperCase();
         var cod = String(m[2] || '').replace(/[OoQDd]/g, '0').replace(/[Il|]/g, '1'); if (!/^\d{6,14}$/.test(cod)) cod = '';
         var it = item(nome, cod, a.qtd, unFoto(m[5]), a.unit, a.total); it.num = m[1] ? Number(String(m[1]).replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1')) || 0 : 0; it.ok = a.ok; it.pos = o.itens.length; if (a.outro != null) it.outro = { total: a.outro, qtd: numFoto(m[4].replace(/\s/g, '')), unit: numFoto(m[6]) };
         if (!a.ok) it.conferir = true; if (nome.length >= 2) { o.itens.push(it); comecou = true; } continue;

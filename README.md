@@ -771,3 +771,7 @@ Nenhuma função saiu; mudou onde as coisas ficam e como aparecem.
 - Com itens já na lista, pergunta antes de trocar. No modo "só a nota", guarda a nota e o valor, sem os itens.
 - Limites: letra muito apagada, nota amassada ou foto tremida podem não ler; nota comprida pode precisar de mais de uma foto (hoje cada foto troca a lista). Sempre dê uma olhada nos itens antes de salvar.
 - Testes: `testes/nota.test.js` (regras de conserto, com texto fictício) e `testes/telas/foto_da_nota.py` (foto fictícia em `testes/telas/fotos`, com servidor local).
+
+## Foto da nota: código ilegível fora do nome (versão 71)
+
+- Quando o código do produto é lido com letras no lugar dos zeros, ele não entra mais no nome do item ("ARROZ TIPO 1 5KG", não "000P0POOPNO1234 ARROZ TIPO 1 5KG"). Achado no teste feito no site publicado.
