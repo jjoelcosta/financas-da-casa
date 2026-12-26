@@ -1854,9 +1854,9 @@ const TIPOS_LOCAL=[['conta','Conta corrente'],['poupanca','Poupança'],['benefic
 const ICO_LOCAL={conta:'banco',poupanca:'porquinho',beneficio:'cartao',dinheiro:'dinheiro',outro:'generico'};
 const locais=()=>(cfg().locais||[]).filter(l=>l&&l.id&&l.nome);
 const localDe=id=>(id&&locais().find(l=>l.id===id))||null;
-/* nome do local com o dono, quando o nome ainda não diz de quem é ("Nubank (Joel)"; "Conta Joel" fica assim) */
+/* nome do local com o dono, quando o nome ainda não diz de quem é ("Nubank (Ana)"; "Conta Ana" fica assim) */
 const localRot=l=>l.nome+(l.dono&&!pessoaNoNome(l.nome,l.dono)?' ('+l.dono+')':'');
-/* o nome do local já diz de quem é ("Conta Fran" é da Francimar)? então não precisa repetir a pessoa */
+/* o nome do local já diz de quem é ("Conta Bru" é do Bruno)? então não precisa repetir a pessoa */
 const pessoaNoNome=(nome,pessoa)=>{const p=norm(String(pessoa||'').split(' ')[0]);if(!p)return false;const ws=norm(nome||'').split(/[^a-z0-9]+/);return ws.some(w=>w===p||w.length>=3&&p.startsWith(w))};
 /* nome curto no topo: só o nome do local; a pessoa entra quando outro local tem o mesmo nome */
 const localCurto=(l,L)=>!l.dono||pessoaNoNome(l.nome,l.dono)||!L.some(o=>o!==l&&norm(o.nome)===norm(l.nome))?l.nome:localRot(l);
@@ -2229,7 +2229,7 @@ function abrirMarcadores(qual,op){
       (c=>totalMarcador(um.total,um.n+(um.n===1?' gasto':' gastos')+(um.ini===um.fim?' · '+nomeMes(um.ini):' · de '+mesCurto(um.ini)+' a '+mesCurto(um.fim))+(c?' · ainda carregando os outros anos…':''),c))(S.mode==='cloud'&&(!S.anosOk||(typeof anosTodos==='function'&&anosTodos().length>0))),
       pt?null:h('div',{class:'tags'},Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>h('span',{class:'tag fixa num'},k+' · '+brl(v)))),
       notaNoMes(op),resumoPago(um.nome),blocoOrc(um.nome,()=>abrirMarcadores(um.nome,op)),secaoPartes(um.nome,()=>abrirMarcadores(um.nome,op)),
-      pt?null:h('div',{class:'rows cat-rows'},L.map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>{verGasto(x);voltarDepois(()=>abrirMarcadores(um.nome,op))},icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.forma+(x.cartao?' '+x.cartao:''),dataBR(x.data),x.quem,x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.parte?chip(x.parte):null]}))),fechar))}
+      pt?null:h('div',{class:'rows cat-rows'},L.map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>{verGasto(x);voltarDepois(()=>abrirMarcadores(um.nome,op))},icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.forma+(x.cartao?' '+x.cartao:''),dataBR(x.data),x.quem,x.parcelas>1&&x.parcela?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.parte?chip(x.parte):null]}))),fechar))}
   else dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},'Marcadores'),
     h('p',{class:'note'},'O marcador é um nome livre que você põe no gasto, em "Mais opções". Aqui aparece o total de cada um, somando todos os meses.'+(S.mode==='cloud'&&!S.anosOk?' Ainda carregando os outros anos…':'')),
     M.length?h('div',{class:'rows cat-rows'},M.map(x=>row({title:x.nome,icon:'marcador',value:brl(x.total),acao:'ver ›',onclick:()=>abrirMarcadores(x.nome),meta:[x.n+(x.outros?(x.n===1?' lançamento':' lançamentos'):(x.n===1?' gasto':' gastos')),x.ini===x.fim?nomeMes(x.ini):'de '+mesCurto(x.ini)+' a '+mesCurto(x.fim)]})))
@@ -2783,10 +2783,10 @@ function abaContas(c,m,o){
     return h('div',{class:'tarefa'+(feita?' feita':'')+(velha||st.vencida?' vencida':'')},
       cr?h('span',{class:'tf-cr',title:'Conta no cartão: sai do saldo quando a fatura for paga'},svgIco('cartao',20))
         :fo?h('span',{class:'tf-cr',title:'Descontada no contracheque: já vem fora do salário líquido'},svgIco('recibo',20))
-        :x.pago?h('label',{class:'tf-chk'},cb):[h('span',{class:'tf-cr tf-ico','aria-hidden':'true'},icone(x.nome,20)),h('label',{class:'tf-chk tf-chk-fora'},cb)],
+        :x.pago?h('label',{class:'tf-chk'},cb):(cb.removeAttribute('data-foco'),cb.tabIndex=-1,cb.setAttribute('aria-hidden','true'),[h('span',{class:'tf-cr tf-ico','aria-hidden':'true'},icone(x.nome,20)),h('label',{class:'tf-chk tf-chk-fora','aria-hidden':'true'},cb)]),
       h('button',{type:'button',class:'tf-hit',onclick:()=>verRegistro('contas',x),title:'Abrir para ver ou editar'},h('span',{class:'tf-t'},velha?x.nome+' · '+mesAbr(x.mes):x.nome),
         h('span',{class:'tf-d'},chip(st.txt,st.cls),det.length?h('span',null,det.join(' · ')):null,quit?porChip(x):null)),
-      cb&&!x.pago?h('span',{class:'tf-dir'},h('span',{class:'tf-v num'},brl(contaValor(x))),h('button',{type:'button',class:'btn contorno tf-pagar','aria-label':'Pagar '+x.nome,onclick(){cb.click()}},'Pagar')):h('span',{class:'tf-v num'},brl(contaValor(x))))};
+      cb&&!x.pago?h('span',{class:'tf-dir'},h('span',{class:'tf-v num'},brl(contaValor(x))),h('button',{type:'button',class:'btn contorno tf-pagar','data-foco':'conta:'+x.id,'aria-label':'Pagar '+x.nome,onclick(){cb.click()}},'Pagar')):h('span',{class:'tf-v num'},brl(contaValor(x))))};
   const velhas=m>=hj.slice(0,7)?rows('contas').filter(x=>x.mes<m&&x.mes>=addMes(m,-12)&&!(pr&&x.mes<pr)&&!contaQuitada(x)&&vencConta(x)<hj).sort((a,b)=>a.mes.localeCompare(b.mes)||ordemContas(a,b)):[];
   const fats=linhasFaturas(m),fatVelhas=m>=hj.slice(0,7)?faturasVencidas(m):[];
   /* não pagas primeiro (vencidas, vence hoje, a vencer: pela data), depois as pagas */
@@ -3076,7 +3076,7 @@ function cardUsuario(){
   return card('Seu nome no aplicativo',null,null,
     h('p',{class:'note',style:'margin-bottom:8px'},'Conectado como '+S.email+'. Este nome aparece no topo da página e em cada lançamento que você fizer, inclusive nos relatórios e no PDF.'),
     h('form',{class:'addline',async onsubmit(ev){ev.preventDefault();let n=inp.value.trim().replace(/\s+/g,' ');if(!n){toast('Escreva seu nome.');inp.focus();return}
-      /* "joel" com "Joel" na lista é a mesma pessoa: fica a grafia da lista */
+      /* "ana" com "Ana" na lista é a mesma pessoa: fica a grafia da lista */
       {const igual=cfg().pessoas.find(p=>norm(p)===norm(n));if(igual&&!(cfg().usuarios||{})[S.email])n=igual}
       /* nome antigo: é a mesma pessoa, então os lançamentos e os locais dela passam para o nome novo
          (senão o acerto do casal veria três pessoas) */
@@ -3186,7 +3186,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='68',MODULOS={};let versaoNova=false;
+const VERSAO='69',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));
@@ -3339,7 +3339,7 @@ function abrirBusca(){
     for(const a of achou.slice(0,LIM)){if(a.mes!==mesAtual){mesAtual=a.mes;out.push(h('h3',{class:'sub num'},nomeMes(a.mes)+(porMes[a.mes]?' · '+fmt(porMes[a.mes]):'')))}
       const x=a.x,tit=a.col==='contas'?x.nome:a.col==='entradas'?(x.descricao?x.tipo+' · '+x.descricao:x.tipo):(x.descricao||x.categoria);
       out.push(h('button',{type:'button',class:'fat-item',onclick:()=>{abrirRegistro(a.col,x);voltarDepois(abrirBusca)},title:'Abrir'},h('span',{class:'fd num'},a.data?diaMes(a.data):'—'),
-        h('span',{class:'ft'},tit,h('small',null,[a.col==='gastos'?x.categoria:a.col==='contas'?'Conta fixa'+(a.fora?' ('+a.fora+')':''):'Entrada',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',x.parcelas?x.parcela+'/'+x.parcelas:'',x.quem].filter(Boolean).join(' · '))),
+        h('span',{class:'ft'},tit,h('small',null,[a.col==='gastos'?x.categoria:a.col==='contas'?'Conta fixa'+(a.fora?' ('+a.fora+')':''):'Entrada',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',x.parcelas>1&&x.parcela?x.parcela+'/'+x.parcelas:'',x.quem].filter(Boolean).join(' · '))),
         h('b',{class:'num '+(a.v>0?'pos':'')+(a.fora?' muted':'')},brl(Math.abs(a.v)))))}
     if(achou.length>LIM)out.push(h('p',{class:'note'},'Mostrando os '+LIM+' mais recentes. O total acima conta todos.'));
     res.replaceChildren(...out.filter(Boolean))};

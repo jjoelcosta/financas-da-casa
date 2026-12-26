@@ -1636,7 +1636,7 @@ input.lan-busca{min-height:44px}
 .dia-grupo{gap:4px}.dia-grupo .rot-secao{margin:2px 4px 0}
 .lan-lista{padding:0}
 .lan-row{min-height:56px;padding:8px 12px;gap:10px}
-.lan-d{-webkit-line-clamp:1;white-space:nowrap;display:block;text-overflow:ellipsis}
+/* v69: o detalhe volta a ter até duas linhas (com uma só, o local e a pessoa ficavam cortados) */
 .lan-ch{margin-top:1px}.lan-ch .chip{font-size:10.5px;padding:1px 6px}
 /* 3. menu +: escolha da fatura */
 .menu-faturas .menu-op .mf-t{flex:1;min-width:0;overflow-wrap:anywhere}.menu-faturas .menu-op .mf-v{flex:none;white-space:nowrap}
@@ -1656,4 +1656,6 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 .panels.mais-analises>.card{border:0;border-radius:0;margin:0}
 .panels.mais-analises>.card+.card{border-top:1px solid var(--line-in)}
 .panels.mais-analises>.card.fechado{padding:6px 14px}
-@media print{.mais-tit{display:none}.panels.mais-analises{display:block;border:0}}
+/* v69: no PDF cada quadro volta a ter a própria moldura e o espaço entre eles */
+@media print{.mais-tit{display:none}.panels.mais-analises{display:block;border:0;border-radius:0;overflow:visible;background:none}
+  .panels.mais-analises>.card{border:1px solid var(--line);border-radius:12px;margin:0 0 10px;padding:14px;break-inside:avoid-page}.panels.mais-analises>.card+.card{border-top:1px solid var(--line)}}
