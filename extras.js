@@ -40,79 +40,103 @@ const partesDe=nome=>{const k=chaveMarc(nome),m=k?(cfg().partesMarc||{})[k]:null
 function parteLimpa(nome,p){const t=String(p==null?'':p).replace(/\s+/g,' ').trim().slice(0,PARTE_MAX);if(!t||!chaveMarc(nome))return'';const k=chaveMarc(t);
   const l=partesDe(nome).find(x=>chaveMarc(x)===k);if(l)return l;
   const r=comMarcadorDe(nome).find(o=>o.r.parte&&chaveMarc(o.r.parte)===k);return r?String(r.r.parte).replace(/\s+/g,' ').trim():t}
-const listaPartes=L=>{const out=[];for(const x of L||[]){const t=String(x==null?'':x).replace(/\s+/g,' ').trim().slice(0,PARTE_MAX);if(t&&!out.some(y=>chaveMarc(y)===chaveMarc(t))&&out.length<PARTES_MAX)out.push(t)}return out};
-async function guardarPartes(nome,L,quieto){const k=chaveMarc(nome);if(!k)return false;const lista=listaPartes(L);
-  return saveConfig(f=>{const o=Object.assign({},f.partesMarc&&typeof f.partesMarc==='object'&&!Array.isArray(f.partesMarc)?f.partesMarc:{});
-    if(lista.length)o[k]=lista;else delete o[k];return Object.assign({},f,{partesMarc:o})},quieto?{quieto:true}:undefined)}
+const listaPartes=(L,max)=>{const out=[],lim=max||PARTES_MAX;for(const x of L||[]){const t=String(x==null?'':x).replace(/\s+/g,' ').trim().slice(0,PARTE_MAX);if(t&&!out.some(y=>chaveMarc(y)===chaveMarc(t))&&out.length<lim)out.push(t)}return out};
+const temParte=(L,p)=>{const k=chaveMarc(p);return!!k&&(L||[]).some(x=>chaveMarc(x)===k)};
+const objPartes=f=>Object.assign(Object.create(null),f&&f.partesMarc&&typeof f.partesMarc==='object'&&!Array.isArray(f.partesMarc)?f.partesMarc:{});
+const arrPartes=v=>Array.isArray(v)?v.filter(x=>typeof x==='string'&&x.trim()):[];
+/* muda a lista de partes de um marcador sobre a versão relida do banco (a mudança do outro celular não se perde): fn(lista atual) → lista nova */
+function mudarPartes(nome,fn,quieto){const k=chaveMarc(nome);if(!k)return Promise.resolve(false);
+  return saveConfig(f=>{const o=objPartes(f),nova=listaPartes(fn(arrPartes(o[k])));if(nova.length)o[k]=nova;else delete o[k];return Object.assign({},f,{partesMarc:Object.assign({},o)})},quieto?{quieto:true}:undefined)}
+/* grava a lista organizada na tela; partes que o outro celular pôs enquanto a tela estava aberta (fora de "base") continuam */
+const guardarPartes=(nome,L,quieto,base)=>mudarPartes(nome,atual=>L.concat(base?atual.filter(x=>!temParte(base,x)&&!temParte(L,x)):[]),quieto);
 /* parte nova digitada no lançamento entra na lista do marcador (sem aviso; se falhar, a parte continua no lançamento) */
-function lembrarParte(nome,p){if(!p||!chaveMarc(nome))return;const L=partesDe(nome);if(L.some(x=>chaveMarc(x)===chaveMarc(p))||L.length>=PARTES_MAX)return;
-  guardarPartes(nome,L.concat([p]),true).catch(()=>{})}
+function lembrarParte(nome,p){if(!p||!chaveMarc(nome))return;const L=partesDe(nome);if(temParte(L,p)||L.length>=PARTES_MAX)return;
+  mudarPartes(nome,atual=>temParte(atual,p)?atual:atual.concat([p]),true).catch(()=>{})}
+/* volta para a tela de antes quando o diálogo fecha (o X, o Esc, ou depois de salvar). Uma volta por vez: abrir outra tela das partes cancela */
+let voltaDlg=null;
+function voltarDepois(fn){const d=$('#dlg'),tk={};voltaDlg=tk;
+  const ouvir=()=>d.addEventListener('close',()=>setTimeout(()=>{if(voltaDlg!==tk)return;if(d.open){ouvir();return}voltaDlg=null;fn()},0),{once:true});ouvir()}
 const valorMarc=(col,r)=>col==='entradas'?-cents(r.valor):col==='contas'?contaValor(r):cents(r.valor);
 /* lançamentos do marcador por parte, somando como o total do marcador (gasto e conta somam, entrada abate). Partes da lista sem lançamento
    aparecem com zero; "Sem parte" junta o resto */
-function partesDoMarcador(nome){const L=partesDe(nome),G={},ordem=[],itens=comMarcadorDe(nome).map(o=>({col:o.col,x:o.r,v:valorMarc(o.col,o.r)}));
+function partesDoMarcador(nome){const L=partesDe(nome),G=Object.create(null),ordem=[],itens=comMarcadorDe(nome).map(o=>({col:o.col,x:o.r,v:valorMarc(o.col,o.r)}));
   const g=(k,rot)=>G[k]||(ordem.push(k),G[k]={k,rot,itens:[],total:0});
   for(const p of L)g(chaveMarc(p),p);
   for(const it of itens){const k=chaveMarc(it.x.parte),o=g(k,k?String(it.x.parte).replace(/\s+/g,' ').trim():'Sem parte');o.itens.push(it);o.total+=it.v}
   const grupos=ordem.map(k=>G[k]).filter(x=>x.k||x.itens.length).sort((a,b)=>(a.k?0:1)-(b.k?0:1));
   return{grupos,itens,total:itens.reduce((s,x)=>s+x.v,0),usadas:itens.some(x=>chaveMarc(x.x.parte))}}
-const linhaParte=it=>{const x=it.x,col=it.col,d=col==='contas'?(/^\d{4}-\d\d-\d\d$/.test(x.dataPago||'')?x.dataPago:dataItem(x)):(x.data||'');
-  return row({title:col==='contas'?x.nome:(x.descricao||x.categoria||x.tipo||'Entrada'),value:brl(it.v),acao:'ver',onclick:()=>abrirRegistro(col,x),icon:icone(col==='entradas'?(x.tipo||''):(x.categoria||x.nome||'')),
+const linhaParte=(it,volta)=>{const x=it.x,col=it.col,d=col==='contas'?(/^\d{4}-\d\d-\d\d$/.test(x.dataPago||'')?x.dataPago:dataItem(x)):(x.data||'');
+  return row({title:col==='contas'?x.nome:(x.descricao||x.categoria||x.tipo||'Entrada'),value:brl(it.v),acao:'ver',onclick:()=>{abrirRegistro(col,x);if(volta)voltarDepois(volta)},icon:icone(col==='entradas'?(x.tipo||''):(x.categoria||x.nome||'')),
     meta:[col==='contas'?'Conta fixa':col==='entradas'?'Entrada (abate)':x.descricao?x.categoria:'',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',d?dataBR(d):'',x.quem]})};
 /* bloco "Partes" do detalhe do marcador (e da viagem): um card por parte; tocar abre a janela dela */
 function secaoPartes(nome,voltar){const P=partesDoMarcador(nome);
-  if(!P.usadas&&!partesDe(nome).length)return h('div',{class:'partes-conv'},h('p',{class:'note'},'Separe este marcador em partes ("Passagens", "Hospedagem", "Uber", "Presentes"). Tudo continua somando no total.'),
+  if(!P.usadas&&!partesDe(nome).length)return h('div',{class:'partes-conv so-tela'},h('p',{class:'note'},'Separe este marcador em partes ("Passagens", "Hospedagem", "Uber", "Presentes"). Tudo continua somando no total.'),
     h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Criar partes'));
   const pct=v=>P.total>0&&v>0?' · '+Math.round(v/P.total*100)+'%':'';
   return h('div',{class:'partes'},h('h3',{class:'sub'},'Partes'),
     h('div',{class:'said-cards',role:'group','aria-label':'Partes de '+nome},P.grupos.map(g=>h('button',{type:'button',class:'said-card'+(g.k?'':' parte-sem'),'aria-haspopup':'dialog',onclick:()=>abrirParte(nome,g.k,voltar)},
       h('span',{class:'said-rot'},g.rot),h('strong',{class:'num'},brl(g.total)),h('small',{class:'num'},nLanc(g.itens.length)+pct(g.total)+' ›')))),
-    h('div',{class:'partes-acoes'},h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Organizar partes'),
+    /* no PDF os cards (botões) saem: fica a lista simples */
+    h('div',{class:'print-only partes-print'},P.grupos.map(g=>h('p',null,g.rot+': '+brl(g.total)+' · '+nLanc(g.itens.length)+pct(g.total)))),
+    h('div',{class:'partes-acoes so-tela'},h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Organizar partes'),
       P.itens.length?h('button',{type:'button',class:'btn small ghost',onclick:()=>abrirEscolherPartes(nome,voltar)},'Escolher a parte de vários'):null))}
-function abrirParte(nome,k,voltar){const dlg=$('#dlg'),P=partesDoMarcador(nome),g=P.grupos.find(x=>x.k===k)||{k,rot:k?k:'Sem parte',itens:[],total:0};
+function abrirParte(nome,k,voltar){voltaDlg=null;const dlg=$('#dlg'),P=partesDoMarcador(nome),g=P.grupos.find(x=>x.k===k)||{k,rot:k?(partesDe(nome).find(x=>chaveMarc(x)===k)||k):'Sem parte',itens:[],total:0};
   const L=g.itens.slice().sort((a,b)=>String(b.x.data||b.x.mes||'').localeCompare(String(a.x.data||a.x.mes||''))||(b.x.criado||0)-(a.x.criado||0));
   dlg.replaceChildren(h('div',{class:'folha folha-parte'},
     h('div',{class:'folha-volta'},h('button',{type:'button',class:'btn small ghost',onclick:()=>voltar()},'‹ Voltar')),
     h('h2',{id:'dlg-title'},g.rot),h('p',{class:'note'},'Parte do marcador "'+nome+'"'),
     totalMarcador(g.total,nLanc(L.length)+(P.total>0&&g.total>0?' · '+Math.round(g.total/P.total*100)+'% do marcador':''),false),
-    L.length?h('div',{class:'rows cat-rows'},L.map(linhaParte)):h('p',{class:'empty'},'Nenhum lançamento nesta parte ainda. Escolha a parte no lançamento (em "Mais opções") ou em "Escolher a parte de vários".'),
+    L.length?h('div',{class:'rows cat-rows'},L.map(it=>linhaParte(it,()=>abrirParte(nome,k,voltar)))):h('p',{class:'empty'},'Nenhum lançamento nesta parte ainda. Escolha a parte no lançamento (em "Mais opções") ou em "Escolher a parte de vários".'),
     h('div',{class:'actions'},h('div',{class:'left'},g.k?h('button',{type:'button',class:'btn ghost',onclick:()=>formRenomearParte(nome,g,()=>abrirParte(nome,chaveMarc(g.novo||g.rot),voltar))},'Renomear'):null),
       h('button',{type:'button',class:'btn',onclick:()=>voltar()},'‹ Voltar ao marcador'))));
   mostraDlg(dlg)}
 const PARTES_GERAIS=['Alimentação','Transporte','Compras','Presentes','Serviços'];
 const MODELO_VIAGEM=['Passagens aéreas','Hospedagem','Hotéis e pousadas','Locação de veículo','Alimentação','Passeios','Transporte','Farmácia','Roupas e compras'];
-function formPartes(nome,voltar){const usadas=partesDoMarcador(nome).grupos.filter(g=>g.k&&g.itens.length).map(g=>g.rot),inicial=listaPartes(partesDe(nome).concat(usadas));
+function formPartes(nome,voltar){const base=partesDe(nome),usadas=partesDoMarcador(nome).grupos.filter(g=>g.k&&g.itens.length).map(g=>g.rot),inicial=listaPartes(base.concat(usadas)),
+    sobra=listaPartes(base.concat(usadas),Infinity).length-inicial.length;
   const cats=listaPartes(comMarcadorDe(nome).filter(o=>o.col==='gastos'&&o.r.categoria).map(o=>o.r.categoria));
   openForm({title:'Partes de '+nome,salvarTexto:'Salvar partes',values:{lista:inicial},
     fields:[{name:'lista',label:'Partes',type:'custom',render(val){let L=listaPartes(val);
-      const inp=h('input',{id:'f-lista',type:'text',maxLength:PARTE_MAX,autocomplete:'off',placeholder:'Nova parte (ex.: Uber)'}),caixa=h('div',{class:'partes-lista'}),sug=h('div',{class:'marc-bts'}),sugT=h('small',null,'Sugestões (um toque para pôr):');
+      const inp=h('input',{id:'f-lista',type:'text',maxLength:PARTE_MAX,autocomplete:'off',placeholder:'Nova parte (ex.: Uber)'}),caixa=h('div',{class:'partes-lista'}),sug=h('div',{class:'marc-bts'}),sugT=h('small',null,'Sugestões (um toque para pôr):'),
+        lim=h('small',{class:'parte-lim',role:'status'},sobra>0?'Este marcador tem mais de '+PARTES_MAX+' partes: ficam as '+PARTES_MAX+' primeiras na lista (os lançamentos não mudam).':'');
       const desenha=()=>{caixa.replaceChildren(...L.map((p,i)=>h('span',{class:'parte-item'},h('span',null,p),h('button',{type:'button',class:'parte-x','aria-label':'Tirar '+p,onclick(){L.splice(i,1);desenha()}},'×'))));
         /* sugestões: as categorias dos lançamentos deste marcador e algumas gerais; o modelo de viagem entra todo de uma vez, num botão */
         caixa.hidden=!L.length;const tem=x=>L.some(y=>chaveMarc(y)===chaveMarc(x)),s=listaPartes(cats.concat(PARTES_GERAIS)).filter(x=>!tem(x)).slice(0,10),fv=MODELO_VIAGEM.filter(x=>!tem(x));
         sug.replaceChildren(...s.map(x=>h('button',{type:'button',class:'marc-bt',onclick(){L=listaPartes(L.concat([x]));desenha()}},'+ '+x)),
           fv.length>2?h('button',{type:'button',class:'marc-bt marc-mais',onclick(){L=listaPartes(L.concat(fv));desenha()}},'+ Modelo de viagem ('+fv.length+' partes)'):null);
-        sug.hidden=sugT.hidden=!sug.children.length||L.length>=PARTES_MAX};
-      const add=()=>{const t=inp.value.replace(/\s+/g,' ').trim();if(!t)return;L=listaPartes(L.concat([t]));inp.value='';desenha();try{inp.focus()}catch(_){}};
+        sug.hidden=sugT.hidden=!sug.children.length||L.length>=PARTES_MAX;if(L.length>=PARTES_MAX&&!sobra)lim.textContent='Chegou ao máximo de '+PARTES_MAX+' partes. Tire uma para pôr outra.';else if(!sobra)lim.textContent=''};
+      const add=()=>{const t=inp.value.replace(/\s+/g,' ').trim();if(!t)return;if(L.length>=PARTES_MAX&&!temParte(L,t)){lim.textContent='Chegou ao máximo de '+PARTES_MAX+' partes. Tire uma para pôr outra.';return}
+        L=listaPartes(L.concat([t]));inp.value='';desenha();try{inp.focus()}catch(_){}};
       inp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();add()}});desenha();
-      const wrap=h('div',{class:'fld'},h('label',{for:'f-lista'},'Partes deste marcador'),caixa,h('div',{class:'parte-add'},inp,h('button',{type:'button',class:'btn small tonal',onclick:add},'Adicionar')),sugT,sug,
+      const wrap=h('div',{class:'fld'},h('label',{for:'f-lista'},'Partes deste marcador'),caixa,h('div',{class:'parte-add'},inp,h('button',{type:'button',class:'btn small tonal',onclick:add},'Adicionar')),lim,sugT,sug,
         h('small',null,'Vale para qualquer marcador. Tirar uma parte daqui não muda os lançamentos que já têm ela; para trocar o nome em todos, use "Renomear" na parte.'));
       return{el:inp,wrap,get:()=>listaPartes(L.concat([inp.value])),atualizar(){}}}}],
-    async onSave(v){const ok=await guardarPartes(nome,v.lista||[]);if(!ok)throw marcado(new Error('config'));toast('Partes de "'+nome+'" salvas.');setTimeout(()=>{if(!$('#dlg').open)voltar()},0)}})}
+    async onSave(v){const ok=await guardarPartes(nome,v.lista||[],false,base);if(!ok)throw marcado(new Error('config'));toast('Partes de "'+nome+'" salvas.')}});
+  voltarDepois(voltar)}
 /* troca o nome da parte na lista e em todos os lançamentos dela (cada um gravado só se ainda for a versão da tela) */
 function formRenomearParte(nome,g,depois){
   openForm({title:'Renomear a parte',salvarTexto:'Renomear',values:{novo:g.rot},fields:[{name:'novo',label:'Novo nome',max:PARTE_MAX,required:true}],
     async onSave(v){const t=String(v.novo||'').replace(/\s+/g,' ').trim().slice(0,PARTE_MAX);if(!t)throw{field:1,message:'Escreva o nome da parte.'};
-      const L=partesDe(nome),k=chaveMarc(g.rot),nl=L.some(x=>chaveMarc(x)===k)?L.map(x=>chaveMarc(x)===k?t:x):L.concat([t]);
-      const ok=await guardarPartes(nome,nl,true);if(!ok)throw marcado(new Error('config'));
-      let n=0;for(const it of g.itens){const r=rows(it.col).find(z=>z.id===it.x.id);if(!r||chaveMarc(r.parte)!==k)continue;
-        try{await put(it.col,Object.assign({},r,{parte:t}));n++}catch(e){if(!(e&&e.shown))toast('Parei depois de '+n+'. Salve de novo para terminar.');throw marcado(e||new Error('parte'))}}
-      g.novo=t;toast('Parte renomeada'+(n?' em '+n+(n===1?' lançamento.':' lançamentos.'):'.'));setTimeout(()=>{if(!$('#dlg').open)depois()},0)}})}
+      if(anosTodos().length)throw{field:1,message:'Ainda carregando os lançamentos de todos os anos. Tente de novo em instantes.'};
+      const k=chaveMarc(g.rot),kt=chaveMarc(t),junta=kt!==k&&(temParte(partesDe(nome),t)||comMarcadorDe(nome).some(o=>chaveMarc(o.r.parte)===kt));
+      /* a lista: troca no lugar (não passa do máximo); se o nome novo já é outra parte, as duas viram uma só */
+      const ok=await mudarPartes(nome,atual=>temParte(atual,g.rot)?atual.map(x=>chaveMarc(x)===k?t:x):temParte(atual,t)?atual:atual.concat([t]));if(!ok)throw marcado(new Error('config'));
+      /* os lançamentos: os de agora (inclusive os que chegaram do outro celular depois de abrir a tela) */
+      let n=0;for(const a of comMarcadorDe(nome)){const r=a.r;if(chaveMarc(r.parte)!==k||r.parte===t)continue;
+        try{await put(a.col,Object.assign({},r,{parte:t}));n++}catch(e){if(!(e&&e.shown))toast('Parei depois de '+n+'. Salve de novo para terminar.');throw marcado(e||new Error('parte'))}}
+      g.novo=t;toast((junta?'Parte juntada com "'+t+'"':'Parte renomeada')+(n?' em '+n+(n===1?' lançamento.':' lançamentos.'):'.'))}});
+  voltarDepois(depois)}
 /* escolher a parte de vários lançamentos do marcador de uma vez (os de antes das partes, por exemplo) */
-function abrirEscolherPartes(nome,voltar){const dlg=$('#dlg'),P=partesDoMarcador(nome),nomes=listaPartes(partesDe(nome).concat(P.grupos.filter(g=>g.k).map(g=>g.rot))),marcados=new Set();let alvo=null,folha=null;
+function abrirEscolherPartes(nome,voltar){voltaDlg=null;const dlg=$('#dlg'),P=partesDoMarcador(nome),nomes=listaPartes(partesDe(nome).concat(P.grupos.filter(g=>g.k).map(g=>g.rot))),marcados=new Set();let alvo=null,folha=null;
   if(!nomes.length){formPartes(nome,()=>abrirEscolherPartes(nome,voltar));return}
-  const L=P.itens.slice().sort((a,b)=>(chaveMarc(a.x.parte)?1:0)-(chaveMarc(b.x.parte)?1:0)||String(b.x.data||b.x.mes||'').localeCompare(String(a.x.data||a.x.mes||'')));
-  const bt=h('button',{type:'button',class:'btn primary',disabled:true,async onclick(){bt.disabled=true;let n=0;
-    try{for(const it of L.filter(z=>marcados.has(z))){const r=rows(it.col).find(z=>z.id===it.x.id);if(!r||!r.marcador||chaveMarc(r.marcador)!==chaveMarc(nome))continue;
+  /* as parcelas de uma compra são uma linha só (a parte vale para todas) */
+  const J=new Map();for(const it of P.itens){const c=it.col==='gastos'&&it.x.grupo?'g:'+it.x.grupo:it.col+':'+it.x.id,j=J.get(c);
+    if(j){j.its.push(it);j.v+=it.v;if((Number(it.x.parcela)||1)<(Number(j.x.parcela)||1))j.x=it.x}else J.set(c,{its:[it],v:it.v,x:it.x,col:it.col})}
+  const L=[...J.values()].sort((a,b)=>(chaveMarc(a.x.parte)?1:0)-(chaveMarc(b.x.parte)?1:0)||String(b.x.data||b.x.mes||'').localeCompare(String(a.x.data||a.x.mes||'')));
+  const bt=h('button',{type:'button',class:'btn primary',disabled:true,async onclick(){
+    if(anosTodos().length){toast('Ainda carregando os lançamentos de todos os anos. Tente de novo em instantes.');return}
+    bt.disabled=true;let n=0;
+    try{for(const it of[].concat(...L.filter(z=>marcados.has(z)).map(z=>z.its))){const r=rows(it.col).find(z=>z.id===it.x.id);if(!r||!r.marcador||chaveMarc(r.marcador)!==chaveMarc(nome))continue;
         const o=Object.assign({},r);if(alvo)o.parte=alvo;else delete o.parte;if(chaveMarc(o.parte)===chaveMarc(r.parte)&&(!!o.parte)===(!!r.parte))continue;await put(it.col,o);n++}}
     catch(e){if(!(e&&e.shown))toast('Parei depois de '+n+'. Tente de novo.');bt.disabled=false;return}
     toast(n+(n===1?' lançamento':' lançamentos')+(alvo?' em "'+alvo+'".':' sem parte.'));if(dlg.open&&folha.isConnected)voltar()}},'Escolha a parte');
@@ -122,7 +146,7 @@ function abrirEscolherPartes(nome,voltar){const dlg=$('#dlg'),P=partesDoMarcador
     h('h2',{id:'dlg-title'},'Escolher a parte'),h('p',{class:'note'},'1. Toque na parte. 2. Marque os lançamentos de "'+nome+'" que são dela.'),
     h('div',{class:'marc-bts',role:'group','aria-label':'Parte'},chips),
     h('div',{class:'rows'},L.map(it=>h('label',{class:'row sel-lin'},h('input',{type:'checkbox',onchange(ev){if(ev.target.checked)marcados.add(it);else marcados.delete(it);conta()}}),
-      h('span',{class:'t'},(it.col==='contas'?it.x.nome:(it.x.descricao||it.x.categoria||it.x.tipo||''))+(it.x.data?' · '+dataBR(it.x.data).slice(0,5):'')+(it.x.parte?' · '+it.x.parte:' · sem parte')),h('b',{class:'num'},brl(it.v))))),
+      h('span',{class:'t'},(it.col==='contas'?it.x.nome:(it.x.descricao||it.x.categoria||it.x.tipo||''))+(it.x.data?' · '+dataBR(it.x.data).slice(0,5):'')+(it.its.length>1?' · '+it.its.length+' parcelas':'')+(it.x.parte?' · '+it.x.parte:' · sem parte')),h('b',{class:'num'},brl(it.v))))),
     h('div',{class:'actions'},h('div',{class:'left'},h('button',{type:'button',class:'btn ghost',onclick:()=>voltar()},'‹ Voltar')),bt)));
   mostraDlg(dlg)}
 /* PDF de uma folha aberta (resumo da viagem): copia o conteúdo para fora do diálogo, imprime e desfaz */
@@ -170,7 +194,10 @@ function formViagem(v,nomeSugerido){
         try{for(const a of alvo){await put(a.col,Object.assign({},a.r,{marcador:nome}));feitos++}}
         catch(e){throw{field:1,message:'Renomeei '+feitos+' de '+alvo.length+' lançamentos e parei. O nome da viagem não mudou; tente de novo para terminar.'}}
       }
-      const ok=await saveConfig(f=>{const l=(Array.isArray(f.viagens)?f.viagens:[]).filter(z=>z&&z.id!==nova.id);if(l.length>=200&&!antes)return null;return Object.assign({},f,{viagens:l.concat(nova)})});
+      const ok=await saveConfig(f=>{const l=(Array.isArray(f.viagens)?f.viagens:[]).filter(z=>z&&z.id!==nova.id);if(l.length>=200&&!antes)return null;const o=Object.assign({},f,{viagens:l.concat(nova)});
+        /* renomear: a lista de partes vai junto para o nome novo */
+        const ka=antes?chaveMarc(antes.nome):'',kn=chaveMarc(nome);if(ka&&ka!==kn){const pm=objPartes(f);if(pm[ka]){pm[kn]=listaPartes(arrPartes(pm[kn]).concat(arrPartes(pm[ka])));delete pm[ka];o.partesMarc=Object.assign({},pm)}}
+        return o});
       if(!ok)throw marcado(new Error('config'));
       renomeando=null;
       toast(antes?'Viagem atualizada.':'Viagem cadastrada. Gastos lançados de '+dataBR(nova.inicio).slice(0,5)+' a '+dataBR(nova.fim).slice(0,5)+' vêm marcados.');
@@ -182,9 +209,9 @@ function formViagem(v,nomeSugerido){
       {label:'Excluir e tirar o marcador dos gastos',confirmar:true,async run(){
         if(anosTodos().length)throw{field:1,message:'Ainda carregando os lançamentos de todos os anos. Tente de novo em instantes.'};
         const alvo=comMarcadorDe(antes.nome);let feitos=0;
-        try{for(const a of alvo){const o=Object.assign({},a.r);delete o.marcador;await put(a.col,o);feitos++}}
+        try{for(const a of alvo){const o=Object.assign({},a.r);delete o.marcador;delete o.parte;await put(a.col,o);feitos++}}
         catch(e){throw{field:1,message:'Tirei o marcador de '+feitos+' de '+alvo.length+' lançamentos e parei. A viagem não foi excluída; tente de novo.'}}
-        const ok=await saveConfig(f=>Object.assign({},f,{viagens:(Array.isArray(f.viagens)?f.viagens:[]).filter(z=>z&&z.id!==antes.id)}));
+        const ok=await saveConfig(f=>{const pm=objPartes(f);delete pm[chaveMarc(antes.nome)];return Object.assign({},f,{viagens:(Array.isArray(f.viagens)?f.viagens:[]).filter(z=>z&&z.id!==antes.id),partesMarc:Object.assign({},pm)})});
         if(!ok)throw marcado(new Error('config'));toast('Viagem excluída e marcador tirado de '+feitos+(feitos===1?' lançamento.':' lançamentos.'))}}]:[]});
 }
 
@@ -237,7 +264,7 @@ function abrirViagem(nome){
 function abrirSemMarcador(v){
   const dlg=$('#dlg'),L=Viagem.semMarcador(lancViagem().filter(x=>!x.col),v),marcados=new Set();let folha=null;
   const bt=h('button',{type:'button',class:'btn primary',disabled:true,async onclick(){bt.disabled=true;let n=0;
-    try{for(const x of L.filter(z=>marcados.has(z))){for(const p of(x.partes||[x])){const g=rows('gastos').find(z=>z.id===p.ref.id);if(g&&!g.marcador){await put('gastos',Object.assign({},g,{marcador:v.nome}));n++}}}}
+    try{for(const x of L.filter(z=>marcados.has(z))){for(const p of(x.partes||[x])){const g=rows('gastos').find(z=>z.id===p.ref.id);if(g&&!g.marcador){const o=Object.assign({},g,{marcador:v.nome});delete o.parte;await put('gastos',o);n++}}}}
     catch(e){if(!(e&&e.shown))toast('Parei depois de marcar '+n+'. Tente de novo.');bt.disabled=false;return}
     toast(n+(n===1?' gasto marcado.':' gastos marcados.'));
     /* a pessoa pode ter fechado ou aberto outro formulário enquanto salvava: não troca a tela dela */
@@ -933,11 +960,11 @@ function dadosAno(ano){const ms=Array.from({length:12},(_,i)=>ano+'-'+pad(i+1)),
   return{ano,meses,tot,E,G,C,R,ir,tipos:mz(E.filter(x=>!entradaAReceber(x)),x=>x.tipo||'Outros',x=>cents(x.valor)),salarios:mz(E.filter(x=>!entradaAReceber(x)&&norm(x.tipo||'')==='salario'),x=>x.quem||'Sem pessoa',x=>cents(x.valor)),
     cats:mz(G,x=>x.categoria||'Outros',x=>cents(x.valor),mesVisto),fixas:mz(C,x=>nomeLimpo(x.nome)||'Sem nome',contaValor)}}
 const MES3=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
-function csvLancamentos(d){const L=[['Tipo','Data','Mês','Descrição','Categoria ou tipo','Forma de pagamento','Cartão','Local','Quem','Parcela','Marcador','Valor','Situação']],dt=x=>x?dataBR(x):'';
-  for(const e of d.E)L.push(['Entrada',dt(e.data),e.mes,e.descricao||e.tipo||'',e.tipo||'','','',localNome(e.local)||'',e.quem||'','',e.marcador||'',cents(e.valor)/100,entradaAReceber(e)?'a receber':'']);
-  for(const g of d.G){const cr=isCredito(g.forma);L.push(['Gasto',dt(g.data),mesVisto(g),g.descricao||'',g.categoria||'',g.forma||'',g.cartao||'',cr?'':localNome(g.local)||'',g.quem||'',g.parcelas>1&&g.parcela?g.parcela+'/'+g.parcelas:'',g.marcador||'',-cents(g.valor)/100,cr?'fatura de '+mesAbr(g.mes):''])}
-  for(const c of d.C)L.push(['Conta fixa',dt(c.dataPago||dataItem(c)),c.mes,c.nome||'','Conta fixa',c.forma||'',c.cartao||'',contaCredito(c)?'':localNome(c.local)||'',c.quem||'','',c.marcador||'',-contaValor(c)/100,contaCredito(c)?'no cartão':'paga']);
-  for(const r of d.R)L.push(['Reserva',dt(r.data),r.mes,r.nome||'',r.tipo||'','','',localNome(r.local)||'',r.quem||'','','',-cents(r.valor)/100,cents(r.valor)<0?'resgate':'aporte']);
+function csvLancamentos(d){const L=[['Tipo','Data','Mês','Descrição','Categoria ou tipo','Forma de pagamento','Cartão','Local','Quem','Parcela','Marcador','Valor','Situação','Parte']],dt=x=>x?dataBR(x):'';
+  for(const e of d.E)L.push(['Entrada',dt(e.data),e.mes,e.descricao||e.tipo||'',e.tipo||'','','',localNome(e.local)||'',e.quem||'','',e.marcador||'',cents(e.valor)/100,entradaAReceber(e)?'a receber':'',e.marcador&&e.parte||'']);
+  for(const g of d.G){const cr=isCredito(g.forma);L.push(['Gasto',dt(g.data),mesVisto(g),g.descricao||'',g.categoria||'',g.forma||'',g.cartao||'',cr?'':localNome(g.local)||'',g.quem||'',g.parcelas>1&&g.parcela?g.parcela+'/'+g.parcelas:'',g.marcador||'',-cents(g.valor)/100,cr?'fatura de '+mesAbr(g.mes):'',g.marcador&&g.parte||''])}
+  for(const c of d.C)L.push(['Conta fixa',dt(c.dataPago||dataItem(c)),c.mes,c.nome||'','Conta fixa',c.forma||'',c.cartao||'',contaCredito(c)?'':localNome(c.local)||'',c.quem||'','',c.marcador||'',-contaValor(c)/100,contaCredito(c)?'no cartão':'paga',c.marcador&&c.parte||'']);
+  for(const r of d.R)L.push(['Reserva',dt(r.data),r.mes,r.nome||'',r.tipo||'','','',localNome(r.local)||'',r.quem||'','','',-cents(r.valor)/100,cents(r.valor)<0?'resgate':'aporte','']);
   const cab=L.shift();L.sort((a,b)=>a[2].localeCompare(b[2])||a[1].split('/').reverse().join('').localeCompare(b[1].split('/').reverse().join('')));return Planilha.csv([cab].concat(L))}
 function csvResumo(d){const L=[['Finanças da casa: resumo de '+d.ano],[],['Mês','Entradas','Gastos','Contas fixas','Reservas','Resultado']],r=c=>c/100;
   for(const m of d.meses)L.push([MES3[Number(m.mes.slice(5))-1]+'/'+String(d.ano).slice(2),r(m.entradas),r(m.gastos),r(m.contas),r(m.reservas),r(m.resultado)]);
