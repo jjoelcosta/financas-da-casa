@@ -64,6 +64,8 @@ function atualizaTelaViva(){const t=telaViva,d=$('#dlg');if(!t)return;if(!d.open
   const y=d.scrollTop,yf=t.el.scrollTop;telaViva=null;t.fn();if(d.firstChild){d.scrollTop=y;d.firstChild.scrollTop=yf}}
 /* lançamentos contados por compra (as parcelas de uma compra contam 1), como no resumo da viagem */
 const nCompras=L=>new Set(L.map(it=>it.col==='gastos'&&it.x.grupo?'g:'+it.x.grupo:it.col+':'+it.x.id)).size;
+/* marcador organizado em partes (tem lista ou lançamento com parte): o detalhe mostra os lançamentos só dentro de cada parte */
+const temPartes=nome=>partesDe(nome).length>0||comMarcadorDe(nome).some(o=>!!chaveMarc(o.r.parte));
 const valorMarc=(col,r)=>col==='entradas'?-cents(r.valor):col==='contas'?contaValor(r):cents(r.valor);
 /* lançamentos do marcador por parte, somando como o total do marcador (gasto e conta somam, entrada abate). Partes da lista sem lançamento
    aparecem com zero; "Sem parte" junta o resto */
@@ -85,7 +87,7 @@ function secaoPartes(nome,voltar){const P=partesDoMarcador(nome),lanc=h('div',{c
   if(!P.usadas&&!partesDe(nome).length)return h('div',null,lanc,h('div',{class:'partes-conv so-tela'},h('p',{class:'note'},'Separe este marcador em partes ("Passagens", "Hospedagem", "Uber", "Presentes"). Tudo continua somando no total.'),
     h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Criar partes')));
   const pct=v=>P.total>0&&v>0?' · '+Math.round(v/P.total*100)+'%':'';
-  return h('div',{class:'partes'},lanc,h('h3',{class:'sub'},'Partes'),
+  return h('div',{class:'partes'},lanc,h('h3',{class:'sub'},'Partes'),h('p',{class:'note so-tela'},'Cada lançamento fica dentro da sua parte: toque numa parte para ver.'),
     h('div',{class:'said-cards',role:'group','aria-label':'Partes de '+nome},P.grupos.map(g=>h('button',{type:'button',class:'said-card'+(g.k?'':' parte-sem'),'aria-haspopup':'dialog',onclick:()=>abrirParte(nome,g.k,voltar,g.rot)},
       h('span',{class:'said-rot'},g.rot),h('strong',{class:'num'},brl(g.total)),h('small',{class:'num'},nLanc(nCompras(g.itens))+pct(g.total)+' ›')))),
     /* no PDF os cards (botões) saem: fica a lista simples */
@@ -259,12 +261,12 @@ function abrirViagem(nome){
     comDatas&&r.porDia.length>1&&r.porDia.length<=62&&r.porDia.some(x=>cents(x.total))?h('div',null,h('h3',{class:'sub'},'Gasto por dia'),h('div',{class:'hb'},(()=>{const mx=Math.max(1,...r.porDia.map(x=>cents(x.total)));
       return r.porDia.map(x=>h('div',{class:'hb-row'},h('div',{class:'lab'},h('span',null,dataBR(x.data).slice(0,5)),h('span',{class:'num'},brl(cents(x.total)))),h('div',{class:'track'},h('i',{style:'width:'+(cents(x.total)/mx*100)+'%'}))))})())):null,
     secaoPartes(v.nome,()=>abrirViagem(v.nome)),
-    r.porCategoria.some(x=>x.total>0)?h('div',null,h('h3',{class:'sub'},'Por categoria'),barras(r.porCategoria,'categoria')):null,
+    !temPartes(v.nome)&&r.porCategoria.some(x=>x.total>0)?h('div',null,h('h3',{class:'sub'},'Por categoria'),barras(r.porCategoria,'categoria')):null,
     r.porPessoa.length>1?h('div',null,h('h3',{class:'sub'},'Por pessoa'),barras(r.porPessoa,'quem')):null,
     r.porForma.length>1?h('div',null,h('h3',{class:'sub'},'Por forma de pagamento'),barras(r.porForma,'forma')):null,
     sem.length?h('button',{type:'button',class:'btn',onclick:()=>abrirSemMarcador(v)},'Há '+sem.length+(sem.length===1?' gasto nestas datas sem marcador':' gastos nestas datas sem marcador')):null,
-    r.itens.length?[h('h3',{class:'sub'},r.itens.some(x=>x.col)?'Lançamentos':'Gastos'),h('div',{class:'rows cat-rows'},r.itens.slice().reverse().map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>abrirLancViagem(x),
-      icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.forma,dataBR(x.data),x.quem,x.partes&&x.partes.length>1?chip(x.partes.length+' parcelas','acc'):null,x.ref&&x.ref.parte?chip(x.ref.parte):null]})))]
+    r.itens.length?h('div',{class:temPartes(v.nome)?'so-print':null},h('h3',{class:'sub'},r.itens.some(x=>x.col)?'Lançamentos':'Gastos'),h('div',{class:'rows cat-rows'},r.itens.slice().reverse().map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>abrirLancViagem(x),
+      icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.forma,dataBR(x.data),x.quem,x.partes&&x.partes.length>1?chip(x.partes.length+' parcelas','acc'):null,x.ref&&x.ref.parte?chip(x.ref.parte):null]}))))
       :h('p',{class:'empty'},'Nenhum lançamento com o marcador "'+v.nome+'" ainda.')];
   dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},v.nome),
     h('p',{class:'note num'},comDatas?periodoViagem(v)+' · '+r.dias+(r.dias===1?' dia':' dias')+(v.ativa===false?' · marcação automática desligada':''):'Marcador sem datas: cadastre as datas para ver o custo por dia e marcar sozinho os gastos.'),
