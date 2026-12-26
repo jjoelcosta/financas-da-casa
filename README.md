@@ -675,3 +675,9 @@ Um agente (nota 8), sem erro grave:
 - Na tela do marcador ficam os cards das partes. Os gastos que ainda não estão em nenhuma parte aparecem listados logo abaixo deles ("Sem parte"), com o botão "Escolher a parte destes". É a única lista da tela.
 - Aberta pelo card de Saídas, a tela avisa que o total soma todos os meses e mostra quanto foi no mês do card. Se as partes forem criadas a partir da janela do mês, ao fechar volta para os cards de Saídas.
 - No PDF da viagem, as linhas da lista de lançamentos saem com título, valor e data (antes saíam vazias) e as parcelas aparecem com "3/10".
+
+## Já pago e falta pagar no marcador (versão 64)
+
+- Na tela do marcador (e no resumo da viagem), logo abaixo do total: **Já pago** (meses anteriores), **Neste mês** e **Falta pagar** (os próximos meses, "até set/27").
+- Vale para compras parceladas ao longo do ano, como uma viagem paga aos poucos. Cada lançamento conta no mês em que aparece nas telas do mês e em Saídas: a parcela 3/10, por exemplo, no 3º mês da compra.
+- Só aparece quando há lançamentos em meses diferentes do atual. Nenhum total muda.
