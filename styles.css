@@ -1610,3 +1610,4 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 /* no celular: uma linha por número (nome e mês à esquerda, valor à direita), para valores grandes caberem */
 @media (max-width:480px){.pago-nums{grid-template-columns:1fr;gap:6px}.pago-nums>div{grid-template-columns:1fr auto;column-gap:10px;align-items:center}
   .pago-nums>div>b{grid-column:2;grid-row:1/span 2;font-size:16px}.pago-nums>div>small{grid-column:1}}
+.said-card strong.said-apagar{color:var(--muted)}
