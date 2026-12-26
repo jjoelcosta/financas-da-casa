@@ -751,8 +751,10 @@ function openForm(o){const idsForm=new Map();
       el.id=id;const mais=h('div',{class:'cats-mais',hidden:true},h('label',{class:'cats-todas',for:id},'Todas as categorias'),buscaCat,achados,el);
       const outraT=h('span',{class:'cn'},'Outra…'),btOutra=h('button',{type:'button',class:'cat-btn cat-outra','aria-pressed':'false','aria-expanded':'false',onclick(){mais.hidden=!mais.hidden;btOutra.setAttribute('aria-expanded',String(!mais.hidden));
         if(!mais.hidden)try{(buscaCat||el).focus({preventScroll:true});mais.scrollIntoView({block:'nearest'})}catch(_){}}},h('span',{class:'ci','aria-hidden':'true'},svgIco('generico')),outraT);
-      const sincOutra=()=>{const fora=!!el.value&&!f.destaques.includes(el.value);btOutra.setAttribute('aria-pressed',String(fora));outraT.textContent=fora?nomeCurto(el.value):'Outra…';outraT.title=fora?el.value:'';btOutra.setAttribute('aria-label',fora?el.value+' (trocar por outra categoria)':'Outra categoria: abrir a lista completa')};
-      el.addEventListener('change',()=>{sincOutra();mais.hidden=true;btOutra.setAttribute('aria-expanded','false')});sincOutra();
+      const sincOutra=()=>{const fora=!!el.value&&!f.destaques.includes(el.value),nm=fora?nomeCurto(el.value):'';btOutra.setAttribute('aria-pressed',String(fora));outraT.textContent=fora?nm:'Outra…';
+        /* nome comprido: letra menor e quebra dentro da palavra, como nos quatro botões */outraT.classList.toggle('longo',fora&&nm.split(' ').some(w=>w.length>=10));outraT.title=fora?el.value:'';btOutra.setAttribute('aria-label',fora?el.value+' (trocar por outra categoria)':'Outra categoria: abrir a lista completa')};
+      el.addEventListener('change',()=>{const ae=document.activeElement,dentro=!!ae&&mais.contains(ae);sincOutra();mais.hidden=true;btOutra.setAttribute('aria-expanded','false');
+        /* escolheu na lista ou na busca (que somem agora): o foco fica no "Outra…", sem cair na página atrás da janela */if(dentro)try{btOutra.focus({preventScroll:true})}catch(_){}});sincOutra();
       const wrap=h('div',{class:'fld'},h('span',{class:'lbl'},f.label),h('div',{class:'cats cats5',role:'group','aria-label':f.label},bts,btOutra),mais);
       ctl[f.name]={el,wrap};return wrap}
     if(f.type==='select'&&f.seg&&el.options.length>=2&&el.options.length<=6){const sel=el;
@@ -2680,7 +2682,7 @@ function viewMes(){
   if(S.view==='entradas'){out.push(telaEntradas(m));return out}
   out.push(h('p',{class:'print-only'},'Finanças da casa · Resumo de '+nomeMes(m)+' · gerado em '+dataBR(hoje())));
   {const lv=typeof linhaViagensMes==='function'?linhaViagensMes(m):null;if(lv)out.push(lv)}
-  if(S.email&&!(cfg().usuarios||{})[S.email])out.push(h('div',{class:'banner'},h('span',null,'Como você quer aparecer nos lançamentos? Hoje aparece "'+euNome()+'".'),h('a',{class:'btn small',href:'#ajustes'},'Definir meu nome')));
+  if(S.email&&!(cfg().usuarios||{})[S.email])out.push(h('div',{class:'banner'},h('span',null,'Como você quer aparecer nos lançamentos? Hoje aparece "'+euNome()+'".'),h('a',{class:'btn small',href:'#ajustes',onclick:()=>{S.ajIr='conta';if(location.hash==='#ajustes'){S.ajSec='conta';S.ajIr='';render();scrollTo(0,0)}}},'Definir meu nome')));
   if(S.mode==='local')out.push(h('div',{class:'banner'},'Modo de demonstração: o Supabase ainda não foi configurado. O que você lançar aqui vale só até fechar a página. Preencha o arquivo config.js seguindo o README.'));
   const sTopo=locais().length?saldosLocais(m):null;
   /* sem locais ativos, o que sobrou dos meses anteriores passa para este mês ("Resta para gastar" acumulado) */
@@ -2781,12 +2783,14 @@ function abaContas(c,m,o){
   const linha=(x,velha)=>{const cr=contaCredito(x),fo=contaFolha(x);
     const cb=cr||fo?null:h('input',{type:'checkbox',checked:!!x.pago,'data-foco':'conta:'+x.id,'aria-label':(x.pago?'Desmarcar ':'Marcar ')+x.nome+(x.pago?' (voltar para não paga)':' como paga'),onchange(){
       /* marcar como paga abre o pagamento: valor, data e de onde saiu */
+      /* gravando: outro toque não vale (a caixa não é desabilitada, para o foco ficar nela) */
+      if(cb.dataset.gravando){cb.checked=!cb.checked;return}
       if(cb.checked){pagarConta(x,cb);return}
-      cb.disabled=true;const antes=Object.assign({},x);
+      cb.dataset.gravando='1';cb.setAttribute('aria-busy','true');const antes=Object.assign({},x);
       put('contas',Object.assign({},x,{pago:false,dataPago:'',quem:'',valor:null},locais().length?{local:''}:{}))
         .then(()=>toastAcao(x.nome+' desmarcada: não paga.',[['Desfazer',()=>{const at=rows('contas').find(r=>r.id===antes.id);if(at&&(contaFolha(at)||contaCredito(at))){toast('A conta mudou de forma de pagamento: não dá para desfazer.');return}
           put('contas',Object.assign({},at||antes,{pago:true,dataPago:antes.dataPago,quem:antes.quem,valor:antes.valor!=null?antes.valor:null},locais().length?{local:antes.local}:{})).then(()=>toast(x.nome+' paga de novo'+(antes.dataPago?' em '+dataBR(antes.dataPago):'')+'.')).catch(()=>{})}]]))
-        .catch(()=>{cb.checked=!cb.checked}).finally(()=>{cb.disabled=false;render(true)})}});
+        .catch(()=>{cb.checked=!cb.checked}).finally(()=>{delete cb.dataset.gravando;cb.removeAttribute('aria-busy');render(true)})}});
     const st=velha?{cls:'vencida',txt:'Vencida em '+diaMes(vencConta(x))}:situacaoConta(x),quit=contaQuitada(x),feita=contaFeita(x);
     const det=[x.pago?localNome(x.local):'',fo?x.quem||'':'',!x.pago&&!cr&&!fo?x.forma:'',x.pago&&cents(x.planejado)!==contaValor(x)?'planejado '+brl(cents(x.planejado)):'',
       x.dia&&quit?'vence dia '+pad(x.dia):'',parcConta(x),x.ate?(x.ate===m?'último mês':'até '+nomeMes(x.ate)):'',x.marcador?marcadorLimpo(x.marcador):''].filter(Boolean);
@@ -3198,7 +3202,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='72',MODULOS={};let versaoNova=false;
+const VERSAO='73',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));
@@ -3279,7 +3283,11 @@ function viewAjustes(){
     ['Aparelho e dados',[['aparencia','Aparência','Tema '+((TEMAS.find(x=>x[0]===temaGuardado())||[])[1]||'').toLowerCase()+' · '+((CORES.find(x=>x[0]===corGuardada())||[])[1]||''),()=>[cardAparencia()]],
       ['backup','Cópia de segurança','Baixar ou restaurar todos os dados',()=>[cardBackup()]]]
       .concat(S.email?[['conta','Seu nome e sua conta',S.email,()=>[cardUsuario()]]]:[])]];
-  const todas=SECS.flatMap(g=>g[1]),ir=id=>{S.ajSec=id;render();scrollTo(0,0)},atual=todas.find(x=>x[0]===S.ajSec);
+  /* entrar numa seção grava um passo no histórico: o "voltar" do celular (e o "‹ Ajustes") volta para a lista */
+  const todas=SECS.flatMap(g=>g[1]),ir=id=>{const de=S.ajSec;if(id===de)return;
+      if(!id&&history.state&&history.state.aj){history.back();return}
+      if(id)try{history.pushState({aj:id},'',location.hash)}catch(_){}
+      irAj(id,de)},atual=todas.find(x=>x[0]===S.ajSec);
   const rodape=[h('p',{class:'note'},'Remover um item de uma lista não altera os lançamentos já feitos com ele.'),h('p',{class:'note versao-app'},'Versão '+VERSAO+(typeof campoItens==='function'?'':' (carregando as funções novas…)'))];
   if(atual){/* numa seção, os quadros já vêm abertos */const nos=atual[3]().filter(Boolean);for(const n of nos)for(const d of[n].concat([...n.querySelectorAll('.dobra.fechado')]))if(d.classList&&d.classList.contains('fechado')){d.classList.remove('fechado');const b=d.querySelector('.dobra-bt');if(b)b.setAttribute('aria-expanded','true')}
     return[h('div',{class:'aj-topo'},h('button',{type:'button',class:'btn small aj-voltar',onclick:()=>ir('')},'‹ Ajustes'),h('h2',{class:'aj-tit',tabindex:-1},atual[1]))].concat(rp&&atual[0]==='categorias'?[rp]:[],nos,[rodape[0]])}
@@ -3386,7 +3394,10 @@ function pilulaMes(){const m=S.mes,n=MESES[Number(m.slice(5))-1];
 /* explicação comprida dentro de um quadro: aparecem duas linhas e "saiba mais" (um toque mostra tudo). O texto continua inteiro na página e no PDF */
 function encurtarNotas(raiz){for(const p of raiz.querySelectorAll('.card p.note, .card>.note')){if(p.closest('.aj-topo,.foto-msg,.itens-fld')||p.classList.contains('versao-app')||p.querySelector('button,a,input,select'))continue;
     if((p.textContent||'').length<120||p.nextElementSibling&&p.nextElementSibling.classList.contains('nota-mais'))continue;
-    p.classList.add('nota-curta');const bt=h('button',{type:'button',class:'nota-mais so-tela','aria-expanded':'false',onclick(){const ab=p.classList.toggle('nota-aberta');bt.setAttribute('aria-expanded',String(ab));bt.textContent=ab?'mostrar menos':'saiba mais'}},'saiba mais');p.after(bt)}}
+    /* aberta antes (o redesenho, por exemplo com dado do outro celular, refaz a nota): continua aberta */
+    const k=(p.textContent||'').slice(0,90),ja=notasAbertas.has(k);if(ja)p.classList.add('nota-aberta');
+    p.classList.add('nota-curta');const bt=h('button',{type:'button',class:'nota-mais so-tela','aria-expanded':String(ja),onclick(){const ab=p.classList.toggle('nota-aberta');if(ab)notasAbertas.add(k);else notasAbertas.delete(k);bt.setAttribute('aria-expanded',String(ab));bt.textContent=ab?'mostrar menos':'saiba mais'}},ja?'mostrar menos':'saiba mais');p.after(bt)}}
+const notasAbertas=new Set();
 function render(force){
   const app=$('#app'),ae=document.activeElement;
   if(!force&&ae&&app.contains(ae)&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)&&ae.type!=='checkbox'){pending=true;return}
@@ -3463,7 +3474,11 @@ document.addEventListener('submit',ev=>{const f=ev.target;if(!f||!f.querySelecto
 /* o app navega de 10 anos antes a 10 anos depois do ano atual */
 const limMes=()=>{const a=anoDe(S.mesHoje);return{min:(a-10)+'-01',max:(a+10)+'-12'}};
 function go(m){S.atencaoTodos=false;const L=limMes();S.mes=m<L.min?L.min:m>L.max?L.max:m;render(true)}
-function route(){let v=location.hash.slice(1);if(v==='ano'){v='periodos';S.per='ano'}const antes=S.view;S.view=VISTAS.includes(v)?v:'mes';if(S.view!=='saidas'&&S.view!=='entradas')S.veioDoMes=false;/* entrar em Ajustes abre sempre na lista de seções (os testes de tela antigos pedem a página inteira com S.ajSec='tudo') */if(antes!==S.view&&S.view==='ajustes'&&S.ajSec!=='tudo')S.ajSec='';if(antes!==S.view){const d=$('#dlg'),f=d&&d.open?d.firstChild:null;if(f&&f.tagName!=='FORM'&&!(S.view==='saidas'&&ehFolhaSaida(f)))d.close()}render(true);if(antes!==S.view){window.scrollTo(0,0);if(window.travaTopo)window.travaTopo()}}
+/* troca a seção de Ajustes, com o foco no título da seção ou, de volta à lista, na linha de onde veio */
+function irAj(id,de){S.ajSec=id;render(true);scrollTo(0,0);
+  setTimeout(()=>{const alvo=id?document.querySelector('.aj-tit'):[...document.querySelectorAll('.aj-lin')].find(b=>b.getAttribute('data-sec')===de)||document.querySelector('.aj-lin');if(alvo)try{alvo.focus({preventScroll:true})}catch(_){}},0)}
+addEventListener('popstate',e=>{if(S.view!=='ajustes'||location.hash!=='#ajustes')return;const id=(e.state&&e.state.aj)||'';if(id!==S.ajSec)irAj(id,S.ajSec)});
+function route(){let v=location.hash.slice(1);if(v==='ano'){v='periodos';S.per='ano'}const antes=S.view;S.view=VISTAS.includes(v)?v:'mes';if(S.view!=='saidas'&&S.view!=='entradas')S.veioDoMes=false;/* entrar em Ajustes abre sempre na lista de seções (os testes de tela antigos pedem a página inteira com S.ajSec='tudo') *//* um atalho ("Definir meu nome") pode pedir uma seção ao entrar em Ajustes */if(antes!==S.view&&S.view==='ajustes'){const hs=history.state&&history.state.aj;if(S.ajIr)S.ajSec=S.ajIr;else if(hs)S.ajSec=hs;else if(S.ajSec!=='tudo')S.ajSec=''}S.ajIr='';if(antes!==S.view){const d=$('#dlg'),f=d&&d.open?d.firstChild:null;if(f&&f.tagName!=='FORM'&&!(S.view==='saidas'&&ehFolhaSaida(f)))d.close()}render(true);if(antes!==S.view){window.scrollTo(0,0);if(window.travaTopo)window.travaTopo()}}
 addEventListener('hashchange',route);
 /* app instalado que volta do segundo plano: procura versão nova (antes só ao abrir de novo) */
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&navigator.serviceWorker&&navigator.serviceWorker.getRegistration)navigator.serviceWorker.getRegistration().then(r=>{if(r)r.update()}).catch(()=>{})});

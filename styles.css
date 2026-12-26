@@ -1721,7 +1721,7 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 .cartoes-ini>.cartao-grupo:first-child,.cartao-lim+.cartao-grupo{border-top:0;padding-top:0}
 .cg-cab{display:flex;align-items:center;gap:10px;font-size:15px}
 .cartao-grupo .cartao-lin{grid-template-columns:minmax(0,1fr) auto;border-top:0;padding:6px 2px 6px 46px;min-height:48px}
-.cartao-grupo .cartao-lin>.icq,.cartao-grupo .cartao-lin .cl-t{display:none}
+.cartao-grupo .cartao-lin>.icq{display:none}
 /* Períodos: todas as abas à vista (quebram em duas linhas em vez de rolar para o lado) */
 .abas-per.pills{flex-wrap:wrap;overflow:visible;margin-left:0;margin-right:0;padding-left:0;padding-right:0}
 /* menu +: os três mais usados em destaque */
@@ -1733,3 +1733,16 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 /* explicação comprida: duas linhas e "saiba mais" */
 @media screen{.nota-curta:not(.nota-aberta){display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}}
 .nota-mais{border:0;background:none;color:var(--accent);font:600 13px/1 var(--body);padding:0;min-height:32px;cursor:pointer;align-self:flex-start;text-decoration:underline}
+/* ===== v72: correções da revisão fria ===== */
+/* filtro "Marcadores" com nome comprido: cabe na tela (reticências) em vez de empurrar a página para o lado */
+.lan-filtros>.lan-marc .filtro-bt{max-width:100%;min-width:0}.lan-filtros>.lan-marc .filtro-bt>span:first-child{min-width:0}
+/* Grafite claro no escuro: o aviso "fora dos saldos" tem fundo creme fixo, então o texto fica escuro (o verde-água claro do escuro sumia) */
+:root[data-theme="dark"][data-cor="grafite-claro"] .hero:not(.neg) .hero-fora{color:#7a4a00}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"])[data-cor="grafite-claro"] .hero:not(.neg) .hero-fora{color:#7a4a00}}
+/* contorno do foco das linhas de Ajustes por dentro (a lista corta o que passa da borda) */
+.aj-lin:focus-visible{outline-offset:-3px}
+/* "saiba mais" e o título dos quadros de "Mais análises": toque na linha inteira */
+.nota-mais{min-height:44px;padding:0 2px}
+.panels.mais-analises>.card .dobra-bt{width:100%;min-height:44px;justify-content:space-between}
+/* cartões no Mês: o nome do cartão some da linha, mas o leitor de tela continua dizendo de qual cartão é a fatura */
+.cartao-grupo .cartao-lin .cl-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}

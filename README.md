@@ -791,3 +791,22 @@ Nenhuma função foi retirada: o que mudou foi onde cada coisa aparece.
 - **Forma de pagamento**: em botões (até seis opções), como "De onde saiu o dinheiro".
 
 Teste de tela: `testes/telas/melhorias_v72.py`. Os testes antigos pedem a página inteira de Ajustes (`S.ajSec='tudo'` em `comum.py`).
+
+## Correções da revisão fria da versão 72 (versão 73)
+
+**Foto da nota**
+- Nota com desconto: o valor do gasto é o **valor a pagar** (antes ficava o total antes do desconto); a tela diz que a soma dos itens fecha com o total antes do desconto e mostra o valor pago.
+- Sem a linha do total, pago em dinheiro: o valor é o entregue menos o **troco**.
+- A data lida na foto só é usada se for de hoje até 60 dias atrás; fora disso (ano ou dia lido errado), não muda a data do gasto e avisa. Nota colada nunca põe data depois de hoje.
+- Preço com três casas que fecha a conta com quantidade fracionada (combustível) não é mais marcado para conferir.
+- "Cancelar leitura" enquanto lê; leitura travada é interrompida com aviso (e a próxima foto funciona); fechar o formulário para a leitura; o leitor solta a memória depois de um tempo sem uso; o preparo da foto não trava a tela.
+- No modo "só a nota", um botão "Foto da nota" só.
+
+**Telas**
+- Lançamentos a 320 px: o filtro "Marcadores" com nome comprido cabe na tela (antes a página rolava para o lado).
+- Grafite claro no tema escuro: o aviso "fora dos saldos" ficou legível.
+- "Outra…" com nome de categoria comprido usa a mesma letra menor dos outros botões; escolher na lista mantém o foco no formulário.
+- Desmarcar uma conta no círculo verde mantém o foco nela.
+- Ajustes: o "voltar" do celular dentro de uma seção volta para a lista; voltar põe o foco na linha de onde veio; tocar em outra seção vale mesmo com um campo em foco; contorno de foco das linhas inteiro. "Definir meu nome" abre direto "Seu nome e sua conta".
+- "saiba mais" aberto continua aberto quando a tela se redesenha; "saiba mais" e os títulos de "Mais análises" com área de toque maior.
+- Cartões no Mês: o leitor de tela diz de qual cartão é cada fatura.

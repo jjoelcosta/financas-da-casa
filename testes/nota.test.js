@@ -339,6 +339,18 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
   eq('foto: linha de total e de pagamento não viram item', F([limpo]).itens.some(x=>/TOTAL|DEBITO|CARTAO/i.test(x.nome)), false);
   eq('foto: CNPJ com dígito errado não é aceito', F([limpo.replace('11222333000181','11222333000189')]).cnpj, '');
   eq('foto: chave só entra se o dígito confere', [F([limpo+'\n5323 0205 9016 8800 0102 6500 2000 2174 9818 4963 9893']).chave.length, F([limpo+'\n5323 0205 9016 8800 0102 6500 2000 2174 9818 4963 9890']).chave], [0,'']);
+  /* com desconto: vale o VALOR A PAGAR (como na nota colada); a soma dos itens confere com o total antes do desconto */
+  { const its='1 ARROZ TIPO 1 5KG        1,000Un  24,90     24,90\n2 FEIJAO 1KG               1,000Un   8,49      8,49\n3 CAFE 500G                1,000Un  24,90     24,90\n';
+    const d=F([its+'VALOR TOTAL R$ 58,29\nDESCONTO R$ 3,29\nVALOR A PAGAR R$ 55,00\nDinheiro 55,00']);
+    eq('foto com desconto: total = valor a pagar, desconto lido, soma fecha com o bruto', [d.total,d.desconto,d.bruto,d.confianca,!!d.fechaBruto], [55,3.29,58.29,'alta',true]);
+    const d2=F([its+'TOTAL R$ 58,29\nDESCONTO 3,29\nCartao Debito 55,00']);
+    eq('foto só com o total bruto e o desconto: pago = total - desconto', [d2.total,d2.confianca], [55,'alta']);
+    const t=F([its+'Dinheiro 100,00\nTroco 41,71']);
+    eq('foto sem o total, pago em dinheiro com troco: valor = entregue - troco', [t.total,t.confianca], [58.29,'alta']);
+    const g=A('30,512','5,899','179,99');
+    eq('foto: preço com 3 casas que fecha com quantidade fracionada (combustível) é o certo', [g.ok,g.unit,g.total], [true,5.899,179.99]);
+    const g2=A('1,000','29,539','29,53');
+    eq('foto: preço com 3 casas em quantidade inteira continua sendo número a mais', [g2.unit,g2.total], [29.53,29.53]); }
   const semTotal=limpo.split('\n').filter(l=>!/30,39/.test(l)).join('\n'); eq('foto sem o total: avisa', [F([semTotal]).confianca,/Não achei o total/.test(F([semTotal]).avisos.join(' '))], ['media',true]);
 }
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));

@@ -641,7 +641,8 @@
     if (!(q > 0) || !(t > 0) || !isFinite(u)) return r;
     /* preço com três casas é número a mais na leitura ("29,539"): só serve de pista para achar o preço certo */
     var uRuim = /[.,]\d{3}$/.test(String(us));
-    if (!uRuim && fechaConta(q, u, t)) { r.ok = true; return r; }
+    /* ...a não ser que ele já feche a conta com uma quantidade fracionada (combustível "30,512 L x 5,899"): aí é o preço de verdade */
+    if (fechaConta(q, u, t) && (!uRuim || Math.abs(q - Math.round(q)) > 1e-9)) { r.ok = true; return r; }
     var ops = [], c, k, s, d;
     /* preço lido errado: os preços que fecham a conta com a quantidade e o valor do item */
     for (k = Math.max(1, Math.floor((t - 0.015) / q * 100)); k <= Math.ceil((t + 0.015) / q * 100) && ops.length < 400; k++) {
@@ -673,7 +674,7 @@
   var FIM_FOTO = /total|itens|cart[aã]o|d[eé]bito|cr[eé]dito|dinheiro|\bpix\b|troco|desconto|tribut|consumidor|chave de acesso/i;
   function lerUmaFoto(texto) {
     var linhas = String(texto || '').slice(0, 60000).replace(/\r/g, '').replace(/[\u2014\u2013]/g, '-').split('\n').map(function (l) { return l.replace(/[\u00a0\t]/g, ' ').replace(/\s+/g, ' ').trim(); }).filter(Boolean);
-    var o = { itens: [], total: NaN, loja: '', cnpj: '', data: '', chave: '', contingencia: false }, m, i, comecou = false, fim = -1;
+    var o = { itens: [], total: NaN, bruto: NaN, desconto: NaN, loja: '', cnpj: '', data: '', chave: '', contingencia: false }, m, i, comecou = false, fim = -1;
     for (i = 0; i < linhas.length; i++) {
       var l = linhas[i];
       if ((m = LINHA_FOTO.exec(l)) && /[A-Za-z]{2}/.test(m[3])) {
@@ -687,9 +688,20 @@
     /* número do item lido com um número a mais ("14" por "4") ou fora da sequência: vale a posição */
     var ant = 0; o.itens.forEach(function (it) { var esp = ant + 1; if (it.num && (it.num < esp || it.num > esp + 5)) it.num = it.num % 10 === esp % 10 ? esp : 0; if (it.num) ant = it.num; else ant = esp; });
     var t = linhas.join('\n');
-    /* TOTAL: "TOTAL R$ 30,39" (às vezes sem a primeira letra); senão, o valor pago na linha da forma de pagamento */
-    if ((m = /(?:^|\n)\W{0,3}(?:valor\s+)?\w{0,2}tal\s*(?:a\s+pagar)?\s*R?\$?\s*:?\s*(\d{1,6}[.,]\d{2})\s*(?:\n|$)/i.exec(t)) || (m = /(?:^|\n)\W{0,3}valor\s+a\s+pagar\D{0,6}(\d{1,6}[.,]\d{2})/i.exec(t)) ||
-      (m = /(?:^|\n)\W{0,3}\w{0,2}(?:art[aã]o|inheiro|pix|d[eé]bito|cr[eé]dito)[^\n\d]{0,30}(\d{1,6}[.,]\d{2})\s*(?:\n|$)/i.exec(t))) o.total = numFoto(m[1]);
+    /* TOTAL: o que foi pago. Com desconto, a NFC-e traz "VALOR TOTAL" (antes do desconto), "DESCONTO" e "VALOR A PAGAR": vale o valor a pagar,
+       como na nota colada. Sem essas linhas, "TOTAL R$ 30,39" (às vezes sem a primeira letra); sem o total, o valor da forma de pagamento menos o troco */
+    var vp = /(?:^|\n)\W{0,3}(?:valor\s+)?(?:\w{0,2}tal\s+)?a\s+pagar\D{0,8}(\d{1,6}[.,]\d{2})/i.exec(t),
+      vt = /(?:^|\n)\W{0,3}(?:valor\s+)?\w{0,2}tal\s*(?:a\s+pagar)?\s*R?\$?\s*:?\s*(\d{1,6}[.,]\d{2})\s*(?:\n|$)/i.exec(t),
+      vd = /(?:^|\n)\W{0,3}\w{0,2}sconto\w{0,2}\D{0,12}(\d{1,6}[.,]\d{2})/i.exec(t);
+    if (vd) { var dsc = numFoto(vd[1]); if (dsc > 0) o.desconto = dsc; }
+    if (vp) { o.total = numFoto(vp[1]); if (vt && vt.index !== vp.index) o.bruto = numFoto(vt[1]); }
+    else if (vt) { o.total = numFoto(vt[1]);
+      /* só o total bruto foi lido, com o desconto: o que foi pago é o total menos o desconto */
+      if (o.desconto > 0 && o.desconto < o.total) { o.bruto = o.total; o.total = Math.round((o.total - o.desconto) * 100) / 100; } }
+    else if ((m = /(?:^|\n)\W{0,3}\w{0,2}(?:art[aã]o|inheiro|pix|d[eé]bito|cr[eé]dito)[^\n\d]{0,30}(\d{1,6}[.,]\d{2})\s*(?:\n|$)/i.exec(t))) {
+      o.total = numFoto(m[1]);
+      /* pago em dinheiro com troco: o gasto é o valor entregue menos o troco */
+      var tr = /(?:^|\n)\W{0,3}\w{0,1}roco\D{0,8}(\d{1,6}[.,]\d{2})/i.exec(t); if (tr) { var trv = numFoto(tr[1]); if (trv > 0 && trv < o.total) o.total = Math.round((o.total - trv) * 100) / 100; } }
     /* loja: linha do CNPJ do emitente ("CNPJ: 00000000000000 - NOME"), nunca a do consumidor */
     for (i = 0; i < linhas.length && !o.cnpj; i++) { if (/consumidor|cpf/i.test(linhas[i])) continue;
       if ((m = /NPJ\W{0,3}(\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})(?!\d)\s*[-:]?\s*(.*)$/i.exec(linhas[i])) && cnpjValido(m[1])) { o.cnpj = soDigitos(m[1]); var nm = limparNome(semAcento(m[2]).replace(/[^A-Za-z0-9&., -]/g, ' ').replace(/\s+/g, ' ')); if (/[A-Za-z]{3}/.test(nm)) o.loja = nm.toUpperCase(); } }
@@ -708,8 +720,13 @@
     if (!L.length) { r.avisos.push('Nenhum item reconhecido nesta foto.'); return r; }
     /* total: o valor mais repetido entre as leituras */
     var votos = {}, tv = NaN, tn = 0; todos.forEach(function (x) { if (isFinite(x.total) && x.total > 0) { var k = cent(x.total); votos[k] = (votos[k] || 0) + 1; if (votos[k] > tn) { tn = votos[k]; tv = k / 100; } } }); r.total = tv;
+    /* desconto e total antes do desconto, das leituras que deram este total */
+    todos.forEach(function (x) { if (isFinite(r.total) && cent(x.total) === cent(r.total)) { if (!(r.desconto > 0) && x.desconto > 0) r.desconto = x.desconto; if (!(r.bruto > 0) && x.bruto > 0) r.bruto = x.bruto; } });
+    if (!(r.bruto > 0) && r.desconto > 0 && isFinite(r.total)) r.bruto = Math.round((r.total + r.desconto) * 100) / 100;
     function soma(its) { return its.reduce(function (a, x) { return a + cent(x.total); }, 0); }
-    function nota(x) { return (isFinite(r.total) && soma(x.itens) === cent(r.total) ? 1000 : 0) + x.itens.filter(function (i) { return i.ok; }).length * 10 + x.itens.length; }
+    /* a soma dos itens é o valor antes do desconto: confere com o total pago ou, havendo desconto, com o total antes dele */
+    function fecha(v) { return isFinite(r.total) && (v === cent(r.total) || r.bruto > 0 && v === cent(r.bruto)); }
+    function nota(x) { return (fecha(soma(x.itens)) ? 1000 : 0) + x.itens.filter(function (i) { return i.ok; }).length * 10 + x.itens.length; }
     L.sort(function (a, b) { return nota(b) - nota(a); });
     var base = L[0].itens.map(function (x) { var c = {}; for (var k in x) c[k] = x[k]; return c; });
     /* item que não fechou nesta leitura: procura o mesmo item (mesmo número, ou mesma posição com o mesmo total de itens) numa leitura em que fechou */
@@ -727,12 +744,12 @@
     L.slice(1).forEach(function (o) { o.itens.forEach(function (z) { if (z.num && !base.some(function (b) { return mesmo(b, z); })) { var c = {}; for (var k in z) c[k] = z[k]; base.push(c); } }); });
     if (base.every(function (b) { return b.num; })) base.sort(function (a, b) { return a.num - b.num; });
     /* a soma não bate com o TOTAL e um item tem outra saída (trocar o valor em vez da quantidade): usa a que faz a soma bater */
-    if (isFinite(r.total) && soma(base) !== cent(r.total)) { for (var bi = 0; bi < base.length; bi++) { var b0 = base[bi]; if (b0.outro && soma(base) - cent(b0.total) + cent(b0.outro.total) === cent(r.total)) { b0.total = b0.outro.total; b0.qtd = b0.outro.qtd; b0.unit = b0.outro.unit; if (!fechaConta(b0.qtd, b0.unit, b0.total)) b0.unit = Math.round(b0.total / b0.qtd * 100) / 100; break; } } }
+    if (isFinite(r.total) && !fecha(soma(base))) { for (var bi = 0; bi < base.length; bi++) { var b0 = base[bi]; if (b0.outro && fecha(soma(base) - cent(b0.total) + cent(b0.outro.total))) { b0.total = b0.outro.total; b0.qtd = b0.outro.qtd; b0.unit = b0.outro.unit; if (!fechaConta(b0.qtd, b0.unit, b0.total)) b0.unit = Math.round(b0.total / b0.qtd * 100) / 100; break; } } }
     r.itens = base.map(function (b) { var o = { nome: b.nome, qtd: b.qtd, un: b.un, unit: b.unit, total: b.total }; if (b.cod) o.cod = b.cod; if (b.ean) o.ean = b.ean; if (b.conferir) o.conferir = true; return o; });
     var s = soma(r.itens); r.soma = s / 100;
     var semConferir = !r.itens.some(function (x) { return x.conferir; });
     if (isFinite(r.total)) {
-      if (s === cent(r.total)) r.confianca = semConferir ? 'alta' : 'media';
+      if (fecha(s)) { r.confianca = semConferir ? 'alta' : 'media'; if (s !== cent(r.total)) r.fechaBruto = true; }
       else r.avisos.push('A soma dos itens lidos (' + (s / 100).toFixed(2).replace('.', ',') + ') é diferente do total da nota (' + r.total.toFixed(2).replace('.', ',') + '). Algum item pode ter ficado de fora ou com o valor errado: confira.');
     } else { r.avisos.push('Não achei o total da nota na foto. Confira a soma dos itens.'); if (semConferir) r.confianca = 'media'; }
     return r;

@@ -706,17 +706,23 @@ function campoItens(val,api){
   const aplicarFoto=r=>{fotoLida=r;st.trocar=true;/* o recado do último item digitado ("Adicionado: ...") não vale mais */const rm=wrap.querySelector('.it-rap-msg');if(rm)rm.textContent='';btLer.click();
     /* btLer é assíncrono só no carregamento do módulo, que já está pronto aqui */
     setTimeout(()=>{if(!wrap.isConnected)return;const tot=isFinite(r.total)&&r.total>0?brl(cents(r.total)):'',n=r.itens.length,marc=r.itens.filter(x=>x.conferir).length;
-      if(!api.it&&api.ctl&&api.ctl.data&&r.data&&dataReal(r.data)&&r.data<=hoje()&&api.vals().data===api.dataInicial){api.ctl.data.el.value=r.data;api.ctl.data.el.dispatchEvent(new Event('change'))}
+      /* data lida na foto: vale só se for de hoje até 60 dias atrás (ano ou dia lido errado não muda o mês do gasto); fora disso, avisa */
+      const lim=(()=>{const d=new Date(hoje()+'T12:00');d.setDate(d.getDate()-60);return d.toISOString().slice(0,10)})(),dOk=r.data&&dataReal(r.data)&&r.data<=hoje()&&r.data>=lim;
+      if(!api.it&&api.ctl&&api.ctl.data&&dOk&&api.vals().data===api.dataInicial){api.ctl.data.el.value=r.data;api.ctl.data.el.dispatchEvent(new Event('change'))}
+      const avData=r.data&&!dOk&&!api.it?'A data lida na foto ('+r.data.split('-').reverse().join('/')+') não parece certa e não foi usada: confira a data do gasto.':'';
       fotoDiz(h('p',{class:r.confianca==='alta'?'foto-ok':'foto-atencao'},h('b',null,n+(n===1?' item lido da foto':' itens lidos da foto')+'. '),
-          r.confianca==='alta'?'A soma dos itens fecha com o total da nota'+(tot?' ('+tot+')':'')+'.':marc?'Confira '+(marc===1?'o item marcado':'os '+marc+' itens marcados')+': a leitura não fechou a conta.':''),
-        r.avisos.length?h('p',{class:'foto-atencao'},r.avisos.join(' ')):null,
+          r.confianca==='alta'?(r.fechaBruto&&r.bruto>0&&r.desconto>0?'A soma dos itens fecha com o total da nota antes do desconto ('+brl(cents(r.bruto))+' − '+brl(cents(r.desconto))+'). Valor pago: '+tot+'.':'A soma dos itens fecha com o total da nota'+(tot?' ('+tot+')':'')+'.'):marc?'Confira '+(marc===1?'o item marcado':'os '+marc+' itens marcados')+': a leitura não fechou a conta.':''),
+        r.avisos.length||avData?h('p',{class:'foto-atencao'},r.avisos.concat(avData?[avData]:[]).join(' ')):null,
         r.contingencia?h('p',null,'Esta nota foi emitida em contingência (a loja envia à Fazenda depois): ler pela foto é o caminho para ter os itens agora.'):null,
         h('p',null,'Foto lida no próprio aparelho: ela não foi enviada nem guardada. Leitura de foto pode errar letra ou número; dê uma olhada nos itens.'))},0)};
+  /* "Cancelar leitura": para o leitor (que pode levar um tempo) sem fechar o formulário */
+  const btCancelaFoto=h('button',{type:'button',class:'btn small ghost foto-cancelar',onclick(){fotoVez++;if(window.Foto)Foto.soltar();fotoDiz(h('p',null,'Leitura cancelada.'))}},'Cancelar leitura');
+  const fotoAndando=t=>fotoDiz(h('p',null,t),btCancelaFoto);
   const lerTextoFoto=async(f,temQr)=>{const g=++fotoVez,vale=()=>g===fotoVez&&wrap.isConnected;
-    fotoDiz(h('p',null,'Lendo os itens da foto… leva alguns segundos (na primeira vez, baixa o leitor).'));
+    fotoAndando('Lendo os itens da foto… leva alguns segundos (na primeira vez, baixa o leitor).');
     let r=null;
     try{await carregar();await modulo('foto');if(!vale())return;
-      const textos=await Foto.ler(f,{aoAndar:t=>{if(vale())fotoDiz(h('p',null,t))},bastou:ts=>{r=Nota.lerNotaFoto(ts);return r.confianca==='alta'}});
+      const textos=await Foto.ler(f,{aoAndar:t=>{if(vale())fotoAndando(t)},bastou:ts=>{r=Nota.lerNotaFoto(ts);return r.confianca==='alta'}});
       if(!vale()||!textos)return;if(!r)r=Nota.lerNotaFoto(textos)}
     catch(e){if(vale())fotoDiz(h('p',{class:'foto-atencao'},(e&&e.message)||'Não consegui ler a foto.'),temQr?null:h('p',null,'Você pode usar "Colar nota", "Ler QR code" ou digitar os itens.'));return}
     if(!r.itens.length){fotoDiz(h('p',{class:'foto-atencao'},temQr?'Li o QR code, mas não consegui ler os itens no texto da foto.':'Não consegui ler os itens nesta foto.'),h('p',null,DICAS_FOTO),temQr?null:h('p',null,'Se a nota tiver QR code, deixe-o aparecer na foto. Você também pode digitar os itens.'));return}
@@ -734,9 +740,10 @@ function campoItens(val,api){
       const q=t?Nota.lerQr(t):null,temQr=!!(q&&q.valida);if(temQr){areaColar.hidden=true;areaQr.hidden=false;mostrarQr(t)}
       lerTextoFoto(f,temQr)};img.onerror=()=>{URL.revokeObjectURL(u);fotoDiz(h('p',{class:'foto-atencao'},'Não consegui abrir essa imagem.'))};img.src=u}});
   const escolherFoto=()=>{pararCam();foto.click()};
-  const areaQr=h('div',{class:'itens-area',hidden:true},h('div',{class:'addline'},btCam,h('button',{type:'button',class:'btn',onclick:escolherFoto},'Foto da nota'),btParar),qrRes);
+  const areaQr=h('div',{class:'itens-area',hidden:true},h('div',{class:'addline'},btCam,/* fora do modo só leitura, o "Foto da nota" da fila de botões já faz isso (QR e texto): sem botão repetido */soLer?h('button',{type:'button',class:'btn',onclick:escolherFoto},'Foto da nota'):null,btParar),qrRes);
   /* fechar o diálogo desliga a câmera (um só ouvinte para todos os formulários) */
-  if(!camDlgOk){camDlgOk=true;$('#dlg').addEventListener('close',pararCamAtual)}
+  /* fechou o formulário: para a câmera e a leitura da foto (que não continua gastando o aparelho) */
+  if(!camDlgOk){camDlgOk=true;$('#dlg').addEventListener('close',()=>{pararCamAtual();if(window.Foto&&typeof Foto.soltar==='function')try{Foto.soltar()}catch(_){}})}
   /* sugestões da nota num gasto novo: valor, descrição e data, sem sobrescrever o que a pessoa digitou */
   /* o total da nota (com desconto, se houver) só entra no valor vazio ou no que o próprio app tinha posto; se ele não for a soma dos itens, fica fixo */
   /* categoria pela nota: 1º o que a pessoa escolheu da última vez nessa loja (CNPJ ou nome), 2º o nome da loja e os itens. Sozinha só quando há certeza; senão, sugere */
@@ -754,7 +761,8 @@ function campoItens(val,api){
   const sugerir=r=>{if(segue()){const t=isFinite(r.total)&&r.total>0?r.total:r.soma;if(t>0){const c=cents(t);porValor(c);st.autoC=c===somaC()?c:null}}
     if(api.it)return;const ctl=api.ctl,v=api.vals();
     if(ctl.descricao&&!v.descricao&&r.loja){ctl.descricao.el.value=cortar(r.loja,80);ctl.descricao.el.dispatchEvent(new Event('change'))}
-    if(ctl.data&&r.data&&dataReal(r.data)&&v.data===api.dataInicial){ctl.data.el.value=r.data;ctl.data.el.dispatchEvent(new Event('change'))}};
+    /* data da foto: só pela regra de aplicarFoto (leitura de foto erra número); nota colada: nunca uma data depois de hoje */
+    if(ctl.data&&r.formato!=='foto'&&r.data&&dataReal(r.data)&&r.data<=hoje()&&v.data===api.dataInicial){ctl.data.el.value=r.data;ctl.data.el.dispatchEvent(new Event('change'))}};
   const num=numBR;
   const fmtN=(v,c)=>isFinite(v)?Number(v).toLocaleString('pt-BR',{minimumFractionDigits:c===2?2:0,maximumFractionDigits:c,useGrouping:false}):'';
   const lista=h('div',{class:'itens-lista'}),resumo=h('p',{class:'note num itens-res','aria-live':'polite'}),duvidas=h('div'),alertas=h('div');
