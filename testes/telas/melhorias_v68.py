@@ -58,11 +58,13 @@ async def main():
                 o=await p.evaluate("(()=>{const y=s=>{const e=document.querySelector('#dlg '+s);return e&&e.getClientRects().length?Math.round(e.getBoundingClientRect().top+document.querySelector('#dlg').scrollTop):null};return {valor:y('#f-valor'),cat:y('.cats'),forma:y('#f-forma')||y('.seg-form'),local:y('[id^=f-local]'),itens:y('.it-rapido'),nOp:document.querySelectorAll('#f-categoria option').length,nCfg:cfg().categorias.length,grupos:[...document.querySelectorAll('#f-categoria optgroup')].map(g=>g.label)}})()")
                 ok(f'{r}: ordem: valor, categoria, forma, local e só depois os itens',o['valor']<o['cat']<o['forma']<o['local']<o['itens'],o)
                 ok(f'{r}: a lista completa continua com todas as categorias (nunca usadas no fim)',o['nOp']==o['nCfg'] and o['grupos'][-1]=='Ainda não usadas',[o['nOp'],o['nCfg'],o['grupos']])
+                await p.locator('#dlg .cat-outra').click(); await p.wait_for_timeout(200)  # v72: a busca fica atrás de "Outra…"
                 b=p.locator('#dlg .cats-busca'); await b.fill('otic'); await p.wait_for_timeout(200)
                 ac=await p.evaluate("[...document.querySelectorAll('#dlg .cats-achados button')].map(e=>{const r=e.getBoundingClientRect();return [e.innerText,r.left>=0&&r.right<=innerWidth,Math.round(r.height)]})")
                 ok(f'{r}: buscar "otic" acha Ótica (sem acento), em botão de 40 px ou mais',len(ac)>=1 and ac[0][0]=='Ótica' and all(x[1] and x[2]>=40 for x in ac),ac)
                 await p.locator('#dlg .cats-achados button').first.click(); await p.wait_for_timeout(300)
                 ok(f'{r}: um toque escolhe a categoria e limpa a busca',await p.evaluate("document.getElementById('f-categoria').value")=='Ótica' and await b.input_value()=='' and await p.locator('#dlg .cats-achados').is_hidden())
+                await p.locator('#dlg .cat-outra').click(); await p.wait_for_timeout(200)
                 await b.fill('zzzz'); await p.wait_for_timeout(150); ok(f'{r}: busca sem resultado avisa','Nenhuma categoria' in await p.locator('#dlg .cats-achados').inner_text())
                 await b.fill(''); await p.locator('#f-valor').fill('1250'); await p.locator('#f-descricao').fill('Ótica Teste'); n0=await p.evaluate("rows('gastos').length")
                 await p.evaluate("(()=>{const b=[...document.querySelectorAll('#dlg button[type=submit]')].filter(e=>e.getClientRects().length);b[b.length-1].click()})()"); await p.wait_for_timeout(1000)

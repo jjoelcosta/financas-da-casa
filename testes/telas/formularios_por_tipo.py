@@ -26,7 +26,7 @@ async def main():
                 ok(f'{w}: {k}: '+('mostra' if itens else 'esconde')+' os itens e a descrição pede "'+rot+'"',e['itens']==itens and e['pedir']==(not itens) and e['rot']==rot,e)
             await cat(p,'Uber e apps de transporte'); t=await p.evaluate(T)
             ok(f'{w}: no Uber não aparece nota fiscal nem campo de item','Colar nota' not in t and 'Ler QR code' not in t and 'Itens da compra' not in t,t[:500])
-            ordem=await p.evaluate("(()=>{const y=s=>Math.round(document.querySelector(s).getBoundingClientRect().top);return [y('#f-valor'),y('#dlg .cats'),y('#dlg .pedir-itens'),y('#f-forma')]})()")
+            ordem=await p.evaluate("(()=>{const y=s=>Math.round((document.querySelector(s).closest('.fld')||document.querySelector(s)).getBoundingClientRect().top);return [y('#f-valor'),y('#dlg .cats'),y('#dlg .pedir-itens'),y('#f-forma')]})()")
             ok(f'{w}: a ordem é valor, categoria, forma de pagamento e depois os itens (ou o botão)',ordem[0]<ordem[1]<ordem[3]<ordem[2],ordem)
             # trocar de categoria não move a categoria debaixo do dedo
             y1=await p.evaluate("Math.round(document.querySelector('#dlg .cats').getBoundingClientRect().top)"); await cat(p,'Mercado')

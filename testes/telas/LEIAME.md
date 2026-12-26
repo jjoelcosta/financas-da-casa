@@ -39,6 +39,7 @@ python3 testes/telas/ver_gasto_e_itens.py   # ou um só
 | `categoria_pela_nota.py` | categoria escolhida ou sugerida pela nota e categorias novas |
 | `melhorias_v68.py` | melhorias de layout da versão 68 e a etiqueta de parcela |
 | `foto_da_nota.py` | "Foto da nota" lê os itens do texto da foto, no aparelho (sobe um servidor local) |
+| `melhorias_v72.py` | visuais Grafite claro e Azul profundo, Ajustes em seções e as melhorias de layout da versão 72 |
 | `programado.py` | lançamento com data futura só mexe no saldo do local no dia |
 | `gasto_por_comercio.py` | quadro de gasto por comércio, juntar e separar nomes, tela do comércio |
 | `avisos.py` | avisos no Início e em Períodos: assinaturas, ritmo, alertas, resumo e o campo Pergunte |
