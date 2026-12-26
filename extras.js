@@ -87,13 +87,15 @@ function secaoPartes(nome,voltar){const P=partesDoMarcador(nome),lanc=h('div',{c
   if(!P.usadas&&!partesDe(nome).length)return h('div',null,lanc,h('div',{class:'partes-conv so-tela'},h('p',{class:'note'},'Separe este marcador em partes ("Passagens", "Hospedagem", "Uber", "Presentes"). Tudo continua somando no total.'),
     h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Criar partes')));
   const pct=v=>P.total>0&&v>0?' · '+Math.round(v/P.total*100)+'%':'';
-  return h('div',{class:'partes'},lanc,h('h3',{class:'sub'},'Partes'),h('p',{class:'note so-tela'},'Cada lançamento fica dentro da sua parte: toque numa parte para ver.'),
+  /* a arrumação só aparece quando há o que arrumar: os lançamentos ainda sem parte, com o número */
+  const gs=P.grupos.find(g=>!g.k),nSem=gs?nCompras(gs.itens):0;
+  return h('div',{class:'partes'},lanc,h('h3',{class:'sub'},'Partes'),
     h('div',{class:'said-cards',role:'group','aria-label':'Partes de '+nome},P.grupos.map(g=>h('button',{type:'button',class:'said-card'+(g.k?'':' parte-sem'),'aria-haspopup':'dialog',onclick:()=>abrirParte(nome,g.k,voltar,g.rot)},
       h('span',{class:'said-rot'},g.rot),h('strong',{class:'num'},brl(g.total)),h('small',{class:'num'},nLanc(nCompras(g.itens))+pct(g.total)+' ›')))),
     /* no PDF os cards (botões) saem: fica a lista simples */
     h('div',{class:'print-only partes-print'},P.grupos.map(g=>h('p',null,g.rot+': '+brl(g.total)+' · '+nLanc(nCompras(g.itens))+pct(g.total)))),
     h('div',{class:'partes-acoes so-tela'},h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Organizar partes'),
-      P.itens.length?h('button',{type:'button',class:'btn small ghost',onclick:()=>abrirEscolherPartes(nome,voltar)},'Escolher a parte de vários'):null))}
+      nSem?h('button',{type:'button',class:'btn small ghost',onclick:()=>abrirEscolherPartes(nome,voltar)},'Organizar '+nSem+' sem parte'):null))}
 function abrirParte(nome,k,voltar,rot0){voltaDlg=null;const dlg=$('#dlg'),P=partesDoMarcador(nome),g=P.grupos.find(x=>x.k===k)||{k,rot:k?(partesDe(nome).find(x=>chaveMarc(x)===k)||(rot0&&chaveMarc(rot0)===k?rot0:k)):'Sem parte',itens:[],total:0},
     volta=()=>abrirParte(nome,k,voltar,g.rot);
   const L=g.itens.slice().sort((a,b)=>String(b.x.data||b.x.mes||'').localeCompare(String(a.x.data||a.x.mes||''))||(b.x.criado||0)-(a.x.criado||0));
@@ -102,7 +104,7 @@ function abrirParte(nome,k,voltar,rot0){voltaDlg=null;const dlg=$('#dlg'),P=part
     h('h2',{id:'dlg-title'},g.rot),h('p',{class:'note'},'Parte do marcador "'+nome+'"'),
     totalMarcador(g.total,nLanc(nCompras(L))+(P.total>0&&g.total>0?' · '+Math.round(g.total/P.total*100)+'% do marcador':''),false),
     h('div',{class:'partes-lanc so-tela'},btLancar(nome,g.k?g.rot:'',volta,g.k?'+ Lançar gasto em "'+g.rot+'"':'+ Lançar gasto sem parte')),
-    L.length?h('div',{class:'rows cat-rows'},L.map(it=>linhaParte(it,volta))):h('p',{class:'empty'},'Nenhum lançamento nesta parte ainda. Escolha a parte no lançamento (em "Mais opções") ou em "Escolher a parte de vários".'),
+    L.length?h('div',{class:'rows cat-rows'},L.map(it=>linhaParte(it,volta))):h('p',{class:'empty'},'Nenhum lançamento nesta parte ainda. Toque em "+ Lançar gasto" aqui em cima, ou escolha a parte no lançamento (em "Mais opções").'),
     h('div',{class:'actions'},h('div',{class:'left'},g.k?h('button',{type:'button',class:'btn ghost',onclick:()=>formRenomearParte(nome,g,()=>abrirParte(nome,chaveMarc(g.novo||g.rot),voltar,g.novo||g.rot))},'Renomear'):null),
       h('button',{type:'button',class:'btn',onclick:()=>voltar()},'‹ Voltar ao marcador'))));
   mostraDlg(dlg);vivaTela(dlg.firstChild,nome,volta)}

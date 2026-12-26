@@ -657,7 +657,7 @@ Um agente (nota 8), sem erro grave:
 - **Ver:** no detalhe do marcador (e no resumo da viagem), o bloco **"Partes"** mostra um card por parte, com o total, quantos lançamentos tem e a % do marcador. "Sem parte" junta o resto, e a soma dos cards é o total do marcador. Tocar numa parte abre os lançamentos dela, com "‹ Voltar" para o marcador.
 - **Lançar ali dentro:** no detalhe do marcador há "+ Lançar gasto neste marcador", e na janela de cada parte, "+ Lançar gasto em "Farmácia"". O formulário abre com o marcador e a parte já preenchidos (você escolhe a categoria: Farmácia, Mercado, Lanches…). Salvo ou cancelado, volta para onde estava.
 - **Organizar partes:** pôr e tirar partes da lista. As sugestões vêm das categorias do próprio marcador e de algumas gerais, e há o "Modelo de viagem" de uma vez. Tirar da lista não muda os lançamentos.
-- **Escolher a parte de vários:** toca na parte, marca os lançamentos (os antigos, por exemplo) e aplica a todos.
+- **Organizar os sem parte** (botão "Organizar N sem parte", que só aparece quando há gasto sem parte): toca na parte, marca os lançamentos (os antigos, por exemplo) e aplica a todos.
 - **Renomear** uma parte troca o nome na lista e em todos os lançamentos dela.
 - Em Lançamentos, a etiqueta mostra "Natal · Ceia". Com o marcador escolhido no filtro, aparece só a parte. A busca também acha pela parte, e a planilha de lançamentos ganhou a coluna "Parte" (no fim).
 - Renomear a viagem leva a lista de partes junto. "Excluir e tirar o marcador dos gastos" tira também a parte.
@@ -665,5 +665,6 @@ Um agente (nota 8), sem erro grave:
 ## Marcador organizado em partes (versão 62)
 
 - Quando o marcador tem partes, o detalhe dele fica organizado só por elas. Cada lançamento aparece dentro da sua parte, e os ainda sem parte ficam no card "Sem parte". Saem a lista geral repetida e as etiquetas e barras "Por categoria". No PDF da viagem, a lista completa continua.
+- A tela fica com o total, o "+ Lançar gasto", os cards e "Organizar partes". O botão de arrumar os gastos sem parte só aparece quando há algum, com o número ("Organizar 3 sem parte").
 - Marcador sem partes continua como antes.
 - Nada muda nos totais: o lançamento continua no mês, em Lançamentos, nas faturas e no saldo.
