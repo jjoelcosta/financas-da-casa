@@ -690,5 +690,17 @@ Um agente (nota 8), sem erro grave:
 - **Saídas:** o card de um marcador aparece em todo mês que tiver lançamento dele, inclusive conta fixa ainda não paga. O que falta pagar aparece à parte ("a pagar R$ X") e não entra no total de Saídas, que continua sendo só o que já saiu. Ao pagar, o valor passa para as saídas do card.
 - Na janela do card (marcador sem partes), as contas a pagar ficam numa lista "A pagar" abaixo das saídas. Aberta pelo card, a tela do marcador mostra quanto foi pago e quanto falta no mês.
 - **Começa na parcela:** na conta fixa nova com marcador em vários meses, um campo opcional diz o número da primeira parcela. Ex.: a 1ª já foi paga de outro jeito; com "2" e 9 meses, os meses ficam 2/10 … 10/10.
-- Um gasto também pode ser marcado como parcela de um pagamento ("1/10"), mostrado nas listas como as contas.
+
+## Correções da revisão (versão 66)
+
+- **Já pago / Neste mês / Falta pagar** seguem o que de fato já saiu: conta paga (mesmo adiantada) vai para Já pago; no cartão, conta pela fatura (a de mês passado já saiu; a deste mês e as próximas, não); gasto com data futura fica a pagar. O que ficou atrasado aparece em Falta pagar ("R$ X atrasado"). Entrada com o marcador (reembolso) fica numa linha à parte.
+- Aberta pelo card de Saídas, a nota do mês é recalculada a cada atualização (pagar a parcela muda na hora).
+- **Copiar do mês anterior** não copia parcela de um pagamento (a série já nasce em todos os meses) e só leva o marcador de conta com fim ("Repete até"). Conta comum marcada num mês não espalha o marcador.
+- **Aplicar também aos próximos meses** só leva o marcador e a parte quando eles mudam nessa edição.
+- Tirar o marcador de uma parcela tira também o "3/10". "Começa na parcela" só vale com mais de um mês.
+- **Viagem nova** começa sem datas (antes vinha com hoje e o "hoje" ficava esquecido). Viagem com mais de 31 dias mostra o aviso: as datas são da ida e da volta, não dos pagamentos. O botão dos gastos sem marcador mostra o período.
+- No resumo da viagem, conta sem dia de vencimento entra no último dia do mês (não em "Sem data"); "já antes de sair" virou "antes de sair". A tela aberta durante o carregamento se atualiza sozinha.
+- Período do marcador ("de … a …") no cartão usa o mês da compra.
+- **Data futura só soma na data:** no mês de hoje, gasto, reserva ou conta paga com data depois de hoje (fora do cartão, que segue a fatura) fica "programado" e não entra nas Saídas do Mês, da tela Saídas nem de Períodos até chegar o dia, igual ao saldo do topo e às entradas "a receber". Aparece em Lançamentos com "programado para …" e, em Saídas, numa linha à parte. Em mês passado ou futuro o mês é visto inteiro.
+- Conta paga em outro mês (adiantada ou atrasada) continua nas Saídas do mês dela e a linha mostra "paga em 26/12/2026".
 
