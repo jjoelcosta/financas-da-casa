@@ -2425,35 +2425,53 @@ const linhaSaida=(it,nomeM)=>{const x=it.x,col=it.col,d=dataSaida(it);
     icon:icone(col==='reservas'?(x.tipo||'reserva'):(x.categoria||x.nome||'')),
     meta:[col==='contas'?'Conta fixa':col==='reservas'?'Guardado':x.descricao?x.categoria:'',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',localNome(x.local),d?dataBR(d).slice(0,5):'',x.quem,x.marcador?chipMarc(nomeM?nomeM(x.marcador):marcadorLimpo(x.marcador)):null]})};
 const voltaMes=()=>h('div',{class:'tela-volta'},h('button',{class:'btn small ghost',type:'button',onclick:()=>{if(S.veioDoMes){S.veioDoMes=false;history.back()}else location.replace('#mes')}},'‹ Mês'));
-function telaSaidas(m){const{c,grupos}=gruposSaidas(m),p=calc(addMes(m,-1)),todos={k:'todos',rot:'Todos',itens:[].concat(...grupos.map(g=>g.itens)),total:c.saidas,sub:{}};
-  /* marcadores com saídas neste mês: outro jeito de ver as mesmas saídas (já estão nos cards de cima, não somam de novo).
-     Continuam também em Lançamentos e no detalhe do marcador, como antes */
+/* os cards de Saídas de um mês: Todos, de onde saiu (soma = total) e os marcadores com saídas no mês (as mesmas saídas, não somam de novo).
+   Os marcadores continuam também em Lançamentos e no detalhe do marcador, como antes */
+function cardsSaidas(m){const{c,grupos}=gruposSaidas(m),todos={k:'todos',rot:'Todos',itens:[].concat(...grupos.map(g=>g.itens)),total:c.saidas,sub:{}};
   const chM=t=>norm(String(t||'').replace(/\s+/g,' ').trim()),porM={};
   for(const it of todos.itens){const k=chM(it.x.marcador);if(!k)continue;
     const g=porM[k]||(porM[k]={k:'marc|'+k,rot:marcadorLimpo(it.x.marcador),marc:true,itens:[],total:0,sub:{}});g.itens.push(it);g.total+=it.v}
   const nomeM=t=>{const g=porM[chM(t)];return g?g.rot:marcadorLimpo(t)};
   const marcs=Object.keys(porM).map(k=>porM[k]).sort((a,b)=>b.total-a.total||a.rot.localeCompare(b.rot,'pt-BR'));
-  const cards=[todos].concat(grupos.length>1?grupos:[],marcs),nL=n=>n+(n===1?' lançamento':' lançamentos');
-  /* tocar num card abre a folha com os lançamentos dele; "‹ Voltar" fecha e volta aos cards (o foco volta para o card tocado) */
-  const abre=g=>{const dlg=$('#dlg'),L=g.itens.slice().sort((a,b)=>dataSaida(b).localeCompare(dataSaida(a))||(b.x.criado||0)-(a.x.criado||0)),
-      subs=Object.keys(g.sub).map(k=>[k,g.sub[k]]).sort((a,b)=>b[1]-a[1]);
-    dlg.replaceChildren(h('div',{class:'folha folha-said'},
-      h('div',{class:'folha-volta'},h('button',{type:'button',class:'btn small ghost',onclick:()=>dlg.close()},'‹ Voltar')),
-      h('h2',{id:'dlg-title'},g.marc?[svgIco('marcador',18),' ',g.rot]:g.rot),
-      totalMarcador(g.total,nL(L.length)+' · '+nomeMes(m)+(g.marc?' · só deste mês':''),false),
-      subs.length>1?h('div',{class:'tags'},subs.map(([k,v])=>h('span',{class:'tag fixa num'},k+' · '+brl(v)))):null,
-      g.marc?h('div',{class:'folha-volta'},h('button',{type:'button',class:'btn small ghost',onclick:()=>abrirMarcadores(g.rot)},'Ver o marcador completo ›')):null,
-      L.length?h('div',{class:'rows cat-rows'},L.map(it=>linhaSaida(it,nomeM))):h('p',{class:'empty'},'Nenhuma saída aqui em '+nomeMes(m)+'.'),
-      h('div',{class:'actions'},h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'‹ Voltar aos cards'))));
-    /* ao fechar, o foco volta ao card tocado (mesmo jeito das outras janelas; no iPhone o toque não deixa o botão em foco) */
-    if(!dlg.open)dlg.addEventListener('close',()=>setTimeout(()=>voltarFoco({foco:'said:'+g.k,sel:'button',i:0}),80),{once:true});
-    mostraDlg(dlg)};
+  return{c,todos,marcs,nomeM,cards:[todos].concat(grupos.length>1?grupos:[],marcs)}}
+const nLanc=n=>n+(n===1?' lançamento':' lançamentos');
+/* o que a janela do card mostra: muda quando um lançamento dele é criado, editado ou apagado (aqui ou no outro aparelho) */
+const assinaSaida=g=>g.total+'|'+g.itens.map(it=>it.col+':'+it.x.id+':'+(it.x.atualizado==null?'':it.x.atualizado)+':'+it.v).join(',');
+const cardVazio=(k,rot,marc)=>({k,rot,marc,itens:[],total:0,sub:{}});
+function folhaSaida(g,m,nomeM){const dlg=$('#dlg'),L=g.itens.slice().sort((a,b)=>dataSaida(b).localeCompare(dataSaida(a))||(b.x.criado||0)-(a.x.criado||0)),
+    subs=Object.keys(g.sub).map(k=>[k,g.sub[k]]).sort((a,b)=>b[1]-a[1]);
+  return h('div',{class:'folha folha-said','data-k':g.k,'data-mes':m,'data-rot':g.rot,'data-marc':g.marc?'1':'','data-ass':assinaSaida(g)},
+    h('div',{class:'folha-volta'},h('button',{type:'button',class:'btn small ghost',onclick:()=>dlg.close()},'‹ Voltar')),
+    h('h2',{id:'dlg-title'},g.marc?[svgIco('marcador',18),' ',g.rot]:g.rot),
+    totalMarcador(g.total,nLanc(L.length)+' · '+nomeMes(m)+(g.marc?' · só deste mês':''),false),
+    subs.length>1?h('div',{class:'tags'},subs.map(([k,v])=>h('span',{class:'tag fixa num'},k+' · '+brl(v)))):null,
+    g.marc?h('div',{class:'folha-volta'},h('button',{type:'button',class:'btn small ghost',onclick:()=>abrirMarcadores(g.rot)},'Ver o marcador completo ›')):null,
+    L.length?h('div',{class:'rows cat-rows'},L.map(it=>linhaSaida(it,nomeM))):h('p',{class:'empty'},'Nenhuma saída aqui em '+nomeMes(m)+'.'),
+    h('div',{class:'actions'},h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'‹ Voltar aos cards')))}
+const ehFolhaSaida=el=>!!(el&&el.classList&&el.classList.contains('folha-said'));
+/* janela do card. "‹ Voltar" fecha e volta aos cards (foco no card tocado). O que se abre a partir dela (um lançamento, a edição,
+   o marcador completo) volta para ela ao fechar, já com os dados novos */
+function abrirFolhaSaida(g,m,nomeM){const dlg=$('#dlg'),estava=dlg.open;dlg.replaceChildren(folhaSaida(g,m,nomeM));
+  if(!estava)dlg.addEventListener('close',()=>{const daFolha=ehFolhaSaida(dlg.firstChild);
+    setTimeout(()=>{if(dlg.open)return;
+      if(!daFolha&&S.view==='saidas'&&S.mes===m){const n=cardsSaidas(m);abrirFolhaSaida(n.cards.find(x=>x.k===g.k)||cardVazio(g.k,g.rot,g.marc),m,n.nomeM);return}
+      voltarFoco({foco:'said:'+g.k,sel:'button',i:0})},80)},{once:true});
+  mostraDlg(dlg)}
+/* com a janela do card aberta, um redesenho (dado novo daqui ou do outro aparelho) refaz o conteúdo dela, sem perder a rolagem e o foco */
+function atualizaFolhaSaida(m,n){const dlg=$('#dlg'),f=dlg.open?dlg.firstChild:null;if(!ehFolhaSaida(f)||f.getAttribute('data-mes')!==m)return;
+  const k=f.getAttribute('data-k'),g=n.cards.find(x=>x.k===k)||cardVazio(k,f.getAttribute('data-rot'),!!f.getAttribute('data-marc'));
+  if(assinaSaida(g)===f.getAttribute('data-ass'))return;
+  const st=dlg.scrollTop,fs=f.scrollTop,ae=document.activeElement,bs0=[...f.querySelectorAll('button')],idx=ae&&f.contains(ae)?bs0.indexOf(ae):-1;
+  const nf=folhaSaida(g,m,n.nomeM);dlg.replaceChildren(nf);dlg.scrollTop=st;nf.scrollTop=fs;
+  if(idx>=0){const bs=nf.querySelectorAll('button'),b=bs[Math.min(idx,bs.length-1)];if(b)try{b.focus({preventScroll:true})}catch(_){}}}
+function telaSaidas(m){const n=cardsSaidas(m),{c,todos,marcs,cards}=n,p=calc(addMes(m,-1));
   const bt=g=>{const subs=Object.keys(g.sub).map(k=>[k,g.sub[k]]).sort((a,b)=>b[1]-a[1]);
-    return h('button',{type:'button',class:'said-card'+(g.k==='todos'?' said-todos':'')+(g.marc?' said-marc':''),'data-k':g.k,'data-foco':'said:'+g.k,'aria-haspopup':'dialog',onclick:()=>abre(g)},
-      h('span',{class:'said-rot'},g.marc?[svgIco('marcador',12),' ',g.rot]:g.rot),h('strong',{class:'num'},brl(g.total)),h('small',{class:'num'},nL(g.itens.length)+' ›'),
+    return h('button',{type:'button',class:'said-card'+(g.k==='todos'?' said-todos':'')+(g.marc?' said-marc':''),'data-foco':'said:'+g.k,'aria-haspopup':'dialog',onclick:()=>abrirFolhaSaida(g,m,n.nomeM)},
+      h('span',{class:'said-rot'},g.marc?[svgIco('marcador',12),' ',g.rot]:g.rot),h('strong',{class:'num'},brl(g.total)),h('small',{class:'num'},nLanc(g.itens.length)+' ›'),
       subs.length>1?h('span',{class:'said-sub num'},subs.map(([k,v])=>h('span',null,k+' '+brl(v)))):null)};
   const bts=cards.map(bt),nF=cards.length-marcs.length;
-  return h('div',{class:'tela-said'},voltaMes(),totalMarcador(c.saidas,nL(todos.itens.length)+' · mês anterior '+brl(p.saidas),false,'Saídas de '+MESES[Number(m.slice(5))-1]),
+  atualizaFolhaSaida(m,n);
+  return h('div',{class:'tela-said'},voltaMes(),totalMarcador(c.saidas,nLanc(todos.itens.length)+' · mês anterior '+brl(p.saidas),false,'Saídas de '+MESES[Number(m.slice(5))-1]),
     todos.itens.length?[h('div',{class:'said-cards',role:'group','aria-label':'De onde saiu'},bts.slice(0,nF)),
       marcs.length?[h('h3',{class:'sub'},'Marcadores'),h('p',{class:'note said-nota'},'Só o que é deste mês. Já estão contados nos cards de cima.'),h('div',{class:'said-cards',role:'group','aria-label':'Marcadores deste mês'},bts.slice(nF))]:null]
       :h('p',{class:'empty'},'Nenhuma saída em '+nomeMes(m)+'.'))}
@@ -3233,7 +3251,7 @@ document.addEventListener('submit',ev=>{const f=ev.target;if(!f||!f.querySelecto
 /* o app navega de 10 anos antes a 10 anos depois do ano atual */
 const limMes=()=>{const a=anoDe(S.mesHoje);return{min:(a-10)+'-01',max:(a+10)+'-12'}};
 function go(m){S.atencaoTodos=false;const L=limMes();S.mes=m<L.min?L.min:m>L.max?L.max:m;render(true)}
-function route(){let v=location.hash.slice(1);if(v==='ano'){v='periodos';S.per='ano'}const antes=S.view;S.view=VISTAS.includes(v)?v:'mes';if(S.view!=='saidas'&&S.view!=='entradas')S.veioDoMes=false;render(true);if(antes!==S.view){window.scrollTo(0,0);if(window.travaTopo)window.travaTopo()}}
+function route(){let v=location.hash.slice(1);if(v==='ano'){v='periodos';S.per='ano'}const antes=S.view;S.view=VISTAS.includes(v)?v:'mes';if(S.view!=='saidas'&&S.view!=='entradas')S.veioDoMes=false;if(antes!==S.view&&S.view!=='saidas'){const d=$('#dlg');if(d&&d.open&&ehFolhaSaida(d.firstChild))d.close()}render(true);if(antes!==S.view){window.scrollTo(0,0);if(window.travaTopo)window.travaTopo()}}
 addEventListener('hashchange',route);
 /* aviso com botão: enquanto o foco está nele (leitor de tela, teclado), não some; ao sair, ainda fica alguns segundos */
 (()=>{const t=$('#toast');if(!t)return;t.addEventListener('focusin',()=>clearTimeout(toastT));

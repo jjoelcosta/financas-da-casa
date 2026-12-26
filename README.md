@@ -642,3 +642,10 @@ Um agente (nota 8), sem erro grave:
 - Em Saídas, a tela fica só com os cards. Tocar num card (Todos, Cartão, Pix, Débito, Caju, Dinheiro, Guardado ou um marcador) abre uma janela com o total do card, a divisão por cartão ou por conta quando houver, e os lançamentos dele.
 - A janela tem "‹ Voltar" no alto e "‹ Voltar aos cards" no fim. Os dois fecham a janela e voltam aos cards, com o foco no card que foi tocado. No card de marcador, "Ver o marcador completo ›" abre o detalhe de todos os meses.
 - Tocar num lançamento abre o lançamento, como antes. Nada mudou nos valores nem em Lançamentos.
+
+### Correções da revisão fria da versão 60
+
+- A janela do card se atualiza sozinha quando um lançamento dela é criado, editado ou apagado, aqui ou no outro celular, sem perder a rolagem. Se o card fica vazio, ela avisa "Nenhuma saída aqui".
+- O que se abre a partir da janela (um lançamento, a edição ou o marcador completo) volta para a janela ao fechar ou salvar, já com os dados novos. "‹ Voltar" continua voltando aos cards.
+- Sair de Saídas com a janela aberta (o voltar do celular) fecha a janela junto.
+- O card Todos tem só a borda de destaque, para não parecer escolhido. Tocar num card dá um retorno visual: ele encolhe um pouco.

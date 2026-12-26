@@ -1582,11 +1582,13 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 .said-card strong{font-size:clamp(16px,4.6vw,19px);line-height:1.15;overflow-wrap:anywhere}
 .said-card small{font-size:12px;color:var(--muted)}
 .said-card .said-sub{display:grid;gap:1px;font-size:12px;color:var(--muted);margin-top:2px}
-.said-card:active{background:var(--acc-bg);border-color:var(--accent)}
-.said-todos{background:var(--acc-bg);border-color:var(--accent)}
+/* card abre uma janela: retorno ao toque (encolhe um pouco); Todos tem só a borda de destaque, não parece "escolhido" */
+.said-card{transition:transform .08s ease,opacity .08s ease;-webkit-tap-highlight-color:transparent}
+.said-card:active{transform:scale(.97);opacity:.8}
+.said-todos{border-color:var(--accent)}
 .said-todos .said-rot{color:var(--accent)}
+@media (prefers-reduced-motion:reduce){.said-card{transition:none}.said-card:active{transform:none}}
 .folha-volta{display:flex;margin:0 0 6px}
-.folha-said .actions{justify-content:stretch}
 .folha-said .actions .btn{flex:1}
 .said-todos{grid-column:1/-1}
 /* "+ R$ X a receber" aparece também no celular (onde as outras linhas do card ficam escondidas) */
