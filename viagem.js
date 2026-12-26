@@ -75,9 +75,11 @@
     var ini = dataOk(v.inicio) ? v.inicio : datas[0] || '', fim = dataOk(v.fim) ? v.fim : datas[datas.length - 1] || '';
     if (ini && fim && fim < ini) fim = ini;
     var total = L.reduce(function (a, l) { return a + cent(l.valor); }, 0), nd = ini && fim ? dias(ini, fim) : 0;
-    var antes = 0, durante = 0, depois = 0, semData = 0, porDiaM = {};
+    var antes = 0, durante = 0, depois = 0, semData = 0, pagamentos = 0, porDiaM = {};
     L.forEach(function (l) {
       var c = cent(l.valor);
+      /* parcela de um pagamento (o resort em 10x no Pix): é pagamento da viagem, não gasto de um dia; fica fora de antes/durante/depois e do "por dia" */
+      if (l.pagamento) { pagamentos += c; return; }
       if (!dataOk(l.data)) { semData += c; return; }
       if (ini && l.data < ini) antes += c; else if (fim && l.data > fim) depois += c; else { durante += c; porDiaM[l.data] = (porDiaM[l.data] || 0) + c; }
     });
@@ -89,7 +91,7 @@
     return {
       nome: v.nome || '', inicio: ini, fim: fim, dias: nd, lancamentos: L.length, total: real(total),
       /* antes: o que foi pago antes de sair (passagem, reserva de hotel); depois: o que chegou depois de voltar */
-      antes: real(antes), durante: real(durante), depois: real(depois), semData: real(semData),
+      antes: real(antes), durante: real(durante), depois: real(depois), semData: real(semData), pagamentos: real(pagamentos),
       mediaDia: nd ? Math.round(total / nd) / 100 : 0,          /* tudo dividido pelos dias: o custo de cada dia de viagem */
       mediaDiaLocal: nd ? Math.round(durante / nd) / 100 : 0,   /* só o que foi gasto durante: o dia a dia no destino */
       porDia: porDia, maiorDia: maiorDia && maiorDia.total > 0 ? maiorDia : null,

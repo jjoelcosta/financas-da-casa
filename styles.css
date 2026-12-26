@@ -1611,3 +1611,14 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 @media (max-width:480px){.pago-nums{grid-template-columns:1fr;gap:6px}.pago-nums>div{grid-template-columns:1fr auto;column-gap:10px;align-items:center}
   .pago-nums>div>b{grid-column:2;grid-row:1/span 2;font-size:16px}.pago-nums>div>small{grid-column:1}}
 .said-card strong.said-apagar{color:var(--muted)}
+/* palavra comprida sem espaço (MERCADOLIVRE*MERCADOLIVRE, marcador ou parte longos) quebra dentro da janela, sem rolagem lateral */
+dialog h2,.folha{overflow-wrap:anywhere}.folha{grid-template-columns:minmax(0,1fr)}dialog{overflow-x:hidden}
+/* marcador: mês a mês, orçamento e previsto da parte */
+.mes-a-mes{border:1px solid var(--line);border-radius:12px;padding:0 12px;margin-top:4px}
+.mes-a-mes summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+.mm-rows{display:grid;gap:2px;padding-bottom:8px}
+.mm-row{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;gap:8px;align-items:center;min-height:44px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;padding:0 2px;cursor:pointer}
+.mm-row .mm-m{font-weight:600}.mm-row .mm-s{color:var(--muted);font-size:13px;overflow-wrap:anywhere}.mm-row.mm-hoje .mm-m{color:var(--accent)}.mm-row.mm-atras .mm-s{color:var(--bad)}
+.orc-marc{display:grid;gap:8px;justify-items:start}.orc-marc .orc-txt{margin:0}
+.orc-barra{width:100%;height:10px;border-radius:6px;background:var(--line);overflow:hidden}.orc-barra i{display:block;height:100%;background:var(--accent);border-radius:6px}.orc-barra.passou i{background:var(--bad)}
+.said-card .parte-orc{color:var(--muted)}.said-card .parte-orc.passou{color:var(--bad)}

@@ -17,12 +17,13 @@ const viagensCfg=()=>{const v=cfg().viagens;return Array.isArray(v)?v.filter(x=>
 const viagemDoNome=nome=>!temViagem()?null:viagensCfg().find(v=>norm(nomeLimpo(v.nome))===norm(nomeLimpo(nome)))||null;
 const viagemDaDataApp=d=>temViagem()&&dataReal(d)?Viagem.viagemDaData(viagensCfg(),d):null;
 /* gastos no formato do viagem.js; ref é o gasto do app (para abrir e editar) */
+/* pagamento: parcela de um pagamento (conta ou gasto com "3/10"), que fica à parte do "antes, durante e depois" e do "por dia" */
 const lancViagem=()=>{const out=rows('gastos').map(g=>({valor:Number(g.valor)||0,data:g.data||'',categoria:g.categoria||'',descricao:g.descricao||'',quem:g.quem||'',
-  forma:(g.forma||'')+(g.cartao?' '+g.cartao:''),marcador:g.marcador||'',grupo:g.grupo||'',ref:g}));
+  forma:(g.forma||'')+(g.cartao?' '+g.cartao:''),marcador:g.marcador||'',grupo:g.grupo||'',ref:g,pagamento:!!parcConta(g)}));
   /* conta fixa com marcador entra pelo valor dela (data do pagamento; sem pagamento, o dia do vencimento) */
   for(const c of rows('contas'))if(c.marcador){const[y,mo]=c.mes.split('-').map(Number),ult=new Date(y,mo,0).getDate();
     out.push({valor:contaValor(c)/100,data:c.pago&&dataReal(c.dataPago)?c.dataPago:c.mes+'-'+String(Math.min(c.dia||ult,ult)).padStart(2,'0'),categoria:'Conta fixa',descricao:c.nome||'',quem:c.quem||'',
-      forma:(c.forma||'')+(c.cartao?' '+c.cartao:''),marcador:c.marcador,grupo:'',ref:c,col:'contas'})}
+      forma:(c.forma||'')+(c.cartao?' '+c.cartao:''),marcador:c.marcador,grupo:'',ref:c,col:'contas',pagamento:!!parcConta(c)})}
   /* entrada com marcador (reembolso, ajuda de custo) abate do total da viagem */
   for(const e of rows('entradas'))if(e.marcador)out.push({valor:-(Number(e.valor)||0),data:e.data||'',categoria:'Reembolso ou entrada',descricao:e.descricao||e.tipo||'',quem:e.quem||'',forma:'',marcador:e.marcador,grupo:'',ref:e,col:'entradas'});
   return out};
@@ -61,9 +62,11 @@ let telaViva=null;
 const assinaMarc=nome=>comMarcadorDe(nome).map(o=>o.col+':'+o.r.id+':'+(o.r.atualizado||'')+':'+(o.r.parte||'')+':'+(o.r.valor||o.r.planejado||'')).join(',')+'#'+partesDe(nome).join('|')+'#'+anosTodos().length;
 function vivaTela(el,nome,fn){const d=$('#dlg');if(d.open&&d.firstChild&&d.firstChild.contains(el))telaViva={el:d.firstChild,nome,fn,sig:assinaMarc(nome)}}
 function atualizaTelaViva(){const t=telaViva,d=$('#dlg');if(!t)return;if(!d.open||d.firstChild!==t.el){telaViva=null;return}if(assinaMarc(t.nome)===t.sig)return;
-  const y=d.scrollTop,yf=t.el.scrollTop;telaViva=null;t.fn();if(d.firstChild){d.scrollTop=y;d.firstChild.scrollTop=yf}}
+  const y=d.scrollTop,yf=t.el.scrollTop,ae=document.activeElement,bs=[...t.el.querySelectorAll('button')],i=ae&&t.el.contains(ae)?bs.indexOf(ae):-1,txt=i>=0?ae.textContent:'';
+  telaViva=null;t.fn();if(d.firstChild){d.scrollTop=y;d.firstChild.scrollTop=yf;
+    if(i>=0){const nb=[...d.firstChild.querySelectorAll('button')],b=nb.find(x=>x.textContent===txt)||nb[Math.min(i,nb.length-1)];if(b)try{b.focus({preventScroll:true})}catch(_){}}}}
 /* lançamentos contados por compra (as parcelas de uma compra contam 1), como no resumo da viagem */
-const nCompras=L=>new Set(L.map(it=>it.col==='gastos'&&it.x.grupo?'g:'+it.x.grupo:it.col+':'+it.x.id)).size;
+const nCompras=L=>new Set(L.map(it=>chaveCompra(it.col,it.x))).size;
 /* marcador organizado em partes (tem lista ou lançamento com parte): o detalhe mostra os lançamentos só dentro de cada parte */
 const temPartes=nome=>partesDe(nome).length>0||comMarcadorDe(nome).some(o=>!!chaveMarc(o.r.parte));
 const valorMarc=(col,r)=>col==='entradas'?-cents(r.valor):col==='contas'?contaValor(r):cents(r.valor);
@@ -80,31 +83,77 @@ const dataLinha=it=>it.col==='contas'?(/^\d{4}-\d\d-\d\d$/.test(it.x.dataPago||'
 const ordemLinhas=L=>L.slice().sort((a,b)=>dataLinha(b).localeCompare(dataLinha(a))||(b.x.criado||0)-(a.x.criado||0));
 const linhaParte=(it,volta)=>{const x=it.x,col=it.col,d=dataLinha(it);
   return row({title:col==='contas'?x.nome:(x.descricao||x.categoria||x.tipo||'Entrada'),value:brl(it.v),acao:'ver',onclick:()=>{abrirRegistro(col,x);if(volta)voltarDepois(volta)},icon:icone(col==='entradas'?(x.tipo||''):(x.categoria||x.nome||'')),
-    meta:[col==='contas'?'Conta fixa':col==='entradas'?'Entrada (abate)':x.descricao?x.categoria:'',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',d?dataBR(d):'',x.quem,col==='gastos'&&x.parcelas>1&&x.parcela?chip(x.parcela+'/'+x.parcelas,'acc'):typeof chipParcConta==='function'?chipParcConta(x):null]})};
+    meta:[col==='contas'?'Conta fixa':col==='entradas'?'Entrada (abate)':x.descricao?x.categoria:'',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',d?dataBR(d):'',x.quem,col==='gastos'&&x.parcelas>1&&x.parcela?chip(x.parcela+'/'+x.parcelas,'acc'):chipParcConta(x),col==='contas'?chipSitParc(x):null]})};
 /* quanto do marcador já passou e quanto ainda vem, pelo mês em que cada lançamento conta nas telas do mês e em Saídas
    (parcela: o mês dela). Só aparece quando há lançamentos em meses diferentes do atual */
-function resumoPago(nome){const hj=S.mesHoje,dh=hoje(),o={antes:0,mes:0,depois:0,atras:0,ult:'',ent:0,outro:false};
-  /* Já pago: o que já saiu (conta paga, em qualquer mês; gasto com data até hoje; no cartão, fatura de mês passado).
+/* a conta do quadro (sem tela): cada lançamento no mês em que aparece nas telas do mês e em Saídas (pm), e se já saiu */
+function contaPago(nome){const hj=S.mesHoje,dh=hoje(),o={antes:0,mes:0,depois:0,atras:0,ult:'',ent:0,outro:false,pm:{}};
+  /* Já pago: o que já saiu (conta paga, em qualquer mês, com a data do pagamento até hoje; gasto com data até hoje; no cartão, fatura de mês passado).
      Neste mês: o que vence/cai neste mês e ainda não saiu. Falta pagar: os próximos meses e o que ficou atrasado.
      Entrada com o marcador (reembolso) abate do total e fica numa linha à parte */
   const poe=(v,m)=>{if(m<hj){o.depois+=v;o.atras+=v}else if(m===hj)o.mes+=v;else{o.depois+=v;if(m>o.ult)o.ult=m}};
+  /* mm: o mês do lançamento nas telas; mp: o mês em que o que falta cai (pagamento programado: o mês da data) */
+  const reg=(v,mm,saiu,mp)=>{const x=o.pm[mm]||(o.pm[mm]={pago:0,apagar:0});if(saiu){o.antes+=v;x.pago+=v}else{x.apagar+=v;poe(v,mp||mm)}};
   for(const a of comMarcadorDe(nome)){const r=a.r,v=valorMarc(a.col,r),mr=a.col==='gastos'?mesVisto(r):r.mes;if(mr&&mr!==hj)o.outro=true;
     if(a.col==='entradas'){o.ent-=v;continue}
-    if(a.col==='contas'){if(r.pago||contaFolha(r)&&r.mes<=hj){o.antes+=v;continue}
-      if(contaCredito(r)){if(r.mes<hj)o.antes+=v;else poe(v,r.mes);continue}
-      poe(v,r.mes);continue}
-    if(isCredito(r.forma)){if(r.mes<hj)o.antes+=v;else poe(v,r.mes);continue}
-    if(!r.data||r.data<=dh)o.antes+=v;else poe(v,mesDaData(r.data,r.mes))}
-  if(!o.outro)return null;
+    if(a.col==='contas'){if(contaFolha(r)){reg(v,r.mes,r.mes<=hj);continue}
+      /* no cartão: o mês da fatura em que a conta cai (não o mês da conta), como nas faturas */
+      if(contaCredito(r)){const mf=mesFaturaConta(r);reg(v,mf,mf<hj&&contaCobrada(r),mf<hj?hj:mf);continue}
+      /* paga com data depois de hoje: ainda não saiu (programada), conta no mês da data do pagamento */
+      if(r.pago){const pg=contaProgramada(r);reg(v,r.mes,!pg,pg?r.dataPago.slice(0,7):null);continue}
+      reg(v,r.mes,false);continue}
+    if(isCredito(r.forma)){reg(v,r.mes,r.mes<hj);continue}
+    {const sa=!r.data||r.data<=dh;reg(v,mr,sa,sa?null:mesDaData(r.data,r.mes))}}
+  return o}
+/* quanto do marcador já passou e quanto ainda vem, pelo mês em que cada lançamento conta nas telas do mês e em Saídas
+   (parcela: o mês dela). Só aparece quando há lançamentos em meses diferentes do atual. Embaixo, o "por mês" do que falta e o mês a mês */
+function resumoPago(nome){const o=contaPago(nome),hj=S.mesHoje;if(!o.outro)return null;
   const num=(rot,val,sub)=>h('div',null,h('small',null,rot),h('b',{class:'num'},brl(val)),sub?h('small',{class:'num'},sub):null);
+  const ms=Object.keys(o.pm).filter(m=>o.pm[m].pago||o.pm[m].apagar).sort(),fut=ms.filter(m=>m>hj&&o.pm[m].apagar>0),vf=fut.reduce((s,m)=>s+o.pm[m].apagar,0);
+  /* tocar num mês leva às Saídas dele (onde fica o card do marcador) */
+  const irMes=m=>{const d=$('#dlg');if(d.open)d.close();go(m);if(location.hash!=='#saidas')location.hash='#saidas'};
+  const sit=(x,m)=>x.apagar&&x.pago?brl(x.pago)+' pago · '+brl(x.apagar)+(m<hj?' atrasado':' a pagar'):x.apagar?(m<hj?'atrasado':'a pagar'):'pago';
   return h('div',null,h('div',{class:'cat-nums pago-nums'},num('Já pago',o.antes,'já saiu'),num('Neste mês',o.mes,nomeMes(hj)+' · a pagar'),
     num('Falta pagar',o.depois,(o.ult?'até '+mesAbr(o.ult):'')+(o.atras?(o.ult?' · ':'')+brl(o.atras)+' atrasado':'')||'nada a vencer')),
+    fut.length>1?h('p',{class:'note num'},'Nos próximos '+fut.length+' meses: '+brl(vf)+', ≈ '+brl(Math.round(vf/fut.length))+' por mês.'):null,
+    ms.length>1?h('details',{class:'mes-a-mes'},h('summary',null,'Mês a mês'),h('div',{class:'mm-rows'},ms.map(m=>{const x=o.pm[m];
+      return h('button',{type:'button',class:'mm-row'+(m===hj?' mm-hoje':'')+(x.apagar&&m<hj?' mm-atras':''),onclick:()=>irMes(m),'aria-label':nomeMes(m)+': '+brl(x.pago+x.apagar)+', '+sit(x,m)+'. Ver as saídas do mês'},
+        h('span',{class:'mm-m'},mesAbr(m)),h('span',{class:'mm-s num'},sit(x,m)),h('b',{class:'num'},brl(x.pago+x.apagar)))}))):null,
     o.ent?h('p',{class:'note num'},'Entradas com este marcador (reembolso) abatem '+brl(o.ent)+' do total.'):null)}
+/* ---------- orçamento (opcional) do marcador e de cada parte: o planejado e o quanto ainda cabe.
+   Fica nos Ajustes (orcMarc, pela chave do nome: {t: total, p: {chave da parte: valor}}), em reais como os limites das categorias ---------- */
+const objOrc=f=>Object.assign({},f&&f.orcMarc&&typeof f.orcMarc==='object'&&!Array.isArray(f.orcMarc)?f.orcMarc:{});
+const orcDe=nome=>{const k=chaveMarc(nome),o=k?objOrc(cfg())[k]:null;return o&&typeof o==='object'?o:null};
+const orcTotal=nome=>{const o=orcDe(nome);return o&&numOk(o.t)&&o.t>0?cents(o.t):0};
+const orcParte=(nome,parte)=>{const o=orcDe(nome),p=o&&o.p&&typeof o.p==='object'?o.p[chaveMarc(parte)]:null;return numOk(p)&&p>0?cents(p):0};
+function blocoOrc(nome,volta){const lim=orcTotal(nome),tm=totalDoMarcador(nome),tot=tm&&numOk(tm.c)?tm.c:0;
+  const bt=h('button',{type:'button',class:'btn small ghost so-tela',onclick:()=>{formOrc(nome);voltarDepois(volta)}},lim||partesDe(nome).some(p=>orcParte(nome,p))?'Editar orçamento':'Definir orçamento');
+  if(!lim)return h('div',{class:'orc-marc'},bt);
+  const sobra=lim-tot,pc=Math.max(0,Math.min(100,Math.round(tot/lim*100)));
+  return h('div',{class:'orc-marc'},h('p',{class:'orc-txt num'},h('b',null,brl(tot)),' de '+brl(lim)+' planejados · '+(sobra>=0?'cabem mais '+brl(sobra):'passou '+brl(-sobra))),
+    h('div',{class:'orc-barra'+(sobra<0?' passou':''),role:'img','aria-label':pc+'% do orçamento'},h('i',{style:'width:'+pc+'%'})),bt)}
+function formOrc(nome){const o=orcDe(nome)||{},P=partesDe(nome),vp=p=>{const x=o.p&&typeof o.p==='object'?o.p[chaveMarc(p)]:null;return numOk(x)&&x>0?x:null};
+  const values={t:numOk(o.t)&&o.t>0?o.t:null};P.forEach((p,i)=>{values['p'+i]=vp(p)});
+  openForm({title:'Orçamento de '+nome,salvarTexto:'Salvar orçamento',values,
+    fields:[{name:'t',label:'Quanto planejam gastar no total (opcional)',type:'money',hint:'Deixe vazio para não usar. É só para comparar: não muda nenhum valor.'}]
+      .concat(P.length?[{name:'infoP',type:'info',text:()=>'Por parte (opcional):'}].concat(P.map((p,i)=>({name:'p'+i,label:p,type:'money',half:true}))):[]),
+    async onSave(v){const t=numOk(v.t)&&v.t>0?v.t:0,pp={};if(v.t!=null&&v.t!==''&&!(numOk(v.t)&&v.t>=0))throw{field:1,message:'Valor inválido.'};
+      P.forEach((p,i)=>{const x=v['p'+i];if(numOk(x)&&x>0)pp[chaveMarc(p)]=x});const k=chaveMarc(nome);
+      const ok=await saveConfig(f=>{const om=objOrc(f),ant=om[k]&&typeof om[k]==='object'?om[k]:{},
+          /* parte que não está mais na lista (tirada em outro aparelho) mantém o valor que tinha */
+          resto=Object.assign({},ant.p&&typeof ant.p==='object'?ant.p:{});for(const p of P)delete resto[chaveMarc(p)];const pf=Object.assign(resto,pp);
+        if(t>0||Object.keys(pf).length)om[k]={t,p:pf};else delete om[k];return Object.assign({},f,{orcMarc:om})});
+      if(!ok)throw marcado(new Error('config'));toast(t||Object.keys(pp).length?'Orçamento de '+nome+' salvo.':'Orçamento de '+nome+' tirado.')}})}
+/* nome da parte trocado: o orçamento dela vai junto */
+function moverOrcParte(nome,de,para){const k=chaveMarc(nome),o=orcDe(nome);if(!o||!o.p||typeof o.p!=='object'||!(de in o.p)||de===para)return Promise.resolve(true);
+  return saveConfig(f=>{const om=objOrc(f),a=om[k];if(!a||!a.p||!(de in a.p))return f;const p=Object.assign({},a.p);if(!(para in p))p[para]=p[de];delete p[de];om[k]=Object.assign({},a,{p});return Object.assign({},f,{orcMarc:om})},{quieto:true})}
 /* gasto novo já com o marcador (e a parte); salvo ou cancelado, volta para a tela de onde saiu */
 function lancarNoMarcador(nome,parte,volta){formGasto(null,null,{base:{marcador:nome,parte:parte||''}});voltarDepois(volta)}
 const btLancar=(nome,parte,volta,rot)=>h('button',{type:'button',class:'btn small tonal parte-lancar',onclick:()=>lancarNoMarcador(nome,parte,volta)},rot);
+/* parcelas de um pagamento (Pix, boleto) como conta fixa já com o marcador e a parte: "Quantas parcelas" faz os meses */
+const btParcelas=(nome,parte,volta)=>h('button',{type:'button',class:'btn small ghost parte-lancar',onclick:()=>{formConta(null,null,{marcador:nome,parte:parte||''});voltarDepois(volta)}},'+ Parcelas no Pix ou boleto');
 /* bloco "Partes" do detalhe do marcador (e da viagem): um card por parte; tocar abre a janela dela */
-function secaoPartes(nome,voltar){const P=partesDoMarcador(nome),lanc=h('div',{class:'partes-lanc so-tela'},btLancar(nome,'',voltar,'+ Lançar gasto neste marcador'));
+function secaoPartes(nome,voltar){const P=partesDoMarcador(nome),lanc=h('div',{class:'partes-lanc so-tela'},btLancar(nome,'',voltar,'+ Lançar gasto neste marcador'),btParcelas(nome,'',voltar));
   setTimeout(()=>vivaTela(lanc,nome,voltar),0);
   if(!P.usadas&&!partesDe(nome).length)return h('div',null,lanc,h('div',{class:'partes-conv so-tela'},h('p',{class:'note'},'Separe este marcador em partes ("Passagens", "Hospedagem", "Uber", "Presentes"). Tudo continua somando no total.'),
     h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Criar partes')));
@@ -113,9 +162,11 @@ function secaoPartes(nome,voltar){const P=partesDoMarcador(nome),lanc=h('div',{c
   const gs=P.grupos.find(g=>!g.k),nSem=gs?nCompras(gs.itens):0,semL=gs?ordemLinhas(gs.itens):[];
   return h('div',{class:'partes'},lanc,h('h3',{class:'sub'},'Partes'),
     h('div',{class:'said-cards',role:'group','aria-label':'Partes de '+nome},P.grupos.filter(g=>g.k).map(g=>h('button',{type:'button',class:'said-card'+(g.k?'':' parte-sem'),'aria-haspopup':'dialog',onclick:()=>abrirParte(nome,g.k,voltar,g.rot)},
-      h('span',{class:'said-rot'},g.rot),h('strong',{class:'num'},brl(g.total)),h('small',{class:'num'},nLanc(nCompras(g.itens))+pct(g.total)+' ›')))),
+      h('span',{class:'said-rot'},g.rot),h('strong',{class:'num'},brl(g.total)),
+      orcParte(nome,g.rot)?h('small',{class:'num parte-orc'+(g.total>orcParte(nome,g.rot)?' passou':'')},'de '+brl(orcParte(nome,g.rot))+' previstos'):null,
+      h('small',{class:'num'},nLanc(nCompras(g.itens))+pct(g.total)+' ›')))),
     /* no PDF os cards (botões) saem: fica a lista simples */
-    h('div',{class:'print-only partes-print'},P.grupos.map(g=>h('p',null,g.rot+': '+brl(g.total)+' · '+nLanc(nCompras(g.itens))+pct(g.total)))),
+    h('div',{class:'print-only partes-print'},P.grupos.map(g=>h('p',null,g.rot+': '+brl(g.total)+(g.k&&orcParte(nome,g.rot)?' de '+brl(orcParte(nome,g.rot))+' previstos':'')+' · '+nLanc(nCompras(g.itens))+pct(g.total)))),
     semL.length?h('div',{class:'partes-sem so-tela'},h('h3',{class:'sub'},'Sem parte · '+brl(gs.total)),h('div',{class:'rows cat-rows'},semL.map(it=>linhaParte(it,voltar))),
       h('button',{type:'button',class:'btn small tonal',onclick:()=>abrirEscolherPartes(nome,voltar)},nSem===1?'Escolher a parte deste':'Escolher a parte destes '+nSem)):null,
     h('div',{class:'partes-acoes so-tela'},h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Organizar partes')))}
@@ -126,7 +177,7 @@ function abrirParte(nome,k,voltar,rot0){voltaDlg=null;const dlg=$('#dlg'),P=part
     h('div',{class:'folha-volta'},h('button',{type:'button',class:'btn small ghost',onclick:()=>voltar()},'‹ Voltar')),
     h('h2',{id:'dlg-title'},g.rot),h('p',{class:'note'},'Parte do marcador "'+nome+'"'),
     totalMarcador(g.total,nLanc(nCompras(L))+(P.total>0&&g.total>0?' · '+Math.round(g.total/P.total*100)+'% do marcador':''),false),
-    h('div',{class:'partes-lanc so-tela'},btLancar(nome,g.k?g.rot:'',volta,g.k?'+ Lançar gasto em "'+g.rot+'"':'+ Lançar gasto sem parte')),
+    h('div',{class:'partes-lanc so-tela'},btLancar(nome,g.k?g.rot:'',volta,g.k?'+ Lançar gasto em "'+g.rot+'"':'+ Lançar gasto sem parte'),btParcelas(nome,g.k?g.rot:'',volta)),
     L.length?h('div',{class:'rows cat-rows'},L.map(it=>linhaParte(it,volta))):h('p',{class:'empty'},'Nenhum lançamento nesta parte ainda. Toque em "+ Lançar gasto" aqui em cima, ou escolha a parte no lançamento (em "Mais opções").'),
     h('div',{class:'actions'},h('div',{class:'left'},g.k?h('button',{type:'button',class:'btn ghost',onclick:()=>formRenomearParte(nome,g,()=>abrirParte(nome,chaveMarc(g.novo||g.rot),voltar,g.novo||g.rot))},'Renomear'):null),
       h('button',{type:'button',class:'btn',onclick:()=>voltar()},'‹ Voltar ao marcador'))));
@@ -162,6 +213,7 @@ function formRenomearParte(nome,g,depois){
       const k=chaveMarc(g.rot),kt=chaveMarc(t),junta=kt!==k&&(temParte(partesDe(nome),t)||comMarcadorDe(nome).some(o=>chaveMarc(o.r.parte)===kt));
       /* a lista: troca no lugar (não passa do máximo); se o nome novo já é outra parte, as duas viram uma só */
       const ok=await mudarPartes(nome,atual=>temParte(atual,g.rot)?atual.map(x=>chaveMarc(x)===k?t:x):temParte(atual,t)?atual:atual.concat([t]));if(!ok)throw marcado(new Error('config'));
+      await moverOrcParte(nome,k,kt);
       /* os lançamentos: os de agora (inclusive os que chegaram do outro celular depois de abrir a tela) */
       let n=0;for(const a of comMarcadorDe(nome)){const r=a.r;if(chaveMarc(r.parte)!==k||r.parte===t)continue;
         try{await put(a.col,Object.assign({},r,{parte:t}));n++}catch(e){if(!(e&&e.shown))toast('Parei depois de '+n+'. Salve de novo para terminar.');throw marcado(e||new Error('parte'))}}
@@ -242,7 +294,8 @@ function formViagem(v,nomeSugerido){
       }
       const ok=await saveConfig(f=>{const l=(Array.isArray(f.viagens)?f.viagens:[]).filter(z=>z&&z.id!==nova.id);if(l.length>=200&&!antes)return null;const o=Object.assign({},f,{viagens:l.concat(nova)});
         /* renomear: a lista de partes vai junto para o nome novo */
-        const ka=antes?chaveMarc(antes.nome):'',kn=chaveMarc(nome);if(ka&&ka!==kn){const pm=objPartes(f);if(pm[ka]){pm[kn]=listaPartes(arrPartes(pm[kn]).concat(arrPartes(pm[ka])));delete pm[ka];o.partesMarc=Object.assign({},pm)}}
+        const ka=antes?chaveMarc(antes.nome):'',kn=chaveMarc(nome);if(ka&&ka!==kn){const pm=objPartes(f);if(pm[ka]){pm[kn]=listaPartes(arrPartes(pm[kn]).concat(arrPartes(pm[ka])));delete pm[ka];o.partesMarc=Object.assign({},pm)}
+          const om=objOrc(f);if(om[ka]){if(!om[kn])om[kn]=om[ka];delete om[ka];o.orcMarc=om}}
         return o});
       if(!ok)throw marcado(new Error('config'));
       renomeando=null;
@@ -257,7 +310,7 @@ function formViagem(v,nomeSugerido){
         const alvo=comMarcadorDe(antes.nome);let feitos=0;
         try{for(const a of alvo){const o=Object.assign({},a.r);delete o.marcador;delete o.parte;await put(a.col,o);feitos++}}
         catch(e){throw{field:1,message:'Tirei o marcador de '+feitos+' de '+alvo.length+' lançamentos e parei. A viagem não foi excluída; tente de novo.'}}
-        const ok=await saveConfig(f=>{const pm=objPartes(f);delete pm[chaveMarc(antes.nome)];return Object.assign({},f,{viagens:(Array.isArray(f.viagens)?f.viagens:[]).filter(z=>z&&z.id!==antes.id),partesMarc:Object.assign({},pm)})});
+        const ok=await saveConfig(f=>{const pm=objPartes(f),om=objOrc(f);delete pm[chaveMarc(antes.nome)];delete om[chaveMarc(antes.nome)];return Object.assign({},f,{viagens:(Array.isArray(f.viagens)?f.viagens:[]).filter(z=>z&&z.id!==antes.id),partesMarc:Object.assign({},pm),orcMarc:om})});
         if(!ok)throw marcado(new Error('config'));toast('Viagem excluída e marcador tirado de '+feitos+(feitos===1?' lançamento.':' lançamentos.'))}}]:[]});
 }
 
@@ -281,26 +334,30 @@ function abrirViagem(nome,op){
     return l.length?h('div',{class:'hb'},l.map(x=>h('div',{class:'hb-row'},h('div',{class:'lab'},h('span',null,x[campo]),h('span',{class:'num'},brl(cents(x.total))+(x.pct!=null?' · '+NF_PCT.format(x.pct)+'%':''))),
       h('div',{class:'track'},h('i',{style:'width:'+(cents(x.total)/mx*100)+'%'}))))):null};
   const sem=comDatas?Viagem.semMarcador(lancViagem().filter(x=>!x.col),v):[];
+  /* antes de a viagem começar, custo por dia, gasto no destino e dia mais caro ainda não querem dizer nada: ficam para quando ela começar */
+  const hj=hoje(),antesV=comDatas&&!!v.inicio&&hj<v.inicio,faltaD=antesV?Math.round((new Date(v.inicio+'T12:00')-new Date(hj+'T12:00'))/864e5):0;
+  const nL=new Set(r.itens.map((x,i)=>x.ref?chaveCompra(x.col||'gastos',x.ref):'i'+i)).size,volta=()=>abrirViagem(v.nome,op);
   const corpo=falta?[h('p',{class:'banner',role:'status'},'Carregando os lançamentos de todos os anos para somar a viagem…')]:[
-    totalMarcador(cents(r.total),r.lancamentos+(r.itens.some(x=>x.col)?(r.lancamentos===1?' lançamento':' lançamentos'):(r.lancamentos===1?' gasto':' gastos'))+(comDatas&&cents(r.antes)>0?' · '+brl(cents(r.antes))+' antes de sair':''),falta),
+    totalMarcador(cents(r.total),nL+(r.itens.some(x=>x.col)?(nL===1?' lançamento':' lançamentos'):(nL===1?' gasto':' gastos'))+(comDatas&&!antesV&&cents(r.antes)>0?' · '+brl(cents(r.antes))+' antes de sair':''),falta),
+    typeof notaNoMes==='function'?notaNoMes(op):null,resumoPago(v.nome),blocoOrc(v.nome,volta),secaoPartes(v.nome,volta),
+    antesV?h('p',{class:'note'},'Custo por dia, gasto no destino e dia mais caro aparecem quando a viagem começar.'):null,
     h('div',{class:'cat-nums'},
-      comDatas?num('Custo por dia',brl(cents(r.mediaDia)),'tudo ÷ '+r.dias+(r.dias===1?' dia':' dias')):null,
-      comDatas?num('No destino, por dia',brl(cents(r.mediaDiaLocal)),'só os dias da viagem'):null,
+      comDatas&&!antesV?num('Custo por dia',brl(cents(r.mediaDia)),'tudo ÷ '+r.dias+(r.dias===1?' dia':' dias')):null,
+      comDatas&&!antesV?num('No destino, por dia',brl(cents(r.mediaDiaLocal)),'só os dias da viagem'):null,
       r.maior?num('Maior gasto',brl(cents(r.maior.valor)),r.maior.descricao):null),
-    comDatas?h('p',{class:'note num'},'Antes de sair: '+brl(cents(r.antes))+' · Durante: '+brl(cents(r.durante))+' · Depois de voltar: '+brl(cents(r.depois))+(r.semData?' · Sem data: '+brl(cents(r.semData)):'')+(r.maiorDia?' · Dia mais caro: '+dataBR(r.maiorDia.data).slice(0,5)+' ('+brl(cents(r.maiorDia.total))+')':'')):null,
-    comDatas&&r.porDia.length>1&&r.porDia.length<=62&&r.porDia.some(x=>cents(x.total))?h('div',null,h('h3',{class:'sub'},'Gasto por dia'),h('div',{class:'hb'},(()=>{const mx=Math.max(1,...r.porDia.map(x=>cents(x.total)));
+    comDatas&&!antesV?h('p',{class:'note num'},'Antes de sair: '+brl(cents(r.antes))+' · Durante: '+brl(cents(r.durante))+' · Depois de voltar: '+brl(cents(r.depois))+(cents(r.pagamentos)?' · Parcelas do pagamento: '+brl(cents(r.pagamentos)):'')+(r.semData?' · Sem data: '+brl(cents(r.semData)):'')+(r.maiorDia?' · Dia mais caro: '+dataBR(r.maiorDia.data).slice(0,5)+' ('+brl(cents(r.maiorDia.total))+')':'')):null,
+    comDatas&&!antesV&&r.porDia.length>1&&r.porDia.length<=62&&r.porDia.some(x=>cents(x.total))?h('div',null,h('h3',{class:'sub'},'Gasto por dia'),h('div',{class:'hb'},(()=>{const mx=Math.max(1,...r.porDia.map(x=>cents(x.total)));
       return r.porDia.map(x=>h('div',{class:'hb-row'},h('div',{class:'lab'},h('span',null,dataBR(x.data).slice(0,5)),h('span',{class:'num'},brl(cents(x.total)))),h('div',{class:'track'},h('i',{style:'width:'+(cents(x.total)/mx*100)+'%'}))))})())):null,
-    typeof notaNoMes==='function'?notaNoMes(op):null,resumoPago(v.nome),secaoPartes(v.nome,()=>abrirViagem(v.nome,op)),
     !temPartes(v.nome)&&r.porCategoria.some(x=>x.total>0)?h('div',null,h('h3',{class:'sub'},'Por categoria'),barras(r.porCategoria,'categoria')):null,
     r.porPessoa.length>1?h('div',null,h('h3',{class:'sub'},'Por pessoa'),barras(r.porPessoa,'quem')):null,
     r.porForma.length>1?h('div',null,h('h3',{class:'sub'},'Por forma de pagamento'),barras(r.porForma,'forma')):null,
     sem.length?h('button',{type:'button',class:'btn',onclick:()=>abrirSemMarcador(v)},'Há '+sem.length+(sem.length===1?' gasto sem marcador':' gastos sem marcador')+' de '+periodoViagem(v)):null,
     r.itens.length?h('div',{class:temPartes(v.nome)?'so-print':null},h('h3',{class:'sub'},r.itens.some(x=>x.col)?'Lançamentos':'Gastos'),h('div',{class:'rows cat-rows'},r.itens.slice().reverse().map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>abrirLancViagem(x),
-      icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.forma,dataBR(x.data),x.quem,x.partes&&x.partes.length>1?chip(x.partes.length+' parcelas','acc'):null,x.ref&&x.ref.parte?chip(x.ref.parte):null]}))))
+      icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.forma,dataBR(x.data),x.quem,x.partes&&x.partes.length>1?chip(x.partes.length+' parcelas','acc'):x.ref?chipParcConta(x.ref):null,x.col==='contas'&&x.ref?chipSitParc(x.ref):null,x.ref&&x.ref.parte?chip(x.ref.parte):null]}))))
       :h('p',{class:'empty'},'Nenhum lançamento com o marcador "'+v.nome+'" ainda.')];
   if(falta)setTimeout(()=>{const f=dlg.querySelector('.folha');if(f)vivaTela(f,v.nome,()=>abrirViagem(v.nome,op))},0);
   dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},v.nome),
-    h('p',{class:'note num'},comDatas?periodoViagem(v)+' · '+r.dias+(r.dias===1?' dia':' dias')+(v.ativa===false?' · marcação automática desligada':''):'Marcador sem datas: cadastre as datas para ver o custo por dia e marcar sozinho os gastos.'),
+    h('p',{class:'note num'},comDatas?periodoViagem(v)+' · '+r.dias+(r.dias===1?' dia':' dias')+(antesV?' · faltam '+faltaD+(faltaD===1?' dia':' dias'):'')+(v.ativa===false?' · marcação automática desligada':''):'Marcador sem datas: cadastre as datas para ver o custo por dia e marcar sozinho os gastos.'),
     corpo,
     h('div',{class:'actions'},h('div',{class:'left'},h('button',{type:'button',class:'btn ghost',onclick:()=>abrirViagens()},'‹ Todas'),
       h('button',{type:'button',class:'btn ghost',onclick:()=>formViagem(comDatas?v:null,comDatas?null:v.nome)},comDatas?'Editar':'Pôr datas'),
@@ -361,12 +418,12 @@ let DIZn=null;const memoDiz=new Map(),ehDizimo=t=>{const s=String(t||'');let v=m
 /* lançamentos {grupo, mes, valor em reais} de cada quadro, nos meses pedidos */
 function lancEvo(tipo,ms){const set=new Set(ms),out=[];
   if(tipo==='contas'){for(const c of rows('contas'))if(set.has(c.mes))out.push({grupo:nomeLimpo(c.nome)||'Sem nome',mes:c.mes,valor:contaValor(c)/100})}
-  else if(tipo==='categorias'){for(const g of rows('gastos')){const mv=mesVisto(g);if(set.has(mv))out.push({grupo:g.categoria||'Outros',mes:mv,valor:Number(g.valor)||0})}}
+  else if(tipo==='categorias'){for(const g of rows('gastos')){const mv=mesVisto(g);if(set.has(mv)&&!saiDepois(g))out.push({grupo:g.categoria||'Outros',mes:mv,valor:Number(g.valor)||0})}}
   else if(tipo==='entradas'){for(const e of rows('entradas'))if(set.has(e.mes)&&!entradaAReceber(e))out.push({grupo:e.tipo||'Outros',mes:e.mes,valor:Number(e.valor)||0})}
   else if(tipo==='salarios'){for(const e of rows('entradas'))if(set.has(e.mes)&&!entradaAReceber(e)&&norm(e.tipo||'')==='salario')out.push({grupo:e.quem||'Sem pessoa',mes:e.mes,valor:Number(e.valor)||0})}
   else if(tipo==='cartoes'){const ks=new Set();for(const g of rows('gastos'))if(isCredito(g.forma)&&set.has(g.mes))ks.add(cartaoKey(g));for(const c of rows('contas'))if(contaCredito(c)&&set.has(mesFaturaConta(c)))ks.add(cartaoKey(c));
     for(const m of ms)for(const k of ks){const t=totalFatura(m,k);if(t)out.push({grupo:k==='Crédito'?'Crédito sem cartão':k,mes:m,valor:t/100})}}
-  else if(tipo==='dizimo'){for(const g of rows('gastos')){const mv=mesVisto(g);if(set.has(mv)&&ehDizimo(g.categoria))out.push({grupo:g.categoria,mes:mv,valor:Number(g.valor)||0})}
+  else if(tipo==='dizimo'){for(const g of rows('gastos')){const mv=mesVisto(g);if(set.has(mv)&&!saiDepois(g)&&ehDizimo(g.categoria))out.push({grupo:g.categoria,mes:mv,valor:Number(g.valor)||0})}
     for(const c of rows('contas'))if(set.has(c.mes)&&ehDizimo(c.nome))out.push({grupo:nomeLimpo(c.nome),mes:c.mes,valor:contaValor(c)/100})}
   return out}
 const TIT_EVO={contas:'conta',categorias:'categoria',cartoes:'cartão',entradas:'tipo de entrada',salarios:'pessoa'};

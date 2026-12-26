@@ -140,6 +140,10 @@ async function restaurarBackup(lido,trazerApagados){
           if(typeof listaPartes==='function'&&typeof arrPartes==='function'){const pb=obj(b.partesMarc,v=>Array.isArray(v)),pm=Object.assign({},f.partesMarc&&typeof f.partesMarc==='object'&&!Array.isArray(f.partesMarc)?f.partesMarc:{});
             /* só os marcadores que não têm lista aqui: partes tiradas de propósito numa lista daqui não voltam */
             for(const k of Object.keys(pb)){if(arrPartes(pm[k]).length)continue;const l=listaPartes(arrPartes(pb[k]));if(l.length)pm[k]=l}if(Object.keys(pm).length)o.partesMarc=pm}
+          /* orçamento dos marcadores: o daqui fica; o da cópia entra só nos marcadores sem orçamento aqui */
+          {const ob=obj(b.orcMarc,v=>v&&typeof v==='object'&&!Array.isArray(v)),om=Object.assign({},f.orcMarc&&typeof f.orcMarc==='object'&&!Array.isArray(f.orcMarc)?f.orcMarc:{});let mudou=false;
+            for(const k of Object.keys(ob)){if(om[k]||k.length>80)continue;const x=ob[k],p={};if(x.p&&typeof x.p==='object'&&!Array.isArray(x.p))for(const[kp,vp]of Object.entries(x.p))if(kp.length<=80&&numOk(vp)&&vp>0)p[kp]=vp;
+              const t=numOk(x.t)&&x.t>0?x.t:0;if(t||Object.keys(p).length){om[k]={t,p};mudou=true}}if(mudou)o.orcMarc=om}
           /* metas do mês (versão 51): a daqui vale; sem ela, entra a da cópia */
           for(const k of ['metaGastos','metaGuardar'])if(!(numOk(f[k])&&f[k]>0)&&numOk(b[k])&&b[k]>0)o[k]=b[k];
           /* comércios juntados à mão: entram os da cópia que ainda não existem aqui */

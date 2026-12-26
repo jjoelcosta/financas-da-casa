@@ -704,3 +704,25 @@ Um agente (nota 8), sem erro grave:
 - **Data futura só soma na data:** no mês de hoje, gasto, reserva ou conta paga com data depois de hoje (fora do cartão, que segue a fatura) fica "programado" e não entra nas Saídas do Mês, da tela Saídas nem de Períodos até chegar o dia, igual ao saldo do topo e às entradas "a receber". Aparece em Lançamentos com "programado para …" e, em Saídas, numa linha à parte. Em mês passado ou futuro o mês é visto inteiro.
 - Conta paga em outro mês (adiantada ou atrasada) continua nas Saídas do mês dela e a linha mostra "paga em 26/12/2026".
 
+## Correções e planejamento do marcador (versão 67)
+
+**Correções da revisão**
+- A regra "data futura só soma na data" vale em todas as telas: o resumo de Lançamentos mostra o programado à parte ("+ R$ X programado"); uso do débito, acerto entre as pessoas e Evolução por categoria não contam o que ainda não saiu. O "programado para …" aparece uma vez só.
+- **Já pago** do marcador: conta paga com data depois de hoje fica em "Neste mês" ou "Falta pagar"; conta fixa no cartão conta pelo mês da fatura em que cai.
+- A nota do mês, aberta pelo card de Saídas, diz "nas saídas" (a parcela no cartão de uma fatura futura ainda não foi paga).
+- Conta em folha com marcador aparece no card de Saídas, numa linha "em folha" (já conta no total do marcador).
+- O aviso de "Desfazer" (e os outros avisos) fica dentro da janela aberta: à vista e tocável, sem cobrir nada nem ficar escondido atrás dela.
+- Texto comprido sem espaço (como "MERCADOLIVRE*MERCADOLIVRE") quebra dentro da janela, sem rolagem para o lado.
+- Janela nova começa no topo; voltar de um lançamento para a janela do card mantém a posição. O "voltar" do celular fecha a tela do marcador junto.
+- Ver um lançamento pela Busca, pelo Calendário, pela categoria ou pela fatura e fechar volta para a lista.
+- O resumo e o PDF da viagem mostram o "3/10" das parcelas; a janela do card mostra também o "1/3" do cartão.
+- "Começa na parcela" escondido (sem marcador) não vale mais. O app instalado procura versão nova ao voltar do segundo plano.
+
+**Planejamento do marcador e da viagem**
+- **Antes de a viagem começar**, a tela mostra primeiro o total, o Já pago / Falta pagar, o orçamento e as partes, com "faltam N dias". Custo por dia, gasto no destino e dia mais caro aparecem quando a viagem começar. A parcela de um pagamento (conta ou gasto com "3/10") fica à parte, em "Parcelas do pagamento", fora do "por dia".
+- **Situação de cada parcela** nas listas: "paga em dd/mm", "a pagar", "atrasada" ou "programada para dd/mm". No detalhe da conta, "Parcela 3 de 10 · faltam 7 (R$ X)".
+- **Contagem igual em todas as telas**: as parcelas de uma compra no cartão e a série de parcelas de uma conta contam como um lançamento.
+- **Mês a mês**: quadro com quanto o marcador pesa em cada mês (pago, a pagar, atrasado); tocar num mês abre as Saídas dele. Embaixo do Falta pagar, "Nos próximos N meses: R$ X, ≈ R$ Y por mês".
+- **Parcelas no Pix ou boleto**: no marcador (e em cada parte), "+ Parcelas no Pix ou boleto" abre a conta fixa já com o marcador e a parte. O campo "Quantas parcelas" faz os meses sozinho (um por mês, a partir do mês aberto; com "Começa na parcela"). Na edição de uma parcela, "Excluir esta e as próximas parcelas" tira de uma vez as que ainda não foram pagas, com Desfazer.
+- **Orçamento (opcional)** do marcador e de cada parte: "R$ X de R$ Y planejados · cabem mais R$ Z", com barra, e no card da parte "de R$ Y previstos". Só compara: não muda nenhum valor. Vai na cópia de segurança e acompanha a renomeação da viagem e da parte.
+
