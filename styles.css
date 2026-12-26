@@ -1604,3 +1604,4 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 .parte-x{min-width:36px;min-height:36px;border:0;border-radius:999px;background:transparent;color:var(--ink);font-size:20px;line-height:1;cursor:pointer}
 .parte-add{display:flex;gap:8px;align-items:center}
 .parte-add input{flex:1;min-width:0}
+.partes-lanc{margin:8px 0 4px}.partes-lanc .btn{width:100%;min-height:44px;white-space:normal}

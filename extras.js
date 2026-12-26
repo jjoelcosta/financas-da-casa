@@ -68,12 +68,15 @@ function partesDoMarcador(nome){const L=partesDe(nome),G=Object.create(null),ord
 const linhaParte=(it,volta)=>{const x=it.x,col=it.col,d=col==='contas'?(/^\d{4}-\d\d-\d\d$/.test(x.dataPago||'')?x.dataPago:dataItem(x)):(x.data||'');
   return row({title:col==='contas'?x.nome:(x.descricao||x.categoria||x.tipo||'Entrada'),value:brl(it.v),acao:'ver',onclick:()=>{abrirRegistro(col,x);if(volta)voltarDepois(volta)},icon:icone(col==='entradas'?(x.tipo||''):(x.categoria||x.nome||'')),
     meta:[col==='contas'?'Conta fixa':col==='entradas'?'Entrada (abate)':x.descricao?x.categoria:'',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',d?dataBR(d):'',x.quem]})};
+/* gasto novo já com o marcador (e a parte); salvo ou cancelado, volta para a tela de onde saiu */
+function lancarNoMarcador(nome,parte,volta){formGasto(null,null,{base:{marcador:nome,parte:parte||''}});voltarDepois(volta)}
+const btLancar=(nome,parte,volta,rot)=>h('button',{type:'button',class:'btn small tonal parte-lancar',onclick:()=>lancarNoMarcador(nome,parte,volta)},rot);
 /* bloco "Partes" do detalhe do marcador (e da viagem): um card por parte; tocar abre a janela dela */
-function secaoPartes(nome,voltar){const P=partesDoMarcador(nome);
-  if(!P.usadas&&!partesDe(nome).length)return h('div',{class:'partes-conv so-tela'},h('p',{class:'note'},'Separe este marcador em partes ("Passagens", "Hospedagem", "Uber", "Presentes"). Tudo continua somando no total.'),
-    h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Criar partes'));
+function secaoPartes(nome,voltar){const P=partesDoMarcador(nome),lanc=h('div',{class:'partes-lanc so-tela'},btLancar(nome,'',voltar,'+ Lançar gasto neste marcador'));
+  if(!P.usadas&&!partesDe(nome).length)return h('div',null,lanc,h('div',{class:'partes-conv so-tela'},h('p',{class:'note'},'Separe este marcador em partes ("Passagens", "Hospedagem", "Uber", "Presentes"). Tudo continua somando no total.'),
+    h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Criar partes')));
   const pct=v=>P.total>0&&v>0?' · '+Math.round(v/P.total*100)+'%':'';
-  return h('div',{class:'partes'},h('h3',{class:'sub'},'Partes'),
+  return h('div',{class:'partes'},lanc,h('h3',{class:'sub'},'Partes'),
     h('div',{class:'said-cards',role:'group','aria-label':'Partes de '+nome},P.grupos.map(g=>h('button',{type:'button',class:'said-card'+(g.k?'':' parte-sem'),'aria-haspopup':'dialog',onclick:()=>abrirParte(nome,g.k,voltar)},
       h('span',{class:'said-rot'},g.rot),h('strong',{class:'num'},brl(g.total)),h('small',{class:'num'},nLanc(g.itens.length)+pct(g.total)+' ›')))),
     /* no PDF os cards (botões) saem: fica a lista simples */
@@ -86,6 +89,7 @@ function abrirParte(nome,k,voltar){voltaDlg=null;const dlg=$('#dlg'),P=partesDoM
     h('div',{class:'folha-volta'},h('button',{type:'button',class:'btn small ghost',onclick:()=>voltar()},'‹ Voltar')),
     h('h2',{id:'dlg-title'},g.rot),h('p',{class:'note'},'Parte do marcador "'+nome+'"'),
     totalMarcador(g.total,nLanc(L.length)+(P.total>0&&g.total>0?' · '+Math.round(g.total/P.total*100)+'% do marcador':''),false),
+    h('div',{class:'partes-lanc so-tela'},btLancar(nome,g.k?g.rot:'',()=>abrirParte(nome,k,voltar),g.k?'+ Lançar gasto em "'+g.rot+'"':'+ Lançar gasto sem parte')),
     L.length?h('div',{class:'rows cat-rows'},L.map(it=>linhaParte(it,()=>abrirParte(nome,k,voltar)))):h('p',{class:'empty'},'Nenhum lançamento nesta parte ainda. Escolha a parte no lançamento (em "Mais opções") ou em "Escolher a parte de vários".'),
     h('div',{class:'actions'},h('div',{class:'left'},g.k?h('button',{type:'button',class:'btn ghost',onclick:()=>formRenomearParte(nome,g,()=>abrirParte(nome,chaveMarc(g.novo||g.rot),voltar))},'Renomear'):null),
       h('button',{type:'button',class:'btn',onclick:()=>voltar()},'‹ Voltar ao marcador'))));
