@@ -80,15 +80,17 @@ const dataLinha=it=>it.col==='contas'?(/^\d{4}-\d\d-\d\d$/.test(it.x.dataPago||'
 const ordemLinhas=L=>L.slice().sort((a,b)=>dataLinha(b).localeCompare(dataLinha(a))||(b.x.criado||0)-(a.x.criado||0));
 const linhaParte=(it,volta)=>{const x=it.x,col=it.col,d=dataLinha(it);
   return row({title:col==='contas'?x.nome:(x.descricao||x.categoria||x.tipo||'Entrada'),value:brl(it.v),acao:'ver',onclick:()=>{abrirRegistro(col,x);if(volta)voltarDepois(volta)},icon:icone(col==='entradas'?(x.tipo||''):(x.categoria||x.nome||'')),
-    meta:[col==='contas'?'Conta fixa':col==='entradas'?'Entrada (abate)':x.descricao?x.categoria:'',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',d?dataBR(d):'',x.quem,col==='gastos'&&x.parcelas>1&&x.parcela?chip(x.parcela+'/'+x.parcelas,'acc'):null]})};
+    meta:[col==='contas'?'Conta fixa':col==='entradas'?'Entrada (abate)':x.descricao?x.categoria:'',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',d?dataBR(d):'',x.quem,col==='gastos'&&x.parcelas>1&&x.parcela?chip(x.parcela+'/'+x.parcelas,'acc'):col==='contas'&&typeof parcConta==='function'&&parcConta(x)?chip(parcConta(x),'acc'):null]})};
 /* quanto do marcador já passou e quanto ainda vem, pelo mês em que cada lançamento conta nas telas do mês e em Saídas
    (parcela: o mês dela). Só aparece quando há lançamentos em meses diferentes do atual */
 function resumoPago(nome){const hj=S.mesHoje,o={antes:0,mes:0,depois:0,ult:''};
   for(const a of comMarcadorDe(nome)){const m=a.col==='gastos'?mesVisto(a.r):a.r.mes;if(!m)continue;const v=valorMarc(a.col,a.r);
-    if(m<hj)o.antes+=v;else if(m===hj)o.mes+=v;else{o.depois+=v;if(m>o.ult)o.ult=m}}
+    /* conta de mês passado ainda não paga (Pix, boleto) continua a pagar; no cartão ela foi na fatura */
+    const aberta=a.col==='contas'&&!a.r.pago&&!contaCredito(a.r)&&!contaFolha(a.r);
+    if(m<hj&&!aberta)o.antes+=v;else if(m===hj)o.mes+=v;else{o.depois+=v;if(m>o.ult)o.ult=m}}
   if(!o.antes&&!o.depois)return null;
   const num=(rot,val,sub)=>h('div',null,h('small',null,rot),h('b',{class:'num'},brl(val)),sub?h('small',{class:'num'},sub):null);
-  return h('div',{class:'cat-nums pago-nums'},num('Já pago',o.antes,'meses anteriores'),num('Neste mês',o.mes,nomeMes(hj)),num('Falta pagar',o.depois,o.ult?'até '+mesAbr(o.ult):'nada a vencer'))}
+  return h('div',{class:'cat-nums pago-nums'},num('Já pago',o.antes,'meses anteriores'),num('Neste mês',o.mes,nomeMes(hj)),num('Falta pagar',o.depois,o.ult?'até '+mesAbr(o.ult):o.depois?'de meses passados':'nada a vencer'))}
 /* gasto novo já com o marcador (e a parte); salvo ou cancelado, volta para a tela de onde saiu */
 function lancarNoMarcador(nome,parte,volta){formGasto(null,null,{base:{marcador:nome,parte:parte||''}});voltarDepois(volta)}
 const btLancar=(nome,parte,volta,rot)=>h('button',{type:'button',class:'btn small tonal parte-lancar',onclick:()=>lancarNoMarcador(nome,parte,volta)},rot);

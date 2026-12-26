@@ -1302,6 +1302,7 @@ async function aplicarSeguintes(lista,mod,r){
       o.quem=isCredito(mod.forma)||contaFolha({forma:mod.forma})?mod.quem||'':'';o.pago=false;o.dataPago='';if('local' in o)o.local=''}
     if('dia' in mod){if(mod.dia)o.dia=mod.dia;else delete o.dia}
     if(mod.nome)o.nome=mod.nome;
+    if('marcador' in mod){if(mod.marcador)o.marcador=mod.marcador;else delete o.marcador;if(mod.marcador&&mod.parte)o.parte=mod.parte;else delete o.parte}
     if(contaCredito(o)&&faturaComPagamento(o)||norm(o.nome)!==norm(c.nome)&&rows('contas').some(z=>z.mes===c.mes&&z.id!==c.id&&norm(z.nome)===norm(o.nome))){r.pulados.push(c);continue}
     await put('contas',o);const at=rows('contas').find(z=>z.id===c.id);r.feitos.push({c,at:at?at.atualizado:null})}
   return r}
@@ -1324,14 +1325,14 @@ function formConta(it,marcando){
       {name:'valorC',label:it&&it.pago?'Valor pago':'Valor',type:'money',required:true,half:true,hint:novo?'Muda todo mês (água, luz, gás)? Use uma estimativa: ao pagar você informa o valor real.':null},
       {name:'dia',label:'Dia do vencimento',type:'number',min:1,max:31,half:true,hint:'Opcional.',showIf:v=>!(novo&&fol(v))},
       segAbrir.length?{name:'proximos',label:'Aplicar também aos próximos meses',type:'check'}:null,
-      segAbrir.length?{name:'avisoProx',type:'info',text:v=>v.proximos?'Também em '+segAbrir.length+(segAbrir.length===1?' mês':' meses')+' ('+faixaMeses(segAbrir)+'): nome, valor, forma de pagamento, cartão e dia. Os meses já pagos ficam como estão.':''}:null,
+      segAbrir.length?{name:'avisoProx',type:'info',text:v=>v.proximos?'Também em '+segAbrir.length+(segAbrir.length===1?' mês':' meses')+' ('+faixaMeses(segAbrir)+'): nome, valor, forma de pagamento, cartão, dia, marcador e parte. Os meses já pagos ficam como estão.':''}:null,
       novo?{name:'forma',label:'Como paga',type:'select',options:formas}:null,
       novo?{name:'cartao',label:'Cartão',type:'select',options:[['','Sem cartão definido']].concat(conf.cartoes.map(x=>[x,x])),showIf:v=>cred(v)&&conf.cartoes.length>0,half:true}:null,
       novo?{name:'quem',label:'Quem paga',type:'select',options:conf.pessoas,showIf:v=>cred(v)||fol(v),half:true}:null,
       novo?{name:'avisoForma',type:'info',text:v=>cred(v)?'Entra todo mês na fatura '+(v.cartao?'do cartão '+v.cartao:'do crédito')+' e é paga junto com ela: não fica "a pagar" separada.'
         :fol(v)?'Já vem descontada do salário líquido: não sai de nenhum local, não fica "a pagar" e não entra nas saídas. Aparece à parte, só para saber quanto custa.':''}:null,
       novo?{name:'meses',label:'Em quais meses',type:'meses',inicio:mesF}:null]
-    .concat(novo?[]:[
+    .concat(novo?[campoMarcador(),campoParte()]:[
       {name:'pago',label:'Conta paga',type:'check',showIf:v=>!cred(v)&&!fol(v)},{name:'dataPago',label:'Data do pagamento',type:'date',showIf:v=>v.pago&&!cred(v)&&!fol(v),half:true},
       {name:'quem',label:'Quem paga',type:'select',options:conf.pessoas,showIf:v=>v.pago&&!fol(v)||cred(v)||fol(v),half:true}].concat(localCampoConta('De onde saiu o dinheiro',{showIf:v=>v.pago&&!cred(v)&&!fol(v)},it&&it.local),[
       {name:'planejado',label:'Valor planejado',type:'money',hint:'Para comparar com o valor pago, no Resumo.',showIf:v=>v.pago&&!cred(v)&&!fol(v),mais:true},
@@ -1339,7 +1340,7 @@ function formConta(it,marcando){
       {name:'cartao',label:'Cartão',type:'select',options:[['','Sem cartão definido']].concat(conf.cartoes.concat(it&&it.cartao&&!conf.cartoes.includes(it.cartao)?[it.cartao]:[]).map(x=>[x,x])),showIf:v=>cred(v)&&(conf.cartoes.length>0||!!(it&&it.cartao)),mais:true},
       {name:'avisoCartao',type:'info',text:v=>fol(v)?'Descontada no contracheque: já vem fora do salário líquido, não sai de nenhum local e não entra nas saídas.':!cred(v)?'':'Entra na fatura '+(v.cartao?'do cartão '+v.cartao:'do crédito')+' de '+nomeMes(mesFaturaConta({mes:mesF,dia:v.dia,cartao:v.cartao,dataCartao:it&&it.dataCartao}))+' e é paga junto com ela: não fica "a pagar" separada.',mais:true},
       {name:'ate',label:'Repete até (opcional)',type:'month',hint:'Último mês desta conta para o "Copiar do mês anterior".',mais:true},
-      /* só nesta conta deste mês: não vai para os próximos meses nem para a cópia do mês seguinte */
+      /* vai junto para os próximos meses ("Aplicar também aos próximos meses") e na cópia do mês seguinte */
       campoMarcador(),campoParte()])).filter(Boolean),
     async onSave(v){delete v.avisoCartao;delete v.avisoForma;delete v.avisoProx;const prox=!novo&&!!v.proximos;delete v.proximos;const val=v.valorC;delete v.valorC;
       if(prox&&faltaSeguintes(mesF))throw{field:1,message:'Ainda carregando os próximos meses. Tente de novo em instantes.'};
@@ -1354,8 +1355,14 @@ function formConta(it,marcando){
         if(!livres.length)throw{field:1,message:'"'+v.nome+'" já está lançada '+(ja.length===1?'em '+nomeMes(ja[0]):'em todos os meses escolhidos')+'.'};
         const agora=Date.now();
         const fz=v.forma||formaPadrao,crN=isCredito(fz),foN=contaFolha({forma:fz});
+        /* marcador e parte (opcionais) vão em todos os meses escolhidos: uma viagem paga em 10x no Pix fica toda no marcador */
+        const mk={marcador:marcadorLimpo(v.marcador||''),parte:v.parte};pareParte(mk);
+        /* com marcador e mais de um mês são parcelas de um pagamento: cada mês guarda "3 de 10" e todas terminam no último mês ("Repete até") */
+        const parc=!!mk.marcador&&meses.length>1,ult=meses[meses.length-1];
         await putMany('contas',livres.map((m,k)=>Object.assign({id:newId('conta|'+m),nome:v.nome,planejado:val,valor:null,forma:fz,pago:false,dataPago:'',quem:crN||foN?v.quem||'':'',mes:m,ano:anoDe(m),criado:agora+k},
-          v.dia?{dia:v.dia}:{},crN&&v.cartao?{cartao:v.cartao}:{})),{novo:true});
+          v.dia?{dia:v.dia}:{},crN&&v.cartao?{cartao:v.cartao}:{},mk.marcador?{marcador:mk.marcador}:{},mk.marcador&&mk.parte?{parte:mk.parte}:{},
+          parc?{parcN:meses.indexOf(m)+1,parcT:meses.length,ate:ult}:{})),{novo:true});
+        lembraParte(mk);
         toast('Conta lançada '+(livres.length===1?'em '+nomeMes(livres[0]):'em '+livres.length+' meses, de '+mesAbr(livres[0])+' a '+mesAbr(livres[livres.length-1]))+'.'
           +(ja.length?' Já existia em '+ja.map(mesAbr).join(', ')+': não repeti.':''));
         return}
@@ -1378,7 +1385,7 @@ function formConta(it,marcando){
       const o=Object.assign({},it,v,{mes:mesF,ano:anoDe(mesF),criado:it?it.criado:Date.now()});if(!v.ate)delete o.ate;if(!v.cartao)delete o.cartao;if(!cred(v))delete o.dataCartao;if(!o.marcador)delete o.marcador;fimParte(o);
       await put('contas',o);lembraParte(o);
       if(prox){const seg=contasSeguintes(it,o.ate),r={feitos:[],pulados:[]};let erro=false;
-        try{await aplicarSeguintes(seg,{nome:o.nome,planejado:contaValor(o)/100,forma:o.forma||'',cartao:o.cartao||'',quem:o.quem||'',dia:o.dia||null},r)}catch(e){erro=true}
+        try{await aplicarSeguintes(seg,{nome:o.nome,planejado:contaValor(o)/100,forma:o.forma||'',cartao:o.cartao||'',quem:o.quem||'',dia:o.dia||null,marcador:o.marcador||'',parte:o.parte||''},r)}catch(e){erro=true}
         toastAcao(o.nome+': salva em '+nomeMes(mesF)+'.'+msgSeguintes(r)+(erro?' Parei antes do fim (alteração em outro aparelho?): confira os meses seguintes.':''),
           r.feitos.length?[['Desfazer nos seguintes',()=>desfazerSeguintes(r.feitos).then(n=>toast(n===r.feitos.length?'Meses seguintes voltaram ao que eram.':n+' de '+r.feitos.length+' meses voltaram; os outros foram alterados depois.')).catch(()=>{})]]:[]);return}
       if(mesF!==S.mes)toast(o.nome+' de '+nomeMes(mesF)+' salva.')},
@@ -1437,7 +1444,7 @@ async function copiarContas(btn){
     /* código fixo por conta e mês (sem acumular os "cp-" das cópias anteriores): dois celulares copiando juntos não duplicam */
     const base=id=>String(id).replace(/^(cp-\d{4}-\d\d-)+/,'');
     await putMany('contas',prev.map((c,i)=>Object.assign({id:'cp-'+m+'-'+base(c.id),nome:c.nome,planejado:c.planejado,valor:null,pago:false,dataPago:'',mes:m,ano:anoDe(m),criado:agora+i},
-      c.dia?{dia:c.dia}:{},c.forma?{forma:c.forma}:{},contaCredito(c)&&c.cartao?{cartao:c.cartao}:{},(contaCredito(c)||contaFolha(c))&&c.quem?{quem:c.quem}:{},c.ate?{ate:c.ate}:{})),{novo:true,ignorar:true});
+      c.dia?{dia:c.dia}:{},c.forma?{forma:c.forma}:{},contaCredito(c)&&c.cartao?{cartao:c.cartao}:{},(contaCredito(c)||contaFolha(c))&&c.quem?{quem:c.quem}:{},c.ate?{ate:c.ate}:{},c.marcador?{marcador:c.marcador}:{},c.marcador&&c.parte?{parte:c.parte}:{})),{novo:true,ignorar:true});
     const fim=todas.length-vale.length;/* só as que o "Repete até" encerrou; as que já estavam no mês não contam */
     toast(prev.length+(prev.length===1?' conta copiada':' contas copiadas')+' de '+nomeMes(ant)+'.'+(fim?' '+fim+(fim===1?' terminou':' terminaram')+' antes deste mês e não '+(fim===1?'veio':'vieram')+'.':''));
   }catch(_){/* o erro já apareceu no aviso */}
@@ -2653,6 +2660,8 @@ function viewMes(){
   return out;
 }
 /* aba Contas: resumo (pagas, falta, barra), vencidas de meses anteriores, contas do mês como lista de tarefas e faturas */
+/* parcela de um pagamento lançada como conta fixa (conta nova com marcador em vários meses): "3/10" */
+const parcConta=x=>x&&x.parcN>0&&x.parcT>1?x.parcN+'/'+x.parcT:'';
 function abaContas(c,m,o){
   const hj=hoje(),pr=inicioSaldos();
   const linha=(x,velha)=>{const cr=contaCredito(x),fo=contaFolha(x);
@@ -2666,7 +2675,7 @@ function abaContas(c,m,o){
         .catch(()=>{cb.checked=!cb.checked}).finally(()=>{cb.disabled=false;render(true)})}});
     const st=velha?{cls:'vencida',txt:'Vencida em '+diaMes(vencConta(x))}:situacaoConta(x),quit=contaQuitada(x),feita=contaFeita(x);
     const det=[x.pago?localNome(x.local):'',fo?x.quem||'':'',!x.pago&&!cr&&!fo?x.forma:'',x.pago&&cents(x.planejado)!==contaValor(x)?'planejado '+brl(cents(x.planejado)):'',
-      x.dia&&quit?'vence dia '+pad(x.dia):'',x.ate?(x.ate===m?'último mês':'até '+nomeMes(x.ate)):''].filter(Boolean);
+      x.dia&&quit?'vence dia '+pad(x.dia):'',parcConta(x),x.ate?(x.ate===m?'último mês':'até '+nomeMes(x.ate)):'',x.marcador?marcadorLimpo(x.marcador):''].filter(Boolean);
     return h('div',{class:'tarefa'+(feita?' feita':'')+(velha||st.vencida?' vencida':'')},
       cr?h('span',{class:'tf-cr',title:'Conta no cartão: sai do saldo quando a fatura for paga'},svgIco('cartao',20))
         :fo?h('span',{class:'tf-cr',title:'Descontada no contracheque: já vem fora do salário líquido'},svgIco('recibo',20)):h('label',{class:'tf-chk'},cb),
