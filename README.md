@@ -738,3 +738,18 @@ Um agente (nota 8), sem erro grave:
 - A lista "Viagens e passeios" conta os lançamentos como em Marcadores e não mostra "por dia" antes de a viagem começar.
 - No celular, com uma janela aberta, o aviso com Desfazer aparece no alto, sem cobrir os botões do rodapé.
 
+
+## Melhorias de layout (versão 68)
+
+Nenhuma função saiu; mudou onde as coisas ficam e como aparecem.
+
+- **Lançamentos mais compacto:** "Filtrar gastos" e "Marcadores" na mesma linha, detalhe de cada lançamento em uma linha e menos espaço entre os dias. Os botões "+ Gasto / + Entrada / + Reserva" saíram desta tela (o **+** do rodapé lança tudo); "Lançar de novo", a busca em todos os meses, Marcadores e Importar continuam.
+- **Menu +:** com duas faturas ou mais a pagar, uma linha só ("Pagar fatura (N a pagar)") abre a escolha, com o valor de cada uma.
+- **Categoria:** campo "Buscar categoria" no formulário (sem diferença de acento; um toque escolhe). Na lista completa, as categorias nunca usadas ficam juntas no fim, em "Ainda não usadas".
+- **Formulário de gasto:** valor, categoria, forma de pagamento e local vêm primeiro; os itens da compra, logo depois.
+- **Contas:** conta não paga tem o botão **Pagar** (igual às faturas e ao "Precisa de atenção"); o círculo verde fica para a conta já paga, e tocar nele desfaz. O nome da conta vencida fica na cor normal; o vermelho fica na etiqueta.
+- **Mês:** os quadros "Para onde foi o dinheiro", "Contas: planejado e real", "Gastos por categoria" e "Metas" ficam juntos em "Mais análises".
+- **Cores das etiquetas:** vermelho = vencido ou negativo; amarelo = atenção ou programado; verde = pago; azul = parcela e informação do lançamento; cinza = neutro ("Essencial" passou a cinza).
+- **Ícones:** bebidas, feira, açougue, limpeza, ótica, padaria, sorveteria, construção, ferramentas, cama e mesa, joias, brinquedos e lazer ganharam ícone próprio.
+- **Correção:** a etiqueta de parcela ("3/10") só aparece em compra parcelada; compra à vista não mostra mais "undefined/1".
+- **Testes de tela:** o preparo (`testes/telas/comum.py`) voltou a entrar no modo de demonstração (o endereço do `config.js` passou a ter a versão). Vários testes antigos ainda descrevem telas de antes da versão 47 e precisam ser atualizados; `melhorias_v68.py` cobre o que mudou aqui.

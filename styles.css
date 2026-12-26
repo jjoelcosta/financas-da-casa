@@ -1624,3 +1624,36 @@ dialog h2,.folha{overflow-wrap:anywhere}.folha{grid-template-columns:minmax(0,1f
 .said-card .parte-orc{color:var(--muted)}.said-card .parte-orc.passou{color:var(--bad)}
 /* celular: com a janela aberta, o aviso (e o Desfazer) fica no alto, sem cobrir os botões do rodapé da janela */
 @media (max-width:600px){dialog #toast{bottom:auto;top:calc(var(--vvt,0px) + 10px + env(safe-area-inset-top))}}
+
+/* ===== v68: melhorias de layout =====
+   1. Lançamentos mais compacto: filtros numa linha, linha de detalhe em uma linha só, menos espaço entre os dias */
+.lancs{gap:10px}
+input.lan-busca{min-height:44px}
+.lan-filtros{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.lan-filtros>.lan-fil,.lan-filtros>.lan-marc{flex:0 1 auto;min-width:0}
+.lan-filtros>.lan-marc{display:block;width:max-content;max-width:100%}.lan-filtros>.lan-marc .filtro-sel{display:block}
+.lan-filtros>.lan-fil:has(.lan-filtro:not([hidden])),.lan-filtros>.lan-marc:has(.filtro-ops:not([hidden])){flex-basis:100%;width:100%}
+.dia-grupo{gap:4px}.dia-grupo .rot-secao{margin:2px 4px 0}
+.lan-lista{padding:0}
+.lan-row{min-height:56px;padding:8px 12px;gap:10px}
+.lan-d{-webkit-line-clamp:1;white-space:nowrap;display:block;text-overflow:ellipsis}
+.lan-ch{margin-top:1px}.lan-ch .chip{font-size:10.5px;padding:1px 6px}
+/* 3. menu +: escolha da fatura */
+.menu-faturas .menu-op .mf-t{flex:1;min-width:0;overflow-wrap:anywhere}.menu-faturas .menu-op .mf-v{flex:none;white-space:nowrap}
+/* 4. busca de categoria */
+input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);padding:0 12px;margin:6px 0}
+.cats-achados{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.cats-achados[hidden]{display:none}
+.cats-achados .chip-btn{min-height:40px;white-space:normal;text-align:left}
+/* 6. Contas: o vermelho fica só na etiqueta, não no nome */
+.tarefa.vencida .tf-t{color:var(--ink)}
+/* 7. pagar sempre pelo botão "Pagar"; o círculo verde fica para a conta já paga (tocar desfaz) */
+.tf-chk-fora{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);flex:none}
+.tarefa{position:relative}
+.tf-ico{color:var(--muted2)}
+/* 8. Mês: "Mais análises" numa lista só */
+.mais-tit{margin:10px 4px 0}
+.panels.mais-analises{display:flex;flex-direction:column;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.panels.mais-analises>.card{border:0;border-radius:0;margin:0}
+.panels.mais-analises>.card+.card{border-top:1px solid var(--line-in)}
+.panels.mais-analises>.card.fechado{padding:6px 14px}
+@media print{.mais-tit{display:none}.panels.mais-analises{display:block;border:0}}
