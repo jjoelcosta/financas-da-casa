@@ -1618,7 +1618,9 @@ dialog h2,.folha{overflow-wrap:anywhere}.folha{grid-template-columns:minmax(0,1f
 .mes-a-mes summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
 .mm-rows{display:grid;gap:2px;padding-bottom:8px}
 .mm-row{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;gap:8px;align-items:center;min-height:44px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;padding:0 2px;cursor:pointer}
-.mm-row .mm-m{font-weight:600}.mm-row .mm-s{color:var(--muted);font-size:13px;overflow-wrap:anywhere}.mm-row.mm-hoje .mm-m{color:var(--accent)}.mm-row.mm-atras .mm-s{color:var(--bad)}
+.mm-row .mm-m{font-weight:600}.mm-row .mm-s{color:var(--muted);font-size:13px;display:flex;flex-wrap:wrap;gap:0 6px}.mm-row .mm-p{white-space:nowrap}.mm-row.mm-multi .mm-s{grid-column:2/-1;grid-row:2}.mm-row.mm-multi>b{grid-column:3;grid-row:1}.mm-row.mm-multi{padding:6px 2px;row-gap:2px}.mm-row .mm-p.mm-at{color:var(--bad)}.mm-row.mm-hoje .mm-m{color:var(--accent)}
 .orc-marc{display:grid;gap:8px;justify-items:start}.orc-marc .orc-txt{margin:0}
 .orc-barra{width:100%;height:10px;border-radius:6px;background:var(--line);overflow:hidden}.orc-barra i{display:block;height:100%;background:var(--accent);border-radius:6px}.orc-barra.passou i{background:var(--bad)}
 .said-card .parte-orc{color:var(--muted)}.said-card .parte-orc.passou{color:var(--bad)}
+/* celular: com a janela aberta, o aviso (e o Desfazer) fica no alto, sem cobrir os botões do rodapé da janela */
+@media (max-width:600px){dialog #toast{bottom:auto;top:calc(var(--vvt,0px) + 10px + env(safe-area-inset-top))}}

@@ -54,16 +54,23 @@ const guardarPartes=(nome,L,quieto,base)=>mudarPartes(nome,atual=>L.concat(base?
 function lembrarParte(nome,p){if(!p||!chaveMarc(nome))return;const L=partesDe(nome);if(temParte(L,p)||L.length>=PARTES_MAX)return;
   mudarPartes(nome,atual=>temParte(atual,p)?atual:atual.concat([p]),true).catch(()=>{})}
 /* volta para a tela de antes quando o diálogo fecha (o X, o Esc, ou depois de salvar). Uma volta por vez: abrir outra tela das partes cancela */
-let voltaDlg=null;
-function voltarDepois(fn){const d=$('#dlg'),tk={};voltaDlg=tk;
-  const ouvir=()=>d.addEventListener('close',()=>setTimeout(()=>{if(voltaDlg!==tk)return;if(d.open){ouvir();return}voltaDlg=null;if(typeof reabrir==='function')reabrir(fn);else fn()},0),{once:true});ouvir()}
+let voltaDlg=null,ultRol=null;
+/* rolagem da janela no momento do toque: a lista reaberta ao fechar (voltarDepois) volta no mesmo ponto */
+{const d=typeof document!=='undefined'&&typeof document.getElementById==='function'?document.getElementById('dlg'):null;if(d&&d.addEventListener){const g=()=>{ultRol={el:d.firstChild,y:d.scrollTop,t:Date.now()}};d.addEventListener('pointerdown',g,true);d.addEventListener('keydown',g,true)}}
+function voltarDepois(fn){const d=$('#dlg'),tk={},vista=S.view,y=ultRol&&Date.now()-ultRol.t<5000&&ultRol.el!==d.firstChild?ultRol.y:null;voltaDlg=tk;
+  /* trocou de tela (o "voltar" do celular, por exemplo): não reabre a janela por cima da outra tela */
+  const volta=()=>{fn();if(y!=null&&d.open)d.scrollTop=y};
+  const ouvir=()=>d.addEventListener('close',()=>setTimeout(()=>{if(voltaDlg!==tk)return;if(d.open){ouvir();return}voltaDlg=null;if(S.view!==vista)return;if(typeof reabrir==='function')reabrir(volta);else volta()},0),{once:true});ouvir()}
 /* tela do marcador ou da parte aberta: um redesenho com dado novo (Desfazer, outro celular) refaz o conteúdo, na mesma rolagem */
 let telaViva=null;
 const assinaMarc=nome=>comMarcadorDe(nome).map(o=>o.col+':'+o.r.id+':'+(o.r.atualizado||'')+':'+(o.r.parte||'')+':'+(o.r.valor||o.r.planejado||'')).join(',')+'#'+partesDe(nome).join('|')+'#'+anosTodos().length;
+/* quadros recolhíveis (details) abertos antes do redesenho continuam abertos depois, pela ordem de cada tipo */
+const abertosDe=el=>[...el.querySelectorAll('details')].map(x=>x.className+'|'+x.open);
+function reporAbertos(el,a){const n={};[...el.querySelectorAll('details')].forEach(x=>{const c=x.className,i=n[c]=(n[c]||0)+1,m=a.filter(z=>z.indexOf(c+'|')===0);if(m[i-1])x.open=m[i-1]===c+'|true'})}
 function vivaTela(el,nome,fn){const d=$('#dlg');if(d.open&&d.firstChild&&d.firstChild.contains(el))telaViva={el:d.firstChild,nome,fn,sig:assinaMarc(nome)}}
 function atualizaTelaViva(){const t=telaViva,d=$('#dlg');if(!t)return;if(!d.open||d.firstChild!==t.el){telaViva=null;return}if(assinaMarc(t.nome)===t.sig)return;
   const y=d.scrollTop,yf=t.el.scrollTop,ae=document.activeElement,bs=[...t.el.querySelectorAll('button')],i=ae&&t.el.contains(ae)?bs.indexOf(ae):-1,txt=i>=0?ae.textContent:'';
-  telaViva=null;t.fn();if(d.firstChild){d.scrollTop=y;d.firstChild.scrollTop=yf;
+  const ab=abertosDe(t.el);telaViva=null;t.fn();if(d.firstChild){reporAbertos(d.firstChild,ab);d.scrollTop=y;d.firstChild.scrollTop=yf;
     if(i>=0){const nb=[...d.firstChild.querySelectorAll('button')],b=nb.find(x=>x.textContent===txt)||nb[Math.min(i,nb.length-1)];if(b)try{b.focus({preventScroll:true})}catch(_){}}}}
 /* lançamentos contados por compra (as parcelas de uma compra contam 1), como no resumo da viagem */
 const nCompras=L=>new Set(L.map(it=>chaveCompra(it.col,it.x))).size;
@@ -88,21 +95,24 @@ const linhaParte=(it,volta)=>{const x=it.x,col=it.col,d=dataLinha(it);
    (parcela: o mês dela). Só aparece quando há lançamentos em meses diferentes do atual */
 /* a conta do quadro (sem tela): cada lançamento no mês em que aparece nas telas do mês e em Saídas (pm), e se já saiu */
 function contaPago(nome){const hj=S.mesHoje,dh=hoje(),o={antes:0,mes:0,depois:0,atras:0,ult:'',ent:0,outro:false,pm:{}};
-  /* Já pago: o que já saiu (conta paga, em qualquer mês, com a data do pagamento até hoje; gasto com data até hoje; no cartão, fatura de mês passado).
+  /* no cartão: com locais, a fatura paga (ou de antes do início dos saldos) já saiu, como em "Contas"; sem locais, a fatura de mês passado */
+  const comLoc=locais().length>0,fc={},fatPaga=(mf,k)=>{if(!comLoc)return mf<hj;const ck=mf+'|'+k;if(!(ck in fc)){const st=estadoFatura(mf,k);fc[ck]=!!(st&&(st.st&&st.st.cls==='ok'||st.antes))}return fc[ck]};
+  /* Já pago: o que já saiu (conta paga, em qualquer mês, com a data do pagamento até hoje; gasto com data até hoje; no cartão, fatura paga, ou de mês passado quando não há locais).
      Neste mês: o que vence/cai neste mês e ainda não saiu. Falta pagar: os próximos meses e o que ficou atrasado.
      Entrada com o marcador (reembolso) abate do total e fica numa linha à parte */
   const poe=(v,m)=>{if(m<hj){o.depois+=v;o.atras+=v}else if(m===hj)o.mes+=v;else{o.depois+=v;if(m>o.ult)o.ult=m}};
-  /* mm: o mês do lançamento nas telas; mp: o mês em que o que falta cai (pagamento programado: o mês da data) */
-  const reg=(v,mm,saiu,mp)=>{const x=o.pm[mm]||(o.pm[mm]={pago:0,apagar:0});if(saiu){o.antes+=v;x.pago+=v}else{x.apagar+=v;poe(v,mp||mm)}};
+  /* mm: o mês do lançamento nas telas do mês e em Saídas (o mês a mês fecha com os cards); mp: o mês em que o que falta cai
+     (no cartão, o da fatura; pagamento programado, o da data) */
+  const reg=(v,mm,saiu,mp)=>{const x=o.pm[mm]||(o.pm[mm]={pago:0,apagar:0,atras:0});if(saiu){o.antes+=v;x.pago+=v}else{x.apagar+=v;if((mp||mm)<hj)x.atras+=v;poe(v,mp||mm)}};
   for(const a of comMarcadorDe(nome)){const r=a.r,v=valorMarc(a.col,r),mr=a.col==='gastos'?mesVisto(r):r.mes;if(mr&&mr!==hj)o.outro=true;
     if(a.col==='entradas'){o.ent-=v;continue}
     if(a.col==='contas'){if(contaFolha(r)){reg(v,r.mes,r.mes<=hj);continue}
-      /* no cartão: o mês da fatura em que a conta cai (não o mês da conta), como nas faturas */
-      if(contaCredito(r)){const mf=mesFaturaConta(r);reg(v,mf,mf<hj&&contaCobrada(r),mf<hj?hj:mf);continue}
+      /* no cartão: aparece no mês da conta (como em Saídas); o que falta cai no mês da fatura */
+      if(contaCredito(r)){const mf=mesFaturaConta(r),cob=contaCobrada(r);reg(v,r.mes,cob&&fatPaga(mf,cartaoKey(r)),!cob&&mf<hj?hj:mf);continue}
       /* paga com data depois de hoje: ainda não saiu (programada), conta no mês da data do pagamento */
       if(r.pago){const pg=contaProgramada(r);reg(v,r.mes,!pg,pg?r.dataPago.slice(0,7):null);continue}
       reg(v,r.mes,false);continue}
-    if(isCredito(r.forma)){reg(v,r.mes,r.mes<hj);continue}
+    if(isCredito(r.forma)){reg(v,mr,fatPaga(r.mes,cartaoKey(r)),r.mes);continue}
     {const sa=!r.data||r.data<=dh;reg(v,mr,sa,sa?null:mesDaData(r.data,r.mes))}}
   return o}
 /* quanto do marcador já passou e quanto ainda vem, pelo mês em que cada lançamento conta nas telas do mês e em Saídas
@@ -111,14 +121,19 @@ function resumoPago(nome){const o=contaPago(nome),hj=S.mesHoje;if(!o.outro)retur
   const num=(rot,val,sub)=>h('div',null,h('small',null,rot),h('b',{class:'num'},brl(val)),sub?h('small',{class:'num'},sub):null);
   const ms=Object.keys(o.pm).filter(m=>o.pm[m].pago||o.pm[m].apagar).sort(),fut=ms.filter(m=>m>hj&&o.pm[m].apagar>0),vf=fut.reduce((s,m)=>s+o.pm[m].apagar,0);
   /* tocar num mês leva às Saídas dele (onde fica o card do marcador) */
-  const irMes=m=>{const d=$('#dlg');if(d.open)d.close();go(m);if(location.hash!=='#saidas')location.hash='#saidas'};
-  const sit=(x,m)=>x.apagar&&x.pago?brl(x.pago)+' pago · '+brl(x.apagar)+(m<hj?' atrasado':' a pagar'):x.apagar?(m<hj?'atrasado':'a pagar'):'pago';
+  const irMes=m=>{const d=$('#dlg');if(d.open)d.close();go(m);if(location.hash!=='#saidas')location.hash='#saidas';
+    /* o foco vai para o card do marcador nas Saídas do mês (ou para o título da tela) */
+    const k='said:marc|'+norm(String(nome).replace(/\s+/g,' ').trim());
+    setTimeout(()=>{const c=[...document.querySelectorAll('[data-foco]')].find(x=>x.getAttribute('data-foco')===k),t=c||$('#tela-tit');if(!t)return;if(!c&&!t.hasAttribute('tabindex'))t.setAttribute('tabindex','-1');try{t.focus({preventScroll:!c})}catch(_){}},250)};
+  /* situação do mês em pedaços que não quebram no meio do valor; só o atrasado em vermelho */
+  const partes=x=>[[x.pago,'pago',''],[x.apagar-x.atras,'a pagar',''],[x.atras,'atrasado',' mm-at']].filter(p=>p[0]>0),
+    sit=x=>{const p=partes(x);return p.length===1?p[0][1]:p.map(q=>brl(q[0])+' '+q[1]).join(' · ')};
   return h('div',null,h('div',{class:'cat-nums pago-nums'},num('Já pago',o.antes,'já saiu'),num('Neste mês',o.mes,nomeMes(hj)+' · a pagar'),
     num('Falta pagar',o.depois,(o.ult?'até '+mesAbr(o.ult):'')+(o.atras?(o.ult?' · ':'')+brl(o.atras)+' atrasado':'')||'nada a vencer')),
     fut.length>1?h('p',{class:'note num'},'Nos próximos '+fut.length+' meses: '+brl(vf)+', ≈ '+brl(Math.round(vf/fut.length))+' por mês.'):null,
     ms.length>1?h('details',{class:'mes-a-mes'},h('summary',null,'Mês a mês'),h('div',{class:'mm-rows'},ms.map(m=>{const x=o.pm[m];
-      return h('button',{type:'button',class:'mm-row'+(m===hj?' mm-hoje':'')+(x.apagar&&m<hj?' mm-atras':''),onclick:()=>irMes(m),'aria-label':nomeMes(m)+': '+brl(x.pago+x.apagar)+', '+sit(x,m)+'. Ver as saídas do mês'},
-        h('span',{class:'mm-m'},mesAbr(m)),h('span',{class:'mm-s num'},sit(x,m)),h('b',{class:'num'},brl(x.pago+x.apagar)))}))):null,
+      return h('button',{type:'button',class:'mm-row'+(m===hj?' mm-hoje':'')+(partes(x).length>1?' mm-multi':''),onclick:()=>irMes(m),'aria-label':nomeMes(m)+': '+brl(x.pago+x.apagar)+', '+sit(x)+'. Ver as saídas do mês'},
+        h('span',{class:'mm-m'},mesAbr(m)),h('span',{class:'mm-s num'},(p=>p.length===1?h('span',{class:'mm-p'+p[0][2]},p[0][1]):p.map(q=>h('span',{class:'mm-p'+q[2]},brl(q[0])+' '+q[1])))(partes(x))),h('b',{class:'num'},brl(x.pago+x.apagar)))}))):null,
     o.ent?h('p',{class:'note num'},'Entradas com este marcador (reembolso) abatem '+brl(o.ent)+' do total.'):null)}
 /* ---------- orçamento (opcional) do marcador e de cada parte: o planejado e o quanto ainda cabe.
    Fica nos Ajustes (orcMarc, pela chave do nome: {t: total, p: {chave da parte: valor}}), em reais como os limites das categorias ---------- */
@@ -127,12 +142,13 @@ const orcDe=nome=>{const k=chaveMarc(nome),o=k?objOrc(cfg())[k]:null;return o&&t
 const orcTotal=nome=>{const o=orcDe(nome);return o&&numOk(o.t)&&o.t>0?cents(o.t):0};
 const orcParte=(nome,parte)=>{const o=orcDe(nome),p=o&&o.p&&typeof o.p==='object'?o.p[chaveMarc(parte)]:null;return numOk(p)&&p>0?cents(p):0};
 function blocoOrc(nome,volta){const lim=orcTotal(nome),tm=totalDoMarcador(nome),tot=tm&&numOk(tm.c)?tm.c:0;
-  const bt=h('button',{type:'button',class:'btn small ghost so-tela',onclick:()=>{formOrc(nome);voltarDepois(volta)}},lim||partesDe(nome).some(p=>orcParte(nome,p))?'Editar orçamento':'Definir orçamento');
+  const bt=h('button',{type:'button',class:'btn small ghost so-tela',onclick:()=>{formOrc(nome);voltarDepois(volta)}},lim||partesOrc(nome).some(p=>orcParte(nome,p))?'Editar orçamento':'Definir orçamento');
   if(!lim)return h('div',{class:'orc-marc'},bt);
   const sobra=lim-tot,pc=Math.max(0,Math.min(100,Math.round(tot/lim*100)));
   return h('div',{class:'orc-marc'},h('p',{class:'orc-txt num'},h('b',null,brl(tot)),' de '+brl(lim)+' planejados · '+(sobra>=0?'cabem mais '+brl(sobra):'passou '+brl(-sobra))),
-    h('div',{class:'orc-barra'+(sobra<0?' passou':''),role:'img','aria-label':pc+'% do orçamento'},h('i',{style:'width:'+pc+'%'})),bt)}
-function formOrc(nome){const o=orcDe(nome)||{},P=partesDe(nome),vp=p=>{const x=o.p&&typeof o.p==='object'?o.p[chaveMarc(p)]:null;return numOk(x)&&x>0?x:null};
+    h('div',{class:'orc-barra'+(sobra<0?' passou':''),role:'img','aria-label':Math.round(tot/lim*100)+'% do orçamento'},h('i',{style:'width:'+pc+'%'})),bt)}
+const partesOrc=nome=>listaPartes(partesDe(nome).concat(partesDoMarcador(nome).grupos.filter(g=>g.k).map(g=>g.rot)));
+function formOrc(nome){const o=orcDe(nome)||{},P=partesOrc(nome),vp=p=>{const x=o.p&&typeof o.p==='object'?o.p[chaveMarc(p)]:null;return numOk(x)&&x>0?x:null};
   const values={t:numOk(o.t)&&o.t>0?o.t:null};P.forEach((p,i)=>{values['p'+i]=vp(p)});
   openForm({title:'Orçamento de '+nome,salvarTexto:'Salvar orçamento',values,
     fields:[{name:'t',label:'Quanto planejam gastar no total (opcional)',type:'money',hint:'Deixe vazio para não usar. É só para comparar: não muda nenhum valor.'}]
@@ -146,12 +162,12 @@ function formOrc(nome){const o=orcDe(nome)||{},P=partesDe(nome),vp=p=>{const x=o
       if(!ok)throw marcado(new Error('config'));toast(t||Object.keys(pp).length?'Orçamento de '+nome+' salvo.':'Orçamento de '+nome+' tirado.')}})}
 /* nome da parte trocado: o orçamento dela vai junto */
 function moverOrcParte(nome,de,para){const k=chaveMarc(nome),o=orcDe(nome);if(!o||!o.p||typeof o.p!=='object'||!(de in o.p)||de===para)return Promise.resolve(true);
-  return saveConfig(f=>{const om=objOrc(f),a=om[k];if(!a||!a.p||!(de in a.p))return f;const p=Object.assign({},a.p);if(!(para in p))p[para]=p[de];delete p[de];om[k]=Object.assign({},a,{p});return Object.assign({},f,{orcMarc:om})},{quieto:true})}
+  return saveConfig(f=>{const om=objOrc(f),a=om[k];if(!a||!a.p||!(de in a.p))return f;const p=Object.assign({},a.p);p[para]=(numOk(p[para])?p[para]:0)+(numOk(p[de])?p[de]:0);delete p[de];om[k]=Object.assign({},a,{p});return Object.assign({},f,{orcMarc:om})},{quieto:true})}
 /* gasto novo já com o marcador (e a parte); salvo ou cancelado, volta para a tela de onde saiu */
 function lancarNoMarcador(nome,parte,volta){formGasto(null,null,{base:{marcador:nome,parte:parte||''}});voltarDepois(volta)}
 const btLancar=(nome,parte,volta,rot)=>h('button',{type:'button',class:'btn small tonal parte-lancar',onclick:()=>lancarNoMarcador(nome,parte,volta)},rot);
 /* parcelas de um pagamento (Pix, boleto) como conta fixa já com o marcador e a parte: "Quantas parcelas" faz os meses */
-const btParcelas=(nome,parte,volta)=>h('button',{type:'button',class:'btn small ghost parte-lancar',onclick:()=>{formConta(null,null,{marcador:nome,parte:parte||''});voltarDepois(volta)}},'+ Parcelas no Pix ou boleto');
+const btParcelas=(nome,parte,volta)=>h('button',{type:'button',class:'btn small ghost parte-lancar',onclick:()=>{formConta(null,null,{marcador:nome,parte:parte||'',mes:S.mesHoje});voltarDepois(volta)}},'+ Parcelas no Pix ou boleto');
 /* bloco "Partes" do detalhe do marcador (e da viagem): um card por parte; tocar abre a janela dela */
 function secaoPartes(nome,voltar){const P=partesDoMarcador(nome),lanc=h('div',{class:'partes-lanc so-tela'},btLancar(nome,'',voltar,'+ Lançar gasto neste marcador'),btParcelas(nome,'',voltar));
   setTimeout(()=>vivaTela(lanc,nome,voltar),0);
@@ -247,7 +263,8 @@ function imprimirFolha(folha,titulo){
   const antiga=document.querySelector('.impressao');if(antiga)antiga.remove();
   const copia=folha.cloneNode(true);
   /* linha de lista (row): título, valor e data ficam dentro do botão .hit; vira um bloco com o mesmo conteúdo, para não sair vazia */
-  copia.querySelectorAll('button.hit').forEach(b=>{const d=document.createElement('div');d.className=b.className;d.append(...b.childNodes);b.replaceWith(d)});
+  copia.querySelectorAll('button.hit,button.mm-row').forEach(b=>{const d=document.createElement('div');d.className=b.className;d.append(...b.childNodes);b.replaceWith(d)});
+  copia.querySelectorAll('details').forEach(x=>{x.open=true});
   copia.querySelectorAll('.actions,button,.so-tela,.ed').forEach(e=>e.remove());
   const caixa=h('div',{class:'impressao'},h('p',{class:'print-only'},'Finanças da casa · '+titulo+' · gerado em '+dataBR(hoje())),copia);
   document.body.appendChild(caixa);document.documentElement.classList.add('imprime-folha');
@@ -316,12 +333,13 @@ function formViagem(v,nomeSugerido){
 
 /* lista: viagens cadastradas (mais recente primeiro) e marcadores sem datas */
 function abrirViagens(){
-  const dlg=$('#dlg'),falta=anosTodos().length>0,L=temViagem()?Viagem.compararViagens(lancViagem(),viagensCfg()):[];
+  const dlg=$('#dlg'),falta=anosTodos().length>0,L=temViagem()?Viagem.compararViagens(lancViagem(),viagensCfg()):[],hj=hoje(),M=marcadores(),
+    nL=x=>{const m=M.find(z=>norm(z.nome)===norm(x.nome));return m?m.n:x.lancamentos};
   dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},'Viagens e passeios'),
     h('p',{class:'note'},'Cadastre a viagem com as datas: o gasto lançado nesses dias já vem marcado com o nome dela, e aqui aparece quanto ela custou. Os gastos continuam no total do mês.'+(falta?' Ainda carregando os outros anos…':'')),
     h('div',{class:'addline'},h('button',{type:'button',class:'btn primary',onclick:()=>formViagem()},'Nova viagem ou passeio')),
     L.length?h('div',{class:'rows cat-rows'},L.map(x=>row({title:x.nome,icon:x.cadastrada?'globo':'marcador',value:falta?'…':brl(cents(x.total)),acao:'ver ›',onclick:()=>abrirViagem(x.nome),
-      meta:x.cadastrada?[periodoViagem(x),x.dias+(x.dias===1?' dia':' dias'),x.dias&&!falta?brl(Math.round(cents(x.total)/x.dias))+' por dia':''] :['marcador sem datas',x.lancamentos+(x.lancamentos===1?' lançamento':' lançamentos')]})))
+      meta:x.cadastrada?[periodoViagem(x),x.dias+(x.dias===1?' dia':' dias'),x.dias&&!falta&&!(x.inicio&&hj<x.inicio)?brl(Math.round(cents(x.total)/x.dias))+' por dia':''] :['marcador sem datas',nL(x)+(nL(x)===1?' lançamento':' lançamentos')]})))
       :h('p',{class:'empty'},'Nenhuma viagem cadastrada ainda.'),
     h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));
   mostraDlg(dlg)}
@@ -352,7 +370,7 @@ function abrirViagem(nome,op){
     r.porPessoa.length>1?h('div',null,h('h3',{class:'sub'},'Por pessoa'),barras(r.porPessoa,'quem')):null,
     r.porForma.length>1?h('div',null,h('h3',{class:'sub'},'Por forma de pagamento'),barras(r.porForma,'forma')):null,
     sem.length?h('button',{type:'button',class:'btn',onclick:()=>abrirSemMarcador(v)},'Há '+sem.length+(sem.length===1?' gasto sem marcador':' gastos sem marcador')+' de '+periodoViagem(v)):null,
-    r.itens.length?h('div',{class:temPartes(v.nome)?'so-print':null},h('h3',{class:'sub'},r.itens.some(x=>x.col)?'Lançamentos':'Gastos'),h('div',{class:'rows cat-rows'},r.itens.slice().reverse().map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>abrirLancViagem(x),
+    r.itens.length?h('div',{class:temPartes(v.nome)?'so-print':null},h('h3',{class:'sub'},r.itens.some(x=>x.col)?'Lançamentos':'Gastos'),h('div',{class:'rows cat-rows'},r.itens.slice().reverse().map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>{abrirLancViagem(x);voltarDepois(volta)},
       icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.forma,dataBR(x.data),x.quem,x.partes&&x.partes.length>1?chip(x.partes.length+' parcelas','acc'):x.ref?chipParcConta(x.ref):null,x.col==='contas'&&x.ref?chipSitParc(x.ref):null,x.ref&&x.ref.parte?chip(x.ref.parte):null]}))))
       :h('p',{class:'empty'},'Nenhum lançamento com o marcador "'+v.nome+'" ainda.')];
   if(falta)setTimeout(()=>{const f=dlg.querySelector('.folha');if(f)vivaTela(f,v.nome,()=>abrirViagem(v.nome,op))},0);

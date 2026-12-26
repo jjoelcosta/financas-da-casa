@@ -708,7 +708,7 @@ Um agente (nota 8), sem erro grave:
 
 **Correções da revisão**
 - A regra "data futura só soma na data" vale em todas as telas: o resumo de Lançamentos mostra o programado à parte ("+ R$ X programado"); uso do débito, acerto entre as pessoas e Evolução por categoria não contam o que ainda não saiu. O "programado para …" aparece uma vez só.
-- **Já pago** do marcador: conta paga com data depois de hoje fica em "Neste mês" ou "Falta pagar"; conta fixa no cartão conta pelo mês da fatura em que cai.
+- **Já pago** do marcador: conta paga com data depois de hoje fica em "Neste mês" ou "Falta pagar"; no cartão, o que ainda não foi pago cai no mês da fatura.
 - A nota do mês, aberta pelo card de Saídas, diz "nas saídas" (a parcela no cartão de uma fatura futura ainda não foi paga).
 - Conta em folha com marcador aparece no card de Saídas, numa linha "em folha" (já conta no total do marcador).
 - O aviso de "Desfazer" (e os outros avisos) fica dentro da janela aberta: à vista e tocável, sem cobrir nada nem ficar escondido atrás dela.
@@ -725,4 +725,16 @@ Um agente (nota 8), sem erro grave:
 - **Mês a mês**: quadro com quanto o marcador pesa em cada mês (pago, a pagar, atrasado); tocar num mês abre as Saídas dele. Embaixo do Falta pagar, "Nos próximos N meses: R$ X, ≈ R$ Y por mês".
 - **Parcelas no Pix ou boleto**: no marcador (e em cada parte), "+ Parcelas no Pix ou boleto" abre a conta fixa já com o marcador e a parte. O campo "Quantas parcelas" faz os meses sozinho (um por mês, a partir do mês aberto; com "Começa na parcela"). Na edição de uma parcela, "Excluir esta e as próximas parcelas" tira de uma vez as que ainda não foram pagas, com Desfazer.
 - **Orçamento (opcional)** do marcador e de cada parte: "R$ X de R$ Y planejados · cabem mais R$ Z", com barra, e no card da parte "de R$ Y previstos". Só compara: não muda nenhum valor. Vai na cópia de segurança e acompanha a renomeação da viagem e da parte.
+
+**Ajustes da segunda revisão**
+- O **mês a mês** fecha com os cards de Saídas de cada mês, também com compras e contas no cartão. Com locais cadastrados, a fatura paga já conta em "Já pago" (como em Contas); a fatura de mês passado sem pagamento fica como atrasada. Os valores não quebram no meio a 320 px e só o atrasado fica em vermelho; o PDF do marcador sai com o quadro.
+- **Excluir esta e as próximas parcelas** só apaga a mesma série (mesmo nome, total de parcelas e último mês) e só os meses depois desta; duas séries com o mesmo nome contam separadas.
+- A janela do card de Saídas volta na mesma rolagem e com o foco na linha tocada. Busca, categoria e as listas do marcador voltam no mesmo ponto; marcador sem partes e viagem sem partes voltam para a lista ao fechar o lançamento.
+- O "voltar" do celular com um lançamento aberto não reabre a lista de trás por cima da outra tela.
+- Busca, Calendário, categoria, fatura e cartão se refazem quando um dado muda (Desfazer ou outro aparelho).
+- "Parcela N de T · faltam" conta as parcelas do cartão ainda não cobradas e as em folha de meses futuros. O resumo de Lançamentos mostra o programado com o sinal certo.
+- "+ Parcelas no Pix ou boleto" começa no mês de hoje e o aviso mostra "N × valor = total"; "Quantas parcelas" parte do primeiro mês escolhido.
+- Orçamento: partes usadas só nos lançamentos também têm campo; juntar duas partes soma os orçamentos; a barra anuncia a porcentagem real.
+- A lista "Viagens e passeios" conta os lançamentos como em Marcadores e não mostra "por dia" antes de a viagem começar.
+- No celular, com uma janela aberta, o aviso com Desfazer aparece no alto, sem cobrir os botões do rodapé.
 
