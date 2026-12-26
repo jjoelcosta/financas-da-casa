@@ -1605,3 +1605,4 @@ input[aria-invalid="true"],select[aria-invalid="true"],textarea[aria-invalid="tr
 .parte-add{display:flex;gap:8px;align-items:center}
 .parte-add input{flex:1;min-width:0}
 .partes-lanc{margin:8px 0 4px}.partes-lanc .btn{width:100%;min-height:44px;white-space:normal}
+.partes-sem{margin-top:14px}.partes-sem>.btn{margin-top:8px}

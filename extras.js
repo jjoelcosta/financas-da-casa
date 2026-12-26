@@ -87,15 +87,16 @@ function secaoPartes(nome,voltar){const P=partesDoMarcador(nome),lanc=h('div',{c
   if(!P.usadas&&!partesDe(nome).length)return h('div',null,lanc,h('div',{class:'partes-conv so-tela'},h('p',{class:'note'},'Separe este marcador em partes ("Passagens", "Hospedagem", "Uber", "Presentes"). Tudo continua somando no total.'),
     h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Criar partes')));
   const pct=v=>P.total>0&&v>0?' · '+Math.round(v/P.total*100)+'%':'';
-  /* a arrumação só aparece quando há o que arrumar: os lançamentos ainda sem parte, com o número */
-  const gs=P.grupos.find(g=>!g.k),nSem=gs?nCompras(gs.itens):0;
+  /* os lançamentos ainda sem parte ficam listados logo abaixo dos cards (a única lista da tela); o botão de arrumar só aparece se houver algum */
+  const gs=P.grupos.find(g=>!g.k),nSem=gs?nCompras(gs.itens):0,semL=gs?gs.itens.slice().sort((a,b)=>String(b.x.data||b.x.mes||'').localeCompare(String(a.x.data||a.x.mes||''))||(b.x.criado||0)-(a.x.criado||0)):[];
   return h('div',{class:'partes'},lanc,h('h3',{class:'sub'},'Partes'),
-    h('div',{class:'said-cards',role:'group','aria-label':'Partes de '+nome},P.grupos.map(g=>h('button',{type:'button',class:'said-card'+(g.k?'':' parte-sem'),'aria-haspopup':'dialog',onclick:()=>abrirParte(nome,g.k,voltar,g.rot)},
+    h('div',{class:'said-cards',role:'group','aria-label':'Partes de '+nome},P.grupos.filter(g=>g.k).map(g=>h('button',{type:'button',class:'said-card'+(g.k?'':' parte-sem'),'aria-haspopup':'dialog',onclick:()=>abrirParte(nome,g.k,voltar,g.rot)},
       h('span',{class:'said-rot'},g.rot),h('strong',{class:'num'},brl(g.total)),h('small',{class:'num'},nLanc(nCompras(g.itens))+pct(g.total)+' ›')))),
     /* no PDF os cards (botões) saem: fica a lista simples */
     h('div',{class:'print-only partes-print'},P.grupos.map(g=>h('p',null,g.rot+': '+brl(g.total)+' · '+nLanc(nCompras(g.itens))+pct(g.total)))),
-    h('div',{class:'partes-acoes so-tela'},h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Organizar partes'),
-      nSem?h('button',{type:'button',class:'btn small ghost',onclick:()=>abrirEscolherPartes(nome,voltar)},'Organizar '+nSem+' sem parte'):null))}
+    semL.length?h('div',{class:'partes-sem so-tela'},h('h3',{class:'sub'},'Sem parte · '+brl(gs.total)),h('div',{class:'rows cat-rows'},semL.map(it=>linhaParte(it,voltar))),
+      h('button',{type:'button',class:'btn small tonal',onclick:()=>abrirEscolherPartes(nome,voltar)},nSem===1?'Escolher a parte deste':'Escolher a parte destes '+nSem)):null,
+    h('div',{class:'partes-acoes so-tela'},h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Organizar partes')))}
 function abrirParte(nome,k,voltar,rot0){voltaDlg=null;const dlg=$('#dlg'),P=partesDoMarcador(nome),g=P.grupos.find(x=>x.k===k)||{k,rot:k?(partesDe(nome).find(x=>chaveMarc(x)===k)||(rot0&&chaveMarc(rot0)===k?rot0:k)):'Sem parte',itens:[],total:0},
     volta=()=>abrirParte(nome,k,voltar,g.rot);
   const L=g.itens.slice().sort((a,b)=>String(b.x.data||b.x.mes||'').localeCompare(String(a.x.data||a.x.mes||''))||(b.x.criado||0)-(a.x.criado||0));

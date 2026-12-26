@@ -2486,6 +2486,9 @@ function folhaSaida(g,m,nomeM){const dlg=$('#dlg'),L=g.itens.slice().sort((a,b)=
 const ehFolhaSaida=el=>!!(el&&el.classList&&el.classList.contains('folha-said'));
 /* janela do card. "‹ Voltar" fecha e volta aos cards (foco no card tocado). O que se abre a partir dela (um lançamento, a edição,
    o marcador completo) volta para ela ao fechar, já com os dados novos */
+/* card de marcador organizado em partes: vai direto para a tela do marcador (as partes); ao fechar, o foco volta ao card */
+function abrirMarcadorSaida(g){const dlg=$('#dlg'),estava=dlg.open;abrirMarcadores(g.rot);if(estava)return;
+  const ouvir=()=>dlg.addEventListener('close',()=>setTimeout(()=>{if(dlg.open){ouvir();return}voltarFoco({foco:'said:'+g.k,sel:'button',i:0})},80),{once:true});ouvir()}
 function abrirFolhaSaida(g,m,nomeM){const dlg=$('#dlg'),estava=dlg.open;dlg.replaceChildren(folhaSaida(g,m,nomeM));
   /* fechou e outra tela abriu logo em seguida (salvar uma lista e voltar ao marcador, por exemplo): espera o próximo fechamento */
   const ouvir=()=>dlg.addEventListener('close',()=>{const daFolha=ehFolhaSaida(dlg.firstChild);
@@ -2503,7 +2506,7 @@ function atualizaFolhaSaida(m,n){const dlg=$('#dlg'),f=dlg.open?dlg.firstChild:n
   if(idx>=0){const bs=nf.querySelectorAll('button'),b=bs[Math.min(idx,bs.length-1)];if(b)try{b.focus({preventScroll:true})}catch(_){}}}
 function telaSaidas(m){const n=cardsSaidas(m),{c,todos,marcs,cards}=n,p=calc(addMes(m,-1));
   const bt=g=>{const subs=Object.keys(g.sub).map(k=>[k,g.sub[k]]).sort((a,b)=>b[1]-a[1]);
-    return h('button',{type:'button',class:'said-card'+(g.k==='todos'?' said-todos':'')+(g.marc?' said-marc':''),'data-foco':'said:'+g.k,'aria-haspopup':'dialog',onclick:()=>abrirFolhaSaida(g,m,n.nomeM)},
+    return h('button',{type:'button',class:'said-card'+(g.k==='todos'?' said-todos':'')+(g.marc?' said-marc':''),'data-foco':'said:'+g.k,'aria-haspopup':'dialog',onclick:()=>{if(g.marc&&typeof temPartes==='function'&&temPartes(g.rot))abrirMarcadorSaida(g);else abrirFolhaSaida(g,m,n.nomeM)}},
       h('span',{class:'said-rot'},g.marc?[svgIco('marcador',12),' ',g.rot]:g.rot),h('strong',{class:'num'},brl(g.total)),h('small',{class:'num'},nLanc(g.itens.length)+' ›'),
       subs.length>1?h('span',{class:'said-sub num'},subs.map(([k,v])=>h('span',null,k+' '+brl(v)))):null)};
   const bts=cards.map(bt),nF=cards.length-marcs.length;
@@ -3062,7 +3065,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='62',MODULOS={};let versaoNova=false;
+const VERSAO='63',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));
