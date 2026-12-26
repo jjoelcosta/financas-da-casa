@@ -1666,3 +1666,70 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 .foto-msg .addline{flex-wrap:wrap;gap:8px;margin-top:6px}.foto-msg .btn{min-height:40px;white-space:normal}
 /* os botões da nota (Colar, Foto, QR code) cabem numa linha também em tela estreita */
 @media (max-width:380px){.nota-bts{gap:6px}.nota-bts>.btn.small{padding-left:8px;padding-right:8px;font-size:13px;white-space:normal;line-height:1.15;flex:1 1 0;min-width:0;min-height:44px}.nota-bts>.it-editar,.nota-bts>.it-limpar{flex:1 1 100%}}
+
+/* ===== v72: dois visuais novos em Aparência (as cinco cores de antes continuam) =====
+   Grafite claro: quadro do saldo branco, com faixa grafite no alto; verde-petróleo só nos botões e links.
+   Azul profundo: quadro do saldo azul-marinho, com o saldo no centro. */
+:root[data-cor="grafite-claro"]{--accent:#0f766e;--accent-soft:#e2f2ef;--acc-bg:#e2f2ef;--hero:var(--surface);--gc-faixa:#1f2937}
+:root[data-cor="azul-profundo"]{--accent:#1d4ed8;--accent-soft:#e3ebfd;--acc-bg:#e3ebfd;--hero:#0b1f3a}
+:root[data-theme="dark"][data-cor="grafite-claro"]{--accent:#5eead4;--accent-soft:#12332f;--acc-bg:#12332f;--on-accent:#06201d;--hero:var(--surface);--gc-faixa:#e2e8f0}
+:root[data-theme="dark"][data-cor="azul-profundo"]{--accent:#8fb4ff;--accent-soft:#1a2a4d;--acc-bg:#1a2a4d;--on-accent:#081226;--hero:#0b1f3a}
+@media (prefers-color-scheme:dark){
+:root:not([data-theme="light"])[data-cor="grafite-claro"]{--accent:#5eead4;--accent-soft:#12332f;--acc-bg:#12332f;--on-accent:#06201d;--hero:var(--surface);--gc-faixa:#e2e8f0}
+:root:not([data-theme="light"])[data-cor="azul-profundo"]{--accent:#8fb4ff;--accent-soft:#1a2a4d;--acc-bg:#1a2a4d;--on-accent:#081226;--hero:#0b1f3a}
+}
+@media screen{
+  :root[data-cor="grafite-claro"] .hero:not(.neg){background:var(--surface);color:var(--ink);border:1px solid var(--line);border-top:4px solid var(--gc-faixa);--on-accent2:var(--muted2)}
+  :root[data-cor="grafite-claro"] .hero:not(.neg) .hl-item{background:var(--bg);box-shadow:none}
+  :root[data-cor="grafite-claro"] .hero:not(.neg) :focus-visible{outline-color:var(--accent)}
+  :root[data-cor="grafite-claro"] .hero:not(.neg) .hero-apagar b,:root[data-cor="grafite-claro"] .hero:not(.neg) .hero-pe .hero-dia b{color:var(--ink)}
+  :root[data-cor="grafite-claro"] .hero:not(.neg) .hero-pe{border-top-color:var(--line)}
+  :root[data-cor="grafite-claro"] .hero:not(.neg) .hero-det{color:var(--accent)}
+  :root[data-cor="grafite-claro"] .hero:not(.neg) .hero-fora{color:var(--accent)}
+  :root[data-cor="azul-profundo"] .hero2 .hero-top{align-items:center;text-align:center}
+  :root[data-cor="azul-profundo"] .hero2 .hero-apagar{text-align:center}
+}
+/* ===== v72: Ajustes em seções ===== */
+.aj-grupo{display:flex;flex-direction:column;gap:6px}
+.aj-lista{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.aj-lin{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:8px 14px;background:none;border:0;border-top:1px solid var(--line-in);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.aj-lin:first-child{border-top:0}
+.aj-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.aj-txt b{font-size:15px;font-weight:600}.aj-txt small{font-size:12.5px;color:var(--muted2);overflow-wrap:anywhere}
+.aj-seta{flex:none;font-size:20px;color:var(--muted2)}
+.aj-topo{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.aj-voltar{min-height:40px}.aj-tit{margin:0;font:700 20px/1.2 var(--display)}
+.aj-tudo{justify-content:center}
+
+/* ===== v72: melhorias de layout ===== */
+/* categoria: quatro botões + "Outra…" */
+.cats.cats5{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:6px}
+.cats5 .cat-btn{padding-left:2px;padding-right:2px}
+@media (max-width:359px){.cats.cats5{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+.cat-outra{border-style:dashed}.cat-outra[aria-pressed="true"]{border-style:solid}
+.cats-mais{margin-top:8px}.cats-mais[hidden]{display:none}
+/* Lançamentos: uma lista só, o dia como divisor */
+.lan-dias{background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.lan-dias:not(:has(.dia-grupo:not([hidden]))){display:none}
+.lan-dias .dia-grupo{gap:0}
+.lan-dias .dia-grupo .rot-secao{margin:0;padding:10px 14px 2px;border-top:1px solid var(--line)}
+.lan-dias .dia-grupo:first-child .rot-secao{border-top:0}
+.lan-dias .lan-lista{border:0;border-radius:0;box-shadow:none;background:none;margin:0}
+@media print{.lan-dias{border:0;border-radius:0;overflow:visible}}
+/* cartões: o nome uma vez, as faturas embaixo */
+.cartao-grupo{border-top:1px solid var(--line);padding-top:10px}
+.cartoes-ini>.cartao-grupo:first-child,.cartao-lim+.cartao-grupo{border-top:0;padding-top:0}
+.cg-cab{display:flex;align-items:center;gap:10px;font-size:15px}
+.cartao-grupo .cartao-lin{grid-template-columns:minmax(0,1fr) auto;border-top:0;padding:6px 2px 6px 46px;min-height:48px}
+.cartao-grupo .cartao-lin>.icq,.cartao-grupo .cartao-lin .cl-t{display:none}
+/* Períodos: todas as abas à vista (quebram em duas linhas em vez de rolar para o lado) */
+.abas-per.pills{flex-wrap:wrap;overflow:visible;margin-left:0;margin-right:0;padding-left:0;padding-right:0}
+/* menu +: os três mais usados em destaque */
+.menu-ops3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.menu-ops3 .menu-op{grid-column:1/-1;min-height:46px;padding-top:6px;padding-bottom:6px}
+.menu-ops3 .menu-op.mo-dest{grid-column:auto;flex-direction:column;justify-content:center;text-align:center;gap:6px;min-height:86px;padding:10px 6px;font-size:14px;border-color:var(--accent);background:var(--accent-soft)}
+/* forma de pagamento em botões: até três por linha */
+.seg.seg-form{grid-template-columns:repeat(auto-fit,minmax(min(96px,100%),1fr))}
+/* explicação comprida: duas linhas e "saiba mais" */
+@media screen{.nota-curta:not(.nota-aberta){display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}}
+.nota-mais{border:0;background:none;color:var(--accent);font:600 13px/1 var(--body);padding:0;min-height:32px;cursor:pointer;align-self:flex-start;text-decoration:underline}

@@ -775,3 +775,19 @@ Nenhuma função saiu; mudou onde as coisas ficam e como aparecem.
 ## Foto da nota: código ilegível fora do nome (versão 71)
 
 - Quando o código do produto é lido com letras no lugar dos zeros, ele não entra mais no nome do item ("ARROZ TIPO 1 5KG", não "000P0POOPNO1234 ARROZ TIPO 1 5KG"). Achado no teste feito no site publicado.
+
+## Dois visuais novos e layout mais enxuto (versão 72)
+
+Nenhuma função foi retirada: o que mudou foi onde cada coisa aparece.
+
+- **Aparência**: além das cinco cores (Azul, Verde, Roxo, Grafite, Vinho), dois visuais: **Grafite claro** (quadro do saldo branco com faixa grafite; verde-petróleo só em botões e links) e **Azul profundo** (quadro do saldo azul-marinho, saldo no centro). Os dois valem nos temas claro e escuro.
+- **Ajustes em seções**: a tela abre numa lista (Dinheiro, Lançamentos, Planejamento, Aparelho e dados) e cada linha leva aos mesmos quadros de antes. "Ver todos os ajustes numa página só" mostra tudo junto, como era.
+- **Explicações**: texto comprido dentro de um quadro mostra duas linhas e "saiba mais". No PDF sai inteiro.
+- **Categoria no gasto**: os quatro botões e **Outra…**, que abre a lista completa com a busca. Escolhida uma categoria de fora, o botão passa a mostrar o nome dela.
+- **Lançamentos**: uma lista só, com o dia como divisor. Entrada cujo nome já começa com o tipo ("Salário Bruno") não repete o tipo.
+- **Cartões no Mês**: o nome do cartão aparece uma vez, com a fatura fechada e a aberta embaixo.
+- **Períodos**: todas as abas à vista (quebram em duas linhas em vez de rolar para o lado).
+- **Menu +**: Gasto, Entrada e Conta fixa em destaque; as outras opções continuam logo abaixo.
+- **Forma de pagamento**: em botões (até seis opções), como "De onde saiu o dinheiro".
+
+Teste de tela: `testes/telas/melhorias_v72.py`. Os testes antigos pedem a página inteira de Ajustes (`S.ajSec='tudo'` em `comum.py`).
