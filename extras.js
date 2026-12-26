@@ -55,7 +55,15 @@ function lembrarParte(nome,p){if(!p||!chaveMarc(nome))return;const L=partesDe(no
 /* volta para a tela de antes quando o diálogo fecha (o X, o Esc, ou depois de salvar). Uma volta por vez: abrir outra tela das partes cancela */
 let voltaDlg=null;
 function voltarDepois(fn){const d=$('#dlg'),tk={};voltaDlg=tk;
-  const ouvir=()=>d.addEventListener('close',()=>setTimeout(()=>{if(voltaDlg!==tk)return;if(d.open){ouvir();return}voltaDlg=null;fn()},0),{once:true});ouvir()}
+  const ouvir=()=>d.addEventListener('close',()=>setTimeout(()=>{if(voltaDlg!==tk)return;if(d.open){ouvir();return}voltaDlg=null;if(typeof reabrir==='function')reabrir(fn);else fn()},0),{once:true});ouvir()}
+/* tela do marcador ou da parte aberta: um redesenho com dado novo (Desfazer, outro celular) refaz o conteúdo, na mesma rolagem */
+let telaViva=null;
+const assinaMarc=nome=>comMarcadorDe(nome).map(o=>o.col+':'+o.r.id+':'+(o.r.atualizado||'')+':'+(o.r.parte||'')+':'+(o.r.valor||o.r.planejado||'')).join(',')+'#'+partesDe(nome).join('|');
+function vivaTela(el,nome,fn){const d=$('#dlg');if(d.open&&d.firstChild&&d.firstChild.contains(el))telaViva={el:d.firstChild,nome,fn,sig:assinaMarc(nome)}}
+function atualizaTelaViva(){const t=telaViva,d=$('#dlg');if(!t)return;if(!d.open||d.firstChild!==t.el){telaViva=null;return}if(assinaMarc(t.nome)===t.sig)return;
+  const y=d.scrollTop,yf=t.el.scrollTop;telaViva=null;t.fn();if(d.firstChild){d.scrollTop=y;d.firstChild.scrollTop=yf}}
+/* lançamentos contados por compra (as parcelas de uma compra contam 1), como no resumo da viagem */
+const nCompras=L=>new Set(L.map(it=>it.col==='gastos'&&it.x.grupo?'g:'+it.x.grupo:it.col+':'+it.x.id)).size;
 const valorMarc=(col,r)=>col==='entradas'?-cents(r.valor):col==='contas'?contaValor(r):cents(r.valor);
 /* lançamentos do marcador por parte, somando como o total do marcador (gasto e conta somam, entrada abate). Partes da lista sem lançamento
    aparecem com zero; "Sem parte" junta o resto */
@@ -73,27 +81,29 @@ function lancarNoMarcador(nome,parte,volta){formGasto(null,null,{base:{marcador:
 const btLancar=(nome,parte,volta,rot)=>h('button',{type:'button',class:'btn small tonal parte-lancar',onclick:()=>lancarNoMarcador(nome,parte,volta)},rot);
 /* bloco "Partes" do detalhe do marcador (e da viagem): um card por parte; tocar abre a janela dela */
 function secaoPartes(nome,voltar){const P=partesDoMarcador(nome),lanc=h('div',{class:'partes-lanc so-tela'},btLancar(nome,'',voltar,'+ Lançar gasto neste marcador'));
+  setTimeout(()=>vivaTela(lanc,nome,voltar),0);
   if(!P.usadas&&!partesDe(nome).length)return h('div',null,lanc,h('div',{class:'partes-conv so-tela'},h('p',{class:'note'},'Separe este marcador em partes ("Passagens", "Hospedagem", "Uber", "Presentes"). Tudo continua somando no total.'),
     h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Criar partes')));
   const pct=v=>P.total>0&&v>0?' · '+Math.round(v/P.total*100)+'%':'';
   return h('div',{class:'partes'},lanc,h('h3',{class:'sub'},'Partes'),
-    h('div',{class:'said-cards',role:'group','aria-label':'Partes de '+nome},P.grupos.map(g=>h('button',{type:'button',class:'said-card'+(g.k?'':' parte-sem'),'aria-haspopup':'dialog',onclick:()=>abrirParte(nome,g.k,voltar)},
-      h('span',{class:'said-rot'},g.rot),h('strong',{class:'num'},brl(g.total)),h('small',{class:'num'},nLanc(g.itens.length)+pct(g.total)+' ›')))),
+    h('div',{class:'said-cards',role:'group','aria-label':'Partes de '+nome},P.grupos.map(g=>h('button',{type:'button',class:'said-card'+(g.k?'':' parte-sem'),'aria-haspopup':'dialog',onclick:()=>abrirParte(nome,g.k,voltar,g.rot)},
+      h('span',{class:'said-rot'},g.rot),h('strong',{class:'num'},brl(g.total)),h('small',{class:'num'},nLanc(nCompras(g.itens))+pct(g.total)+' ›')))),
     /* no PDF os cards (botões) saem: fica a lista simples */
-    h('div',{class:'print-only partes-print'},P.grupos.map(g=>h('p',null,g.rot+': '+brl(g.total)+' · '+nLanc(g.itens.length)+pct(g.total)))),
+    h('div',{class:'print-only partes-print'},P.grupos.map(g=>h('p',null,g.rot+': '+brl(g.total)+' · '+nLanc(nCompras(g.itens))+pct(g.total)))),
     h('div',{class:'partes-acoes so-tela'},h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Organizar partes'),
       P.itens.length?h('button',{type:'button',class:'btn small ghost',onclick:()=>abrirEscolherPartes(nome,voltar)},'Escolher a parte de vários'):null))}
-function abrirParte(nome,k,voltar){voltaDlg=null;const dlg=$('#dlg'),P=partesDoMarcador(nome),g=P.grupos.find(x=>x.k===k)||{k,rot:k?(partesDe(nome).find(x=>chaveMarc(x)===k)||k):'Sem parte',itens:[],total:0};
+function abrirParte(nome,k,voltar,rot0){voltaDlg=null;const dlg=$('#dlg'),P=partesDoMarcador(nome),g=P.grupos.find(x=>x.k===k)||{k,rot:k?(partesDe(nome).find(x=>chaveMarc(x)===k)||(rot0&&chaveMarc(rot0)===k?rot0:k)):'Sem parte',itens:[],total:0},
+    volta=()=>abrirParte(nome,k,voltar,g.rot);
   const L=g.itens.slice().sort((a,b)=>String(b.x.data||b.x.mes||'').localeCompare(String(a.x.data||a.x.mes||''))||(b.x.criado||0)-(a.x.criado||0));
   dlg.replaceChildren(h('div',{class:'folha folha-parte'},
     h('div',{class:'folha-volta'},h('button',{type:'button',class:'btn small ghost',onclick:()=>voltar()},'‹ Voltar')),
     h('h2',{id:'dlg-title'},g.rot),h('p',{class:'note'},'Parte do marcador "'+nome+'"'),
-    totalMarcador(g.total,nLanc(L.length)+(P.total>0&&g.total>0?' · '+Math.round(g.total/P.total*100)+'% do marcador':''),false),
-    h('div',{class:'partes-lanc so-tela'},btLancar(nome,g.k?g.rot:'',()=>abrirParte(nome,k,voltar),g.k?'+ Lançar gasto em "'+g.rot+'"':'+ Lançar gasto sem parte')),
-    L.length?h('div',{class:'rows cat-rows'},L.map(it=>linhaParte(it,()=>abrirParte(nome,k,voltar)))):h('p',{class:'empty'},'Nenhum lançamento nesta parte ainda. Escolha a parte no lançamento (em "Mais opções") ou em "Escolher a parte de vários".'),
-    h('div',{class:'actions'},h('div',{class:'left'},g.k?h('button',{type:'button',class:'btn ghost',onclick:()=>formRenomearParte(nome,g,()=>abrirParte(nome,chaveMarc(g.novo||g.rot),voltar))},'Renomear'):null),
+    totalMarcador(g.total,nLanc(nCompras(L))+(P.total>0&&g.total>0?' · '+Math.round(g.total/P.total*100)+'% do marcador':''),false),
+    h('div',{class:'partes-lanc so-tela'},btLancar(nome,g.k?g.rot:'',volta,g.k?'+ Lançar gasto em "'+g.rot+'"':'+ Lançar gasto sem parte')),
+    L.length?h('div',{class:'rows cat-rows'},L.map(it=>linhaParte(it,volta))):h('p',{class:'empty'},'Nenhum lançamento nesta parte ainda. Escolha a parte no lançamento (em "Mais opções") ou em "Escolher a parte de vários".'),
+    h('div',{class:'actions'},h('div',{class:'left'},g.k?h('button',{type:'button',class:'btn ghost',onclick:()=>formRenomearParte(nome,g,()=>abrirParte(nome,chaveMarc(g.novo||g.rot),voltar,g.novo||g.rot))},'Renomear'):null),
       h('button',{type:'button',class:'btn',onclick:()=>voltar()},'‹ Voltar ao marcador'))));
-  mostraDlg(dlg)}
+  mostraDlg(dlg);vivaTela(dlg.firstChild,nome,volta)}
 const PARTES_GERAIS=['Alimentação','Transporte','Compras','Presentes','Serviços'];
 const MODELO_VIAGEM=['Passagens aéreas','Hospedagem','Hotéis e pousadas','Locação de veículo','Alimentação','Passeios','Transporte','Farmácia','Roupas e compras'];
 function formPartes(nome,voltar){const base=partesDe(nome),usadas=partesDoMarcador(nome).grupos.filter(g=>g.k&&g.itens.length).map(g=>g.rot),inicial=listaPartes(base.concat(usadas)),
@@ -132,7 +142,7 @@ function formRenomearParte(nome,g,depois){
   voltarDepois(depois)}
 /* escolher a parte de vários lançamentos do marcador de uma vez (os de antes das partes, por exemplo) */
 function abrirEscolherPartes(nome,voltar){voltaDlg=null;const dlg=$('#dlg'),P=partesDoMarcador(nome),nomes=listaPartes(partesDe(nome).concat(P.grupos.filter(g=>g.k).map(g=>g.rot))),marcados=new Set();let alvo=null,folha=null;
-  if(!nomes.length){formPartes(nome,()=>abrirEscolherPartes(nome,voltar));return}
+  if(!nomes.length){formPartes(nome,voltar);return}
   /* as parcelas de uma compra são uma linha só (a parte vale para todas) */
   const J=new Map();for(const it of P.itens){const c=it.col==='gastos'&&it.x.grupo?'g:'+it.x.grupo:it.col+':'+it.x.id,j=J.get(c);
     if(j){j.its.push(it);j.v+=it.v;if((Number(it.x.parcela)||1)<(Number(j.x.parcela)||1))j.x=it.x}else J.set(c,{its:[it],v:it.v,x:it.x,col:it.col})}

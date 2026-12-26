@@ -702,7 +702,7 @@ function openForm(o){const idsForm=new Map();
     const id='f-'+f.name;let el;const val=o.values&&o.values[f.name];
     if(f.type==='info'){el=h('p',{class:'note info-campo',id,'aria-live':'polite'});const wrap=h('div',{class:'fld'},el);ctl[f.name]={el,wrap};return wrap}
     /* campo montado por quem chama (itens da compra): devolve {wrap, get, atualizar} */
-    if(f.type==='custom'){const r=f.render(val,{ctl,vals:()=>vals(),it:f.it||null,dataInicial:f.dataInicial,soLer:f.soLer||null,extra:f.extra||null});ctl[f.name]={el:r.el,wrap:r.wrap,get:r.get,sync:r.atualizar};return r.wrap}
+    if(f.type==='custom'){const r=f.render(val,{ctl,vals:()=>vals(),it:f.it||null,dataInicial:f.dataInicial,soLer:f.soLer||null,extra:f.extra||null});ctl[f.name]={el:r.el,wrap:r.wrap,get:r.get,sync:r.atualizar};if(f.mostraAoMudar&&r.el)r.el.addEventListener('change',show);return r.wrap}
     /* meses de uma conta nova: só este, alguns escolhidos ou os 12 a partir deste; o valor é a lista "AAAA-MM,AAAA-MM" */
     if(f.type==='meses'){const ms=Array.from({length:12},(_,i)=>addMes(f.inicio,i)),sel=new Set([f.inicio]),K=['um','escolher','ano'];let modo='um';
       el=h('input',{id,type:'hidden',value:f.inicio});const info=h('small',{class:'num meses-info','aria-live':'polite'});
@@ -816,6 +816,10 @@ function openForm(o){const idsForm=new Map();
   window.travaTopo=()=>{if(travado){y=0;b.style.top='0px'}};
   new MutationObserver(sync).observe(r,{attributes:true,attributeFilter:['open'],subtree:true});
   window.travaPagina=sync})();
+/* reabrir a tela de antes quando um formulário fecha (volta do marcador, da parte, da janela de Saídas): não esconde o aviso de Desfazer
+   que acabou de aparecer (o observador do diálogo roda depois, numa microtarefa; o contador zera na próxima volta do laço) */
+let reabrindo=0;
+function reabrir(fn){reabrindo++;try{fn()}finally{setTimeout(()=>{reabrindo--},0)}}
 function mostraDlg(dlg){if(!dlg.open)dlg.showModal();if(window.travaPagina)window.travaPagina();const a=document.activeElement;
   /* campo de digitar (ou marcado com autofocus) fica com o foco; botão não (aparecia com contorno, como se estivesse escolhido): o foco vai para o título */
   if(a&&dlg.contains(a)&&a!==dlg&&!a.closest('.form-top,.fechar')&&(/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)||a.hasAttribute('autofocus')))return;
@@ -1172,7 +1176,7 @@ function formGasto(it,modelo,op){
       if(nome==='local')mexeuLocal=true;else if(nome==='forma'&&!it&&!mexeuLocal&&ctl.local){const v=vals();if(!isCredito(v.forma))ctl.local.el.value=localDaForma(v.forma,v.quem,ctl.local.el.value,S.mes)}},
     maisResumo:v=>[dataResumo(v.data),v.quem?'de '+v.quem:'',cred(v)&&!it&&(v.parcelas||1)>1?v.parcelas+' parcelas':'',v.essencial?'essencial':'',v.marcador?v.marcador+(v.parte?' · '+v.parte:''):''].filter(Boolean).join(' · '),
     salvarTexto:it?'Salvar alterações':'Salvar gasto',
-    top:rap.length?h('div',{class:'rapidos no-form'},h('span',{class:'note'},'Repetir:'),rap.map(x=>h('button',{class:'chip-btn',type:'button',title:x.categoria+' · '+x.forma+(x.cartao?' '+x.cartao:''),onclick:()=>formGasto(null,x)},rotFreq(x,rap)))):null,
+    top:rap.length?h('div',{class:'rapidos no-form'},h('span',{class:'note'},'Repetir:'),rap.map(x=>h('button',{class:'chip-btn',type:'button',title:x.categoria+' · '+x.forma+(x.cartao?' '+x.cartao:''),onclick:()=>formGasto(null,x,op)},rotFreq(x,rap)))):null,
     values:it?Object.assign({},it,{local:localValido(it.local)||(isCredito(it.forma)?localDefault():'')}):base0,
     fields:[{name:'valor',label:it?'Valor':'Valor total',type:'money',required:true,grande:true},
       {name:'categoria',label:'Categoria',type:'cats',options:c.categorias,destaques},
@@ -1218,7 +1222,7 @@ function formGasto(it,modelo,op){
         /* data, forma e cartão são da compra, iguais em todas as parcelas: mudar numa muda nas outras. No crédito, o mês de cada parcela
            é refeito como no lançamento (mês da data + parcela − 1 + fatura seguinte do cartão), para seguir a fatura do banco.
            As parcelas podem estar em outros anos (os de antes e os de depois): precisam estar carregadas */
-        let irm=[],mesesNovos=null;const mudouF=v.forma!==it.forma||(v.cartao||'')!==(it.cartao||''),mudouM=(o.marcador||'')!==(it.marcador||'')||(o.parte||'')!==(it.parte||'');
+        let irm=[],mesesNovos=null;const mudouF=v.forma!==it.forma||(v.cartao||'')!==(it.cartao||''),ck=t=>norm(String(t==null?'':t).replace(/\s+/g,' ').trim()),mudouM=ck(o.marcador)!==ck(it.marcador)||ck(o.marcador&&o.parte)!==ck(it.marcador&&it.parte);
         if(it.grupo&&(mudouF||v.data!==it.data)){const np=nParc(it)||1,tot=Math.max(Number(it.parcelas)||np,np);
           const offAnt=isCredito(it.forma)&&it.data&&deslocFatura(it.forma,it.cartao,it.data)==null?Math.max(0,mesesEntre(mesDaData(it.data,it.mes),it.mes)-(np-1)):0,r=credito?regra(v):null;
           const off=!credito?0:r!=null?r:offAnt;
@@ -1241,7 +1245,7 @@ function formGasto(it,modelo,op){
            cair no meio, salvar de novo termina (o que já foi gravado daqui é reconhecido). Depois a parcela aberta, com a conferência de sempre */
         let pulados=0;if(irm.length)pulados=(await putManyConferido('gastos',irm)).pulados;
         o.mes=mes;o.ano=anoDe(mes);await put('gastos',o);lembraParte(o);if(iv)lembrarProdutos(iv);if(!it.grupo)avisoGasto(o,null,false,it);
-        else if(pulados)toast(plural(pulados,'parcela desta compra foi mudada','parcelas desta compra foram mudadas')+' no outro celular e '+(pulados===1?'ficou como estava':'ficaram como estavam')+'. Abra para conferir a data e o cartão.');
+        else if(pulados)toast(plural(pulados,'parcela desta compra foi mudada','parcelas desta compra foram mudadas')+' no outro celular e '+(pulados===1?'ficou como estava':'ficaram como estavam')+'. Abra para conferir '+(mudouF||v.data!==it.data?'a data e o cartão.':'o marcador e a parte.'));
         else if(mesesNovos)toast('As parcelas desta compra foram para as faturas de '+nomeMes(mesesNovos[0])+' a '+nomeMes(mesesNovos[1])+', como no banco.');return}
       const n=credito?Math.min(Math.max(v.parcelas||1,1),48):1,total=cents(v.valor),grupo=n>1?newId('grupo'):'',r=regra(v),desloc=!credito?0:r!=null?r:(v.proximo?1:0),base=mesDaData(v.data,S.mes);
       if(total<n)throw{field:1,message:'O valor é pequeno demais para '+n+' parcelas.'};
@@ -2107,7 +2111,7 @@ function nomesMarcadores(){const vd=n=>typeof viagemDoNome==='function'?viagemDo
   return M.sort((a,b)=>b.k.localeCompare(a.k)).map(x=>x.nome)}
 /* parte do marcador (opcional): aparece com um marcador escolhido, com as partes dele em botões de um toque. Parte nova digitada aqui entra na lista dele ao salvar */
 /* ef(v): o marcador que o lançamento vai ter (no gasto novo durante uma viagem cadastrada, o nome dela, mesmo com o campo vazio) */
-const campoParte=ef=>{const mk=v=>String((ef?ef(v):v.marcador)||'').trim();return{name:'parte',label:'Parte do marcador (opcional)',type:'custom',mais:true,showIf:v=>!!mk(v),
+const campoParte=ef=>{const mk=v=>String((ef?ef(v):v.marcador)||'').trim();return{name:'parte',label:'Parte do marcador (opcional)',type:'custom',mais:true,mostraAoMudar:true,showIf:v=>!!mk(v),
   render(val,o){const inp=h('input',{id:'f-parte',type:'text',value:val||'',maxLength:30,autocomplete:'off'}),bts=h('div',{class:'marc-bts',role:'group','aria-label':'Escolher uma parte deste marcador'}),dica=h('small',null,'');
     const nn=t=>norm(String(t==null?'':t).replace(/\s+/g,' ').trim());let ult=null,mAnt=null;
     const marca=()=>{for(const b of bts.children)b.setAttribute('aria-pressed',String(!!nn(inp.value)&&nn(inp.value)===nn(b.textContent)))};
@@ -2116,7 +2120,7 @@ const campoParte=ef=>{const mk=v=>String((ef?ef(v):v.marcador)||'').trim();retur
          no novo sai (não leva "Uber" do Natal para a Reforma). mAnt é o último marcador preenchido */
       if(mAnt===null&&!nn(m))inp.value='';
       if(nn(m)){if(mAnt&&nn(m)!==mAnt&&nn(inp.value)&&!L.some(p=>nn(p)===nn(inp.value)))inp.value='';mAnt=nn(m)}else if(mAnt===null)mAnt='';
-      if(sig!==ult){ult=sig;bts.replaceChildren(...L.map(p=>h('button',{type:'button',class:'marc-bt','aria-pressed':'false',onclick(){inp.value=nn(inp.value)===nn(p)?'':p;inp.dispatchEvent(new Event('input',{bubbles:true}));marca()}},p)));
+      if(sig!==ult){ult=sig;bts.replaceChildren(...L.map(p=>h('button',{type:'button',class:'marc-bt','aria-pressed':'false',onclick(){inp.value=nn(inp.value)===nn(p)?'':p;inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change'));marca()}},p)));
         bts.hidden=!L.length;dica.textContent=L.length?'Separa o marcador em partes. Continua somando no total do marcador.':'Este marcador ainda não tem partes: digite uma ("Uber", "Presentes") e ela entra na lista dele.'}
       marca()};
     inp.addEventListener('input',marca);
@@ -2484,7 +2488,7 @@ function abrirFolhaSaida(g,m,nomeM){const dlg=$('#dlg'),estava=dlg.open;dlg.repl
   /* fechou e outra tela abriu logo em seguida (salvar uma lista e voltar ao marcador, por exemplo): espera o próximo fechamento */
   const ouvir=()=>dlg.addEventListener('close',()=>{const daFolha=ehFolhaSaida(dlg.firstChild);
     setTimeout(()=>{if(dlg.open){if(!daFolha)ouvir();return}
-      if(!daFolha&&S.view==='saidas'&&S.mes===m){const n=cardsSaidas(m);abrirFolhaSaida(n.cards.find(x=>x.k===g.k)||cardVazio(g.k,g.rot,g.marc),m,n.nomeM);return}
+      if(!daFolha&&S.view==='saidas'&&S.mes===m){const n=cardsSaidas(m);reabrir(()=>abrirFolhaSaida(n.cards.find(x=>x.k===g.k)||cardVazio(g.k,g.rot,g.marc),m,n.nomeM));return}
       voltarFoco({foco:'said:'+g.k,sel:'button',i:0})},80)},{once:true});
   if(!estava)ouvir();
   mostraDlg(dlg)}
@@ -3177,10 +3181,10 @@ function abrirBusca(){
     /* ano que falhou ao carregar: avisa (o app tenta de novo sozinho) em vez de ficar em "Carregando" */
     if(falta.length){const erro=falta.some(k=>S.falhas.has(k))||!navigator.onLine;
       res.replaceChildren(h('p',{class:'note'},erro?'Sem conexão para buscar em '+(new Set(falta.map(k=>k.slice(-4))).size>1?'alguns anos':'um dos anos')+'. Tentando de novo…':'Carregando os lançamentos de todos os anos…'));clearTimeout(t);t=setTimeout(desenhar,erro?1500:400);return}
-    const termo=norm(q.value.trim());if(termo.length<2){res.replaceChildren(h('p',{class:'note'},'Digite pelo menos 2 letras. A busca olha descrição, categoria, marcador, forma, cartão, pessoa e local, em todos os meses.'));return}
+    const termo=norm(q.value.trim());if(termo.length<2){res.replaceChildren(h('p',{class:'note'},'Digite pelo menos 2 letras. A busca olha descrição, categoria, marcador, parte, forma, cartão, pessoa e local, em todos os meses.'));return}
     const cols=tipo.value==='tudo'?['gastos','entradas','contas']:[tipo.value],achou=[];
     for(const col of cols)for(const x of rows(col)){
-      const txt=norm([x.descricao,x.categoria,x.tipo,x.nome,x.forma,x.cartao,x.quem,localNome(x.local),x.marcador].filter(Boolean).join(' '));if(!txt.includes(termo))continue;
+      const txt=norm([x.descricao,x.categoria,x.tipo,x.nome,x.forma,x.cartao,x.quem,localNome(x.local),x.marcador,x.marcador&&x.parte].filter(Boolean).join(' '));if(!txt.includes(termo))continue;
       /* conta fixa só é saída quando paga (no cartão, a partir da cobrança); a pagar, prevista e desconto em folha aparecem na lista, fora dos totais */
       const v=col==='contas'?contaValor(x):cents(x.valor),fora=col==='contas'&&(contaFolha(x)?'desconto em folha':!contaQuitada(x)?'a pagar':!contaCobrada(x)?'prevista':'');
       achou.push({col,x,v:col==='entradas'?v:-v,fora,mes:col==='gastos'?mesVisto(x):x.mes,data:col==='contas'?x.dataPago||'':x.data||''})}
@@ -3237,6 +3241,7 @@ function render(force){
   const digitado=[...app.querySelectorAll('[data-sujo]')].map(e=>[chCampo(e),e.value]).filter(x=>x[0]);
   S.mesPronto=false;memoSaldos=new Map();let nos;try{nos=[S.mode==='connecting'?h('p',{class:'empty'},'Conectando…'):S.mode==='falha'?viewFalha():S.mode==='login'?viewLogin():S.naoMembro?viewNaoMembro():S.view==='periodos'?viewPeriodos():S.view==='ajustes'?viewAjustes():viewMes()].flat(9).filter(Boolean)}finally{memoSaldos=null}
   app.replaceChildren(...nos);
+  if(typeof atualizaTelaViva==='function')try{atualizaTelaViva()}catch(e){console.error(e)}
   if(digitado.length){const novos=[...app.querySelectorAll('form input,form select,form textarea')];for(const[k,v]of digitado){const L=novos.filter(e=>chCampo(e)===k);
     if(L.length===1&&L[0].value!==v&&(L[0].tagName!=='SELECT'||[...L[0].options].some(o=>o.value===v))){L[0].value=v;L[0].dataset.sujo='1'}}}
   $('#sair').hidden=S.mode!=='cloud';
@@ -3274,7 +3279,7 @@ document.addEventListener('submit',ev=>{const f=ev.target;if(!f||!f.querySelecto
   envioAtual=env;setTimeout(()=>{if(envioAtual===env)envioAtual=null},0)},true);
 {const d=document.getElementById('dlg'),t=document.getElementById('toast');if(d){d.addEventListener('close',()=>setTimeout(()=>{desfazerDeVolta();acaoDeVolta()},150));
   /* formulário abrindo por cima do aviso de Desfazer: marca para o aviso voltar quando ele fechar (uma vez) */
-  new MutationObserver(()=>{if(!d.open||!t||t.hidden)return;const pilha=pilhaDesfazer.toast===toastN&&pilhaDesfazer.grupos.length,volta=acaoVolta&&acaoVolta.n===toastN;
+  new MutationObserver(()=>{if(!d.open||!t||t.hidden||reabrindo)return;const pilha=pilhaDesfazer.toast===toastN&&pilhaDesfazer.grupos.length,volta=acaoVolta&&acaoVolta.n===toastN;
     if(pilha)pilhaDesfazer.escondido=true;if(volta)acaoVolta.esc=true;
     /* aviso que não volta ("Gasto lançado: R$ 50,00"): sai ao abrir o formulário, para não ficar na tela depois de editar com o valor antigo */
     if(!pilha&&!volta){clearTimeout(toastT);t.hidden=true}}).observe(d,{attributes:true,attributeFilter:['open']})}}

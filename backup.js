@@ -136,9 +136,10 @@ async function restaurarBackup(lido,trazerApagados){
           o.vencCartao=Object.assign({},obj(b.vencCartao,v=>Number.isInteger(v)&&v>=1&&v<=31),f.vencCartao||{});
           o.limiteCartao=Object.assign({},obj(b.limiteCartao,v=>numOk(v)&&v>0),f.limiteCartao||{});
           o.catItens=Object.assign({},obj(b.catItens,v=>typeof v==='boolean'),f.catItens||{});
-          /* partes dos marcadores: a lista daqui primeiro, mais as partes da cópia que faltam */
+          /* partes dos marcadores: a lista daqui fica como está; a da cópia entra só onde aqui não há lista */
           if(typeof listaPartes==='function'&&typeof arrPartes==='function'){const pb=obj(b.partesMarc,v=>Array.isArray(v)),pm=Object.assign({},f.partesMarc&&typeof f.partesMarc==='object'&&!Array.isArray(f.partesMarc)?f.partesMarc:{});
-            for(const k of Object.keys(pb)){const l=listaPartes(arrPartes(pm[k]).concat(arrPartes(pb[k])));if(l.length)pm[k]=l}if(Object.keys(pm).length)o.partesMarc=pm}
+            /* só os marcadores que não têm lista aqui: partes tiradas de propósito numa lista daqui não voltam */
+            for(const k of Object.keys(pb)){if(arrPartes(pm[k]).length)continue;const l=listaPartes(arrPartes(pb[k]));if(l.length)pm[k]=l}if(Object.keys(pm).length)o.partesMarc=pm}
           /* metas do mês (versão 51): a daqui vale; sem ela, entra a da cópia */
           for(const k of ['metaGastos','metaGuardar'])if(!(numOk(f[k])&&f[k]>0)&&numOk(b[k])&&b[k]>0)o[k]=b[k];
           /* comércios juntados à mão: entram os da cópia que ainda não existem aqui */
