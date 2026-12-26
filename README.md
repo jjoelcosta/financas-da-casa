@@ -681,3 +681,6 @@ Um agente (nota 8), sem erro grave:
 - Na tela do marcador (e no resumo da viagem), logo abaixo do total: **Já pago** (meses anteriores), **Neste mês** e **Falta pagar** (os próximos meses, "até set/27").
 - Vale para compras parceladas ao longo do ano, como uma viagem paga aos poucos. Cada lançamento conta no mês em que aparece nas telas do mês e em Saídas: a parcela 3/10, por exemplo, no 3º mês da compra.
 - Só aparece quando há lançamentos em meses diferentes do atual. Nenhum total muda.
+- Conta de mês passado ainda não paga (Pix, boleto) fica em **Falta pagar**; no cartão ela já foi na fatura.
+- **Parcelas no Pix ou boleto:** lance como conta fixa. A conta nova tem marcador e parte (em "Mais opções") e, escolhendo os meses (ex.: 10), todos já saem no marcador. Os meses seguintes ("Aplicar também aos próximos meses") e o "Copiar do mês anterior" também levam o marcador e a parte.
+- Conta nova com marcador em mais de um mês vira parcelas de um pagamento: em Contas fixas cada mês mostra "3/10", "até set/27" (ou "último mês") e o nome do marcador, e o "Repete até" fica no último mês. Continua sendo um lançamento só: aparece em Contas fixas e no marcador, sem duplicar.
