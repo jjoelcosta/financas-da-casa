@@ -81,6 +81,14 @@ const ordemLinhas=L=>L.slice().sort((a,b)=>dataLinha(b).localeCompare(dataLinha(
 const linhaParte=(it,volta)=>{const x=it.x,col=it.col,d=dataLinha(it);
   return row({title:col==='contas'?x.nome:(x.descricao||x.categoria||x.tipo||'Entrada'),value:brl(it.v),acao:'ver',onclick:()=>{abrirRegistro(col,x);if(volta)voltarDepois(volta)},icon:icone(col==='entradas'?(x.tipo||''):(x.categoria||x.nome||'')),
     meta:[col==='contas'?'Conta fixa':col==='entradas'?'Entrada (abate)':x.descricao?x.categoria:'',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',d?dataBR(d):'',x.quem,col==='gastos'&&x.parcelas>1&&x.parcela?chip(x.parcela+'/'+x.parcelas,'acc'):null]})};
+/* quanto do marcador já passou e quanto ainda vem, pelo mês em que cada lançamento conta nas telas do mês e em Saídas
+   (parcela: o mês dela). Só aparece quando há lançamentos em meses diferentes do atual */
+function resumoPago(nome){const hj=S.mesHoje,o={antes:0,mes:0,depois:0,ult:''};
+  for(const a of comMarcadorDe(nome)){const m=a.col==='gastos'?mesVisto(a.r):a.r.mes;if(!m)continue;const v=valorMarc(a.col,a.r);
+    if(m<hj)o.antes+=v;else if(m===hj)o.mes+=v;else{o.depois+=v;if(m>o.ult)o.ult=m}}
+  if(!o.antes&&!o.depois)return null;
+  const num=(rot,val,sub)=>h('div',null,h('small',null,rot),h('b',{class:'num'},brl(val)),sub?h('small',{class:'num'},sub):null);
+  return h('div',{class:'cat-nums pago-nums'},num('Já pago',o.antes,'meses anteriores'),num('Neste mês',o.mes,nomeMes(hj)),num('Falta pagar',o.depois,o.ult?'até '+mesAbr(o.ult):'nada a vencer'))}
 /* gasto novo já com o marcador (e a parte); salvo ou cancelado, volta para a tela de onde saiu */
 function lancarNoMarcador(nome,parte,volta){formGasto(null,null,{base:{marcador:nome,parte:parte||''}});voltarDepois(volta)}
 const btLancar=(nome,parte,volta,rot)=>h('button',{type:'button',class:'btn small tonal parte-lancar',onclick:()=>lancarNoMarcador(nome,parte,volta)},rot);
@@ -269,7 +277,7 @@ function abrirViagem(nome,op){
     comDatas?h('p',{class:'note num'},'Antes de sair: '+brl(cents(r.antes))+' · Durante: '+brl(cents(r.durante))+' · Depois de voltar: '+brl(cents(r.depois))+(r.semData?' · Sem data: '+brl(cents(r.semData)):'')+(r.maiorDia?' · Dia mais caro: '+dataBR(r.maiorDia.data).slice(0,5)+' ('+brl(cents(r.maiorDia.total))+')':'')):null,
     comDatas&&r.porDia.length>1&&r.porDia.length<=62&&r.porDia.some(x=>cents(x.total))?h('div',null,h('h3',{class:'sub'},'Gasto por dia'),h('div',{class:'hb'},(()=>{const mx=Math.max(1,...r.porDia.map(x=>cents(x.total)));
       return r.porDia.map(x=>h('div',{class:'hb-row'},h('div',{class:'lab'},h('span',null,dataBR(x.data).slice(0,5)),h('span',{class:'num'},brl(cents(x.total)))),h('div',{class:'track'},h('i',{style:'width:'+(cents(x.total)/mx*100)+'%'}))))})())):null,
-    typeof notaNoMes==='function'?notaNoMes(op):null,secaoPartes(v.nome,()=>abrirViagem(v.nome,op)),
+    typeof notaNoMes==='function'?notaNoMes(op):null,resumoPago(v.nome),secaoPartes(v.nome,()=>abrirViagem(v.nome,op)),
     !temPartes(v.nome)&&r.porCategoria.some(x=>x.total>0)?h('div',null,h('h3',{class:'sub'},'Por categoria'),barras(r.porCategoria,'categoria')):null,
     r.porPessoa.length>1?h('div',null,h('h3',{class:'sub'},'Por pessoa'),barras(r.porPessoa,'quem')):null,
     r.porForma.length>1?h('div',null,h('h3',{class:'sub'},'Por forma de pagamento'),barras(r.porForma,'forma')):null,
