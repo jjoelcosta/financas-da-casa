@@ -1,0 +1,4 @@
+tesseract.js 5.1.1 (tesseract.min.js, worker.min.js) e tesseract.js-core (tesseract-core-lstm e tesseract-core-simd-lstm) - Apache-2.0 (ver LICENSE).
+por.traineddata.gz: modelo do portugues do Tesseract (tessdata_best, versao "int"), pacote npm @tesseract.js-data/por 4.0.0_best_int - Apache-2.0.
+Origem: npm tesseract.js@5.1.1, tesseract.js-core, @tesseract.js-data/por.
+Usado so para ler o texto de fotos de nota fiscal, no proprio aparelho. A foto nao e enviada a lugar nenhum.
