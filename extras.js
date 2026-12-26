@@ -75,9 +75,12 @@ function partesDoMarcador(nome){const L=partesDe(nome),G=Object.create(null),ord
   for(const it of itens){const k=chaveMarc(it.x.parte),o=g(k,k?String(it.x.parte).replace(/\s+/g,' ').trim():'Sem parte');o.itens.push(it);o.total+=it.v}
   const grupos=ordem.map(k=>G[k]).filter(x=>x.k||x.itens.length).sort((a,b)=>(a.k?0:1)-(b.k?0:1));
   return{grupos,itens,total:itens.reduce((s,x)=>s+x.v,0),usadas:itens.some(x=>chaveMarc(x.x.parte))}}
-const linhaParte=(it,volta)=>{const x=it.x,col=it.col,d=col==='contas'?(/^\d{4}-\d\d-\d\d$/.test(x.dataPago||'')?x.dataPago:dataItem(x)):(x.data||'');
+/* a data mostrada na linha (conta fixa: o pagamento ou o dia dela) também ordena as listas */
+const dataLinha=it=>it.col==='contas'?(/^\d{4}-\d\d-\d\d$/.test(it.x.dataPago||'')?it.x.dataPago:dataItem(it.x)):(it.x.data||'');
+const ordemLinhas=L=>L.slice().sort((a,b)=>dataLinha(b).localeCompare(dataLinha(a))||(b.x.criado||0)-(a.x.criado||0));
+const linhaParte=(it,volta)=>{const x=it.x,col=it.col,d=dataLinha(it);
   return row({title:col==='contas'?x.nome:(x.descricao||x.categoria||x.tipo||'Entrada'),value:brl(it.v),acao:'ver',onclick:()=>{abrirRegistro(col,x);if(volta)voltarDepois(volta)},icon:icone(col==='entradas'?(x.tipo||''):(x.categoria||x.nome||'')),
-    meta:[col==='contas'?'Conta fixa':col==='entradas'?'Entrada (abate)':x.descricao?x.categoria:'',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',d?dataBR(d):'',x.quem]})};
+    meta:[col==='contas'?'Conta fixa':col==='entradas'?'Entrada (abate)':x.descricao?x.categoria:'',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',d?dataBR(d):'',x.quem,col==='gastos'&&x.parcelas>1&&x.parcela?chip(x.parcela+'/'+x.parcelas,'acc'):null]})};
 /* gasto novo já com o marcador (e a parte); salvo ou cancelado, volta para a tela de onde saiu */
 function lancarNoMarcador(nome,parte,volta){formGasto(null,null,{base:{marcador:nome,parte:parte||''}});voltarDepois(volta)}
 const btLancar=(nome,parte,volta,rot)=>h('button',{type:'button',class:'btn small tonal parte-lancar',onclick:()=>lancarNoMarcador(nome,parte,volta)},rot);
@@ -88,7 +91,7 @@ function secaoPartes(nome,voltar){const P=partesDoMarcador(nome),lanc=h('div',{c
     h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Criar partes')));
   const pct=v=>P.total>0&&v>0?' · '+Math.round(v/P.total*100)+'%':'';
   /* os lançamentos ainda sem parte ficam listados logo abaixo dos cards (a única lista da tela); o botão de arrumar só aparece se houver algum */
-  const gs=P.grupos.find(g=>!g.k),nSem=gs?nCompras(gs.itens):0,semL=gs?gs.itens.slice().sort((a,b)=>String(b.x.data||b.x.mes||'').localeCompare(String(a.x.data||a.x.mes||''))||(b.x.criado||0)-(a.x.criado||0)):[];
+  const gs=P.grupos.find(g=>!g.k),nSem=gs?nCompras(gs.itens):0,semL=gs?ordemLinhas(gs.itens):[];
   return h('div',{class:'partes'},lanc,h('h3',{class:'sub'},'Partes'),
     h('div',{class:'said-cards',role:'group','aria-label':'Partes de '+nome},P.grupos.filter(g=>g.k).map(g=>h('button',{type:'button',class:'said-card'+(g.k?'':' parte-sem'),'aria-haspopup':'dialog',onclick:()=>abrirParte(nome,g.k,voltar,g.rot)},
       h('span',{class:'said-rot'},g.rot),h('strong',{class:'num'},brl(g.total)),h('small',{class:'num'},nLanc(nCompras(g.itens))+pct(g.total)+' ›')))),
@@ -99,7 +102,7 @@ function secaoPartes(nome,voltar){const P=partesDoMarcador(nome),lanc=h('div',{c
     h('div',{class:'partes-acoes so-tela'},h('button',{type:'button',class:'btn small ghost',onclick:()=>formPartes(nome,voltar)},'Organizar partes')))}
 function abrirParte(nome,k,voltar,rot0){voltaDlg=null;const dlg=$('#dlg'),P=partesDoMarcador(nome),g=P.grupos.find(x=>x.k===k)||{k,rot:k?(partesDe(nome).find(x=>chaveMarc(x)===k)||(rot0&&chaveMarc(rot0)===k?rot0:k)):'Sem parte',itens:[],total:0},
     volta=()=>abrirParte(nome,k,voltar,g.rot);
-  const L=g.itens.slice().sort((a,b)=>String(b.x.data||b.x.mes||'').localeCompare(String(a.x.data||a.x.mes||''))||(b.x.criado||0)-(a.x.criado||0));
+  const L=ordemLinhas(g.itens);
   dlg.replaceChildren(h('div',{class:'folha folha-parte'},
     h('div',{class:'folha-volta'},h('button',{type:'button',class:'btn small ghost',onclick:()=>voltar()},'‹ Voltar')),
     h('h2',{id:'dlg-title'},g.rot),h('p',{class:'note'},'Parte do marcador "'+nome+'"'),
@@ -171,7 +174,10 @@ function abrirEscolherPartes(nome,voltar){voltaDlg=null;const dlg=$('#dlg'),P=pa
 /* PDF de uma folha aberta (resumo da viagem): copia o conteúdo para fora do diálogo, imprime e desfaz */
 function imprimirFolha(folha,titulo){
   const antiga=document.querySelector('.impressao');if(antiga)antiga.remove();
-  const copia=folha.cloneNode(true);copia.querySelectorAll('.actions,button,.so-tela').forEach(e=>e.remove());
+  const copia=folha.cloneNode(true);
+  /* linha de lista (row): título, valor e data ficam dentro do botão .hit; vira um bloco com o mesmo conteúdo, para não sair vazia */
+  copia.querySelectorAll('button.hit').forEach(b=>{const d=document.createElement('div');d.className=b.className;d.append(...b.childNodes);b.replaceWith(d)});
+  copia.querySelectorAll('.actions,button,.so-tela,.ed').forEach(e=>e.remove());
   const caixa=h('div',{class:'impressao'},h('p',{class:'print-only'},'Finanças da casa · '+titulo+' · gerado em '+dataBR(hoje())),copia);
   document.body.appendChild(caixa);document.documentElement.classList.add('imprime-folha');
   let feito=false;
@@ -247,7 +253,7 @@ function abrirViagens(){
   mostraDlg(dlg)}
 
 /* resumo de uma viagem (ou de um marcador sem datas) */
-function abrirViagem(nome){
+function abrirViagem(nome,op){
   const dlg=$('#dlg'),v=viagemDoNome(nome)||{nome:nomeLimpo(nome)},falta=anosTodos().length>0,r=Viagem.resumoViagem(lancViagem(),v),comDatas=!!v.id;
   const num=(rot,val,sub)=>h('div',null,h('small',null,rot),h('b',{class:'num'},val),sub?h('small',{class:'num'},sub):null);
   const barras=(lista,campo)=>{const l=lista.filter(x=>x.total>0),mx=Math.max(1,...l.map(x=>cents(x.total)));
@@ -263,7 +269,7 @@ function abrirViagem(nome){
     comDatas?h('p',{class:'note num'},'Antes de sair: '+brl(cents(r.antes))+' · Durante: '+brl(cents(r.durante))+' · Depois de voltar: '+brl(cents(r.depois))+(r.semData?' · Sem data: '+brl(cents(r.semData)):'')+(r.maiorDia?' · Dia mais caro: '+dataBR(r.maiorDia.data).slice(0,5)+' ('+brl(cents(r.maiorDia.total))+')':'')):null,
     comDatas&&r.porDia.length>1&&r.porDia.length<=62&&r.porDia.some(x=>cents(x.total))?h('div',null,h('h3',{class:'sub'},'Gasto por dia'),h('div',{class:'hb'},(()=>{const mx=Math.max(1,...r.porDia.map(x=>cents(x.total)));
       return r.porDia.map(x=>h('div',{class:'hb-row'},h('div',{class:'lab'},h('span',null,dataBR(x.data).slice(0,5)),h('span',{class:'num'},brl(cents(x.total)))),h('div',{class:'track'},h('i',{style:'width:'+(cents(x.total)/mx*100)+'%'}))))})())):null,
-    secaoPartes(v.nome,()=>abrirViagem(v.nome)),
+    typeof notaNoMes==='function'?notaNoMes(op):null,secaoPartes(v.nome,()=>abrirViagem(v.nome,op)),
     !temPartes(v.nome)&&r.porCategoria.some(x=>x.total>0)?h('div',null,h('h3',{class:'sub'},'Por categoria'),barras(r.porCategoria,'categoria')):null,
     r.porPessoa.length>1?h('div',null,h('h3',{class:'sub'},'Por pessoa'),barras(r.porPessoa,'quem')):null,
     r.porForma.length>1?h('div',null,h('h3',{class:'sub'},'Por forma de pagamento'),barras(r.porForma,'forma')):null,

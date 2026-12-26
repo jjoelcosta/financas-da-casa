@@ -2130,11 +2130,13 @@ const pareParte=v=>{v.parte=v.marcador&&typeof parteLimpa==='function'?parteLimp
 const fimParte=o=>{if(!o.marcador||!o.parte)delete o.parte};
 const lembraParte=o=>{if(o.marcador&&o.parte&&typeof lembrarParte==='function')lembrarParte(o.marcador,o.parte)};
 const campoMarcador=()=>({name:'marcador',label:'Marcador (opcional)',max:30,lista:nomesMarcadores(),atalhos:true,hint:'Liga este lançamento a uma viagem ou a outro marcador ("Férias de janeiro", "Reforma").',mais:true});
-function abrirMarcadores(qual){
-  if(qual&&typeof viagemDoNome==='function'&&viagemDoNome(qual)){abrirViagem(qual);return}
+/* op.noMes {m, total}: aberto pelo card de Saídas (só aquele mês): a tela avisa que o total soma todos os meses e mostra o do mês */
+const notaNoMes=op=>op&&op.noMes?h('p',{class:'note num'},'Total somando todos os meses · em '+nomeMes(op.noMes.m)+': '+brl(op.noMes.total)):null;
+function abrirMarcadores(qual,op){
+  if(qual&&typeof viagemDoNome==='function'&&viagemDoNome(qual)){abrirViagem(qual,op);return}
   const dlg=$('#dlg'),M=marcadores(),um=qual&&M.find(x=>norm(x.nome)===norm(qual)),
     /* marcador com conta fixa ou entrada: o detalhe é o resumo de viagem, que sabe mostrar e abrir os três tipos */
-    _v=um&&um.outros&&typeof abrirViagem==='function'?(abrirViagem(um.nome),true):false,mesCurto=m=>MESES_ABR[Number(m.slice(5))-1]+'/'+m.slice(2,4);
+    _v=um&&um.outros&&typeof abrirViagem==='function'?(abrirViagem(um.nome,op),true):false,mesCurto=m=>MESES_ABR[Number(m.slice(5))-1]+'/'+m.slice(2,4);
   const fechar=h('div',{class:'actions'},h('div',{class:'left'},um?h('button',{type:'button',class:'btn ghost',onclick:()=>abrirMarcadores()},'‹ Todos'):null),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'));
   if(_v)return;
   if(um){const cats={};for(const g of um.G)cats[g.categoria||'Outros']=(cats[g.categoria||'Outros']||0)+cents(g.valor);
@@ -2144,7 +2146,7 @@ function abrirMarcadores(qual){
     dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},um.nome),
       (c=>totalMarcador(um.total,um.n+(um.n===1?' gasto':' gastos')+(um.ini===um.fim?' · '+nomeMes(um.ini):' · de '+mesCurto(um.ini)+' a '+mesCurto(um.fim))+(c?' · ainda carregando os outros anos…':''),c))(S.mode==='cloud'&&(!S.anosOk||(typeof anosTodos==='function'&&anosTodos().length>0))),
       pt?null:h('div',{class:'tags'},Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([k,v])=>h('span',{class:'tag fixa num'},k+' · '+brl(v)))),
-      typeof secaoPartes==='function'?secaoPartes(um.nome,()=>abrirMarcadores(um.nome)):null,
+      notaNoMes(op),typeof secaoPartes==='function'?secaoPartes(um.nome,()=>abrirMarcadores(um.nome,op)):null,
       pt?null:h('div',{class:'rows cat-rows'},L.map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>verGasto(x),icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.forma+(x.cartao?' '+x.cartao:''),dataBR(x.data),x.quem,x.parcelas?chip(x.parcela+'/'+x.parcelas,'acc'):null,x.parte?chip(x.parte):null]}))),fechar))}
   else dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},'Marcadores'),
     h('p',{class:'note'},'O marcador é um nome livre que você põe no gasto, em "Mais opções". Aqui aparece o total de cada um, somando todos os meses.'+(S.mode==='cloud'&&!S.anosOk?' Ainda carregando os outros anos…':'')),
@@ -2487,13 +2489,15 @@ const ehFolhaSaida=el=>!!(el&&el.classList&&el.classList.contains('folha-said'))
 /* janela do card. "‹ Voltar" fecha e volta aos cards (foco no card tocado). O que se abre a partir dela (um lançamento, a edição,
    o marcador completo) volta para ela ao fechar, já com os dados novos */
 /* card de marcador organizado em partes: vai direto para a tela do marcador (as partes); ao fechar, o foco volta ao card */
-function abrirMarcadorSaida(g){const dlg=$('#dlg'),estava=dlg.open;abrirMarcadores(g.rot);if(estava)return;
-  const ouvir=()=>dlg.addEventListener('close',()=>setTimeout(()=>{if(dlg.open){ouvir();return}voltarFoco({foco:'said:'+g.k,sel:'button',i:0})},80),{once:true});ouvir()}
-function abrirFolhaSaida(g,m,nomeM){const dlg=$('#dlg'),estava=dlg.open;dlg.replaceChildren(folhaSaida(g,m,nomeM));
+let focoSaida=null;
+function abrirMarcadorSaida(g,m){const dlg=$('#dlg'),estava=dlg.open;abrirMarcadores(g.rot,{noMes:{m,total:g.total}});if(estava)return;
+  const tk={};focoSaida=tk;
+  const ouvir=()=>dlg.addEventListener('close',()=>setTimeout(()=>{if(focoSaida!==tk)return;if(dlg.open){ouvir();return}focoSaida=null;voltarFoco({foco:'said:'+g.k,sel:'button',i:0})},80),{once:true});ouvir()}
+function abrirFolhaSaida(g,m,nomeM){const dlg=$('#dlg'),estava=dlg.open;if(!estava)focoSaida=null;dlg.replaceChildren(folhaSaida(g,m,nomeM));
   /* fechou e outra tela abriu logo em seguida (salvar uma lista e voltar ao marcador, por exemplo): espera o próximo fechamento */
   const ouvir=()=>dlg.addEventListener('close',()=>{const daFolha=ehFolhaSaida(dlg.firstChild);
     setTimeout(()=>{if(dlg.open){if(!daFolha)ouvir();return}
-      if(!daFolha&&S.view==='saidas'&&S.mes===m){const n=cardsSaidas(m);reabrir(()=>abrirFolhaSaida(n.cards.find(x=>x.k===g.k)||cardVazio(g.k,g.rot,g.marc),m,n.nomeM));return}
+      if(!daFolha&&S.view==='saidas'&&S.mes===m&&!(g.marc&&typeof temPartes==='function'&&temPartes(g.rot))){const n=cardsSaidas(m);reabrir(()=>abrirFolhaSaida(n.cards.find(x=>x.k===g.k)||cardVazio(g.k,g.rot,g.marc),m,n.nomeM));return}
       voltarFoco({foco:'said:'+g.k,sel:'button',i:0})},80)},{once:true});
   if(!estava)ouvir();
   mostraDlg(dlg)}
@@ -2506,7 +2510,7 @@ function atualizaFolhaSaida(m,n){const dlg=$('#dlg'),f=dlg.open?dlg.firstChild:n
   if(idx>=0){const bs=nf.querySelectorAll('button'),b=bs[Math.min(idx,bs.length-1)];if(b)try{b.focus({preventScroll:true})}catch(_){}}}
 function telaSaidas(m){const n=cardsSaidas(m),{c,todos,marcs,cards}=n,p=calc(addMes(m,-1));
   const bt=g=>{const subs=Object.keys(g.sub).map(k=>[k,g.sub[k]]).sort((a,b)=>b[1]-a[1]);
-    return h('button',{type:'button',class:'said-card'+(g.k==='todos'?' said-todos':'')+(g.marc?' said-marc':''),'data-foco':'said:'+g.k,'aria-haspopup':'dialog',onclick:()=>{if(g.marc&&typeof temPartes==='function'&&temPartes(g.rot))abrirMarcadorSaida(g);else abrirFolhaSaida(g,m,n.nomeM)}},
+    return h('button',{type:'button',class:'said-card'+(g.k==='todos'?' said-todos':'')+(g.marc?' said-marc':''),'data-foco':'said:'+g.k,'aria-haspopup':'dialog',onclick:()=>{if(g.marc&&typeof temPartes==='function'&&temPartes(g.rot))abrirMarcadorSaida(g,m);else abrirFolhaSaida(g,m,n.nomeM)}},
       h('span',{class:'said-rot'},g.marc?[svgIco('marcador',12),' ',g.rot]:g.rot),h('strong',{class:'num'},brl(g.total)),h('small',{class:'num'},nLanc(g.itens.length)+' ›'),
       subs.length>1?h('span',{class:'said-sub num'},subs.map(([k,v])=>h('span',null,k+' '+brl(v)))):null)};
   const bts=cards.map(bt),nF=cards.length-marcs.length;

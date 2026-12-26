@@ -654,7 +654,7 @@ Um agente (nota 8), sem erro grave:
 
 - Qualquer marcador pode ser separado em **partes**. Exemplos: "Natal" com Ceia, Presentes e Uber; "Férias" com Passagens, Hospedagem e Locação de veículo. A parte é uma etiqueta a mais, opcional, dentro do marcador: o lançamento continua no mês, na categoria, no saldo, nas faturas, em Saídas e no total do marcador exatamente como antes.
 - **Lançar:** escolhido o marcador (em "Mais opções"), aparece o campo **"Parte do marcador"**, com as partes dele em botões de um toque. Uma parte nova digitada ali entra na lista do marcador. Trocar de marcador limpa a parte que não existe no novo. Vale para gasto, conta fixa e entrada (reembolso). No gasto lançado durante uma viagem cadastrada ("Faz parte da viagem"), o campo já mostra as partes da viagem. Numa compra parcelada, a parte (e o marcador) escolhida numa parcela vale para todas.
-- **Ver:** no detalhe do marcador (e no resumo da viagem), o bloco **"Partes"** mostra um card por parte, com o total, quantos lançamentos tem e a % do marcador. "Sem parte" junta o resto, e a soma dos cards é o total do marcador. Tocar numa parte abre os lançamentos dela, com "‹ Voltar" para o marcador.
+- **Ver:** no detalhe do marcador (e no resumo da viagem), o bloco **"Partes"** mostra um card por parte, com o total, quantos lançamentos tem e a % do marcador. Os ainda sem parte ficam listados abaixo dos cards (desde a versão 63), e cards + "Sem parte" dão o total do marcador. Tocar numa parte abre os lançamentos dela, com "‹ Voltar" para o marcador.
 - **Lançar ali dentro:** no detalhe do marcador há "+ Lançar gasto neste marcador", e na janela de cada parte, "+ Lançar gasto em "Farmácia"". O formulário abre com o marcador e a parte já preenchidos (você escolhe a categoria: Farmácia, Mercado, Lanches…). Salvo ou cancelado, volta para onde estava.
 - **Organizar partes:** pôr e tirar partes da lista. As sugestões vêm das categorias do próprio marcador e de algumas gerais, e há o "Modelo de viagem" de uma vez. Tirar da lista não muda os lançamentos.
 - **Escolher a parte dos sem parte** (botão embaixo da lista "Sem parte", que só aparece quando há gasto sem parte): toca na parte, marca os lançamentos (os antigos, por exemplo) e aplica a todos.
@@ -664,8 +664,8 @@ Um agente (nota 8), sem erro grave:
 
 ## Marcador organizado em partes (versão 62)
 
-- Quando o marcador tem partes, o detalhe dele fica organizado só por elas. Cada lançamento aparece dentro da sua parte, e os ainda sem parte ficam no card "Sem parte". Saem a lista geral repetida e as etiquetas e barras "Por categoria". No PDF da viagem, a lista completa continua.
-- A tela fica com o total, o "+ Lançar gasto", os cards e "Organizar partes". O botão de arrumar os gastos sem parte só aparece quando há algum, com o número ("Organizar 3 sem parte").
+- Quando o marcador tem partes, o detalhe dele fica organizado só por elas. Cada lançamento aparece dentro da sua parte, e os ainda sem parte ficam listados logo abaixo dos cards (versão 63). Saem a lista geral repetida e as etiquetas e barras "Por categoria". No PDF da viagem, a lista completa continua.
+- A tela fica com o total, o "+ Lançar gasto", os cards, a lista "Sem parte" (só quando há gasto sem parte, com o botão "Escolher a parte deste(s)") e "Organizar partes".
 - Marcador sem partes continua como antes.
 - Nada muda nos totais: o lançamento continua no mês, em Lançamentos, nas faturas e no saldo.
 
@@ -673,3 +673,5 @@ Um agente (nota 8), sem erro grave:
 
 - Em Saídas, o card de um marcador que já tem partes vai direto para a tela do marcador, com as partes. O de marcador sem partes continua abrindo a lista do mês.
 - Na tela do marcador ficam os cards das partes. Os gastos que ainda não estão em nenhuma parte aparecem listados logo abaixo deles ("Sem parte"), com o botão "Escolher a parte destes". É a única lista da tela.
+- Aberta pelo card de Saídas, a tela avisa que o total soma todos os meses e mostra quanto foi no mês do card. Se as partes forem criadas a partir da janela do mês, ao fechar volta para os cards de Saídas.
+- No PDF da viagem, as linhas da lista de lançamentos saem com título, valor e data (antes saíam vazias) e as parcelas aparecem com "3/10".
