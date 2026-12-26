@@ -60,7 +60,7 @@ async def main():
             if w==390: await p.wait_for_timeout(0)
             cs=await p.evaluate("(()=>{const d=dadosAno(2026),a=csvLancamentos(d),b=csvResumo(d);return [a,b,d.E.length+d.G.length+d.C.length+d.R.length]})()")
             la=cs[0].replace('\ufeff','').strip('\r\n').split('\r\n')
-            ok(f'{w}: planilha de lançamentos: cabeçalho, uma linha por lançamento, 13 colunas',la[0]=='Tipo;Data;Mês;Descrição;Categoria ou tipo;Forma de pagamento;Cartão;Local;Quem;Parcela;Marcador;Valor;Situação' and len(la)==cs[2]+1 and all(len(x.split(';'))==13 for x in la) and cs[0][0]=='\ufeff',[la[0],len(la),cs[2]])
+            ok(f'{w}: planilha de lançamentos: cabeçalho, uma linha por lançamento, 14 colunas',la[0]=='Tipo;Data;Mês;Descrição;Categoria ou tipo;Forma de pagamento;Cartão;Local;Quem;Parcela;Marcador;Valor;Situação;Parte' and len(la)==cs[2]+1 and all(len(x.split(';'))==14 for x in la) and cs[0][0]=='\ufeff',[la[0],len(la),cs[2]])
             soma=round(sum(float(x.split(';')[11].replace(',','.')) for x in la[1:])*100)
             ok(f'{w}: a soma da coluna Valor é o resultado do ano',soma==ra['tot']['resultado'],[soma,ra['tot']['resultado']])
             ok(f'{w}: linhas com data em dd/mm/aaaa, gasto negativo e entrada positiva',any(x.startswith('Gasto;06/12/2026;2026-12;Feira;Mercado;Dinheiro;;Dinheiro;Bruno;;;-84,00') for x in la) and any(x.startswith('Entrada;05/12/2026;2026-12;Salário Ana;Salário;;;Conta Itaú;Ana;;;6200,00') for x in la),[x for x in la if 'Feira' in x or 'Salário Ana' in x])
