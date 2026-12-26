@@ -615,10 +615,11 @@ function campoItens(val,api){
   const DICA_MAO='Toque e segure na caixa abaixo e escolha Colar: o app lê a nota sozinho.',dicaCola=h('p',{class:'note cola-dica','aria-live':'polite'},DICA_MAO);
   /* colou à mão na caixa: já lê, sem precisar tocar em "Ler itens" */
   txt.addEventListener('paste',()=>setTimeout(()=>{if(txt.isConnected&&txt.value.trim().length>=8){pedeCopia++;doCopiado=false;btLer.click()}},0));
+  let fotoLida=null;
   const btLer=h('button',{type:'button',class:'btn primary',async onclick(){
     const direto=doCopiado;doCopiado=false;
     try{await carregar()}catch(e){msg.textContent=e.message;return}
-    const r=Nota.lerNotaTexto(txt.value);
+    const daFoto=fotoLida,r=daFoto||Nota.lerNotaTexto(txt.value);fotoLida=null;
     /* o que estava copiado não é uma nota (pode ser qualquer coisa, até uma senha): não fica na tela */
     dicaCola.textContent=DICA_MAO;
     if(direto&&!r.itens.length){txt.value='';msg.textContent='O que está copiado não parece o texto de uma nota. Copie a nota (Selecionar tudo, Copiar) e toque em "Colar nota" de novo, ou cole na caixa abaixo.';return}
@@ -697,11 +698,43 @@ function campoItens(val,api){
         if(t&&volta>3){const d=camTela.querySelector('.cam-dica');if(d)d.textContent='Este QR code não é de nota fiscal'}}}catch(_){pararCam();qrRes.textContent='A leitura pela câmera parou. Use "Foto da nota".';return}
       laco=setTimeout(passo,140)};let volta=0;{const d=camTela.querySelector('.cam-dica');if(d)d.textContent='Aponte para o QR code da nota'}passo()}},'Câmera');
   const btParar=h('button',{type:'button',class:'btn ghost',hidden:true,onclick:pararCam},'Parar câmera');
-  const foto=h('input',{type:'file',accept:'image/*',class:'vis-oculto',tabindex:-1,'aria-hidden':'true',async onchange(){const f=foto.files&&foto.files[0];foto.value='';if(!f)return;
-    try{await carregar(true)}catch(e){qrRes.textContent=e.message;return}
+  /* "Foto da nota": 1º procura o QR code na foto (como sempre); 2º lê o TEXTO da nota na foto, no próprio aparelho (foto.js), e traz os itens.
+     A foto não é enviada a lugar nenhum nem guardada; do texto lido só ficam os itens, a loja e o total (CPF do consumidor não fica) */
+  const fotoMsg=h('div',{class:'note foto-msg','aria-live':'polite',hidden:true});let fotoVez=0;
+  const fotoDiz=(...x)=>{fotoMsg.replaceChildren(...x.filter(Boolean));fotoMsg.hidden=!fotoMsg.childNodes.length};
+  const DICAS_FOTO='Para a foto sair boa: nota esticada, de cima, com luz, ocupando a tela inteira, da linha dos produtos até o total. Nota comprida pode ser fotografada em partes.';
+  const aplicarFoto=r=>{fotoLida=r;st.trocar=true;/* o recado do último item digitado ("Adicionado: ...") não vale mais */const rm=wrap.querySelector('.it-rap-msg');if(rm)rm.textContent='';btLer.click();
+    /* btLer é assíncrono só no carregamento do módulo, que já está pronto aqui */
+    setTimeout(()=>{if(!wrap.isConnected)return;const tot=isFinite(r.total)&&r.total>0?brl(cents(r.total)):'',n=r.itens.length,marc=r.itens.filter(x=>x.conferir).length;
+      if(!api.it&&api.ctl&&api.ctl.data&&r.data&&dataReal(r.data)&&r.data<=hoje()&&api.vals().data===api.dataInicial){api.ctl.data.el.value=r.data;api.ctl.data.el.dispatchEvent(new Event('change'))}
+      fotoDiz(h('p',{class:r.confianca==='alta'?'foto-ok':'foto-atencao'},h('b',null,n+(n===1?' item lido da foto':' itens lidos da foto')+'. '),
+          r.confianca==='alta'?'A soma dos itens fecha com o total da nota'+(tot?' ('+tot+')':'')+'.':marc?'Confira '+(marc===1?'o item marcado':'os '+marc+' itens marcados')+': a leitura não fechou a conta.':''),
+        r.avisos.length?h('p',{class:'foto-atencao'},r.avisos.join(' ')):null,
+        r.contingencia?h('p',null,'Esta nota foi emitida em contingência (a loja envia à Fazenda depois): ler pela foto é o caminho para ter os itens agora.'):null,
+        h('p',null,'Foto lida no próprio aparelho: ela não foi enviada nem guardada. Leitura de foto pode errar letra ou número; dê uma olhada nos itens.'))},0)};
+  const lerTextoFoto=async(f,temQr)=>{const g=++fotoVez,vale=()=>g===fotoVez&&wrap.isConnected;
+    fotoDiz(h('p',null,'Lendo os itens da foto… leva alguns segundos (na primeira vez, baixa o leitor).'));
+    let r=null;
+    try{await carregar();await modulo('foto');if(!vale())return;
+      const textos=await Foto.ler(f,{aoAndar:t=>{if(vale())fotoDiz(h('p',null,t))},bastou:ts=>{r=Nota.lerNotaFoto(ts);return r.confianca==='alta'}});
+      if(!vale()||!textos)return;if(!r)r=Nota.lerNotaFoto(textos)}
+    catch(e){if(vale())fotoDiz(h('p',{class:'foto-atencao'},(e&&e.message)||'Não consegui ler a foto.'),temQr?null:h('p',null,'Você pode usar "Colar nota", "Ler QR code" ou digitar os itens.'));return}
+    if(!r.itens.length){fotoDiz(h('p',{class:'foto-atencao'},temQr?'Li o QR code, mas não consegui ler os itens no texto da foto.':'Não consegui ler os itens nesta foto.'),h('p',null,DICAS_FOTO),temQr?null:h('p',null,'Se a nota tiver QR code, deixe-o aparecer na foto. Você também pode digitar os itens.'));return}
+    if(!temQr)qrRes.replaceChildren();
+    /* já há itens na lista: troca só se a pessoa confirmar */
+    if(st.itens.length&&!st.soNota){const n=st.itens.length;fotoDiz(h('p',null,'Li '+r.itens.length+(r.itens.length===1?' item':' itens')+' na foto. Isso troca '+(n===1?'o item que já está':'os '+n+' itens que já estão')+' na lista.'),
+        h('div',{class:'addline'},h('button',{type:'button',class:'btn small primary foto-trocar',onclick(){aplicarFoto(r)}},'Trocar pelos itens da foto'),h('button',{type:'button',class:'btn small ghost',onclick(){fotoDiz()}},'Manter os que já estão')));return}
+    aplicarFoto(r)};
+  const foto=h('input',{type:'file',accept:'image/*',class:'vis-oculto foto-arq',tabindex:-1,'aria-hidden':'true',async onchange(){const f=foto.files&&foto.files[0];foto.value='';if(!f)return;
+    fotoVez++;fotoDiz(h('p',null,'Abrindo a foto…'));qrRes.replaceChildren();
+    try{await carregar(true)}catch(e){fotoDiz(h('p',{class:'foto-atencao'},e.message));return}
     const img=new Image(),u=URL.createObjectURL(f);img.onload=()=>{let t='';try{const w=img.naturalWidth,h0=img.naturalHeight;t=ler(img,w,h0,900);if(!t&&Math.max(w,h0)>900)t=ler(img,w,h0,2000);if(!t&&Math.max(w,h0)>1200)t=ler(img,w,h0,1600,[0.25,0.25,0.5])}catch(_){t=''}
-      URL.revokeObjectURL(u);mostrarQr(t)};img.onerror=()=>{URL.revokeObjectURL(u);qrRes.textContent='Não consegui abrir essa imagem.'};img.src=u}});
-  const areaQr=h('div',{class:'itens-area',hidden:true},h('div',{class:'addline'},btCam,h('button',{type:'button',class:'btn',onclick(){pararCam();foto.click()}},'Foto da nota'),btParar),foto,qrRes);
+      URL.revokeObjectURL(u);
+      /* com QR code na foto, a área do QR abre com o resultado (abrir na Fazenda etc.); sem QR, segue direto para o texto */
+      const q=t?Nota.lerQr(t):null,temQr=!!(q&&q.valida);if(temQr){areaColar.hidden=true;areaQr.hidden=false;mostrarQr(t)}
+      lerTextoFoto(f,temQr)};img.onerror=()=>{URL.revokeObjectURL(u);fotoDiz(h('p',{class:'foto-atencao'},'Não consegui abrir essa imagem.'))};img.src=u}});
+  const escolherFoto=()=>{pararCam();foto.click()};
+  const areaQr=h('div',{class:'itens-area',hidden:true},h('div',{class:'addline'},btCam,h('button',{type:'button',class:'btn',onclick:escolherFoto},'Foto da nota'),btParar),qrRes);
   /* fechar o diálogo desliga a câmera (um só ouvinte para todos os formulários) */
   if(!camDlgOk){camDlgOk=true;$('#dlg').addEventListener('close',pararCamAtual)}
   /* sugestões da nota num gasto novo: valor, descrição e data, sem sobrescrever o que a pessoa digitou */
@@ -846,7 +879,7 @@ function campoItens(val,api){
   /* à vista no formulário (não em "Mais opções"): ler a nota é o jeito de não digitar item por item */
   wrap.append(h('div',{class:'itens-det'},h('div',{class:'itens-cab'},rotulo,sumario),corpo));
   if(soLer)corpo.append(leitura,h('p',{class:'note'},'Itens da compra inteira, lançados na 1ª parcela. Para mudar, abra a 1ª parcela.'),resumo);
-  else corpo.append(rapidoBox,leitura,lista,resumo,usarSoma,duvidas,alertas,notaRot,h('div',{class:'addline'},
+  else corpo.append(rapidoBox,leitura,lista,resumo,usarSoma,duvidas,alertas,notaRot,h('div',{class:'addline nota-bts'},
       btColar=h('button',{type:'button',class:'btn small',async onclick(){areaQr.hidden=true;pararCam();
         /* a caixa abre no próprio toque, antes de pedir o que foi copiado: o iPhone só responde depois que a pessoa toca no balão "Colar", e até lá parecia que nada tinha acontecido.
            Tocar de novo nunca fecha a caixa (para fechar há o Cancelar): com texto nela, lê; vazia, pede de novo o que foi copiado */
@@ -860,9 +893,10 @@ function campoItens(val,api){
         if(g!==pedeCopia||!wrap.isConnected||areaColar.hidden||txt.value.trim())return;
         if(t&&t.trim().length>=8){dicaCola.textContent='Lendo a nota…';txt.value=t.slice(0,200000);doCopiado=true;btLer.click();return}
         dicaCola.textContent=DICA_MAO;txt.focus({preventScroll:true});try{areaColar.scrollIntoView({block:'nearest'})}catch(_){}}},st.itens.length?'Colar outra nota':'Colar nota'),
+      h('button',{type:'button',class:'btn small it-foto',title:'Lê os itens direto de uma foto da nota',onclick(){areaColar.hidden=true;escolherFoto()}},'Foto da nota'),
       h('button',{type:'button',class:'btn small',onclick(){areaColar.hidden=true;areaQr.hidden=!areaQr.hidden;if(areaQr.hidden)pararCam()}},'Ler QR code'),
       btEditar,limpar),
-    areaColar,notaBox,pendBox,areaQr,msg);
+    foto,fotoMsg,areaColar,notaBox,pendBox,areaQr,msg);
   /* o leitor da nota já fica pronto enquanto a pessoa preenche: o primeiro toque não espera carregar */
   if(!soLer&&!carregado)setTimeout(()=>{if(wrap.isConnected)carregar().catch(()=>{})},400);
   wrap.modoNota=b=>{st.soNota=!!b&&!st.itens.length;if(!st.soNota&&st.lidos.length&&!st.itens.length){/* volta a detalhar: os itens lidos da nota entram na lista */st.itens=st.lidos;st.lidos=[];st.mexeu=true;st.editando=true;carregar().then(desenhar,()=>{})}

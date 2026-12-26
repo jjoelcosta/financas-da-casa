@@ -761,3 +761,13 @@ Nenhuma função saiu; mudou onde as coisas ficam e como aparecem.
 - Contas, com teclado e leitor de tela: depois de pagar, o foco fica na mesma conta; a caixa escondida da conta não paga não recebe foco nem é anunciada (uma parada só, o botão Pagar).
 - PDF do mês: os quadros de "Mais análises" voltam a sair com moldura e espaço entre eles.
 - Exemplos de nomes nos comentários e neste arquivo trocados por nomes fictícios.
+
+## Foto da nota: lê os itens do texto da foto (versão 70)
+
+- Antes, "Foto da nota" só procurava o **QR code** na foto. Agora, além disso, lê o **texto** do cupom (produtos, quantidades, preços e total) e traz os itens. O botão fica ao lado de "Colar nota".
+- A leitura é feita **no próprio aparelho** (`foto.js` + Tesseract em `vendor/tesseract`, baixados só na primeira foto, cerca de 4,5 MB). A foto não é enviada a lugar nenhum nem guardada. Do texto lido ficam só os itens, a loja, o CNPJ da loja, a data e o total; o CPF do consumidor não fica.
+- Texto de foto vem com letras trocadas. `Nota.lerNotaFoto` confere cada linha (quantidade x preço = valor do item) e a soma com o TOTAL: número lido errado é consertado quando só um conserto fecha a conta; a foto é lida de até três jeitos e o melhor de cada leitura é aproveitado. Quando a soma fecha com o total, a tela diz isso; quando não fecha, avisa e marca os itens para conferir.
+- Serve para nota em contingência (que a Fazenda ainda não mostra) e para nota sem QR code na foto. Com QR code na foto, as duas coisas acontecem: o resultado do QR e os itens do texto.
+- Com itens já na lista, pergunta antes de trocar. No modo "só a nota", guarda a nota e o valor, sem os itens.
+- Limites: letra muito apagada, nota amassada ou foto tremida podem não ler; nota comprida pode precisar de mais de uma foto (hoje cada foto troca a lista). Sempre dê uma olhada nos itens antes de salvar.
+- Testes: `testes/nota.test.js` (regras de conserto, com texto fictício) e `testes/telas/foto_da_nota.py` (foto fictícia em `testes/telas/fotos`, com servidor local).

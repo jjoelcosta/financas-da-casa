@@ -1659,3 +1659,10 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 /* v69: no PDF cada quadro volta a ter a própria moldura e o espaço entre eles */
 @media print{.mais-tit{display:none}.panels.mais-analises{display:block;border:0;border-radius:0;overflow:visible;background:none}
   .panels.mais-analises>.card{border:1px solid var(--line);border-radius:12px;margin:0 0 10px;padding:14px;break-inside:avoid-page}.panels.mais-analises>.card+.card{border-top:1px solid var(--line)}}
+
+/* v70: leitura dos itens pela foto da nota */
+.foto-msg{margin:8px 0;background:var(--accent-soft);border-radius:12px;padding:10px 12px;font-size:14px}.foto-msg[hidden]{display:none}
+.foto-msg p{margin:0 0 6px;overflow-wrap:anywhere}.foto-msg p:last-child{margin-bottom:0}.foto-msg .foto-ok b{color:var(--good)}.foto-msg .foto-atencao{color:var(--warn);font-weight:600}
+.foto-msg .addline{flex-wrap:wrap;gap:8px;margin-top:6px}.foto-msg .btn{min-height:40px;white-space:normal}
+/* os botões da nota (Colar, Foto, QR code) cabem numa linha também em tela estreita */
+@media (max-width:380px){.nota-bts{gap:6px}.nota-bts>.btn.small{padding-left:8px;padding-right:8px;font-size:13px;white-space:normal;line-height:1.15;flex:1 1 0;min-width:0;min-height:44px}.nota-bts>.it-editar,.nota-bts>.it-limpar{flex:1 1 100%}}

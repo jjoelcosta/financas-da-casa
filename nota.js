@@ -615,7 +615,127 @@
     return { itens: itens, recusados: recusados };
   }
 
-  var api = { lerItemRapido: lerItemRapido, lerItensRapidos: lerItensRapidos, numero: numero, lerChave: lerChave, lerQr: lerQr, enderecoFazenda: enderecoFazenda, eanValido: eanValido, lerNotaTexto: lerNotaTexto,
+
+  /* =====================================================================================
+     NOTA LIDA DE UMA FOTO (cupom impresso, lido no aparelho)
+     O texto que sai da leitura de uma foto vem com letras trocadas ("PRO" por "PAO", "19,93" por "19,99", "0,695" por "0,895").
+     Os números de cada linha se conferem entre si (quantidade x preço = valor do item) e a soma dos itens confere com o TOTAL:
+     quando um número foi lido errado e só um conserto fecha a conta, ele é consertado; quando não fecha, o item vem marcado para conferir.
+     Recebe um ou mais textos da mesma foto (lida de jeitos diferentes) e junta o melhor de cada um. Nada do consumidor (CPF) é guardado.
+     ===================================================================================== */
+  function semAcento(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function cnpjValido(c) { c = soDigitos(c); if (c.length !== 14 || /^(\d)\1{13}$/.test(c)) return false;
+    function dv(n) { var s = 0, p = n - 7; for (var i = 0; i < n; i++) { s += Number(c[i]) * p; p = p === 2 ? 9 : p - 1; } var r = s % 11; return r < 2 ? 0 : 11 - r; }
+    return dv(12) === Number(c[12]) && dv(13) === Number(c[13]); }
+  /* quantas trocas de letra separam dois textos curtos */
+  function distancia(a, b) { var m = a.length, n = b.length, d = [], i, j; if (Math.abs(m - n) > 3) return 9;
+    for (i = 0; i <= m; i++) { d[i] = [i]; } for (j = 1; j <= n; j++) d[0][j] = j;
+    for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    return d[m][n]; }
+  function numFoto(s) { var x = String(s).replace(/[oO]/g, '0').replace(/[lI|]/g, '1').replace(/\./g, ','), p = x.split(','); if (p.length > 2) x = p.slice(0, -1).join('') + ',' + p[p.length - 1]; return Number(x.replace(',', '.')); }
+  function fechaConta(q, u, t) { return Math.abs(Math.round(q * u * 100) - Math.round(t * 100)) <= 1; }
+  /* conserta um número de uma linha de item quando só um conserto fecha a conta */
+  function acertarItem(qs, us, ts) {
+    var q = numFoto(qs), u = numFoto(us), t = numFoto(ts), dq = soDigitos(qs), du = soDigitos(us), dt = soDigitos(ts);
+    var r = { qtd: q, unit: u, total: t, ok: false, consertou: '' };
+    if (!(q > 0) || !(t > 0) || !isFinite(u)) return r;
+    /* preço com três casas é número a mais na leitura ("29,539"): só serve de pista para achar o preço certo */
+    var uRuim = /[.,]\d{3}$/.test(String(us));
+    if (!uRuim && fechaConta(q, u, t)) { r.ok = true; return r; }
+    var ops = [], c, k, s, d;
+    /* preço lido errado: os preços que fecham a conta com a quantidade e o valor do item */
+    for (k = Math.max(1, Math.floor((t - 0.015) / q * 100)); k <= Math.ceil((t + 0.015) / q * 100) && ops.length < 400; k++) {
+      c = k / 100; if (fechaConta(q, c, t)) { s = String(k); d = distancia(du, s); ops.push({ campo: 'unit', v: c, d: d }); } }
+    /* quantidade lida errada (3 casas, como "0,895") */
+    if (u > 0 && !uRuim) for (k = Math.max(1, Math.floor((t - 0.015) / u * 1000)); k <= Math.ceil((t + 0.015) / u * 1000) && ops.length < 800; k++) {
+      c = k / 1000; if (fechaConta(c, u, t)) { s = ('000' + k).slice(-Math.max(4, String(k).length)); d = distancia(dq.replace(/^0+(?=\d{4})/, ''), s); ops.push({ campo: 'qtd', v: c, d: d }); } }
+    /* valor do item lido errado */
+    if (u > 0 && !uRuim) { k = Math.round(q * u * 100); if (k > 0) { d = distancia(dt, String(k)); ops.push({ campo: 'total', v: k / 100, d: d }); } }
+    /* entre preços igualmente parecidos com o que foi lido, o mais comum em etiqueta (final 99, depois 90/49/50/00, depois 9) */
+    function comum(o) { if (o.campo !== 'unit') return 0; var z = ('0' + Math.round(o.v * 100)).slice(-2); return z === '99' ? 0 : /^(90|49|50|00)$/.test(z) ? 1 : z[1] === '9' ? 2 : 3; }
+    ops.sort(function (a, b) { return a.d - b.d || comum(a) - comum(b); });
+    if (ops.length && ops[0].d <= 2) {
+      var melhor = ops[0], empate = ops.filter(function (o) { return o.d === melhor.d && o.campo !== melhor.campo; });
+      /* mesma distância em campos diferentes: fica com o valor do item (coluna da direita, a mais confiável) e conserta o outro */
+      if (empate.length) { var pref = ops.filter(function (o) { return o.d === melhor.d && o.campo !== 'total'; })[0], outro = ops.filter(function (o) { return o.d === melhor.d && o.campo === 'total'; })[0];
+        if (pref) melhor = pref; /* a outra saída (trocar o valor do item) fica guardada: a soma com o TOTAL da nota decide */ if (outro) r.outro = outro.v; }
+      if (melhor.d <= 1 || melhor.campo !== 'total') { if (melhor.campo === 'total' ) r.outro = t; r[melhor.campo] = melhor.v; r.ok = true; r.consertou = melhor.campo; return r; }
+    }
+    /* não deu para consertar com segurança: fica o valor do item e o preço que fecha com a quantidade lida */
+    r.unit = Math.round(t / q * 100) / 100; return r;
+  }
+  var UN_FOTO = [[/^k/i, 'KG'], [/^u/i, 'UN'], [/^l/i, 'L'], [/^g/i, 'G'], [/^m/i, 'ML'], [/^p/i, 'PC'], [/^c/i, 'CX'], [/^d/i, 'DZ'], [/^f/i, 'FD']];
+  function unFoto(s) { for (var i = 0; i < UN_FOTO.length; i++) if (UN_FOTO[i][0].test(s)) return UN_FOTO[i][1]; return 'UN'; }
+  var LINHA_FOTO = /^\W{0,4}(?:([0-9IlOo|]{1,3})\W{0,2}\s+)?(?:([0-9OoNnDdCcQIlGgEeASsBb|)\]]{6,16})\W{0,2}\s+)?(.+?)\s+(\d{1,3}[.,]\s?\d{3})\s*([A-Za-z][A-Za-z0-9]{0,3})\W{0,4}\s+\W{0,3}(\d{1,5}[.,]\d{2,3})\s+\W{0,3}(\d{1,5}[.,]\d{2})\W{0,3}$/;
+  var FIM_FOTO = /total|itens|cart[aã]o|d[eé]bito|cr[eé]dito|dinheiro|\bpix\b|troco|desconto|tribut|consumidor|chave de acesso/i;
+  function lerUmaFoto(texto) {
+    var linhas = String(texto || '').slice(0, 60000).replace(/\r/g, '').replace(/[\u2014\u2013]/g, '-').split('\n').map(function (l) { return l.replace(/[\u00a0\t]/g, ' ').replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+    var o = { itens: [], total: NaN, loja: '', cnpj: '', data: '', chave: '', contingencia: false }, m, i, comecou = false, fim = -1;
+    for (i = 0; i < linhas.length; i++) {
+      var l = linhas[i];
+      if ((m = LINHA_FOTO.exec(l)) && /[A-Za-z]{2}/.test(m[3])) {
+        var a = acertarItem(m[4].replace(/\s/g, ''), m[6], m[7]), nome = limparNome(semAcento(m[3]).replace(/^[^A-Za-z0-9]+/, '').replace(/[^A-Za-z0-9%.,+/ -]/g, ' ').replace(/\s+/g, ' ')).toUpperCase();
+        var cod = String(m[2] || '').replace(/[OoQDd]/g, '0').replace(/[Il|]/g, '1'); if (!/^\d{6,14}$/.test(cod)) cod = '';
+        var it = item(nome, cod, a.qtd, unFoto(m[5]), a.unit, a.total); it.num = m[1] ? Number(String(m[1]).replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1')) || 0 : 0; it.ok = a.ok; it.pos = o.itens.length; if (a.outro != null) it.outro = { total: a.outro, qtd: numFoto(m[4].replace(/\s/g, '')), unit: numFoto(m[6]) };
+        if (!a.ok) it.conferir = true; if (nome.length >= 2) { o.itens.push(it); comecou = true; } continue;
+      }
+      if (comecou && fim < 0 && FIM_FOTO.test(l)) fim = i;
+    }
+    /* número do item lido com um número a mais ("14" por "4") ou fora da sequência: vale a posição */
+    var ant = 0; o.itens.forEach(function (it) { var esp = ant + 1; if (it.num && (it.num < esp || it.num > esp + 5)) it.num = it.num % 10 === esp % 10 ? esp : 0; if (it.num) ant = it.num; else ant = esp; });
+    var t = linhas.join('\n');
+    /* TOTAL: "TOTAL R$ 30,39" (às vezes sem a primeira letra); senão, o valor pago na linha da forma de pagamento */
+    if ((m = /(?:^|\n)\W{0,3}(?:valor\s+)?\w{0,2}tal\s*(?:a\s+pagar)?\s*R?\$?\s*:?\s*(\d{1,6}[.,]\d{2})\s*(?:\n|$)/i.exec(t)) || (m = /(?:^|\n)\W{0,3}valor\s+a\s+pagar\D{0,6}(\d{1,6}[.,]\d{2})/i.exec(t)) ||
+      (m = /(?:^|\n)\W{0,3}\w{0,2}(?:art[aã]o|inheiro|pix|d[eé]bito|cr[eé]dito)[^\n\d]{0,30}(\d{1,6}[.,]\d{2})\s*(?:\n|$)/i.exec(t))) o.total = numFoto(m[1]);
+    /* loja: linha do CNPJ do emitente ("CNPJ: 00000000000000 - NOME"), nunca a do consumidor */
+    for (i = 0; i < linhas.length && !o.cnpj; i++) { if (/consumidor|cpf/i.test(linhas[i])) continue;
+      if ((m = /NPJ\W{0,3}(\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2})(?!\d)\s*[-:]?\s*(.*)$/i.exec(linhas[i])) && cnpjValido(m[1])) { o.cnpj = soDigitos(m[1]); var nm = limparNome(semAcento(m[2]).replace(/[^A-Za-z0-9&., -]/g, ' ').replace(/\s+/g, ' ')); if (/[A-Za-z]{3}/.test(nm)) o.loja = nm.toUpperCase(); } }
+    if ((m = /e[mn]is\w{0,5}\W{0,3}(\d{2})\W(\d{2})\W(20\d{2})/i.exec(t)) || (m = /(\d{2})[\/:.](\d{2})[\/:.](20\d{2})\s+\d{2}:\d{2}/.exec(t))) o.data = dataValida(m[3] + '-' + m[2] + '-' + m[1]);
+    var re = /((?:\d{4}\s+){10}\d{4})(?!\d)/g; while ((m = re.exec(t))) { var ch = lerChave(m[1]); if (ch && ch.valida) { o.chave = ch.chave; break; } }
+    o.contingencia = /conting/i.test(t);
+    return o;
+  }
+  function lerNotaFoto(textos) {
+    var L = (Array.isArray(textos) ? textos : [textos]).map(lerUmaFoto).filter(function (x) { return x.itens.length; });
+    var r = { formato: 'foto', itens: [], total: NaN, desconto: NaN, loja: '', cnpj: '', data: '', chave: '', contingencia: false, avisos: [], confianca: 'baixa' };
+    var todos = (Array.isArray(textos) ? textos : [textos]).map(lerUmaFoto);
+    function primeiro(k) { for (var i = 0; i < todos.length; i++) if (todos[i][k]) return todos[i][k]; return ''; }
+    r.cnpj = primeiro('cnpj'); r.loja = primeiro('loja'); r.data = primeiro('data'); r.chave = primeiro('chave'); r.contingencia = todos.some(function (x) { return x.contingencia; });
+    if (r.chave && r.cnpj && r.chave.substr(6, 14) !== r.cnpj) r.chave = '';
+    if (!L.length) { r.avisos.push('Nenhum item reconhecido nesta foto.'); return r; }
+    /* total: o valor mais repetido entre as leituras */
+    var votos = {}, tv = NaN, tn = 0; todos.forEach(function (x) { if (isFinite(x.total) && x.total > 0) { var k = cent(x.total); votos[k] = (votos[k] || 0) + 1; if (votos[k] > tn) { tn = votos[k]; tv = k / 100; } } }); r.total = tv;
+    function soma(its) { return its.reduce(function (a, x) { return a + cent(x.total); }, 0); }
+    function nota(x) { return (isFinite(r.total) && soma(x.itens) === cent(r.total) ? 1000 : 0) + x.itens.filter(function (i) { return i.ok; }).length * 10 + x.itens.length; }
+    L.sort(function (a, b) { return nota(b) - nota(a); });
+    var base = L[0].itens.map(function (x) { var c = {}; for (var k in x) c[k] = x[k]; return c; });
+    /* item que não fechou nesta leitura: procura o mesmo item (mesmo número, ou mesma posição com o mesmo total de itens) numa leitura em que fechou */
+    function mesmo(a, b) { return !!(a.num && a.num === b.num) || distancia(a.nome, b.nome) <= 1 || (cent(a.total) === cent(b.total) && (distancia(a.nome, b.nome) <= 3 || (!!a.cod && a.cod === b.cod))); }
+    base.forEach(function (it, i) {
+      var iguais = []; L.slice(1).forEach(function (o) { var c = o.itens.filter(function (z) { return mesmo(it, z); })[0]; if (!c && o.itens.length === base.length) c = o.itens[i]; if (c) { iguais.push(c); if (!it.num && c.num) it.num = c.num; } });
+      if (!it.ok) { var bom = iguais.filter(function (z) { return z.ok; })[0]; if (bom) { it.qtd = bom.qtd; it.unit = bom.unit; it.total = bom.total; it.un = bom.un; it.ok = true; delete it.conferir; if (bom.outro) it.outro = bom.outro; else delete it.outro; } }
+      /* consertou de um jeito aqui, mas outra leitura leu a linha sem precisar de conserto: vale a que fechou sozinha */
+      else if (it.outro) { var limpo = iguais.filter(function (z) { return z.ok && !z.outro; })[0]; if (limpo) { it.qtd = limpo.qtd; it.unit = limpo.unit; it.total = limpo.total; delete it.outro; } }
+      /* nome: o mais repetido entre as leituras */
+      var nomes = {}, mn = it.nome, mc = 0; [it].concat(iguais).forEach(function (z) { nomes[z.nome] = (nomes[z.nome] || 0) + 1; }); for (var k in nomes) if (nomes[k] > mc) { mc = nomes[k]; mn = k; } it.nome = mn;
+      if (!it.cod) { var cc = iguais.filter(function (z) { return z.cod; })[0]; if (cc) { it.cod = cc.cod; if (eanValido(cc.cod)) it.ean = cc.cod; } }
+    });
+    /* faltou item nesta leitura que outra leu (pelo número do item)? entra no lugar certo */
+    L.slice(1).forEach(function (o) { o.itens.forEach(function (z) { if (z.num && !base.some(function (b) { return mesmo(b, z); })) { var c = {}; for (var k in z) c[k] = z[k]; base.push(c); } }); });
+    if (base.every(function (b) { return b.num; })) base.sort(function (a, b) { return a.num - b.num; });
+    /* a soma não bate com o TOTAL e um item tem outra saída (trocar o valor em vez da quantidade): usa a que faz a soma bater */
+    if (isFinite(r.total) && soma(base) !== cent(r.total)) { for (var bi = 0; bi < base.length; bi++) { var b0 = base[bi]; if (b0.outro && soma(base) - cent(b0.total) + cent(b0.outro.total) === cent(r.total)) { b0.total = b0.outro.total; b0.qtd = b0.outro.qtd; b0.unit = b0.outro.unit; if (!fechaConta(b0.qtd, b0.unit, b0.total)) b0.unit = Math.round(b0.total / b0.qtd * 100) / 100; break; } } }
+    r.itens = base.map(function (b) { var o = { nome: b.nome, qtd: b.qtd, un: b.un, unit: b.unit, total: b.total }; if (b.cod) o.cod = b.cod; if (b.ean) o.ean = b.ean; if (b.conferir) o.conferir = true; return o; });
+    var s = soma(r.itens); r.soma = s / 100;
+    var semConferir = !r.itens.some(function (x) { return x.conferir; });
+    if (isFinite(r.total)) {
+      if (s === cent(r.total)) r.confianca = semConferir ? 'alta' : 'media';
+      else r.avisos.push('A soma dos itens lidos (' + (s / 100).toFixed(2).replace('.', ',') + ') é diferente do total da nota (' + r.total.toFixed(2).replace('.', ',') + '). Algum item pode ter ficado de fora ou com o valor errado: confira.');
+    } else { r.avisos.push('Não achei o total da nota na foto. Confira a soma dos itens.'); if (semConferir) r.confianca = 'media'; }
+    return r;
+  }
+
+  var api = { lerItemRapido: lerItemRapido, lerItensRapidos: lerItensRapidos, numero: numero, lerChave: lerChave, lerQr: lerQr, enderecoFazenda: enderecoFazenda, eanValido: eanValido, lerNotaTexto: lerNotaTexto, lerNotaFoto: lerNotaFoto, acertarItem: acertarItem, cnpjValido: cnpjValido,
     normalizar: normalizar, chave: chave, padronizar: padronizar, conferir: conferir, tamanho: tamanho, habitos: habitos, comoMede: comoMede, resumoProdutos: resumoProdutos, consumoMensal: consumoMensal, alertasPreco: alertasPreco, compararMercados: compararMercados };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Nota = api;
 })(typeof window !== 'undefined' ? window : this);
