@@ -649,3 +649,13 @@ Um agente (nota 8), sem erro grave:
 - O que se abre a partir da janela (um lançamento, a edição ou o marcador completo) volta para a janela ao fechar ou salvar, já com os dados novos. "‹ Voltar" continua voltando aos cards.
 - Sair de Saídas com a janela aberta (o voltar do celular) fecha a janela junto.
 - O card Todos tem só a borda de destaque, para não parecer escolhido. Tocar num card dá um retorno visual: ele encolhe um pouco.
+
+## Partes do marcador (versão 61)
+
+- Qualquer marcador pode ser separado em **partes**. Exemplos: "Natal" com Ceia, Presentes e Uber; "Férias" com Passagens, Hospedagem e Locação de veículo. A parte é uma etiqueta a mais, opcional, dentro do marcador: o lançamento continua no mês, na categoria, no saldo, nas faturas, em Saídas e no total do marcador exatamente como antes.
+- **Lançar:** escolhido o marcador (em "Mais opções"), aparece o campo **"Parte do marcador"**, com as partes dele em botões de um toque. Uma parte nova digitada ali entra na lista do marcador. Trocar de marcador limpa a parte que não existe no novo. Vale para gasto, conta fixa e entrada (reembolso).
+- **Ver:** no detalhe do marcador (e no resumo da viagem), o bloco **"Partes"** mostra um card por parte, com o total, quantos lançamentos tem e a % do marcador. "Sem parte" junta o resto, e a soma dos cards é o total do marcador. Tocar numa parte abre os lançamentos dela, com "‹ Voltar" para o marcador.
+- **Organizar partes:** pôr e tirar partes da lista. As sugestões vêm das categorias do próprio marcador e de algumas gerais, e há o "Modelo de viagem" de uma vez. Tirar da lista não muda os lançamentos.
+- **Escolher a parte de vários:** toca na parte, marca os lançamentos (os antigos, por exemplo) e aplica a todos.
+- **Renomear** uma parte troca o nome na lista e em todos os lançamentos dela.
+- Em Lançamentos, a etiqueta mostra "Natal · Ceia". Com o marcador escolhido no filtro, aparece só a parte.
