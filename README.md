@@ -657,7 +657,7 @@ Um agente (nota 8), sem erro grave:
 - **Ver:** no detalhe do marcador (e no resumo da viagem), o bloco **"Partes"** mostra um card por parte, com o total, quantos lançamentos tem e a % do marcador. "Sem parte" junta o resto, e a soma dos cards é o total do marcador. Tocar numa parte abre os lançamentos dela, com "‹ Voltar" para o marcador.
 - **Lançar ali dentro:** no detalhe do marcador há "+ Lançar gasto neste marcador", e na janela de cada parte, "+ Lançar gasto em "Farmácia"". O formulário abre com o marcador e a parte já preenchidos (você escolhe a categoria: Farmácia, Mercado, Lanches…). Salvo ou cancelado, volta para onde estava.
 - **Organizar partes:** pôr e tirar partes da lista. As sugestões vêm das categorias do próprio marcador e de algumas gerais, e há o "Modelo de viagem" de uma vez. Tirar da lista não muda os lançamentos.
-- **Organizar os sem parte** (botão "Organizar N sem parte", que só aparece quando há gasto sem parte): toca na parte, marca os lançamentos (os antigos, por exemplo) e aplica a todos.
+- **Escolher a parte dos sem parte** (botão embaixo da lista "Sem parte", que só aparece quando há gasto sem parte): toca na parte, marca os lançamentos (os antigos, por exemplo) e aplica a todos.
 - **Renomear** uma parte troca o nome na lista e em todos os lançamentos dela.
 - Em Lançamentos, a etiqueta mostra "Natal · Ceia". Com o marcador escolhido no filtro, aparece só a parte. A busca também acha pela parte, e a planilha de lançamentos ganhou a coluna "Parte" (no fim).
 - Renomear a viagem leva a lista de partes junto. "Excluir e tirar o marcador dos gastos" tira também a parte.
@@ -668,3 +668,8 @@ Um agente (nota 8), sem erro grave:
 - A tela fica com o total, o "+ Lançar gasto", os cards e "Organizar partes". O botão de arrumar os gastos sem parte só aparece quando há algum, com o número ("Organizar 3 sem parte").
 - Marcador sem partes continua como antes.
 - Nada muda nos totais: o lançamento continua no mês, em Lançamentos, nas faturas e no saldo.
+
+## Card do marcador e gastos sem parte (versão 63)
+
+- Em Saídas, o card de um marcador que já tem partes vai direto para a tela do marcador, com as partes. O de marcador sem partes continua abrindo a lista do mês.
+- Na tela do marcador ficam os cards das partes. Os gastos que ainda não estão em nenhuma parte aparecem listados logo abaixo deles ("Sem parte"), com o botão "Escolher a parte destes". É a única lista da tela.
