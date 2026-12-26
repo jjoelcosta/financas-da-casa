@@ -111,7 +111,7 @@ async def main():
             r2=await p.evaluate("[cfg().regrasCat.find(r=>r.t==='Padaria'),rows('gastos').filter(g=>g.descricao==='Padaria').map(g=>g.categoria)]")
             ok(f'{w}: salva a regra e acerta a categoria dos gastos já lançados',r2[0]=={'t':'Padaria','c':'Mercado'} and r2[1]==['Mercado','Mercado'],r2)
             ok(f'{w}: a importação usa a mesma regra',await p.evaluate("modulo('importar').then(()=>adivinharCategoria('PADARIA PAO QUENTE 12/12',{}))")=='Mercado')
-            # ---------- pergunta do Joel: compra lançada pelo cartão aparece em Lançamentos e no cartão ----------
+            # ---------- pergunta do uso real: compra lançada pelo cartão aparece em Lançamentos e no cartão ----------
             await p.evaluate("verCartao('2026-12','Nubank');0"); await p.wait_for_timeout(300)
             await p.get_by_role('button',name='Lançar compra neste cartão').click(); await p.wait_for_timeout(500)
             await p.evaluate("(()=>{const v=document.getElementById('f-valor');v.value='5500';v.dispatchEvent(new Event('input',{bubbles:true}));v.dispatchEvent(new Event('change',{bubbles:true}))})();0")
