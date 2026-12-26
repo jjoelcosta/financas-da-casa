@@ -331,6 +331,9 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
   const falta=limpo.split('\n').filter(l=>!/KIWI/.test(l)).join('\n'); const r5=F([falta,limpo]);
   eq('foto: item que uma leitura perdeu vem da outra, na ordem', [r5.itens.length,r5.itens[4].nome,r5.soma], [6,'KIWI KG',30.39]);
   const r6=F([falta]); eq('foto: faltando item, avisa que a soma não fecha', [r6.itens.length,r6.confianca,/diferente do total/.test(r6.avisos.join(' '))], [5,'baixa',true]);
+  /* código do produto com letras no lugar dos zeros não entra no nome; nome que começa com número continua inteiro */
+  { const c=F(['1 000P0POOPNO1234 ARROZ TIPO 1 5KG        2,000Un  24,90     49,80\n2 7UP LATA 350ML                      1,000Un   4,50      4,50\n3 0OOOOOOO5678) FEIJAO 1KG            1,000Un   8,49      8,49\nTOTAL R$ 62,79']);
+    eq('foto: código ilegível fica fora do nome', c.itens.map(x=>x.nome), ['ARROZ TIPO 1 5KG','7UP LATA 350ML','FEIJAO 1KG']); eq('foto: e a soma fecha', [c.soma,c.confianca], [62.79,'alta']); }
   /* não inventa */
   eq('foto sem nota: nenhum item', [F(['uma paisagem qualquer\n12 34']).itens.length,F(['']).itens.length,F([]).itens.length], [0,0,0]);
   eq('foto: linha de total e de pagamento não viram item', F([limpo]).itens.some(x=>/TOTAL|DEBITO|CARTAO/i.test(x.nome)), false);
