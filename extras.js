@@ -703,7 +703,7 @@ function campoItens(val,api){
       /* alterna a imagem inteira com o miolo ampliado (onde fica a mira): o QR da nota é denso e pequeno na imagem inteira */
       try{if(video.readyState>=2&&video.videoWidth){volta++;const w=video.videoWidth,a=video.videoHeight,t=volta%2?ler(video,w,a,1000):ler(video,w,a,1100,[0.2,0.2,0.6]);if(t&&mostrarQr(t)){pararCam();return}
         if(t&&volta>3){const d=camTela.querySelector('.cam-dica');if(d)d.textContent='Este QR code não é de nota fiscal'}}}catch(_){pararCam();qrRes.textContent='A leitura pela câmera parou. Use "Foto da nota".';return}
-      laco=setTimeout(passo,140)};let volta=0;{const d=camTela.querySelector('.cam-dica');if(d)d.textContent='Aponte para o QR code da nota'}passo()}},'Câmera');
+      laco=setTimeout(passo,140)};let volta=0;{const d=camTela.querySelector('.cam-dica');if(d)d.textContent='Aponte para o QR code da nota'}passo()}},'Abrir a câmera de novo');
   const btParar=h('button',{type:'button',class:'btn ghost',hidden:true,onclick:pararCam},'Parar câmera');
   /* "Foto da nota": 1º procura o QR code na foto (como sempre); 2º lê o TEXTO da nota na foto, no próprio aparelho (foto.js), e traz os itens.
      A foto não é enviada a lugar nenhum nem guardada; do texto lido só ficam os itens, a loja e o total (CPF do consumidor não fica) */
@@ -909,13 +909,15 @@ function campoItens(val,api){
         if(t&&t.trim().length>=8){dicaCola.textContent='Lendo a nota…';txt.value=t.slice(0,200000);doCopiado=true;btLer.click();return}
         dicaCola.textContent=DICA_MAO;txt.focus({preventScroll:true});try{areaColar.scrollIntoView({block:'nearest'})}catch(_){}}},st.itens.length?'Colar outra nota':'Colar nota'),
       h('button',{type:'button',class:'btn small it-foto',title:'Lê os itens direto de uma foto da nota',onclick(){areaColar.hidden=true;escolherFoto()}},'Foto da nota'),
-      h('button',{type:'button',class:'btn small',onclick(){areaColar.hidden=true;areaQr.hidden=!areaQr.hidden;if(areaQr.hidden)pararCam()}},'Ler QR code'),
+      /* v79: "Ler QR code" já abre a câmera no mesmo toque (antes abria uma área com o botão "Câmera"). Se a câmera não puder abrir, o aviso e a alternativa aparecem nessa área */
+      h('button',{type:'button',class:'btn small it-qr',onclick(){areaColar.hidden=true;areaQr.hidden=false;btCam.click()}},'Ler QR code'),
       btEditar,limpar),
     foto,fotoMsg,areaColar,notaBox,pendBox,areaQr,msg);
   /* o leitor da nota já fica pronto enquanto a pessoa preenche: o primeiro toque não espera carregar */
   if(!soLer&&!carregado)setTimeout(()=>{if(wrap.isConnected)carregar().catch(()=>{})},400);
-  wrap.modoNota=b=>{st.soNota=!!b&&!st.itens.length;if(!st.soNota&&st.lidos.length&&!st.itens.length){/* volta a detalhar: os itens lidos da nota entram na lista */st.itens=st.lidos;st.lidos=[];st.mexeu=true;st.editando=true;carregar().then(desenhar,()=>{})}
-    areaColar.hidden=true;areaQr.hidden=!st.soNota||!!(st.nota||st.qr);if(areaQr.hidden)pararCam();desenhar()};
+  /* toque=true: veio do botão "Ler a nota fiscal"; a câmera já abre no mesmo toque */
+  wrap.modoNota=(b,toque)=>{st.soNota=!!b&&!st.itens.length;if(!st.soNota&&st.lidos.length&&!st.itens.length){/* volta a detalhar: os itens lidos da nota entram na lista */st.itens=st.lidos;st.lidos=[];st.mexeu=true;st.editando=true;carregar().then(desenhar,()=>{})}
+    areaColar.hidden=true;areaQr.hidden=!st.soNota||!!(st.nota||st.qr);if(areaQr.hidden)pararCam();desenhar();if(toque&&!areaQr.hidden)btCam.click()};
   if(st.itens.length&&st.editando)carregar().then(desenhar,()=>{});
   desenhar();
   return{wrap,el:wrap,atualizar:atualizarResumo,

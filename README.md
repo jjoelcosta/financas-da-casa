@@ -864,3 +864,12 @@ Nenhuma função foi retirada.
 - Vale para todas as compras, também as lançadas antes: o app guarda os itens como vieram da nota e refaz a conta ao abrir a tela.
 - Correção: o peso deduzido de um item com tamanho no nome ("QUEIJO MUSSARELA 500G" 0,352 UN) também deixou de mudar o hábito do produto, como já valia sem o tamanho.
 
+
+## QR code: a câmera abre no mesmo toque (versão 79)
+
+- **"Ler QR code"** (gasto com itens) e **"📷 Ler a nota fiscal"** (gasto sem itens) já abrem a câmera. Antes abriam uma área com o botão "Câmera", que precisava de um segundo toque.
+- Fechada a câmera, a área continua com **"Abrir a câmera de novo"** (era "Câmera") e, no modo só a nota, com a "Foto da nota".
+- Se a câmera não puder abrir (permissão negada, câmera ocupada, navegador sem câmera), o aviso aparece nessa área e aponta a "Foto da nota", como antes.
+- Na primeira vez, o iPhone ainda pergunta se o site pode usar a câmera: essa pergunta é do aparelho e o app não consegue pular.
+
+Teste de tela: `testes/telas/camera_direta_v79.py` (câmera falsa, para rodar sem aparelho).

@@ -1195,7 +1195,7 @@ function formGasto(it,modelo,op){
   /* rótulo e exemplo da descrição conforme a categoria */
   const ajustaDesc=cat=>{const[r,ex]=perfilDesc(cat);rotuloCampo('descricao',r+' (opcional)',ex)};
   /* botão que aparece no lugar dos itens quando a categoria não pede: a opção continua a um toque */
-  const campoPedirItens=(val,api)=>{const abre=nota=>{forcarItens=true;const w=api.ctl.itens&&api.ctl.itens.wrap;if(w&&w.modoNota)w.modoNota(nota);aplicando=true;try{api.ctl.categoria.el.dispatchEvent(new Event('change'))}finally{aplicando=false}return w};
+  const campoPedirItens=(val,api)=>{const abre=nota=>{forcarItens=true;const w=api.ctl.itens&&api.ctl.itens.wrap;if(w&&w.modoNota)w.modoNota(nota,!!nota);aplicando=true;try{api.ctl.categoria.el.dispatchEvent(new Event('change'))}finally{aplicando=false}return w};
     /* dois caminhos: só ler a nota (guarda a nota, sem itens) ou detalhar item por item */
     const btNota=h('button',{type:'button',class:'btn small ghost pedir-nota',onclick(){const w=abre(true);if(w){try{w.scrollIntoView({block:'center'})}catch(_){}}}},'📷 Ler a nota fiscal'),
       bt=h('button',{type:'button',class:'btn small ghost pedir-itens',onclick(){abre(false);
@@ -3205,7 +3205,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='78',MODULOS={};let versaoNova=false;
+const VERSAO='79',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));
