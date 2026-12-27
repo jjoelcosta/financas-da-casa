@@ -882,3 +882,21 @@ Teste de tela: `testes/telas/camera_direta_v79.py` (câmera falsa, para rodar se
 - **Caixa de colar a nota**: título e ✕ para fechar; botão grande "Colar o texto copiado"; o campo diz quantas linhas chegaram e ganha "Limpar"; o passo a passo de como copiar na página da Fazenda fica recolhido embaixo.
 
 Teste de tela: `testes/telas/camera_direta_v79.py` (atualizado para a regra nova).
+
+## Sem o botão "Abrir a câmera de novo" (versão 81)
+
+- O botão "Abrir a câmera de novo" saiu: "Ler QR code" já abre a câmera, e é nele que se toca para tentar outra vez (depois de fechar a câmera ou quando ela não pôde abrir).
+- Fechada a câmera, o foco volta para o "Ler QR code".
+- Tentar a câmera de novo depois de uma falha tira o aviso antigo e mostra "Abrindo a câmera…" enquanto o aparelho pergunta a permissão.
+- O cartão "Nota reconhecida" acompanha a nota guardada: tentar a câmera de novo (negada, fechada sem ler ou apontada para um QR que não é de nota) mostra o aviso ao lado dele, sem apagá-lo. Sai quando outra nota é reconhecida, em "Tirar a nota" e em "Limpar itens" (que também tiram a nota).
+- Fechar a câmera sem ler nada não deixa moldura vazia embaixo dos botões: a área do QR só fica à vista com algo dentro (nota reconhecida, aviso ou "Abrindo a câmera…").
+- Dois toques seguidos em "Ler QR code": a resposta do primeiro pedido de permissão não apaga o "Abrindo a câmera…" do segundo.
+
+Correções da revisão fria da versão 80:
+
+- **Caixa de colar**: o contador de linhas, o "Limpar" e o botão grande "Colar o texto copiado" acompanham o texto da caixa também quando é o app que põe ou tira o texto (antes, "Colar outra nota" podia abrir a caixa vazia dizendo "4 linhas coladas"). Linha em branco ou só com espaços não conta.
+- **Foco**: o ✕ e o "Cancelar" da caixa de colar devolvem o foco ao "Colar nota".
+- **320 px**: os três botões da nota com letra menor e o texto quebrando em duas linhas ("Colar outra nota" passava da borda do botão).
+- **Toque de 44 px** no ✕ e no "Como copiar a nota na página da Fazenda".
+- **Concordância**: com 1 item na lista, "Isso troca o item que já está na lista" (antes, "os 1 item").
+- **Código sem uso** retirado: o "Parar câmera" (nunca aparecia) e o "Foto da nota" da área do QR no modo só leitura (a área nem entra na tela nesse modo).

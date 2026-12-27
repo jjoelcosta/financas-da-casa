@@ -1863,3 +1863,10 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 .cola-como{font-size:13px;color:var(--muted)}
 .cola-como summary{min-height:36px;display:flex;align-items:center;cursor:pointer;color:var(--accent);font-weight:600}
 .cola-como ol{margin:4px 0 6px;padding-left:20px;display:grid;gap:4px}
+/* v81: correções da revisão fria da v80 */
+/* até 345 px: os três botões da nota com letra menor e o texto quebrando em duas linhas ("Colar outra nota" passava da borda).
+   Mesma força da regra de até 380 px (.nota-bts>.btn.small), que vinha antes e ganhava */
+@media (max-width:345px){.nota-bts>.btn.small.nb-op{font-size:12px;padding-left:4px;padding-right:4px}.nota-bts>.nb-op .nb-t{white-space:normal;overflow-wrap:anywhere}}
+/* toque de 44 px: o ✕ e o "Como copiar" da caixa de colar */
+.cola-x{width:44px;height:44px;margin:-8px -8px -8px 0}
+.cola-como>summary{min-height:44px;display:flex;align-items:center}

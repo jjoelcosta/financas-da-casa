@@ -25,7 +25,8 @@ async def main():
             ok(f'{w}: um toque em "Ler QR code" já abre a câmera',await p.evaluate(ABERTA) and await p.evaluate("window.__cam")==1,await p.evaluate("[window.__cam,document.querySelector('#dlg .qr-res,#dlg .itens-area')?.innerText]"))
             ok(f'{w}: a tela da câmera tem a mira, a dica e o Fechar','Aponte para o QR code' in await p.evaluate("document.querySelector('dialog.cam-tela').innerText") and await p.locator('dialog.cam-tela .cam-fechar').is_visible())
             await p.locator('dialog.cam-tela .cam-fechar').click(); await p.wait_for_timeout(300)
-            ok(f'{w}: Fechar desliga a câmera e volta ao formulário, com "Abrir a câmera de novo"',not await p.evaluate(ABERTA) and await p.evaluate("document.querySelector('#dlg').open") and 'Abrir a câmera de novo' in await p.evaluate("document.querySelector('#dlg').innerText"))
+            # v81: sem o botão "Abrir a câmera de novo": tenta-se de novo pelo próprio "Ler QR code", que recebe o foco quando a câmera fecha
+            ok(f'{w}: Fechar desliga a câmera e volta ao formulário, sem botão de câmera à parte e com o foco no "Ler QR code"',not await p.evaluate(ABERTA) and await p.evaluate("document.querySelector('#dlg').open") and 'Abrir a câmera de novo' not in await p.evaluate("document.querySelector('#dlg').innerText") and await p.evaluate("document.activeElement===document.querySelector('#dlg .it-qr')"))
             await p.locator('#dlg .it-qr').click(); await p.wait_for_timeout(900)
             ok(f'{w}: tocar de novo em "Ler QR code" abre a câmera outra vez',await p.evaluate(ABERTA) and await p.evaluate("window.__cam")==2)
             await p.locator('dialog.cam-tela .cam-fechar').click(); await p.wait_for_timeout(300)
