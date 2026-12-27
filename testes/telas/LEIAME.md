@@ -48,7 +48,7 @@ python3 testes/telas/ver_gasto_e_itens.py   # ou um só
 | `conferencia_no_topo.py` | conferência dos itens junto do valor grande |
 | `marcador_e_regra_anos.py` | filtro por marcador em todos os tipos e regra aplicada a todos os anos |
 | `dados_aleatorios.py` | 40 conjuntos de dados aleatórios: abre todas as telas e confere as contas |
-| `camera_direta_v79.py` | "Ler QR code" e "Ler a nota fiscal" abrem a câmera no mesmo toque; câmera negada mostra o aviso |
+| `camera_direta_v79.py` | só "Ler QR code" abre a câmera (no mesmo toque); "Ler a nota fiscal" mostra os três jeitos de ler a nota; câmera negada mostra o aviso |
 
 O teste da câmera (QR code com câmera simulada) não está aqui: precisa de um vídeo de 40 MB.
 
