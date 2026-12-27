@@ -1746,3 +1746,50 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 .panels.mais-analises>.card .dobra-bt{width:100%;min-height:44px;justify-content:space-between}
 /* cartões no Mês: o nome do cartão some da linha, mas o leitor de tela continua dizendo de qual cartão é a fatura */
 .cartao-grupo .cartao-lin .cl-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+
+/* ===== v74: tela inicial mais compacta, como nos desenhos ===== */
+@media screen{
+  /* contas do saldo: três por linha */
+  .hero2 .hero-locais.hl-tres{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .hero2 .hl-tres .hl-item{min-width:0;padding:8px 8px}
+  .hero2 .hl-tres .hl-item b{font-size:13.5px}
+  .hero2 .hl-tres .hl-rs{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+  .hero2 .hl-tres .hl-item b.neg{padding:0 5px}
+  /* Precisa de atenção: nome numa linha, situação e valor embaixo */
+  .at-row{padding:7px 0;gap:10px}
+  .at-row .at-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .at-sub{display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;max-width:100%}
+  .at-sub .chip{white-space:nowrap}
+  .at-row .at-sub .at-v{font-size:14px}
+  .at-row .icq{width:36px;height:36px}
+  /* cartões: cada fatura numa linha */
+  .cartao-grupo .cartao-lin{min-height:44px;padding:2px 0 2px 30px;align-items:center;gap:6px}
+  .cartoes-ini .cartao-grupo .cartao-lin .cl-meio{display:flex!important;flex-flow:row wrap;align-items:center;gap:1px 6px}
+  .cartao-grupo .cl-meio>*{flex:0 1 auto;width:auto}
+  /* "fatura de" não aparece (o mês basta), mas continua no texto para o leitor de tela */
+  .cartao-grupo .cl-fd{font-size:0}
+  .cartao-grupo .cl-dir{display:flex;align-items:center;gap:6px}
+  .cartao-grupo .cl-dir small{font-size:0}.cartao-grupo .cl-dir small::after{content:'›';font-size:18px;color:var(--muted2)}
+  .cartoes-dest .cartao-grupo .cl-dir b{font-size:15.5px}
+}
+@media screen and (max-width:345px){.hero2 .hl-tres .hl-item{padding:7px 6px}.hero2 .hl-tres .hl-item b{font-size:12.5px}.hero2 .hl-tres .hl-nome{font-size:11px}}
+
+/* ===== v74: o que ainda faltava dos desenhos ===== */
+@media screen{
+  /* saldo: "por dia" logo abaixo de "Ainda a pagar"; "Detalhes" sobe para o canto do quadro (continua lá) */
+  .hero2{position:relative}
+  .hero2 .hero-top{order:0}.hero2 .hero-pe{order:1}.hero2 .hero-locais{order:2}.hero2 .hero-fora{order:3}.hero2 .hero-info{order:4}
+  .hero2 .hero-pe{border-top:0;padding-top:0;margin-top:-8px;min-height:0}
+  .hero2 .hero-pe .hero-det{position:absolute;top:6px;right:8px;font-size:13px;min-height:44px}
+  .hero2 .hero-top>span:first-child{padding-right:86px}
+  :root[data-cor="azul-profundo"] .hero2 .hero-pe{justify-content:center;text-align:center}
+  :root[data-cor="azul-profundo"] .hero2 .hero-top>span:first-child{padding:0 86px}
+  /* Lançamentos: linhas mais baixas, detalhe numa linha (o detalhe inteiro aparece ao tocar) */
+  .lan-dias .lan-d{display:block;white-space:nowrap;text-overflow:ellipsis;-webkit-line-clamp:unset}
+  .lan-dias .lan-t{display:block;white-space:nowrap;text-overflow:ellipsis}
+}
+/* forma de pagamento com cinco opções: uma linha só quando cabe (cada botão do tamanho do nome); se não couber, quebra */
+@media screen and (min-width:380px){
+  .seg.seg-form:has(>.seg-op:nth-child(5):last-child){display:flex;flex-wrap:wrap;gap:2px}
+  .seg.seg-form:has(>.seg-op:nth-child(5):last-child) .seg-op{flex:1 1 auto;white-space:nowrap;font-size:13px;padding:6px 5px}
+}

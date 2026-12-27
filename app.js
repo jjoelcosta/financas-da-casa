@@ -1738,8 +1738,7 @@ function cardAtencao(c,m,s){
       h('a',{class:'lk',href:'#contas'},'Ver contas')),
     h('div',{class:'at-lista'},itens.map((o,i)=>h('div',{class:'at-row'+(!todos&&i>=MAX?' at-extra':'')},/* os de fora aparecem só no PDF */
       h('span',{class:'icq '+(o.cls==='vencida'?'bad':'warn'),'aria-hidden':'true'},o.ico),
-      h('button',{class:'at-hit',type:'button',onclick:o.abrir,title:'Abrir'},h('span',{class:'at-t'},o.t),chip(o.d,o.cls)),
-      h('b',{class:'num at-v'},brl(o.v)),
+      h('button',{class:'at-hit',type:'button',onclick:o.abrir,title:'Abrir'},h('span',{class:'at-t'},o.t),h('span',{class:'at-sub'},chip(o.d,o.cls),h('b',{class:'num at-v'},brl(o.v)))),
       o.pagar?h('button',{class:'btn contorno at-pagar',type:'button','aria-label':'Pagar '+o.t,onclick:()=>o.pagar()},'Pagar'):o.acao?h('button',{class:'btn contorno at-pagar',type:'button','aria-label':o.acao[0]+': '+o.t,onclick:()=>o.acao[1]()},o.acao[0]):null))),
     /* o quadro é redesenhado: o foco volta para o mesmo botão (sem isso ia para o começo da página) */
     itens.length>MAX?h('button',{type:'button',class:'btn small ghost at-todos','aria-expanded':String(todos),onclick(){S.atencaoTodos=!todos;render(true);const b=document.querySelector('.at-todos');if(!b)return;
@@ -1749,7 +1748,9 @@ function cardAtencao(c,m,s){
 /* topo do mês com locais cadastrados: saldo disponível de verdade, o saldo de cada local e o total */
 /* locais lado a lado no topo (até 3 por linha; mais que isso quebra a linha) */
 function locaisTopo(s){const at=s.linhas.filter(x=>x.ativo);
-  return h('div',{class:'hero-locais num'},at.map(x=>h('div',{class:'hl-item'},h('span',{class:'hl-nome'},svgIco(ICO_LOCAL[x.l.tipo]||'generico',14),h('span',{title:localRot(x.l)},localCurto(x.l,at.map(y=>y.l)))),h('b',{class:x.fim<0?'neg':''},brl(x.fim)))))}
+  /* v74: com três locais ou mais, três por linha; aí o "R$" fica só para o leitor de tela e o número cabe inteiro */
+  const valLoc=v=>{const t=brl(v),i=t.indexOf('R$');return i<0?t:[t.slice(0,i),h('span',{class:'hl-rs'},'R$\u00a0'),t.slice(i+2).trim()]};
+  return h('div',{class:'hero-locais num'+(at.length>=3?' hl-tres':'')},at.map(x=>h('div',{class:'hl-item'},h('span',{class:'hl-nome'},svgIco(ICO_LOCAL[x.l.tipo]||'generico',14),h('span',{title:localRot(x.l)},localCurto(x.l,at.map(y=>y.l)))),h('b',{class:x.fim<0?'neg':''},valLoc(x.fim)))))}
 /* o que falta pagar, linha a linha (Detalhes e PDF) */
 function listaAPagar(s){const P=s.aPagar,pc=P.contas+P.contasAnt,pf=P.fat+P.fatAnt;
   const lin=(a,b,cls)=>h('div',{class:cls||null},h('span',null,a),h('span',{class:'num'},b));
@@ -2064,11 +2065,12 @@ function cardFaturasInicio(m){const L=faturasInicio(m);if(!L.length)return null;
     return h('div',{class:'cartao-lim'},h('div',{class:'lab'},h('span',null,'Limite '+nomeDoCartao(k)),h('strong',{class:'num'+(disp<0?' neg':'')},disp<0?'Passou '+brl(-disp):brl(disp)+' livre')),
       h('div',{class:'track',role:'img','aria-label':'Usado '+Math.round(x.usado/x.limite*100)+'% do limite'},h('i',{class:p>=90?'over':'',style:'width:'+p+'%'})),h('span',{class:'note num'},'Usado '+brl(x.usado)+' de '+brl(x.limite)))};
   const sec=cardDobra('faturasIni',true,'Cartões de crédito',null,null,h('div',{class:'cartoes-ini'},L.map(r=>{const lim=barra(r.k);
-      const n=r.feitas.length,det=[n?n+(n===1?' lançamento':' lançamentos'):'nada lançado ainda',r.previsto?'+ '+brl(r.previsto)+' programado':''].filter(Boolean).join(' · ');
+      const dvF=!r.aberta&&!r.quit?vencFatura(r.mes,r.k):null;
+      const n=r.feitas.length,det=[dvF?'vence '+dvF.slice(8,10)+'/'+dvF.slice(5,7):'',n?n+(n===1?' lançamento':' lançamentos'):'nada lançado ainda',r.previsto?'+ '+brl(r.previsto)+' programado':''].filter(Boolean).join(' · ');
       const pg=r.pago?(r.pagoAntes>=r.pago?'Pago '+brl(r.pago)+' antes do fechamento':'Pago '+brl(r.pago))+(r.quit||/faltam/i.test(r.st.txt)?'':r.falta?' · faltam '+brl(r.falta):''):'';
       return{k:r.k,lim,bt:h('button',{type:'button',class:'cartao-lin',onclick:()=>verCartao(r.mes,r.k),title:'Ver a fatura '+nomeDoCartao(r.k)+' de '+nomeMes(r.mes)},
         h('span',{class:'icq acc','aria-hidden':'true'},svgIco('cartao',20)),
-        h('span',{class:'cl-meio'},h('span',{class:'cl-t'},nomeDoCartao(r.k)),h('span',{class:'cl-d'},chip(r.st.txt,r.st.cls),h('span',null,'fatura de '+mesAbr(r.mes))),
+        h('span',{class:'cl-meio'},h('span',{class:'cl-t'},nomeDoCartao(r.k)),h('span',{class:'cl-d'},chip(r.st.txt,r.st.cls),h('span',null,h('span',{class:'cl-fd'},'fatura de '),mesAbr(r.mes))),
           h('span',{class:'cl-n num'},det),pg?h('span',{class:'cl-n cl-pg num'},pg):null),
         h('span',{class:'cl-dir'},h('b',{class:'num'},brl(r.tot)),h('small',{class:'so-tela'},'ver ›')))}})
       .reduce((a,o)=>{let g=a.find(z=>z.k===o.k);if(!g){g={k:o.k,lim:null,bts:[]};a.push(g)}if(o.lim)g.lim=o.lim;g.bts.push(o.bt);return a},[])
@@ -2774,7 +2776,8 @@ function viewMes(){
   /* "Mais análises": os quadros que ficam fechados (para onde foi, planejado e real, categorias, metas) viram uma lista só */
   {const pn=resumo.find(e=>e&&e.classList&&e.classList.contains('panels')),mt=resumo.find(e=>e&&e.getAttribute&&e.getAttribute('data-dobra')==='metas');
     if(pn){pn.classList.add('mais-analises');if(mt){resumo.splice(resumo.indexOf(mt),1);pn.append(mt)}resumo.splice(resumo.indexOf(pn),0,h('h3',{class:'rot-secao mais-tit'},'Mais análises'))}}
-  out.push(h('div',{class:'mes-corpo vista-'+S.view},h('div',{class:'so-resumo'},heroEl,typeof avisoViagem==='function'?avisoViagem(m):null,atEl,avisos,typeof cardAvisos==='function'&&!vazioMes?cardAvisos(m):null,resumo),h('div',{class:'so-contas'},lContas),h('div',{class:'so-lanc'},lanc)));
+  const kpiCedo=document.documentElement.getAttribute('data-cor')==='azul-profundo'&&resumo.length&&resumo[0].classList&&resumo[0].classList.contains('kpis')?resumo.shift():null;
+  out.push(h('div',{class:'mes-corpo vista-'+S.view},h('div',{class:'so-resumo'},heroEl,typeof avisoViagem==='function'?avisoViagem(m):null,kpiCedo,atEl,avisos,typeof cardAvisos==='function'&&!vazioMes?cardAvisos(m):null,resumo),h('div',{class:'so-contas'},lContas),h('div',{class:'so-lanc'},lanc)));
   return out;
 }
 /* aba Contas: resumo (pagas, falta, barra), vencidas de meses anteriores, contas do mês como lista de tarefas e faturas */
@@ -2923,8 +2926,8 @@ function listaLancamentos(c,m,metas,allR){
     for(const it of itens){for(const cm of it.el.querySelectorAll('.chip-marc'))cm.hidden=mk;for(const cp of it.el.querySelectorAll('.chip-parte'))cp.hidden=!mk}}
   const peEl=h('div',{class:'card-pe'},h('button',{class:'btn small ghost',type:'button',onclick:()=>abrirBusca()},svgIco('busca',16),' Buscar em todos os meses'),marcadores().length?h('button',{class:'btn small ghost',type:'button',onclick:()=>abrirMarcadores()},svgIco('marcador',16),' Marcadores'):null,h('button',{class:'btn small ghost',type:'button',onclick:()=>abrirImportar()},svgIco('importar',16),' Importar extrato do banco ou do cartão'));
   const el=h('section',{class:'lancs','aria-label':'Lançamentos de '+nomeMes(m)},
-    busca,pillsEl,filtrosG||filtroM?h('div',{class:'lan-filtros'},filtrosG,filtroM):null,totM,h('div',{class:'filtro-pe'},info,limpar),accRes,rapEl,
-    itens.length?h('div',{class:'lan-dias'},grupos.map(g=>g.el)):h('div',{class:'card'},h('p',{class:'empty'},'Nenhum lançamento em '+nomeMes(m)+'. Use o + para lançar gastos, entradas, contas e reservas.')),peEl);
+    busca,pillsEl,filtrosG||filtroM?h('div',{class:'lan-filtros'},filtrosG,filtroM):null,totM,h('div',{class:'filtro-pe'},info,limpar),accRes,
+    itens.length?h('div',{class:'lan-dias'},grupos.map(g=>g.el)):h('div',{class:'card'},h('p',{class:'empty'},'Nenhum lançamento em '+nomeMes(m)+'. Use o + para lançar gastos, entradas, contas e reservas.')),/* v74: "Lançar de novo" depois da lista (os mesmos atalhos também ficam no alto do formulário de gasto, em "Repetir") */rapEl,peEl);
   aplicar();return el;
 }
 function periodoAtual(){
@@ -3202,7 +3205,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='73',MODULOS={};let versaoNova=false;
+const VERSAO='74',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));

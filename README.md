@@ -810,3 +810,18 @@ Teste de tela: `testes/telas/melhorias_v72.py`. Os testes antigos pedem a págin
 - Ajustes: o "voltar" do celular dentro de uma seção volta para a lista; voltar põe o foco na linha de onde veio; tocar em outra seção vale mesmo com um campo em foco; contorno de foco das linhas inteiro. "Definir meu nome" abre direto "Seu nome e sua conta".
 - "saiba mais" aberto continua aberto quando a tela se redesenha; "saiba mais" e os títulos de "Mais análises" com área de toque maior.
 - Cartões no Mês: o leitor de tela diz de qual cartão é cada fatura.
+
+## Tela inicial mais compacta, como nos desenhos (versão 74)
+
+Nenhuma função foi retirada; só a altura e a disposição mudaram.
+
+- **Contas do saldo**: com três locais ou mais, três por linha. Para o número caber inteiro, o "R$" não aparece nessas caixas (continua no texto para o leitor de tela).
+- **Precisa de atenção**: o nome numa linha; a situação e o valor na linha de baixo; o botão Pagar à direita. A 320 px, situação comprida ainda quebra em duas linhas.
+- **Cartões no Mês**: cada fatura numa linha (situação, mês, vencimento da fechada quando o dia está nos Ajustes, lançamentos, valor e a seta). "fatura de" não aparece, mas continua no texto.
+
+- **Saldo**: "por dia" fica logo abaixo de "Ainda a pagar"; "Detalhes" subiu para o canto do quadro.
+- **Azul profundo**: Entradas e Saídas aparecem logo abaixo do saldo, antes de "Precisa de atenção". Nas outras cores a ordem não mudou.
+- **Lançamentos**: nome e detalhe numa linha cada (o detalhe inteiro aparece ao tocar no lançamento; antes eram duas linhas de detalhe). "Lançar de novo" passou para o fim da lista; os mesmos atalhos estão em "Repetir", no alto do formulário de gasto.
+- **Forma de pagamento**: com cinco opções, uma linha só a partir de 380 px de largura (cada botão do tamanho do nome); se os nomes não couberem, quebra.
+
+Teste de tela: `testes/telas/melhorias_v74.py`. `melhorias_v72.py` passou a entrar em Ajustes pelo endereço (`#ajustes`), porque desde a 73 o voltar da seção usa o histórico.
