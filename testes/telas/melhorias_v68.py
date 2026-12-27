@@ -36,7 +36,8 @@ async def main():
                 ok(f'{r}: os filtros de gasto continuam abrindo (categoria, pessoa, forma, cartão)',await p.locator('.lan-fil .lan-filtro select').is_visible() and await p.locator('.lan-fil .filtro-bt').count()>=2 and await p.evaluate(SEM_LATERAL)<=0)
                 # v69: o detalhe do lançamento não corta o local nem a pessoa (até duas linhas)
                 dt=await p.evaluate("[...document.querySelectorAll('.lan-row .lan-d')].filter(e=>e.getClientRects().length).map(e=>[e.innerText,e.scrollWidth>e.clientWidth+1,Math.round(e.getBoundingClientRect().height)])")
-                ok(f'{r}: o detalhe aparece inteiro em até duas linhas (local e pessoa à vista)',len(dt)>=10 and not any(x[1] for x in dt) and max(x[2] for x in dt)<=36 and any('Conta Itaú' in x[0] for x in dt),[x for x in dt if x[1]][:4])
+                # v74 (pedido do dono, para ficar como no desenho): o detalhe ocupa uma linha; o que não cabe termina em reticências e aparece inteiro ao tocar no lançamento
+                ok(f'{r}: o detalhe ocupa uma linha e o texto inteiro continua no lançamento (local e pessoa)',len(dt)>=10 and max(x[2] for x in dt)<=20 and any('Conta Itaú' in x[0] for x in dt) and any('Bruno' in x[0] for x in dt),dt[:4])
                 # v69: sem "undefined" no detalhe do marcador nem na busca em todos os meses (gasto à vista com parcelas:1)
                 await p.evaluate("abrirMarcadores('Passeio');0"); await p.wait_for_timeout(600); tm=await p.evaluate(T)
                 await p.evaluate("(()=>{document.querySelector('#dlg').close();abrirBusca();const q=document.getElementById('busca-q');q.value='Cinema';q.dispatchEvent(new Event('input'))})()"); await p.wait_for_timeout(900); tb=await p.evaluate(T)

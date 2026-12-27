@@ -23,6 +23,7 @@ async def main():
                     if tema=='light': ok(f'{w} {cor}: quadro do saldo '+('claro' if cor=='grafite-claro' else 'azul-marinho'),(r['fundo']>230) if cor=='grafite-claro' else (r['fundo']<50),r)
             await p.evaluate("(()=>{const d=document.documentElement;d.setAttribute('data-theme','light');d.setAttribute('data-cor','grafite-claro')})()")
             # Ajustes em seções: nada some
+            await p.evaluate("location.hash='#ajustes'"); await p.wait_for_timeout(300)  # v73: o voltar da seção usa o histórico, então entra em Ajustes pelo endereço
             tudo=set(await p.evaluate("(()=>{S.ajSec='tudo';S.view='ajustes';render(true);return "+TIT+"})()"))
             secs=await p.evaluate("(()=>{S.ajSec='';render(true);return [...document.querySelectorAll('.aj-lin')].map(b=>b.dataset.sec)})()")
             ok(f'{w}: Ajustes abre numa lista de seções',len(secs)>=10 and await p.locator('#app .card').count()<=1,secs)
@@ -31,7 +32,7 @@ async def main():
                 await p.locator(f'.aj-lin[data-sec="{s}"]').click(); await p.wait_for_timeout(150)
                 junto|=set(await p.evaluate(TIT)); fech=await p.locator('#app .dobra.fechado').count()
                 if fech: ok(f'{w}: seção {s} já abre com os quadros abertos',False,fech)
-                await p.locator('.aj-voltar').click(); await p.wait_for_timeout(100)
+                await p.locator('.aj-voltar').click(); await p.wait_for_timeout(350)
             ok(f'{w}: todos os quadros de Ajustes continuam dentro de alguma seção',tudo<=junto and len(tudo)>=12,sorted(tudo-junto))
             await p.locator('.aj-tudo button').click(); await p.wait_for_timeout(150)
             ok(f'{w}: "Ver todos os ajustes numa página só" mostra tudo junto',set(await p.evaluate(TIT))>=tudo)
