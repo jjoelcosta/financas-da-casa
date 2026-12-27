@@ -825,3 +825,16 @@ Nenhuma função foi retirada; só a altura e a disposição mudaram.
 - **Forma de pagamento**: com cinco opções, uma linha só a partir de 380 px de largura (cada botão do tamanho do nome); se os nomes não couberem, quebra.
 
 Teste de tela: `testes/telas/melhorias_v74.py`. `melhorias_v72.py` passou a entrar em Ajustes pelo endereço (`#ajustes`), porque desde a 73 o voltar da seção usa o histórico.
+
+## Períodos: aba Compras (versão 75)
+
+Nenhuma função foi retirada; os mesmos quadros mudaram de lugar e de forma.
+
+- **Aba "Compras"** (antes "Produtos", a última): agora é a segunda aba e junta **Gasto por produto**, **Gasto por comércio** (antes na aba Categorias) e **Preço entre mercados**, já abertos. A chave interna continua `produtos`.
+- **Produto em cartão**: quantidade na medida do produto (un, kg ou L), embalagens (as cartelas, os pacotes), preço médio por unidade/quilo/litro, média por embalagem, gasto total, número de compras e onde saiu mais barato. Tocar continua abrindo o mês a mês e o consumo médio.
+- **Busca e ordem**: buscar pelo nome ("ovos") e ordenar por gasto, quantidade, mais comprados, preço médio ou nome.
+- **Período próprio**: "3 meses", "6 meses" e "12 meses" (os últimos N meses até o mês da tela) valem só para a aba Compras; as outras abas continuam no período do alto.
+- **Preço entre mercados** em cartões (antes uma tabela que cortava no celular): o mais barato marcado e a diferença em reais e em %.
+- **Lançamentos**: o nome do lançamento voltou a quebrar em até duas linhas (na 74 tinha ficado numa só, cortando nomes compridos); o detalhe continua numa linha.
+
+Teste de tela: `testes/telas/compras_v75.py` (ovos em cartelas, carne por quilo e leite por litro, com as contas feitas à mão nos comentários).

@@ -5,7 +5,8 @@
    Também ficam aqui os quadros novos do Resumo: meta de gastos do mês, fixos e variáveis,
    planejei guardar × guardei, a variação dos totais e a previsão de cada meta.
    ===================================================================================== */
-const ABAS_PER=[['resumo','Resumo'],['categorias','Categorias'],['evolucao','Evolução'],['previsao','Previsão'],['avisos','Avisos'],['produtos','Produtos']];
+/* v75: a aba de produtos passou a se chamar Compras (produtos + comércios), é a segunda e abre com os quadros abertos. A chave continua 'produtos' */
+const ABAS_PER=[['resumo','Resumo'],['produtos','Compras'],['categorias','Categorias'],['evolucao','Evolução'],['previsao','Previsão'],['avisos','Avisos']];
 const ABA_PER_KEY='fin.perAba';
 function abaPerGuardada(){try{const v=localStorage.getItem(ABA_PER_KEY);return ABAS_PER.some(a=>a[0]===v)?v:'resumo'}catch(_){return'resumo'}}
 function escolherAbaPer(k){if(!ABAS_PER.some(a=>a[0]===k))return;try{localStorage.setItem(ABA_PER_KEY,k)}catch(_){}}
@@ -34,7 +35,7 @@ function abasPeriodo(out){
   const tem=ABAS_PER.filter(([k])=>marcados.some(el=>el.getAttribute('data-aba')===k));
   if(tem.length<2)return out;
   /* fora do Resumo: com 2 quadros ou mais na aba, começam fechados (a escolha de abrir fica lembrada) */
-  for(const[k]of tem){if(k==='resumo')continue;
+  for(const[k]of tem){if(k==='resumo'||k==='produtos')continue;
     const cards=marcados.filter(el=>el.getAttribute('data-aba')===k&&el.classList.contains('card'));
     if(cards.length>=2)for(const c of cards)dobrarCardPer(c,false)}
   const guardada=abaPerGuardada(),atual=tem.some(a=>a[0]===guardada)?guardada:'resumo';
