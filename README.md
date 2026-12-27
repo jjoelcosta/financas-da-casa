@@ -838,3 +838,16 @@ Nenhuma função foi retirada; os mesmos quadros mudaram de lugar e de forma.
 - **Lançamentos**: o nome do lançamento voltou a quebrar em até duas linhas (na 74 tinha ficado numa só, cortando nomes compridos); o detalhe continua numa linha.
 
 Teste de tela: `testes/telas/compras_v75.py` (ovos em cartelas, carne por quilo e leite por litro, com as contas feitas à mão nos comentários).
+
+## Correções da revisão fria da aba Compras (versão 76)
+
+Nenhuma função foi retirada.
+
+- **Média por embalagem**: usa só o que veio em embalagem de tamanho conhecido. Carne moída 500 g por R$ 20 e mais 1,2 kg a granel dava "média por embalagem R$ 80,00"; agora dá R$ 20,00.
+- **Compras do produto**: contam compras, não linhas da nota (o mesmo item passado duas vezes no caixa é uma compra só). Vale para o cartão, a ordem "Mais comprados" e o mês a mês.
+- **Embalagens de 1 kg ou 1 L** (feijão 1 kg × 3, leite 1 L × 12) passam a mostrar as embalagens e a média por embalagem.
+- **A aba Compras não some** em mês ou semana sem gastos: é nela que se escolhe olhar 3, 6 ou 12 meses.
+- **Semana**: o primeiro botão diz "Esta semana" só na semana de hoje (nas outras, "Semana de dd/mm"), e 3/6/12 meses terminam no mês da semana mostrada.
+- **Textos**: "nos últimos 3 meses" e "na semana de…" (antes "em os últimos", "em Semana de").
+- **Celular**: a lista de ordem com letra de 16 px (o iPhone ampliava a tela ao tocar); "Ver todos" leva o foco ao primeiro produto que apareceu.
+- **PDF**: os botões de período não saem mais; a nota do período maior, quando escolhido, continua.

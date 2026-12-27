@@ -450,7 +450,7 @@
     /* os hábitos vêm de todo o histórico quando o app os passa em ajustes.habitos; senão, das próprias compras */
     var hab = (ajustes && typeof ajustes.habitos === 'object' && ajustes.habitos) || habitos(compras, ajustes);
     var mapa = {};
-    (compras || []).forEach(function (c) {
+    (compras || []).forEach(function (c, ci) {
       if (!c) return;
       (c.itens || []).forEach(function (it) {
         if (!it || !it.nome || !(it.total > 0)) return;
@@ -466,6 +466,9 @@
         if (p.nomes.indexOf(it.nome) < 0) p.nomes.push(it.nome);
         var r = { data: c.data || '', loja: c.loja || '', nome: it.nome, emb: m.emb, qtd: Math.round(m.emBase * 10000) / 10000, total: it.total, unit: Math.round(it.total / m.emBase * 10000) / 10000 };
         if (presumido) r.presumido = true;
+        /* ci: de qual compra veio (o mesmo item em duas linhas da nota é uma compra só).
+           pac: o item veio em embalagem de tamanho conhecido (pelo nome, pelo padrão ou presumido), não a peso nem unidade solta */
+        r.ci = ci; if (m.origem === 'nome' || m.origem === 'padrao' || presumido) r.pac = true;
         p.registros.push(r);
       });
     });
@@ -480,6 +483,8 @@
     return { produto: x.produto, base: 'un', presumido: false, semMedida: false };
   }
   function porData(a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; }
+  /* em quantas compras diferentes os registros aparecem (registro sem compra conhecida conta sozinho) */
+  function nCompras(rs) { var vistos = {}, n = 0; rs.forEach(function (r) { if (r.ci == null) { n++; return; } if (!vistos[r.ci]) { vistos[r.ci] = 1; n++; } }); return n; }
 
   /* quanto se gastou por produto, do que mais pesou para o que menos pesou */
   function resumoProdutos(compras, ajustes) {
@@ -491,11 +496,14 @@
       var menor = rs.reduce(function (a, r) { return !a || r.unit < a.unit ? r : a; }, null);
       var maior = rs.reduce(function (a, r) { return !a || r.unit > a.unit ? r : a; }, null);
       var emb = Math.round(rs.reduce(function (a, r) { return a + r.emb; }, 0) * 1000) / 1000;
-      /* embalagens: quantas caixas, cartelas ou pacotes (0 quando o produto é vendido a peso) */
-      var o = { chave: k, produto: p.produto, base: p.base, nomes: p.nomes, vezes: rs.length, qtd: qtd, embalagens: emb, gasto: gasto,
+      /* só o que veio em embalagem de tamanho conhecido, e quanto custou: a média por embalagem não pode somar o que foi a peso */
+      var pacs = rs.filter(function (r) { return r.pac; });
+      var embPac = Math.round(pacs.reduce(function (a, r) { return a + r.emb; }, 0) * 1000) / 1000, gastoPac = pacs.reduce(function (a, r) { return a + cent(r.total); }, 0) / 100;
+      /* embalagens: quantas caixas, cartelas ou pacotes (0 quando o produto é vendido a peso). vezes: em quantas compras apareceu */
+      var o = { chave: k, produto: p.produto, base: p.base, nomes: p.nomes, vezes: nCompras(rs), qtd: qtd, embalagens: emb, embPacotes: embPac, gastoPacotes: gastoPac, gasto: gasto,
         unitMedio: Math.round(gasto / qtd * 100) / 100, ultimo: rs[rs.length - 1], menor: menor, maior: maior };
       /* presumidos: compras em que o tamanho veio do hábito; semMedida: sem peso nem tamanho, fora das comparações */
-      var pres = rs.filter(function (r) { return r.presumido; }).length; if (pres) o.presumidos = pres; if (p.semMedida) o.semMedida = true;
+      var pres = nCompras(rs.filter(function (r) { return r.presumido; })); if (pres) o.presumidos = pres; if (p.semMedida) o.semMedida = true;
       return o;
     }).sort(function (a, b) { return b.gasto - a.gasto || a.produto.localeCompare(b.produto); });
   }
@@ -507,13 +515,14 @@
     return Object.keys(mapa).filter(function (k) { return !alvo || chave(mapa[k].produto) === alvo; }).map(function (k) {
       var p = mapa[k], porMes = {};
       p.registros.forEach(function (r) {
-        var mes = (r.data || '').slice(0, 7) || 'sem data', x = porMes[mes] || (porMes[mes] = { mes: mes, qtd: 0, embalagens: 0, gasto: 0, vezes: 0 });
-        x.qtd += r.qtd; x.embalagens += r.emb; x.gasto += cent(r.total); x.vezes++;
+        var mes = (r.data || '').slice(0, 7) || 'sem data', x = porMes[mes] || (porMes[mes] = { mes: mes, qtd: 0, embalagens: 0, embPacotes: 0, gasto: 0, vezes: 0, rs: [] });
+        x.qtd += r.qtd; x.embalagens += r.emb; if (r.pac) x.embPacotes += r.emb; x.gasto += cent(r.total); x.rs.push(r);
       });
+      Object.keys(porMes).forEach(function (m) { var x = porMes[m]; x.vezes = nCompras(x.rs); delete x.rs; });
       var meses = Object.keys(porMes).sort().map(function (m) { var x = porMes[m];
-        x.qtd = Math.round(x.qtd * 1000) / 1000; x.embalagens = Math.round(x.embalagens * 1000) / 1000; x.gasto = x.gasto / 100; x.unitMedio = Math.round(x.gasto / x.qtd * 100) / 100; return x; });
-      var t = meses.reduce(function (a, x) { a.qtd += x.qtd; a.embalagens += x.embalagens; a.gasto += cent(x.gasto); return a; }, { qtd: 0, embalagens: 0, gasto: 0 });
-      t.qtd = Math.round(t.qtd * 1000) / 1000; t.gasto = t.gasto / 100; t.unitMedio = Math.round(t.gasto / t.qtd * 100) / 100;
+        x.qtd = Math.round(x.qtd * 1000) / 1000; x.embalagens = Math.round(x.embalagens * 1000) / 1000; x.embPacotes = Math.round(x.embPacotes * 1000) / 1000; x.gasto = x.gasto / 100; x.unitMedio = Math.round(x.gasto / x.qtd * 100) / 100; return x; });
+      var t = meses.reduce(function (a, x) { a.qtd += x.qtd; a.embalagens += x.embalagens; a.embPacotes += x.embPacotes; a.gasto += cent(x.gasto); return a; }, { qtd: 0, embalagens: 0, embPacotes: 0, gasto: 0 });
+      t.qtd = Math.round(t.qtd * 1000) / 1000; t.embPacotes = Math.round(t.embPacotes * 1000) / 1000; t.gasto = t.gasto / 100; t.unitMedio = Math.round(t.gasto / t.qtd * 100) / 100;
       /* variação do preço médio em relação ao mês anterior em que houve compra */
       /* compra sem data não tem "mês anterior": fica fora da variação e da média por mês */
       var dat = meses.filter(function (x) { return /^\d{4}-\d\d$/.test(x.mes); });

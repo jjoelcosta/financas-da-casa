@@ -1827,3 +1827,10 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 .merc-dif{font-size:12.5px;color:var(--muted)}
 @media (max-width:345px){.prod-filtro{grid-template-columns:minmax(0,1fr)}.prod-ordem{max-width:none}.prod-resumo .pc-dado{padding:7px 8px}.prod-resumo .pc-dado b{font-size:13.5px}}
 @media print{.prod-card,.merc-card{break-inside:avoid;border-color:#bbb}.pc-seta{display:none}}
+/* v76: correções da revisão fria da aba Compras */
+/* 16 px: com menos, o iPhone amplia a tela ao tocar na lista de ordem */
+.prod-filtro .prod-ordem{font-size:16px}
+/* no PDF: sem os botões de período; a nota "Mostrando os últimos N meses" continua (a barra inteira some quando não há período maior) */
+@media print{.compras-per .cp-rot,.compras-per .cp-bts,.compras-per .cp-outras,.compras-vazio{display:none!important}.compras-per.so-tela{display:none!important}}
+/* busca e ordem um embaixo do outro no celular: lado a lado, "Maior preço médio" e a dica da busca eram cortados */
+@media (max-width:440px){.prod-filtro{grid-template-columns:minmax(0,1fr)}.prod-ordem{max-width:none}}

@@ -201,8 +201,8 @@ eq('resumo: quilos, unidades e embalagens', rf.map(p => [p.produto, p.qtd, p.bas
   [['Carne bovina', 3.5, 'kg', 0, 142.5, 40.71], ['Ovos', 120, 'un', 4, 90, 0.75], ['Frango', 1.8, 'kg', 0, 36, 20], ['Alho', 0.6, 'kg', 3, 18, 30], ['Cebola', 0.75, 'kg', 0, 4.5, 6]]);
 const ov = N.consumoMensal(feira, null, 'ovos');
 eq('ovos mês a mês, com variação e média', [ov.length, ov[0].produto, ov[0].meses, ov[0].total], [1, 'Ovos',
-  [{ mes: '2026-11', qtd: 30, embalagens: 1, gasto: 21, vezes: 1, unitMedio: 0.7, variacao: null }, { mes: '2026-12', qtd: 90, embalagens: 3, gasto: 69, vezes: 2, unitMedio: 0.77, variacao: 10 }],
-  { qtd: 120, embalagens: 4, gasto: 90, unitMedio: 0.75, mesesNoPeriodo: 2, mediaMensal: 60, gastoMedioMensal: 45 }]);
+  [{ mes: '2026-11', qtd: 30, embalagens: 1, embPacotes: 1, gasto: 21, vezes: 1, unitMedio: 0.7, variacao: null }, { mes: '2026-12', qtd: 90, embalagens: 3, embPacotes: 3, gasto: 69, vezes: 2, unitMedio: 0.77, variacao: 10 }],
+  { qtd: 120, embalagens: 4, embPacotes: 4, gasto: 90, unitMedio: 0.75, mesesNoPeriodo: 2, mediaMensal: 60, gastoMedioMensal: 45 }]);
 eq('consumo mensal de tudo: ordem por gasto', N.consumoMensal(feira).map(p => [p.produto, p.meses.length]), [['Carne bovina', 2], ['Ovos', 2], ['Frango', 1], ['Alho', 1], ['Cebola', 1]]);
 eq('comparativo vazio', [N.resumoProdutos([]), N.compararMercados(null)], [[], []]);
 eq('consumo mensal vazio', N.consumoMensal([]), []);
@@ -353,5 +353,21 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
     eq('foto: preço com 3 casas em quantidade inteira continua sendo número a mais', [g2.unit,g2.total], [29.53,29.53]); }
   const semTotal=limpo.split('\n').filter(l=>!/30,39/.test(l)).join('\n'); eq('foto sem o total: avisa', [F([semTotal]).confianca,/Não achei o total/.test(F([semTotal]).avisos.join(' '))], ['media',true]);
 }
+/* v76: média por embalagem só com o que veio em embalagem; "compras" conta compras, não linhas da nota */
+{ const C = (data, loja, itens) => ({ data, loja, itens });
+  const carne = N.resumoProdutos([C('2026-12-02', 'A', [{ nome: 'CARNE MOIDA 500G', qtd: 1, un: 'UN', total: 20 }]), C('2026-12-09', 'B', [{ nome: 'CARNE MOIDA', qtd: 1.2, un: 'KG', total: 60 }])])[0];
+  eq('pacote + granel: 1 embalagem de R$ 20 (o granel fica fora da média por embalagem)', [carne.qtd, carne.base, carne.embPacotes, carne.gastoPacotes, carne.gasto, carne.vezes], [1.7, 'kg', 1, 20, 80, 2]);
+  const ov = N.resumoProdutos([C('2026-12-02', 'A', [{ nome: 'OVOS C/30', qtd: 1, un: 'UN', total: 22 }, { nome: 'OVOS C/30', qtd: 1, un: 'UN', total: 22 }]), C('2026-12-09', 'B', [{ nome: 'OVOS C/30', qtd: 1, un: 'UN', total: 21 }])])[0];
+  eq('mesmo item em duas linhas da nota: 2 compras, 3 cartelas', [ov.vezes, ov.embalagens, ov.embPacotes, ov.qtd], [2, 3, 3, 90]);
+  const cm = N.consumoMensal([C('2026-12-02', 'A', [{ nome: 'OVOS C/30', qtd: 1, un: 'UN', total: 22 }, { nome: 'OVOS C/30', qtd: 1, un: 'UN', total: 22 }])], null, 'Ovos')[0];
+  eq('mês a mês: duas linhas na mesma nota = 1 compra', [cm.meses[0].vezes, cm.meses[0].embalagens], [1, 2]);
+  const fe = N.resumoProdutos([C('2026-12-02', 'A', [{ nome: 'FEIJAO CARIOCA 1KG', qtd: 3, un: 'UN', total: 21 }])])[0];
+  eq('feijão 1 kg x 3: 3 pacotes de R$ 7', [fe.qtd, fe.embPacotes, fe.gastoPacotes], [3, 3, 21]);
+  const af = N.resumoProdutos([C('2026-12-02', 'A', [{ nome: 'AIR FRYER', qtd: 1, un: 'UN', total: 450 }])])[0];
+  eq('unidade solta não é embalagem', [af.qtd, af.base, af.embPacotes], [1, 'un', 0]);
+  const pr = N.resumoProdutos([C('2028-01-10', 'A', [{ nome: 'OVOS C/30', qtd: 1, un: 'UN', total: 22 }]), C('2028-02-10', 'B', [{ nome: 'OVOS', qtd: 1, un: 'UN', total: 23 }, { nome: 'OVOS', qtd: 1, un: 'UN', total: 23 }])])[0];
+  eq('tamanho presumido conta compras, não linhas', [pr.vezes, pr.presumidos, pr.embPacotes], [2, 1, 3]);
+  const fm = N.consumoMensal([C('2026-12-02', 'A', [{ nome: 'FEIJAO CARIOCA 1KG', qtd: 3, un: 'UN', total: 21 }, { nome: 'FEIJAO CARIOCA', qtd: 1, un: 'KG', total: 8 }])], null, 'Feijão')[0];
+  eq('mês a mês: embalagens de tamanho conhecido (o granel fica fora)', [fm.meses[0].qtd, fm.meses[0].embPacotes, fm.total.embPacotes], [4, 3, 3]); }
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
 process.exit(falhas.length ? 1 : 0);
