@@ -410,8 +410,14 @@
        Com outra quantidade ("1kg de feijão", 3 pacotes) multiplica, como embalagem */
     var ini = pd.tamanho && pd.tamanho.base !== 'un' ? /^\s*(\d+(?:[.,]\d+)?)\s*(KG|GR|G|LTS|LT|L|ML)\b/i.exec(String(it.nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')) : null;
     if (ini && (qtd === 1 || Math.abs(qtd - Number(ini[1].replace(',', '.'))) < 1e-9)) return { base: pd.tamanho.base, emBase: pd.tamanho.valor, emb: 0, origem: 'peso' };
-    if (pd.tamanho) return { base: pd.tamanho.base, emBase: qtd * pd.tamanho.valor, emb: qtd, origem: 'nome', tam: pd.tamanho };
     var pad = padroes[normalizar(produto)] || padroes[chave(produto)];
+    /* quantidade quebrada em unidade ("QUEIJO MUSSARELA 0,352 UN") é o peso da balança, não 0,352 embalagem: conta na medida do tamanho do nome
+       ou do padrão; sem eles, em quilo, como o item digitado (fracao: a medida pode virar litro pelo hábito do produto) */
+    if (Math.abs(qtd - Math.round(qtd)) > 1e-9 && !(pd.tamanho && pd.tamanho.base === 'un')) {
+      var bp = pd.tamanho ? pd.tamanho.base : pad && pad.valor > 0 && /^(kg|L)$/.test(pad.base) ? pad.base : null;
+      return bp ? { base: bp, emBase: qtd, emb: 0, origem: 'peso' } : { base: 'kg', emBase: qtd, emb: 0, origem: 'peso', fracao: true };
+    }
+    if (pd.tamanho) return { base: pd.tamanho.base, emBase: qtd * pd.tamanho.valor, emb: qtd, origem: 'nome', tam: pd.tamanho };
     if (pad && pad.valor > 0 && /^(un|kg|L)$/.test(pad.base)) return { base: pad.base, emBase: qtd * pad.valor, emb: qtd, origem: 'padrao' };
     return { base: 'un', emBase: qtd, emb: qtd, origem: null };
   }
@@ -431,8 +437,8 @@
         var x = produtoDoItem(it, aj.apelidos), m = medidaDe(it, x.pd, padroes, x.produto), k = chave(x.produto), o = cont[k] || (cont[k] = { tams: {}, granel: {}, nomes: {} });
         o.nomes[normalizar(x.produto)] = 1;
         if (m.origem === 'nome') { var t = m.tam.valor + '|' + m.tam.base, e = o.tams[t] || (o.tams[t] = { n: 0, data: '', tam: m.tam }); e.n++; if ((c.data || '') > e.data) e.data = c.data || ''; }
-        else if (m.origem === 'peso') o.granel[m.base] = (o.granel[m.base] || 0) + 1;
-        if (m.base !== 'un') o.medido = m.base;
+        else if (m.origem === 'peso' && !m.fracao) o.granel[m.base] = (o.granel[m.base] || 0) + 1;
+        if (m.base !== 'un' && !m.fracao) o.medido = m.base;
       });
     });
     Object.keys(cont).forEach(function (k) {
@@ -454,7 +460,7 @@
       if (!c) return;
       (c.itens || []).forEach(function (it) {
         if (!it || !it.nome || !(it.total > 0)) return;
-        var x = produtoDoItem(it, apelidos), produto = x.produto, m = medidaDe(it, x.pd, padroes, produto), presumido = false, semMedida = false;
+        var x = produtoDoItem(it, apelidos), produto = x.produto, m = fracaoPeloHabito(medidaDe(it, x.pd, padroes, produto), hab[chave(produto)]), presumido = false, semMedida = false;
         if (!m.origem) { var hb = hab[chave(produto)], qtd = it.qtd > 0 ? it.qtd : 1;
           if (hb && hb.tam) { m = { base: hb.tam.base, emBase: qtd * hb.tam.valor, emb: qtd }; presumido = true; }
           else if (hb && (hb.granel || hb.medido)) semMedida = true; }
@@ -468,7 +474,7 @@
         if (presumido) r.presumido = true;
         /* ci: de qual compra veio (o mesmo item em duas linhas da nota é uma compra só).
            pac: o item veio em embalagem de tamanho conhecido (pelo nome, pelo padrão ou presumido), não a peso nem unidade solta */
-        r.ci = ci; if (m.origem === 'nome' || m.origem === 'padrao' || presumido) r.pac = true;
+        r.ci = ci; if ((m.origem === 'nome' || m.origem === 'padrao' || presumido) && m.emb > 0) r.pac = true;
         p.registros.push(r);
       });
     });
@@ -476,11 +482,17 @@
   }
   /* para a tela, na hora de digitar um item: como ele vai ser medido -> { base, tam, presumido, semMedida, granel } */
   function comoMede(it, ajustes) {
-    var aj = lerAjustes(ajustes), x = produtoDoItem(it, aj.apelidos), m = medidaDe(it, x.pd, aj.padroes || {}, x.produto), hb = ((ajustes && ajustes.habitos) || {})[chave(x.produto)] || null;
+    var aj = lerAjustes(ajustes), x = produtoDoItem(it, aj.apelidos), hb = ((ajustes && ajustes.habitos) || {})[chave(x.produto)] || null, m = fracaoPeloHabito(medidaDe(it, x.pd, aj.padroes || {}, x.produto), hb);
     if (m.origem) return { produto: x.produto, base: m.base, presumido: false, semMedida: false };
     if (hb && hb.tam) return { produto: x.produto, base: hb.tam.base, tam: hb.tam, presumido: true, semMedida: false };
     if (hb && (hb.granel || hb.medido)) return { produto: x.produto, base: 'un', presumido: false, semMedida: true, granel: hb.granel || hb.medido };
     return { produto: x.produto, base: 'un', presumido: false, semMedida: false };
+  }
+  /* peso deduzido de quantidade quebrada: produto que costuma vir em litro (combustível, leite a granel) fica em litro */
+  function fracaoPeloHabito(m, hb) {
+    if (!m.fracao || !hb) return m;
+    var b = hb.granel || hb.medido || (hb.tam && hb.tam.base !== 'un' ? hb.tam.base : null);
+    return b === 'L' ? { base: 'L', emBase: m.emBase, emb: 0, origem: 'peso', fracao: true } : m;
   }
   function porData(a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; }
   /* em quantas compras diferentes os registros aparecem (registro sem compra conhecida conta sozinho) */

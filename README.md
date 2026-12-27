@@ -851,3 +851,10 @@ Nenhuma função foi retirada.
 - **Textos**: "nos últimos 3 meses" e "na semana de…" (antes "em os últimos", "em Semana de").
 - **Celular**: a lista de ordem com letra de 16 px (o iPhone ampliava a tela ao tocar); "Ver todos" leva o foco ao primeiro produto que apareceu.
 - **PDF**: os botões de período não saem mais; a nota do período maior, quando escolhido, continua.
+
+## Item pesado vindo como unidade (versão 77)
+
+- Nota que traz um item de balança marcado como unidade com quantidade quebrada ("QUEIJO MUSSARELA 0,352 UN") passa a contar 0,352 kg, e não 0,352 embalagem. Antes, com o hábito de pacote de 500 g, aparecia "Embalagens 0,352" e uma média por embalagem sem sentido.
+- A medida vem do tamanho escrito no nome ou do tamanho padrão de Ajustes; sem eles, quilo, como já acontecia com o item digitado. Produto que costuma vir em litro (combustível, leite a granel) fica em litro.
+- Esse peso deduzido não muda o hábito do produto. Quantidade inteira continua como antes.
+

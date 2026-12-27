@@ -369,5 +369,20 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
   eq('tamanho presumido conta compras, não linhas', [pr.vezes, pr.presumidos, pr.embPacotes], [2, 1, 3]);
   const fm = N.consumoMensal([C('2026-12-02', 'A', [{ nome: 'FEIJAO CARIOCA 1KG', qtd: 3, un: 'UN', total: 21 }, { nome: 'FEIJAO CARIOCA', qtd: 1, un: 'KG', total: 8 }])], null, 'Feijão')[0];
   eq('mês a mês: embalagens de tamanho conhecido (o granel fica fora)', [fm.meses[0].qtd, fm.meses[0].embPacotes, fm.total.embPacotes], [4, 3, 3]); }
+/* v77: quantidade quebrada em unidade é peso de balança, não fração de embalagem */
+{ const C = (data, loja, itens) => ({ data, loja, itens }), I = (nome, qtd, un, total) => ({ nome, qtd, un, total });
+  const q1 = N.resumoProdutos([C('2026-11-02', 'A', [I('QUEIJO MUSSARELA 500G', 1, 'UN', 25)]), C('2026-12-02', 'B', [I('QUEIJO MUSSARELA', 0.352, 'UN', 14.08)])])[0];
+  eq('mussarela 0,352 UN com hábito de 500 g: 0,352 kg, 1 embalagem só (a de 500 g)', [q1.base, q1.qtd, q1.embPacotes, q1.gastoPacotes, q1.presumidos || 0], ['kg', 0.852, 1, 25, 0]);
+  const q2 = N.resumoProdutos([C('2026-12-02', 'B', [I('QUEIJO PRATO', 0.214, 'UN', 10.70)])])[0];
+  eq('sem histórico: em quilo, como o item digitado', [q2.base, q2.qtd, q2.unitMedio, q2.embPacotes], ['kg', 0.214, 50, 0]);
+  const q3 = N.resumoProdutos([C('2026-12-02', 'B', [I('QUEIJO MUSSARELA 500G', 0.352, 'UN', 14.08)])])[0];
+  eq('tamanho no nome e quantidade quebrada: o peso, não 0,352 embalagem', [q3.base, q3.qtd, q3.embPacotes], ['kg', 0.352, 0]);
+  const q4 = N.resumoProdutos([C('2026-11-02', 'P', [I('GASOLINA COMUM', 30, 'L', 180)]), C('2026-12-02', 'P', [I('GASOLINA COMUM', 30.512, 'UN', 179.99)])])[0];
+  eq('produto que costuma vir em litro fica em litro', [q4.base, q4.qtd], ['L', 60.512]);
+  const h4 = N.habitos([C('2026-12-02', 'P', [I('LEITE A GRANEL', 1.5, 'UN', 6)])]);
+  eq('peso deduzido não ensina hábito', [h4[Object.keys(h4)[0]].granel, h4[Object.keys(h4)[0]].medido], [null, null]);
+  const q5 = N.resumoProdutos([C('2026-12-02', 'A', [I('OVOS C/30', 2, 'UN', 44)])])[0];
+  eq('quantidade inteira não muda', [q5.base, q5.qtd, q5.embPacotes], ['un', 60, 2]);
+  eq('item digitado com quantidade quebrada: sem aviso de tamanho', (m => [m.base, !!m.presumido, !!m.semMedida])(N.comoMede(I('QUEIJO MUSSARELA', 0.352, 'UN', 14.08), { habitos: N.habitos([C('2026-11-02', 'A', [I('QUEIJO MUSSARELA 500G', 1, 'UN', 25)])]) })), ['kg', false, false]); }
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
 process.exit(falhas.length ? 1 : 0);
