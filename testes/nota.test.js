@@ -384,5 +384,12 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
   const q5 = N.resumoProdutos([C('2026-12-02', 'A', [I('OVOS C/30', 2, 'UN', 44)])])[0];
   eq('quantidade inteira não muda', [q5.base, q5.qtd, q5.embPacotes], ['un', 60, 2]);
   eq('item digitado com quantidade quebrada: sem aviso de tamanho', (m => [m.base, !!m.presumido, !!m.semMedida])(N.comoMede(I('QUEIJO MUSSARELA', 0.352, 'UN', 14.08), { habitos: N.habitos([C('2026-11-02', 'A', [I('QUEIJO MUSSARELA 500G', 1, 'UN', 25)])]) })), ['kg', false, false]); }
+/* v78: o peso deduzido fica marcado ("peso presumido") e não ensina hábito, nem quando o tamanho vem do nome */
+{ const C = (data, loja, itens) => ({ data, loja, itens }), I = (nome, qtd, un, total) => ({ nome, qtd, un, total });
+  const r1 = N.resumoProdutos([C('2026-11-02', 'A', [I('QUEIJO MUSSARELA 500G', 1, 'UN', 25)]), C('2026-12-02', 'B', [I('QUEIJO MUSSARELA', 0.352, 'UN', 14.08), I('QUEIJO MUSSARELA', 0.2, 'UN', 8)])])[0];
+  eq('peso presumido conta compras (duas linhas na mesma nota = 1)', [r1.pesoPresumido, r1.presumidos || 0, r1.qtd], [1, 0, 1.052]);
+  eq('peso de verdade (KG) não é presumido', N.resumoProdutos([C('2026-12-02', 'B', [I('QUEIJO MUSSARELA', 0.352, 'KG', 14.08)])])[0].pesoPresumido || 0, 0);
+  const h5 = N.habitos([C('2026-12-02', 'B', [I('QUEIJO MUSSARELA 500G', 0.352, 'UN', 14.08)])]), k5 = Object.keys(h5)[0];
+  eq('tamanho no nome com quantidade quebrada não ensina hábito de granel', [h5[k5].granel, h5[k5].medido], [null, null]); }
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
 process.exit(falhas.length ? 1 : 0);

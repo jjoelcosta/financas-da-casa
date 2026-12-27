@@ -858,3 +858,9 @@ Nenhuma função foi retirada.
 - A medida vem do tamanho escrito no nome ou do tamanho padrão de Ajustes; sem eles, quilo, como já acontecia com o item digitado. Produto que costuma vir em litro (combustível, leite a granel) fica em litro.
 - Esse peso deduzido não muda o hábito do produto. Quantidade inteira continua como antes.
 
+## Aviso de peso presumido (versão 78)
+
+- O cartão do produto mostra "peso presumido em N compras" quando o peso saiu da quantidade quebrada de um item que a nota marcou como unidade, do mesmo jeito que já mostra "tamanho presumido". A nota de rodapé dos produtos explica o caso.
+- Vale para todas as compras, também as lançadas antes: o app guarda os itens como vieram da nota e refaz a conta ao abrir a tela.
+- Correção: o peso deduzido de um item com tamanho no nome ("QUEIJO MUSSARELA 500G" 0,352 UN) também deixou de mudar o hábito do produto, como já valia sem o tamanho.
+
