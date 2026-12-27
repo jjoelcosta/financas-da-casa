@@ -873,3 +873,12 @@ Nenhuma função foi retirada.
 - Na primeira vez, o iPhone ainda pergunta se o site pode usar a câmera: essa pergunta é do aparelho e o app não consegue pular.
 
 Teste de tela: `testes/telas/camera_direta_v79.py` (câmera falsa, para rodar sem aparelho).
+
+## Botões da nota fiscal e caixa de colar (versão 80)
+
+- **A câmera só abre em "Ler QR code".** "Ler a nota fiscal" (gasto sem itens) voltou a só mostrar os três jeitos de ler a nota; na 79 ela abria a câmera sozinha, e isso estava errado.
+- **Três jeitos de ler a nota, iguais**: Ler QR code, Foto da nota e Colar nota, nessa ordem, mesma largura, cada um com seu ícone.
+- **Gasto sem itens**: "Ler a nota fiscal" e "Detalhar os itens desta compra" têm a mesma aparência (antes um era botão e o outro um link) e ficam lado a lado.
+- **Caixa de colar a nota**: título e ✕ para fechar; botão grande "Colar o texto copiado"; o campo diz quantas linhas chegaram e ganha "Limpar"; o passo a passo de como copiar na página da Fazenda fica recolhido embaixo.
+
+Teste de tela: `testes/telas/camera_direta_v79.py` (atualizado para a regra nova).

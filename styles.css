@@ -1834,3 +1834,32 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 @media print{.compras-per .cp-rot,.compras-per .cp-bts,.compras-per .cp-outras,.compras-vazio{display:none!important}.compras-per.so-tela{display:none!important}}
 /* busca e ordem um embaixo do outro no celular: lado a lado, "Maior preço médio" e a dica da busca eram cortados */
 @media (max-width:440px){.prod-filtro{grid-template-columns:minmax(0,1fr)}.prod-ordem{max-width:none}}
+
+/* ===== v80: botões da nota fiscal ===== */
+/* os três jeitos de ler a nota: mesma largura, ícone em cima e nome embaixo */
+.nota-bts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.nota-bts>.nb-op{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:44px;padding:4px 4px;font-size:13.5px;line-height:1.15;white-space:normal;text-align:center;min-width:0;width:auto}
+.nota-bts>.nb-op .nb-i{display:flex;color:var(--accent)}
+.nota-bts>.nb-op .nb-i svg{width:18px;height:18px}
+.nota-bts>.it-editar,.nota-bts>.it-limpar{grid-column:1/-1}
+/* os dois caminhos de um gasto sem itens: iguais na aparência, lado a lado quando cabem */
+.pedir-itens-fld{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+.pedir-itens-fld>.btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:48px;padding:6px 8px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-size:13.5px;line-height:1.15;white-space:normal;text-align:left;width:auto;min-width:0}
+.pedir-itens-fld>.btn .nb-i{display:flex;flex:none;color:var(--accent)}
+@media (max-width:345px){.pedir-itens-fld{grid-template-columns:minmax(0,1fr)}.nota-bts{gap:6px}.nota-bts>.nb-op{font-size:12px;padding:4px 2px}.nota-bts>.nb-op .nb-t{white-space:nowrap}}
+
+/* ===== v80: caixa de colar a nota ===== */
+.cola-area{gap:10px;padding:12px;border-radius:14px;border-color:var(--accent)}
+.cola-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15.5px}
+.cola-x{width:40px;height:40px;margin:-6px -6px -6px 0;border:0;border-radius:50%;background:none;color:var(--muted);font-size:16px;cursor:pointer}
+.cola-area .cola-dica{margin:0}
+.cola-agora{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;width:100%;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:700}
+.cola-agora .nb-i{display:flex}
+.cola-agora[hidden]{display:none}
+.cola-area .nota-txt{min-height:92px;border-style:dashed;border-radius:12px;padding:10px;background:var(--bg);color:var(--ink)}
+.cola-area .nota-txt:focus{border-style:solid;border-color:var(--accent);outline:0}
+.cola-conta{margin:0;font-weight:600;color:var(--good)}
+.cola-bts{flex-wrap:wrap}
+.cola-como{font-size:13px;color:var(--muted)}
+.cola-como summary{min-height:36px;display:flex;align-items:center;cursor:pointer;color:var(--accent);font-weight:600}
+.cola-como ol{margin:4px 0 6px;padding-left:20px;display:grid;gap:4px}
