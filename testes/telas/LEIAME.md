@@ -41,6 +41,7 @@ python3 testes/telas/ver_gasto_e_itens.py   # ou um só
 | `foto_da_nota.py` | "Foto da nota" lê os itens do texto da foto, no aparelho (sobe um servidor local) |
 | `melhorias_v72.py` | visuais Grafite claro e Azul profundo, Ajustes em seções e as melhorias de layout da versão 72 |
 | `melhorias_v74.py` | tela inicial compacta da versão 74: contas três por linha, atenção em duas linhas, fatura numa linha |
+| `compras_v75.py` | aba Compras de Períodos: produtos em cartões, busca, ordem, período próprio, comércios e preço entre mercados |
 | `programado.py` | lançamento com data futura só mexe no saldo do local no dia |
 | `gasto_por_comercio.py` | quadro de gasto por comércio, juntar e separar nomes, tela do comércio |
 | `avisos.py` | avisos no Início e em Períodos: assinaturas, ritmo, alertas, resumo e o campo Pergunte |
