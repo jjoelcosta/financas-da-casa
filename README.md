@@ -935,3 +935,7 @@ Correções da revisão fria da versão 80:
 ## Total da seção em destaque (versão 84)
 
 - Na aba Compras de Períodos, o total de cada seção ("Carnes e peixes R$ 172,95") fica num selo em destaque, com a cor do tema, borda e relevo, em vez do cinza. A comparação com o período anterior e o "N de M produtos à vista" ficam na linha de baixo. No PDF, o selo sai só com a borda.
+
+## Selo em destaque em mais valores (versão 85)
+
+- O mesmo selo do total das seções (cor do tema, borda e relevo) agora marca o total de "Gastos por categoria" (no Início e em Períodos), o total de "Gasto por produto" e o valor de cada categoria nas listas. A porcentagem e o limite continuam ao lado, em texto normal.

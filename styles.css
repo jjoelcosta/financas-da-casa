@@ -1904,8 +1904,13 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 .prod-notas{margin:8px 0 2px}.prod-notas .note{margin:4px 0}
 .pc-sec{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 10px;margin:14px 0 2px;font-size:15px}
 .pc-sec-n{min-width:0}
-.pc-sec-tot{font-size:14.5px;font-weight:800;color:var(--accent);background:var(--accent-soft);border:1.5px solid var(--accent);border-radius:999px;padding:3px 12px;white-space:nowrap;
+.pc-sec-tot,.selo{font-size:14.5px;font-weight:800;color:var(--accent);background:var(--accent-soft);border:1.5px solid var(--accent);border-radius:999px;padding:3px 12px;white-space:nowrap;
   box-shadow:0 2px 5px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.25)}
+/* v85: o mesmo selo no total dos quadros (Gastos por categoria, Gasto por produto) e no valor de cada categoria */
+.card header .tot.selo{font-size:14.5px;font-weight:800;color:var(--accent)}
+.hb-row .lab .cat-val{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.hb-row .lab .cat-val .selo{font-size:13.5px;padding:1px 10px;color:var(--accent)}
+.hb-row{row-gap:5px}
 .pc-sec-tot small{font-size:12px;font-weight:600}
 .pc-sec-v{flex-basis:100%;font-size:13px;font-weight:600;color:var(--muted)}
 .pc-ant{display:block;font-size:12.5px;color:var(--muted);margin-top:2px;padding-right:84px}
@@ -1917,5 +1922,5 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 .si-lin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .si-lin .btn{grid-column:1/-1;justify-self:start}
 .si-n{display:flex;flex-direction:column;min-width:0;overflow-wrap:break-word}.si-n small{color:var(--muted)}
-@media print{.prod-cats,.prod-secs,.sem-itens{display:none!important}.pc-sec{break-after:avoid;page-break-after:avoid}.pc-sec-tot{box-shadow:none;background:none;color:#000;border-color:#000}}
+@media print{.prod-cats,.prod-secs,.sem-itens{display:none!important}.pc-sec{break-after:avoid;page-break-after:avoid}.pc-sec-tot,.selo{box-shadow:none!important;background:none!important;color:#000!important;border-color:#000!important}}
 
