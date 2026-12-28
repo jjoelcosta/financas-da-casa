@@ -52,7 +52,13 @@ t('parcela conta no mês em que aparece, no dia da compra (31 vira 28)',A.diaDe(
 {const G=[g('Bom',300,'2026-12-18',{categoria:'Mercado'}),g('Cine',20,'2026-12-10',{categoria:'Lazer'})];for(const m of['2026-09','2026-10','2026-11'])G.push(g('Bom',100,m+'-05',{categoria:'Mercado'}),g('Cine',90,m+'-05',{categoria:'Lazer'}));
   const E=[{id:'e',valor:100000,mes:'2026-12',data:'2026-12-05',categoria:'Salário'},{id:'f',valor:50000,mes:'2026-12',data:'2026-12-28',categoria:'Extra'}],r=A.resumo({gastos:G,entradas:E,contas:20000},'2026-12',HJ),T=r.map(x=>sp(x.texto));
   t('cinco frases',r.length===5&&r.map(x=>x.tipo).join()==='sobra,semana,subiu,caiu,maior',T);
-  t('quanto sobrou, sem a entrada futura, e com as contas pagas',T[0]==='Até agora entraram R$ 1.000,00 e saíram R$ 320,00 em gastos: sobram R$ 680,00. Tirando também as contas já pagas (R$ 200,00), sobram R$ 480,00.',T[0]);
+  t('quanto sobrou, sem a entrada futura, e com as contas pagas',T[0]==='Até agora entraram R$ 1.000,00 e saíram R$ 520,00 (R$ 320,00 em gastos e R$ 200,00 em contas pagas): sobram R$ 480,00 no mês.',T[0]);
+  /* v86: com o saldo das contas, a frase explica a diferença (1.000 − 520 = 480 de sobra; saldo de 1.500 porque veio dinheiro de antes) */
+  {const r2=A.resumo({gastos:G,entradas:E,contas:20000,saldo:150000},'2026-12',HJ),x=sp(r2[0].texto);
+    t('com o saldo, explica por que ele não é igual à sobra',r2.length===5&&x.endsWith('sobram R$ 480,00 no mês. O saldo disponível hoje é R$ 1.500,00: ele também conta o que veio dos meses anteriores, e compra no crédito só sai da conta quando a fatura é paga. A conta completa está em Detalhes.'),x);
+    const r3=A.resumo({gastos:G,entradas:E,contas:20000,saldo:48000},'2026-12',HJ);t('saldo igual à sobra: sem a explicação',sp(r3[0].texto).endsWith('sobram R$ 480,00 no mês.'),r3[0].texto);
+    const r5=A.resumo({gastos:G,entradas:E,contas:20000,reservas:10000},'2026-12',HJ);t('com reserva guardada: três partes, somando 620 e sobrando 380',sp(r5[0].texto)==='Até agora entraram R$ 1.000,00 e saíram R$ 620,00 (R$ 320,00 em gastos, R$ 200,00 em contas pagas e R$ 100,00 guardados em reservas): sobram R$ 380,00 no mês.',r5[0].texto);
+    const r4=A.resumo({gastos:G,entradas:E,contas:0},'2026-12',HJ);t('sem contas pagas: só os gastos',sp(r4[0].texto)==='Até agora entraram R$ 1.000,00 e saíram R$ 320,00 em gastos: sobram R$ 680,00 no mês.',r4[0].texto)}
   t('7 dias contra os 7 anteriores',T[1]==='Últimos 7 dias: R$ 300,00, R$ 280,00 a mais que nos 7 dias anteriores.',T[1]);
   t('a que mais subiu',T[2]==='O que mais subiu: Mercado, com R$ 300,00, R$ 200,00 acima do normal até este dia.',T[2]);
   t('a que mais caiu (pelo menor esperado)',T[3]==='O que mais caiu: Lazer, com R$ 20,00, R$ 38,06 abaixo do normal até este dia.',T[3]);
