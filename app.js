@@ -935,10 +935,10 @@ function verRegistro(col,x){
     bts=[['Editar entrada',semFoco(()=>formEntrada(x)),1]]}
   else if(col==='contas'){const cr=contaCredito(x),fo=contaFolha(x),quit=contaQuitada(x);let st=null;try{st=situacaoConta(x)}catch(_){}
     titulo=x.nome||'Conta fixa';rot='Conta fixa de '+nomeMes(x.mes);valor=contaValor(x);
-    lin('Situação',cr?'No cartão de crédito':fo?'Descontada em folha':x.pago?'Paga':st&&st.txt?st.txt:'A pagar');
+    const prog=contaProgramada(x);lin('Situação',cr?'No cartão de crédito':fo?'Descontada em folha':prog?'Programada: só sai do saldo em '+diaMes(x.dataPago):x.pago?'Paga':st&&st.txt?st.txt:'A pagar');
     lin('Vencimento',x.dia?'dia '+pad(x.dia):'');if(x.pago&&cents(x.planejado)!==valor)lin('Planejado',brl(cents(x.planejado)));
-    lin('Paga em',x.pago&&x.dataPago?dataBR(x.dataPago):'');lin('Pagamento',x.forma?(x.forma+(cr&&x.cartao?' '+x.cartao:'')):'');
-    if(cr)lin('Fatura',nomeMes(mesFaturaConta(x)));else if(x.pago)lin('Saiu de',localNome(x.local));
+    lin(prog?'Pagamento em':'Paga em',x.pago&&x.dataPago?dataBR(x.dataPago):'');lin('Pagamento',x.forma?(x.forma+(cr&&x.cartao?' '+x.cartao:'')):'');
+    if(cr)lin('Fatura',nomeMes(mesFaturaConta(x)));else if(x.pago)lin(prog?'Vai sair de':'Saiu de',localNome(x.local));
     if(parcConta(x)){const se=serieConta(x),cheia=se.length&&se[se.length-1].parcN===x.parcT&&se.every((c,i)=>c.parcN===se[0].parcN+i),
         fal=se.filter(c=>contaFolha(c)?c.mes>S.mesHoje:contaCredito(c)?!contaCobrada(c):!contaSaiu(c)),vf=sum(fal,contaValor);
       lin('Parcela',x.parcN+' de '+x.parcT+(cheia?(fal.length?' · faltam '+fal.length+' ('+brl(vf)+')':' · todas pagas'):''))}
@@ -946,7 +946,7 @@ function verRegistro(col,x){
     bts=quit?[['Editar conta',semFoco(()=>formConta(x)),1]]:[['Editar conta',semFoco(()=>formConta(x)),0],['Pagar esta conta',()=>pagarConta(x),1]]}
   else if(col==='reservas'){const v=cents(x.valor),mt=x.metaId?rows('metas').find(z=>z.id===x.metaId):null;
     titulo=x.nome||'Reserva';rot=v<0?'Resgate (retirei)':'Aporte (guardei)';valor=Math.abs(v);
-    lin('Data',dataBR(x.data));lin('Tipo',x.tipo);lin('Meta',mt?mt.nome:'');lin(v<0?'Voltou para':'Saiu de',localNome(x.local));lin('Quem',x.quem);
+    const prog=programado(x);lin('Data',dataBR(x.data));if(prog)lin('Situação','Programada: só '+(v<0?'volta para':'sai d')+'o saldo em '+diaMes(x.data));lin('Tipo',x.tipo);lin('Meta',mt?mt.nome:'');lin(v<0?(prog?'Vai voltar para':'Voltou para'):(prog?'Vai sair de':'Saiu de'),localNome(x.local));lin('Quem',x.quem);
     bts=[['Editar reserva',semFoco(()=>formReserva(x)),1]]}
   else if(col==='movs'&&x.tipo==='transf'){titulo=x.descricao||'Transferência';rot='Transferência ou saque';valor=Math.abs(cents(x.valor));
     lin('Saiu de',localNome(x.de)||'?');lin('Foi para',localNome(x.para)||'?');lin('Data',dataBR(x.data));
@@ -1250,6 +1250,7 @@ function formGasto(it,modelo,op){
       const iv=comItens?prepararItens(v,it):null;delete v.itens;delete v.pedirItens;
       lsSet(quemKey(),v.quem);v.descricao=v.descricao||'';v.marcador=marcadorLimpo(v.marcador);pareParte(v);if(!it)lsSet(ultKey(v.quem),JSON.stringify({forma:v.forma,cartao:isCredito(v.forma)?v.cartao||'':''}));
       const credito=isCredito(v.forma);if(!credito)v.cartao='';
+      if(it&&it.grupo&&!credito&&isCredito(it.forma))throw{field:1,message:'Compra parcelada fica no crédito: as parcelas seguem as faturas do cartão. Para pagar de outro jeito, exclua as parcelas e lance de novo.'};
       /* no crédito o dinheiro só sai do local quando a fatura é paga */
       if(credito){if(locais().length)v.local=''}else{exigirLocalAtivo(v.local,it&&it.grupo?it.mes:mesDaData(v.data,it?it.mes:S.mes),!!it&&(it.local||'')===(v.local||'')&&it.data===v.data&&!isCredito(it.forma));localLembrar(v.local)}
       if(it){const o=Object.assign({},it,v);delete o.proximo;if(!o.marcador){delete o.marcador;delete o.parcN;delete o.parcT}fimParte(o);if(it.parcelas)o.parcelas=it.parcelas;else delete o.parcelas;
@@ -2762,10 +2763,10 @@ function viewMes(){
   /* metas */
   const metas=rows('metas').slice().sort((a,b)=>a.criado-b.criado),allR=rows('reservas');
   resumo.push(cardDobra('metas',false,'Metas',null,addBtn('Meta',()=>formMeta()),metas.length?h('div',{class:'metas'},metas.map(mt=>{
-    const mine=allR.filter(r=>r.metaId===mt.id&&r.mes<=m),tot=sum(mine,r=>cents(r.valor)),mesV=sum(mine.filter(r=>r.mes===m),r=>cents(r.valor)),alvo=cents(mt.alvo),falta=Math.max(0,alvo-tot);
+    const todas=allR.filter(r=>r.metaId===mt.id&&r.mes<=m),mine=todas.filter(r=>!programado(r)),progV=sum(todas.filter(programado),r=>cents(r.valor)),tot=sum(mine,r=>cents(r.valor)),mesV=sum(mine.filter(r=>r.mes===m),r=>cents(r.valor)),alvo=cents(mt.alvo),falta=Math.max(0,alvo-tot);
     return h('button',{class:'meta',type:'button',onclick:()=>formMeta(mt),'aria-label':'Editar meta '+mt.nome},
       h('h3',null,h('span',null,mt.nome),h('span',{class:'num'},brl(alvo))),
-      h('dl',{class:'num'},h('dt',null,'Reservado neste mês'),h('dd',null,brl(mesV)),h('dt',null,'Total já reservado'),h('dd',null,brl(tot)),h('dt',null,'Falta para completar'),h('dd',null,falta?brl(falta):'Meta completa'),
+      h('dl',{class:'num'},h('dt',null,'Reservado neste mês'),h('dd',null,brl(mesV)),h('dt',null,'Total já reservado'),h('dd',null,brl(tot)),h('dt',null,'Falta para completar'),h('dd',null,falta?brl(falta):'Meta completa'),progV?[h('dt',null,'Programado'),h('dd',null,brl(progV))]:null,
         planoMeta(mt,m,tot,mesV,alvo),typeof previsaoMeta==='function'?previsaoMeta(mt):null),
       h('div',{class:'track'},h('i',{class:'res',style:'width:'+Math.min(100,alvo?tot/alvo*100:0)+'%'})))
   })):h('p',{class:'empty'},'Crie uma meta (reserva de emergência, um curso, uma viagem) e ligue a ela os valores guardados em Reservas e investimentos.')));
