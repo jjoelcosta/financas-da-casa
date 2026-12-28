@@ -301,7 +301,7 @@ eq('nome próprio sem o "de" do começo', ['2KG DE MANDIOCA', 'Coco seco,', 'BIS
 eq('lanche com carne é prato pronto, não a carne do mercado', ['FRANGO NA CHAPA', 'BIFE A PARMEGIANA', 'FILE DE TILAPIA EMPANADO', 'FRANGO INTEIRO CONGELADO KG', 'PEITO DE FRANGO KG'].map(x => N.padronizar(x).produto), ['Pratos prontos', 'Pratos prontos', 'Pratos prontos', 'Frangos e aves', 'Frangos e aves']);
 eq('miúdos à parte da carne', ['FIGADO BOVINO kg', 'CORACAO DE FRANGO', 'MOELA FGO', 'AT CUPIM KG', 'CARNE MOIDA'].map(x => N.padronizar(x).produto), ['Miúdos bovinos', 'Miúdos de frango', 'Miúdos de frango', 'Carne bovina', 'Carne bovina']);
 eq('hortifruti com nome próprio', ['BATATA DOCE KG', 'BATATA INGLESA', 'CEBOLINHA MACO', 'CEBOLA KG', 'AGUA DE COCO 1L', 'AGUA MINERAL 500ML', 'CAMISETA MANGA LONGA', 'MANGA PALMER KG', 'FLOCAO DE MILHO', 'MILHO VERDE 5UN'].map(x => N.padronizar(x).produto),
-  ['Batata doce', 'Batata', 'Cheiro-verde', 'Cebola', 'Água de coco', 'Água mineral', 'Camiseta manga longa', 'Manga', 'Cuscuz', 'Milho']);
+  ['Batata doce', 'Batata', 'Cheiro-verde', 'Cebola', 'Água de coco', 'Água mineral', 'Camiseta manga longa', 'Manga', 'Cuscuz', 'Milho verde']);
 eq('singular e plural juntos', N.resumoProdutos([{ data: '2026-12-01', itens: [{ nome: 'Paçocas', qtd: 2, total: 2 }, { nome: 'Paçoca', qtd: 1, total: 1 }, { nome: 'Paçoca', qtd: 1, total: 1 }] }], {}).map(p => [p.produto, p.qtd]), [['Paçoca', 4]]);
 eq('mês a mês acha o produto pelo nome no plural', N.consumoMensal([{ data: '2026-12-01', itens: [{ nome: 'Paçoca', qtd: 1, total: 1 }] }], {}, 'Paçocas').length, 1);
 eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas', qtd: 2, un: 'UN', unit: 5, total: 10 }], { padroes: { BISNAGUINHA: { valor: 10, base: 'un' } } }), [['Bisnaguinhas', 20, 'un', 10, 0.5]]);
@@ -481,5 +481,24 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
   eq('chã de dentro com til', N.nomeDoItem('CHA DE DENTRO KG'), 'Chã de dentro');
   const cp = N.comprasProduto([{ data: '2026-12-02', loja: 'A', itens: [{ nome: 'ACEM KG', qtd: 0.3335, un: 'KG', total: 11.25 }, { nome: 'ACEM KG', qtd: 0.2, un: 'KG', total: 6.75 }] }], null, 'Carne bovina')[0].compras[0];
   eq('preço da linha com a quantidade sem arredondar (R$ 18,00 / 0,5335 kg)', [cp.qtd, Math.round(cp.unit * 100) / 100], [0.534, 33.74]); }
+/* v83: milho separado, hábito em dúvida, seções, achados da revisão da v82 */
+{ const P = x => N.padronizar(x).produto;
+  const cs = [['MILHO VERDE 5UN', 'Milho verde'], ['MILHO VERDE BANDEJA EMB', 'Milho verde'], ['MILHO VERDE 170G SACHE F', 'Milho em conserva'], ['MILHO VERDE QUERO 170G', 'Milho em conserva'], ['MILHO P PIPOCA YOKI 500G', 'Milho de pipoca'],
+    ['CANJICA BRANCA 500G', 'Canjica'], ['FARINHA DE MILHO 500G', 'Farinha de milho'], ['AMIDO DE MILHO 500G', 'Amido de milho'], ['CREME DE MILHO 200G', 'Creme de milho'],
+    ['PATINHO P/ STROGONOFF KG', 'Carne bovina'], ['FRANGO P/ YAKISOBA KG', 'Frangos e aves'], ['STROGONOFF DE FRANGO', 'Pratos prontos'], ['MARMITA 500G', 'Pratos prontos'], ['MARMITEX 2 CARNES', 'Pratos prontos'],
+    ['MARMITA 750ML C/10', 'Embalagem descartável'], ['BIFE DE FIGADO ACEBOLADO', 'Pratos prontos'], ['MOELA AO MOLHO', 'Pratos prontos'], ['FRANGO MOELA KG', 'Miúdos de frango'], ['CANJA DE GALINHA', 'Pratos prontos'],
+    ['PATE DE PERU', 'Patê'], ['OLHO DE BOI KG', 'Peixes'], ['TESOURA MULTIUSO', 'Tesoura multiuso'], ['CIF MULTIUSO 500ML', 'Limpador multiuso'], ['BOLO COBERTURA CHOCOLATE', 'Chocolate'],
+    ['ALCOOL HIDRATADO COMUM', 'Alcool hidratado comum'], ['COOLER KEEP MORANGO 275ML', 'Cooler (bebida)'], ['X FRANGUINHO', 'Pratos prontos']];
+  eq('v83: cada nome no produto certo', cs.map(c => P(c[0])), cs.map(c => c[1]));
+  eq('v83: "Milho" antigo vai para o milho do nome', ['MILHO VERDE 170G SACHE', 'MILHO VERDE ESPIGA'].map(n => N.nomeAtual('Milho', N.normalizar(n))), ['Milho em conserva', 'Milho verde']);
+  eq('v83: o mesmo corte abreviado é o mesmo item', ['PICANHA BOV KG', 'PICANHA BOVINA KG', 'ACEM BOV RESFR KG', 'FIGADO BOV', 'FLV ACELGA', 'PESCOCO DE FRANGO'].map(N.nomeDoItem), ['Picanha', 'Picanha', 'Acém', 'Fígado', 'Acelga', 'Pescoço de frango']);
+  const C1 = [{ data: '2026-12-01', loja: 'A', itens: [{ nome: 'PICANHA BOVINA KG', qtd: 1, un: 'KG', total: 80 }] }, { data: '2026-12-02', loja: 'B', itens: [{ nome: 'PICANHA BOV KG', qtd: 1, un: 'KG', total: 70 }] }];
+  eq('v83: picanha abreviada compara entre mercados', N.compararMercados(C1).map(x => [x.item, x.lojas.length]), [['Picanha', 2]]);
+  const MV = [{ data: '2026-12-23', loja: 'A', itens: [{ nome: 'MILHO VERDE 5UN', qtd: 1, un: 'UN', total: 5.49 }] }, { data: '2026-12-27', loja: 'B', itens: [{ nome: 'MILHO VERDE BANDEJA EMB', qtd: 1, un: 'UN', total: 6.99 }, { nome: 'MILHO VERDE 170G SACHE F', qtd: 1, un: 'UN', total: 3.29 }] }];
+  eq('v83: a bandeja não pega o peso do sachê', N.resumoProdutos(MV).map(p => [p.produto, p.base, p.qtd]), [['Milho verde', 'un', 10], ['Milho em conserva', 'kg', 0.17]]);
+  const B = [{ data: '2026-12-01', loja: 'A', itens: [{ nome: 'BANANA 6UN', qtd: 1, un: 'UN', total: 6 }, { nome: 'BANANA 1KG', qtd: 1, un: 'UN', total: 7 }] }, { data: '2026-12-02', loja: 'A', itens: [{ nome: 'BANANA PRATA', qtd: 1, un: 'UN', total: 5 }] }];
+  eq('v83: em dúvida (unidade e quilo) o item sem tamanho não recebe tamanho', N.resumoProdutos(B).map(p => [p.base, !!p.semMedida, p.presumidos || 0]).sort(), [['kg', false, 0], ['un', false, 0], ['un', true, 0]].sort());
+  eq('v83: seções', ['Carne bovina', 'Milho verde', 'Milho em conserva', 'Detergente', 'Creme dental', 'Pratos prontos', 'Tenis bibi'].map(N.secaoDe), ['Carnes e peixes', 'Hortifrúti', 'Mercearia', 'Limpeza e descartáveis', 'Higiene', 'Pratos prontos', 'Outros']);
+  eq('v83: nome com correção do usuário é calculado de novo (sem guardar)', (() => { const ap = {}; const a = N.padronizar('PRODUTO XYZ 1KG', ap).produto; ap['PRODUTO XYZ 1KG'] = 'Arroz'; return [a, N.padronizar('PRODUTO XYZ 1KG', ap).produto]; })(), ['Produto xyz', 'Arroz']); }
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
 process.exit(falhas.length ? 1 : 0);

@@ -1891,3 +1891,22 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 .seg.prod-per.com-per button{flex:1 1 30%}
 .seg.prod-per.com-per button:first-child{flex-basis:100%}
 .prod-cc tr:focus{outline:2px solid var(--accent);outline-offset:-2px}
+/* v83: a medida embaixo do nome quando o produto tem dois cartões ("por quilo", "por unidade") */
+.pc-tit{min-width:0}
+.pc-med{display:block;color:var(--muted);font-size:12.5px;font-weight:600;margin-top:1px}
+/* v83: aba Compras: filtros de categoria e seção, cabeçalho de seção, comparação com o período anterior, compras sem itens */
+.prod-cats,.prod-secs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.prod-cats .pill,.prod-secs .pill{min-height:40px;padding:0 12px;font-size:13.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prod-cats .pill[aria-pressed="true"],.prod-secs .pill[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+@media (pointer:coarse){.prod-cats .pill,.prod-secs .pill{min-height:44px}}
+.prod-notas{margin:8px 0 2px}.prod-notas .note{margin:4px 0}
+.pc-sec{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 10px;margin:10px 0 0;font-size:15px}
+.pc-sec-v{font-size:13px;font-weight:600;color:var(--muted)}
+.pc-ant{display:block;font-size:12.5px;color:var(--muted);margin-top:2px;padding-right:84px}
+.sem-itens{margin:6px 0;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.sem-itens summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.si-lin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.si-lin .btn{grid-column:1/-1;justify-self:start}
+.si-n{display:flex;flex-direction:column;min-width:0;overflow-wrap:break-word}.si-n small{color:var(--muted)}
+@media print{.prod-cats,.prod-secs,.sem-itens{display:none!important}}
+

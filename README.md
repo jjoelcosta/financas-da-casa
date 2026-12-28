@@ -919,3 +919,13 @@ Correções da revisão fria da versão 80:
 - Na janela do produto: "Este período" mostra o consumo médio (os dias do período); "Ver todas" abre só a lista daquele bloco; o aviso do período é anunciado pelo leitor de tela a cada troca. "Preço entre mercados" conta produtos (os cortes de um produto contam um).
 - O tamanho padrão salvo em Ajustes com o nome antigo ("Frango", "Peixe", "Camarão", "Miúdos") continua valendo. Os nomes dos itens aparecem com acento nas palavras mais comuns ("Acém", "Coxão mole", "Músculo").
 
+## Aba Compras por seção e milho separado (versão 83)
+
+- **Seções**: os produtos aparecem agrupados (Carnes e peixes, Frios, laticínios e ovos, Hortifrúti, Padaria, Mercearia, Doces e lanches, Bebidas, Pratos prontos, Limpeza e descartáveis, Higiene, Pet), a de maior gasto primeiro e Outros (o que o app não reconhece) no fim. Os botões de seção filtram a lista.
+- **Categoria do gasto**: com compras de categorias diferentes (Mercado, Farmácia, Vestuário…), um filtro mostra só uma delas; o calçado não fica no meio da comida.
+- **Comparação com o período anterior** do mesmo tamanho (semana, mês, trimestre): cada seção mostra quanto gastou a mais (▲) ou a menos (▼), e cada produto que já tinha sido comprado mostra o valor de antes.
+- **De quando a quando**: "18 compras com itens, de 21/12 a 27/12/2026". Quando a primeira nota com itens é de dentro do período, um aviso explica por que semana, mês e trimestre podem mostrar as mesmas compras.
+- **Compras sem itens**: quanto do gasto de mercado, padaria e farmácia tem itens (por exemplo, 76%) e a lista das compras sem itens, cada uma com "Adicionar itens".
+- **Milho**: milho verde (espiga, bandeja), milho em conserva (lata, sachê, gramas no nome), milho de pipoca, canjica, farinha de milho, amido e creme de milho são produtos separados. Um produto comprado em medidas diferentes (unidade e quilo) não empresta tamanho ao item sem tamanho; e quando o mesmo produto tem dois cartões, o título diz a medida ("por quilo", "por unidade").
+- Correções da revisão da versão 82: "PICANHA BOV KG" e "PICANHA BOVINA KG" são o mesmo item (abreviações e marcas comuns saem do nome do item); carne "para" um prato ("PATINHO P/ STROGONOFF") continua carne; marmita de restaurante ("MARMITA 500G", "MARMITEX 2 CARNES") é prato pronto e a embalagem é a que diz quantas vêm ou a capacidade; miúdos preparados são prato pronto e "FRANGO MOELA" é miúdo; canja, patê, olho de boi (peixe), tesoura e saco multiuso, bolo com cobertura, álcool combustível e o Keep Cooler (bebida) no produto certo. O reconhecimento de cada nome fica guardado, e a janela do produto abre mais rápido com muitas notas.
+
