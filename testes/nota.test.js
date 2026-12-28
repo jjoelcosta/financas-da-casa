@@ -500,5 +500,17 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
   eq('v83: em dúvida (unidade e quilo) o item sem tamanho não recebe tamanho', N.resumoProdutos(B).map(p => [p.base, !!p.semMedida, p.presumidos || 0]).sort(), [['kg', false, 0], ['un', false, 0], ['un', true, 0]].sort());
   eq('v83: seções', ['Carne bovina', 'Milho verde', 'Milho em conserva', 'Detergente', 'Creme dental', 'Pratos prontos', 'Tenis bibi'].map(N.secaoDe), ['Carnes e peixes', 'Hortifrúti', 'Mercearia', 'Limpeza e descartáveis', 'Higiene', 'Pratos prontos', 'Outros']);
   eq('v83: nome com correção do usuário é calculado de novo (sem guardar)', (() => { const ap = {}; const a = N.padronizar('PRODUTO XYZ 1KG', ap).produto; ap['PRODUTO XYZ 1KG'] = 'Arroz'; return [a, N.padronizar('PRODUTO XYZ 1KG', ap).produto]; })(), ['Produto xyz', 'Arroz']); }
+/* v83, revisão fria: frango com miúdos, corte com coração, canjica, cereal, patê de pet, limpador abreviado, cooler, nome do item, maioria no hábito */
+{ const P = x => N.padronizar(x).produto;
+  const cs = [['FRANGO INTEIRO CONG C/ MIUDOS KG', 'Frangos e aves'], ['GALINHA CAIPIRA C/ MIUDOS', 'Frangos e aves'], ['FRANGO C/ PESCOCO', 'Frangos e aves'], ['ALCATRA CORACAO KG', 'Carne bovina'], ['ALCATRA C/ CORACAO', 'Carne bovina'],
+    ['FRANGO MOELA KG', 'Miúdos de frango'], ['CORACAO BOV KG', 'Miúdos bovinos'], ['CARNE SUI PC', 'Carne suína'], ['MILHO P/ CANJICA YOKI 500G', 'Canjica'], ['CANJIQUINHA DE MILHO 500G', 'Canjica'], ['CEREAL MILHO', 'Cereal matinal'],
+    ['BARRA DE CEREAL AMEIXA', 'Barra de cereal'], ['PATE WHISKAS 85G', 'Ração e petiscos pet'], ['PATE DE PERU', 'Patê'], ['LIMP MULTIUSO YPE CLASSICO 500ML', 'Limpador multiuso'], ['LIMPA TUDO MULTIUSO', 'Limpador multiuso'],
+    ['COOLER INVICTA 5L', 'Cooler invicta'], ['COOLER KEEP MORANGO 275ML', 'Cooler (bebida)']];
+  eq('v83 revisão: cada nome no produto certo', cs.map(c => P(c[0])), cs.map(c => c[1]));
+  eq('v83 revisão: nome do item não apaga hortelã nem orgânico', ['BALA HORTELA', 'HORTELA MACO', 'LEITE A GRANEL', 'FRANGO INTEIRO ORGANICO KORIN KG'].map(N.nomeDoItem), ['Bala hortelã', 'Hortelã', 'Leite', 'Frango inteiro organico korin']);
+  const Lt = []; for (let i = 0; i < 9; i++) Lt.push({ data: '2026-11-0' + (i + 1), loja: 'A', itens: [{ nome: 'LEITE INTEGRAL ITALAC 1L', qtd: 1, un: 'UN', total: 5 }] });
+  Lt.push({ data: '2026-11-12', loja: 'A', itens: [{ nome: 'LEITE INTEGRAL ITALAC CX C/12', qtd: 1, un: 'UN', total: 55 }] }, { data: '2026-11-13', loja: 'A', itens: [{ nome: 'LEITE INTEGRAL ITALAC', qtd: 1, un: 'UN', total: 5 }] });
+  eq('v83 revisão: com maioria clara (9 de 10 em litro) o item sem tamanho usa o litro', N.resumoProdutos(Lt).map(p => [p.base, p.qtd, p.presumidos || 0]).sort(), [['L', 10, 1], ['un', 12, 0]].sort());
+  eq('v83 revisão: seções dos produtos novos', ['Cereal matinal', 'Barra de cereal'].map(N.secaoDe), ['Mercearia', 'Doces e lanches']); }
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
 process.exit(falhas.length ? 1 : 0);
