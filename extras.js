@@ -1053,8 +1053,10 @@ function quadrosProdutos(P){
     h('span',{class:'pc-seta so-tela','aria-hidden':'true'},'ver compras ›'));
   /* cabeçalho de seção na lista: total e diferença para o período anterior */
   const nSec={};rp.forEach(p=>{const sc=Nota.secaoDe(p.produto);nSec[sc]=(nSec[sc]||0)+1});
-  const cabSec=(x,vis,q)=>h('h3',{class:'pc-sec'},h('span',null,x),q?h('span',{class:'pc-sec-v num'},brl(vis.v)+' encontrados'):h('span',{class:'pc-sec-v num'},brl(secTot[x]),vis.n<nSec[x]?' · '+vis.n+' de '+nSec[x]+' produtos à vista':null,
-    Cant.length?(antS[x]!=null?(antS[x]===secTot[x]?' · igual '+aoAnt:[' · ',dif(secTot[x],antS[x]),' que '+naAnt]):' · não teve '+naAnt):null));
+  /* v84: o total da seção num selo em destaque (cor do tema, borda e relevo); o que vem junto (à vista, comparação) na linha de baixo */
+  const cabSec=(x,vis,q)=>{const ext=q?[]:[vis.n<nSec[x]?vis.n+' de '+nSec[x]+' produtos à vista':null,Cant.length?(antS[x]!=null?(antS[x]===secTot[x]?'igual '+aoAnt:[dif(secTot[x],antS[x]),' que '+naAnt]):'não teve '+naAnt):null].filter(Boolean);
+    return h('h3',{class:'pc-sec'},h('span',{class:'pc-sec-n'},x),h('b',{class:'pc-sec-tot num'},brl(q?vis.v:secTot[x]),q?h('small',null,' encontrados'):null),
+      ext.length?h('span',{class:'pc-sec-v num'},ext.map((e,i)=>[i?' · ':'',e])):null)};
   const comSecoes=(ver,q)=>{const o=[],vis={};ver.forEach(p=>{const x=Nota.secaoDe(p.produto),v=vis[x]||(vis[x]={n:0,v:0});v.n++;v.v+=cents(p.gasto)});let ult=null;
     ver.forEach(p=>{const x=Nota.secaoDe(p.produto);if(!secSel&&secs.length>1&&x!==ult){o.push(cabSec(x,vis[x],q));ult=x}o.push(cartao(p))});return o};
   const pills=(cls,rot,L,sel,clique)=>h('div',{class:cls+' so-tela',role:'group','aria-label':rot},L.map(([v,t])=>h('button',{type:'button',class:'pill','aria-pressed':String(sel===v),onclick(e){clique(v,e.currentTarget)}},t)));
