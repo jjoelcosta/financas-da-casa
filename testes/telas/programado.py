@@ -28,7 +28,7 @@ async def main():
             ok(f'{w}: fica à parte, como a receber naquele local',b['A'][3]==162100 and b['prev']==[162100,0,1],b)
             ok(f'{w}: o total de entradas do mês conta com ela (é o mês inteiro)',b['ent']==a['ent']+162100,[a['ent'],b['ent']])
             ini=(await p.inner_text('main')).replace('\xa0',' ')
-            ok(f'{w}: o Início mostra o que há a receber','A receber: R$ 1.621,00' in ini and 'entra no saldo na data' in ini,ini[:500])
+            ok(f'{w}: o Início mostra o que há a receber','a receber r$ 1.621,00 entra no saldo na data' in ' '.join(ini.lower().split()),ini[:500])  # v86: virou um quadrinho (nome, valor, explicação)
             await p.evaluate("(()=>{const o=JSON.parse(localStorage.getItem(DOBRAS)||'{}');o.locais=true;localStorage.setItem(DOBRAS,JSON.stringify(o));render(true)})();0"); await p.wait_for_timeout(400)
             loc=await p.evaluate("(()=>{const c=[...document.querySelectorAll('.card')].find(x=>/Saldo em cada local/.test(x.getAttribute('data-titulo')||x.querySelector('h2')?.textContent||''));if(!c)return '';if(c.classList.contains('fechado'))c.querySelector('.dobra-bt').click();return c.innerText.replace(/\\u00a0/g,' ')})()")
             await p.wait_for_timeout(300)
