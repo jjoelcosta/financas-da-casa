@@ -111,8 +111,17 @@ function resumo(d,mes,hoje){const L=preparar(d.gastos),E=preparar(d.entradas),H=
   if(mes>H)return out;
   const G=L.filter(doMes),ent=soma(E.filter(doMes)),gas=soma(G),ct=Math.round(d.contas||0);
   if(ent>0){const s=ent-gas,t=s-ct;
-    out.push({tipo:'sobra',texto:(anda?'Até agora entraram ':'Entraram ')+brl(ent)+(gas?' e saíram '+brl(gas)+' em gastos':', sem nenhum gasto')+': '+(s>=0?'sobram '+brl(s):'faltam '+brl(-s))+'.'+
-      (ct>0?' Tirando também as contas já pagas ('+brl(ct)+'), '+(t>=0?'sobram '+brl(t):'faltam '+brl(-t))+'.':'')})}
+    /* v86: um número só de saídas (gastos + contas pagas), igual ao quadro "Saídas" da tela, com as duas partes entre parênteses; antes a frase
+       falava só dos gastos e tirava as contas depois, e parecia que os números não batiam. d.saldo (centavos, opcional, só no mês em andamento):
+       explica por que o saldo das contas não é igual à sobra do mês */
+    const sd=anda&&d.saldo!=null&&isFinite(d.saldo)?Math.round(d.saldo):null;
+    /* d.reservas (centavos, opcional): o que foi guardado no mês também é saída no quadro da tela; negativo = resgate */
+    const rs=Math.round(d.reservas||0),tot=gas+ct+rs,sb=ent-tot,P=[gas?brl(gas)+' em gastos':'',ct>0?brl(ct)+' em contas pagas':'',rs>0?brl(rs)+' guardados em reservas':''].filter(Boolean),
+      lista=P.length>1?P.slice(0,-1).join(', ')+' e '+P[P.length-1]:P[0]||'';
+    out.push({tipo:'sobra',texto:(anda?'Até agora entraram ':'Entraram ')+brl(ent)+
+      (!P.length?', sem nenhuma saída':P.length===1&&rs>=0?' e saíram '+lista:' e saíram '+brl(tot)+' ('+lista+(rs<0?', já descontados '+brl(-rs)+' resgatados de reservas':'')+')')+
+      ': '+(sb>=0?'sobram '+brl(sb):'faltam '+brl(-sb))+' no mês.'+
+      (sd!==null&&sd!==sb?' O saldo disponível hoje é '+brl(sd)+': ele também conta o que veio dos meses anteriores, e compra no crédito só sai da conta quando a fatura é paga. A conta completa está em Detalhes.':'')})}
   else if(gas>0)out.push({tipo:'sobra',texto:'Os gastos somam '+brl(gas)+', e ainda não há entradas lançadas neste mês.'});
   if(anda){const faixa=(a,b)=>{const de=addDias(hoje,-a),ate=addDias(hoje,-b);return soma(L.filter(x=>!(x.nParc>1)&&x.dia>=de&&x.dia<=ate))},a=faixa(6,0),b=faixa(13,7),df=a-b;
     if(a||b)out.push({tipo:'semana',texto:'Últimos 7 dias: '+brl(a)+(b?df?', '+brl(Math.abs(df))+(df>0?' a mais':' a menos')+' que nos 7 dias anteriores.':', igual aos 7 dias anteriores.':'; nos 7 dias anteriores não houve gasto.')})}

@@ -939,3 +939,10 @@ Correções da revisão fria da versão 80:
 ## Selo em destaque em mais valores (versão 85)
 
 - O mesmo selo do total das seções (cor do tema, borda e relevo) agora marca o total de "Gastos por categoria" (no Início e em Períodos), o total de "Gasto por produto" e o valor de cada categoria nas listas. A porcentagem e o limite continuam ao lado, em texto normal.
+
+## Quadro do saldo mais limpo e Resumo que bate com "Saídas" (versão 86)
+
+- **Quadro do saldo**: as frases corridas ("Ainda a pagar: … em contas e faturas", "A receber: … (entra no saldo na data)") viraram quadrinhos lado a lado, cada um com o nome em cima, o valor no meio e a explicação embaixo: **A pagar**, **A receber** e **Vai sair** (os dois últimos só quando há algo programado). "Por dia" continua logo abaixo e "Detalhes" no canto. No PDF sai em texto, como antes.
+- **Contas do saldo**: o valor de cada conta fica na mesma linha, mesmo quando um nome quebra em duas.
+- **Resumo dos Avisos**: a primeira frase usa o mesmo total do quadro "Saídas" (gastos + contas pagas + o que foi guardado em reservas), com as partes entre parênteses. Antes falava só dos gastos e tirava as contas depois, e parecia que os números não batiam.
+- **Saldo x sobra do mês**: no mês em andamento, quando o saldo das contas é diferente da sobra do mês, a frase explica: o saldo também conta o que veio dos meses anteriores, e compra no crédito só sai da conta quando a fatura é paga.

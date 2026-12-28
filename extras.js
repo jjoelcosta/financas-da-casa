@@ -1475,7 +1475,9 @@ function cardAvisos(m){if(!temAvisos()||m>S.mesHoje)return null;
   const atual=m===S.mesHoje,falta=faltaAvisos(m);
   if(falta.length)return cardDobra('avisos',false,'Avisos','…',null,falta.some(k=>S.falhas.has(k))?aguardando(falta,'os meses anteriores'):h('p',{class:'note'},'Carregando os meses anteriores…'));
   const G=gastosAvisos();if(!G.length)return atual?h('p',{class:'note av-linha'},'Avisos: ainda não há gastos para comparar.'):null;
-  const fr=Avisos.resumo({gastos:G,entradas:entradasAvisos(),contas:calc(m).contasPagas},m,hoje());
+  /* v86: o saldo dos locais (quando há locais e tudo já carregou) entra na frase do resumo, para explicar a diferença entre a sobra do mês e o saldo */
+  let saldoHoje=null;try{const sl=typeof saldosLocais==='function'&&typeof locais==='function'&&locais().length?saldosLocais(m):null;if(sl&&!sl.falta&&sl.total)saldoHoje=sl.total.fim}catch(_){}
+  const cM=calc(m),fr=Avisos.resumo({gastos:G,entradas:entradasAvisos(),contas:cM.contasPagas,reservas:cM.reservas,saldo:saldoHoje},m,hoje());
   const parte=(t,...c)=>h('section',{class:'av-parte'},h('h3',null,t),c);
   const frases=fr.length?parte('Resumo',h('ul',{class:'av-frases num'},fr.map(f=>h('li',null,f.texto)))):null;
   if(!atual)return fr.length?cardDobra('avisos',false,'Avisos','resumo do mês',null,frases):null;

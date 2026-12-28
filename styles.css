@@ -1924,3 +1924,23 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 .si-n{display:flex;flex-direction:column;min-width:0;overflow-wrap:break-word}.si-n small{color:var(--muted)}
 @media print{.prod-cats,.prod-secs,.sem-itens{display:none!important}.pc-sec{break-after:avoid;page-break-after:avoid}.pc-sec-tot,.selo{box-shadow:none!important;background:none!important;color:#000!important;border-color:#000!important}}
 
+
+/* ===== v86: quadro do saldo mais limpo ===== */
+.hero-faixa{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:6px;width:100%;margin-top:8px;--hf-bg:rgba(255,255,255,.12)}
+.hero-faixa .hf-cel{display:flex;flex-direction:column;gap:1px;min-width:0;padding:8px 10px;border-radius:12px;background:var(--hf-bg);text-align:left;font-size:13.5px}
+.hf-cel .hf-rot{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;opacity:.85}
+.hf-cel b{font-size:16px;line-height:1.2;overflow-wrap:anywhere}
+.hf-cel .hf-sub{font-size:11.5px;line-height:1.25;opacity:.85}
+@media screen{
+  .hero2 .hero-top{gap:0}
+  .hero2 .hero-pe{margin-top:2px}
+  .hero2 .hero-pe .hero-dia{font-size:13px}
+  :root[data-cor="grafite-claro"] .hero:not(.neg) .hero-faixa{--hf-bg:var(--bg)}
+  :root[data-cor="grafite-claro"] .hero:not(.neg) .hf-cel b{color:var(--ink)}
+  :root[data-cor="azul-profundo"] .hero2 .hero-faixa .hf-cel{text-align:left}
+  /* contas do saldo: o valor de cada uma na mesma linha, mesmo quando um nome quebra em duas */
+  .hero2 .hl-tres .hl-item{display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+}
+@media screen and (max-width:345px){.hero-faixa .hf-cel{padding:7px 8px}.hf-cel b{font-size:14.5px}.hf-cel .hf-sub{font-size:11px}}
+@media print{.hero-faixa{display:block;margin:0}.hero-faixa .hf-cel{display:block;padding:0;background:none}.hf-cel .hf-rot,.hf-cel .hf-sub{font-size:inherit;text-transform:none;letter-spacing:0;opacity:1}.hf-cel .hf-rot::after{content:': '}.hf-cel .hf-sub::before{content:' ('}.hf-cel .hf-sub::after{content:')'}.hf-cel b{font-size:inherit}}
+@media screen and (max-width:345px){:root[data-cor="azul-profundo"] .hero2 .hero-top>span:first-child{padding:0 84px 0 0;align-self:flex-start;text-align:left}}

@@ -1788,8 +1788,11 @@ function heroSaldo(c,m,s){
   const dia=porDia(c,m,baseDia(s),!tem,'');
   return h('section',{class:'hero hero2'+(livre<0?' neg':''),'aria-label':'Saldo disponível'},
     h('div',{class:'hero-top'},h('span',null,livre<0?'Saldo negativo':'Saldo disponível'),numGrande(brl(livre<0?-livre:livre)),
-      h('span',{class:'hero-apagar num'},tem?['Ainda a pagar: ',h('b',null,brl(aPagar)),' em contas e faturas']:'Nada a pagar em contas e faturas'),
-      s.previsto&&(s.previsto.entra||s.previsto.sai)?h('span',{class:'hero-apagar hero-prog num'},[s.previsto.entra?['A receber: ',h('b',null,brl(s.previsto.entra))]:null,s.previsto.entra&&s.previsto.sai?' · ':null,s.previsto.sai?['Programado para sair: ',h('b',null,brl(s.previsto.sai))]:null,' (entra no saldo na data)']):null),
+      /* v86: em vez de frases corridas, uma faixa de quadrinhos: A pagar, A receber e Vai sair (cada um com o nome em cima, o valor no meio e a explicação embaixo) */
+      h('div',{class:'hero-faixa num'},
+        h('span',{class:'hero-apagar hf-cel'},h('small',{class:'hf-rot'},'A pagar'),h('b',null,tem?brl(aPagar):'Nada'),h('small',{class:'hf-sub'},'contas e faturas')),
+        s.previsto&&s.previsto.entra?h('span',{class:'hero-apagar hero-prog hf-cel'},h('small',{class:'hf-rot'},'A receber'),h('b',null,brl(s.previsto.entra)),h('small',{class:'hf-sub'},'entra no saldo na data')):null,
+        s.previsto&&s.previsto.sai?h('span',{class:'hero-apagar hero-prog hf-cel'},h('small',{class:'hf-rot'},'Vai sair'),h('b',null,brl(s.previsto.sai)),h('small',{class:'hf-sub'},'programado, sai na data')):null)),
     locaisTopo(s),
     s.sem.n?h('button',{type:'button',class:'hero-fora',onclick:()=>abrirDetalhesSaldo(c,m)},svgIco('alerta',16),s.sem.n+(s.sem.n===1?' lançamento fora dos saldos':' lançamentos fora dos saldos')):null,
     /* no PDF sai como antes: o que falta pagar e a explicação */
@@ -3209,7 +3212,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='85',MODULOS={};let versaoNova=false;
+const VERSAO='86',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));
