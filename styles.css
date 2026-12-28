@@ -1870,3 +1870,24 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 /* toque de 44 px: o ✕ e o "Como copiar" da caixa de colar */
 .cola-x{width:44px;height:44px;margin:-8px -8px -8px 0}
 .cola-como>summary{min-height:44px;display:flex;align-items:center}
+/* v82: compra a compra na janela do produto */
+.prod-cc{margin-top:10px}
+.prod-cc .sub{margin:4px 0 6px}
+/* cabe na tela do iPhone sem arrastar para o lado (as tabelas do app têm 560 px de largura mínima) */
+.prod-cc table{min-width:0;font-size:13.5px}
+.prod-cc th,.prod-cc td{padding:7px 4px}
+.prod-cc th:first-child,.prod-cc td:first-child{padding-left:0;text-align:left}
+.prod-cc th:last-child,.prod-cc td:last-child{padding-right:0}
+.prod-cc th{white-space:normal;vertical-align:bottom}
+.prod-cc table td{vertical-align:top}
+.prod-cc td small{display:block;color:var(--muted);font-size:12px;font-weight:400;line-height:1.25;overflow-wrap:break-word}
+.prod-cc td:first-child{white-space:nowrap}
+.prod-cc td:first-child small{white-space:normal;max-width:9.5em}
+.prod-cc .btn{margin-top:6px}
+.prod-cc td small.cc-item,.prod-cc .cc-item{color:var(--ink);font-weight:600}
+.prod-cc td span.cc-item{display:block;white-space:normal;overflow-wrap:break-word;max-width:9.5em}
+/* palavras inteiras no cabeçalho ("Comprado" não quebra no meio); 7 botões de janela: "Este período" numa linha e os outros 6 em duas (3 + 3), sem quebrar palavra em 320 px */
+.prod-cc th{overflow-wrap:normal;word-break:normal}
+.seg.prod-per.com-per button{flex:1 1 30%}
+.seg.prod-per.com-per button:first-child{flex-basis:100%}
+.prod-cc tr:focus{outline:2px solid var(--accent);outline-offset:-2px}

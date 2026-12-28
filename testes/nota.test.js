@@ -154,7 +154,7 @@ eq('outros produtos', ['ARROZ TIPO 1 TIO JOAO 5KG', 'FEIJ CARIOCA KICALDO 1KG', 
   'SABAO PO OMO 1,6KG', 'LAVA ROUPAS LIQ OMO 3L', 'SABAO BARRA YPE', 'PAP HIG NEVE C/12', 'AGUA SANITARIA QBOA 2L', 'AGUA MIN CRYSTAL 1,5L', 'REFRIG COCA COLA 2L', 'QJO MUSS FAT KG',
   'MOLHO TOMATE POMAROLA 340G', 'TOMATE KG', 'BATATA PALHA 100G', 'BATATA INGLESA KG', 'SHAMPOO SEDA 325ML', 'COND SEDA 325ML', 'BANANA PRATA KG', 'OVOS BRANCOS C/12', 'FGO CONG COXA SOBRECOXA KG'].map(P),
   ['Arroz', 'Feijão', 'Açúcar', 'Óleo', 'Macarrão', 'Macarrão instantâneo', 'Detergente', 'Sabão em pó', 'Sabão líquido', 'Sabão em barra', 'Papel higiênico', 'Água sanitária', 'Água mineral', 'Refrigerante', 'Queijo',
-   'Molho de tomate', 'Tomate', 'Batata palha', 'Batata', 'Shampoo', 'Condicionador', 'Banana', 'Ovos', 'Frango']);
+   'Molho de tomate', 'Tomate', 'Batata palha', 'Batata', 'Shampoo', 'Condicionador', 'Banana', 'Ovos', 'Frangos e aves']);
 eq('fora da lista: junta grafias iguais e avisa que não conhece', [N.padronizar('PILHA ALCALINA AA C/4'), N.padronizar('Pilha  Alcalina AA c/4').produto],
   [{ produto: 'Pilha alcalina aa', conhecido: false, certeza: 'baixa', tamanho: { valor: 4, base: 'un' } }, 'Pilha alcalina aa']);
 eq('apelido do usuário vale antes da lista', [N.padronizar('PILHA ALCALINA AA C/4', { 'PILHA ALCALINA AA C 4': 'Pilha' }).produto, N.padronizar('LEITE INT 1L', { 'LEITE INT 1L': 'Leite integral' }).produto], ['Pilha', 'Leite integral']);
@@ -190,7 +190,7 @@ eq('produto definido à mão no item vale mais', N.resumoProdutos([{ data: '2026
 eq('ovos: tamanhos de cartela', ['OVOS BRANCOS C/30', 'OVOS VERMELHOS 30UN', 'OVOS CARTELA 30', 'BANDEJA C/ 30 OVOS', 'OVOS BDJ COM 20', 'OVO CAIPIRA C/10', 'OVOS BRANCOS'].map(n => [N.padronizar(n).produto, N.tamanho(n) && N.tamanho(n).valor]),
   [['Ovos', 30], ['Ovos', 30], ['Ovos', 30], ['Ovos', 30], ['Ovos', 20], ['Ovos', 10], ['Ovos', null]]);
 eq('carnes separadas', ['CARNE SUINA PERNIL KG', 'BISTECA SUINA KG', 'LOMBO KG', 'BACON FATIADO 250G', 'ACEM BOVINO KG', 'CARNE MOIDA KG', 'PATINHO KG', 'FILE PEITO FRANGO KG', 'COXA SOBRECOXA KG'].map(P),
-  ['Carne suína', 'Carne suína', 'Carne suína', 'Bacon', 'Carne bovina', 'Carne bovina', 'Carne bovina', 'Frango', 'Frango']);
+  ['Carne suína', 'Carne suína', 'Carne suína', 'Bacon', 'Carne bovina', 'Carne bovina', 'Carne bovina', 'Frangos e aves', 'Frangos e aves']);
 const feira = [
   { data: '2026-11-05', loja: 'Mercado A', itens: [{ nome: 'OVOS BRANCOS C/30', qtd: 1, un: 'UN', total: 21 }, { nome: 'ACEM KG', qtd: 1.5, un: 'KG', total: 52.5 }] },
   { data: '2026-12-03', loja: 'Mercado A', itens: [{ nome: 'OVOS BRANCOS C/30', qtd: 2, un: 'UN', total: 45 }, { nome: 'PATINHO KG', qtd: 2, un: 'KG', total: 90 }, { nome: 'ALHO 200G', qtd: 3, un: 'UN', total: 18 }] },
@@ -198,12 +198,12 @@ const feira = [
 ];
 const rf = N.resumoProdutos(feira);
 eq('resumo: quilos, unidades e embalagens', rf.map(p => [p.produto, p.qtd, p.base, p.embalagens, p.gasto, p.unitMedio]),
-  [['Carne bovina', 3.5, 'kg', 0, 142.5, 40.71], ['Ovos', 120, 'un', 4, 90, 0.75], ['Frango', 1.8, 'kg', 0, 36, 20], ['Alho', 0.6, 'kg', 3, 18, 30], ['Cebola', 0.75, 'kg', 0, 4.5, 6]]);
+  [['Carne bovina', 3.5, 'kg', 0, 142.5, 40.71], ['Ovos', 120, 'un', 4, 90, 0.75], ['Frangos e aves', 1.8, 'kg', 0, 36, 20], ['Alho', 0.6, 'kg', 3, 18, 30], ['Cebola', 0.75, 'kg', 0, 4.5, 6]]);
 const ov = N.consumoMensal(feira, null, 'ovos');
 eq('ovos mês a mês, com variação e média', [ov.length, ov[0].produto, ov[0].meses, ov[0].total], [1, 'Ovos',
   [{ mes: '2026-11', qtd: 30, embalagens: 1, embPacotes: 1, gasto: 21, vezes: 1, unitMedio: 0.7, variacao: null }, { mes: '2026-12', qtd: 90, embalagens: 3, embPacotes: 3, gasto: 69, vezes: 2, unitMedio: 0.77, variacao: 10 }],
   { qtd: 120, embalagens: 4, embPacotes: 4, gasto: 90, unitMedio: 0.75, mesesNoPeriodo: 2, mediaMensal: 60, gastoMedioMensal: 45 }]);
-eq('consumo mensal de tudo: ordem por gasto', N.consumoMensal(feira).map(p => [p.produto, p.meses.length]), [['Carne bovina', 2], ['Ovos', 2], ['Frango', 1], ['Alho', 1], ['Cebola', 1]]);
+eq('consumo mensal de tudo: ordem por gasto', N.consumoMensal(feira).map(p => [p.produto, p.meses.length]), [['Carne bovina', 2], ['Ovos', 2], ['Frangos e aves', 1], ['Alho', 1], ['Cebola', 1]]);
 eq('comparativo vazio', [N.resumoProdutos([]), N.compararMercados(null)], [[], []]);
 eq('consumo mensal vazio', N.consumoMensal([]), []);
 
@@ -227,8 +227,11 @@ const hist = [
   { data: '2026-06-01', loja: 'Mercado C', itens: [{ nome: 'PATINHO KG', qtd: 1, un: 'KG', total: 20 }] },
 ];
 const al = N.alertasPreco({ data: '2026-12-21', loja: 'Mercado B', itens: [{ nome: 'LEITE DESN 2L', qtd: 1, un: 'UN', total: 8.2 }, { nome: 'PATINHO KG', qtd: 2, un: 'KG', total: 60 }, { nome: 'OVOS BRANCOS C/30', qtd: 1, un: 'UN', total: 24.3 }, { nome: 'SABAO PO 1KG', qtd: 1, un: 'UN', total: 15 }] }, hist);
-eq('avisos: leite mais caro que o menor dos 90 dias; carne mais barata que a última; ovos e produto novo sem aviso', al.map(a => [a.produto, a.base, a.unit, a.tipo, a.pct, a.ref.loja, a.ref.unit]),
-  [['Carne bovina', 'kg', 30, 'mais_barato', -14.3, 'Mercado A', 35], ['Leite', 'L', 4.1, 'mais_caro', 11.4, 'Mercado A', 3.68]]);
+/* v82: na carne a comparação é entre o mesmo corte: o patinho de agora não se compara com o acém (o patinho anterior é de mais de 90 dias e mais barato: sem aviso) */
+eq('avisos: leite mais caro que o menor dos 90 dias; carne só com o mesmo corte; ovos e produto novo sem aviso', al.map(a => [a.produto, a.base, a.unit, a.tipo, a.pct, a.ref.loja, a.ref.unit]),
+  [['Leite', 'L', 4.1, 'mais_caro', 11.4, 'Mercado A', 3.68]]);
+eq('avisos: acém mais barato que o último acém', N.alertasPreco({ data: '2026-12-21', loja: 'Mercado B', itens: [{ nome: 'ACEM KG', qtd: 1, un: 'KG', total: 30 }] }, hist).map(a => [a.produto, a.item, a.tipo, a.pct, a.ref.unit]),
+  [['Carne bovina', 'Acém', 'mais_barato', -14.3, 35]]);
 eq('avisos: sem histórico não avisa', [N.alertasPreco({ data: '2026-12-21', loja: 'X', itens: [{ nome: 'LEITE 1L', qtd: 1, un: 'UN', total: 9 }] }, []), N.alertasPreco(null, null)], [[], []]);
 
 /* ---- digitação rápida (compra sem nota fiscal) ---- */
@@ -295,8 +298,8 @@ eq('rápido: "2kg de mandioca, 2x7" vira 2 kg a R$ 7 o quilo', (i => [i.nome, i.
 eq('rápido: "arroz 5kg 2x25" continua 2 pacotes de 5 kg', (i => [i.nome, i.qtd, i.un, i.total])(N.lerItemRapido('arroz 5kg 2x25')), ['Arroz 5kg', 2, 'UN', 50]);
 eq('rápido: vírgula no fim sai do nome ("Manteiga, 25")', R('Manteiga, 25'), ['Manteiga', 1, 25, 25]);
 eq('nome próprio sem o "de" do começo', ['2KG DE MANDIOCA', 'Coco seco,', 'BISNAGUINHA PAO 300G'].map(x => N.padronizar(x).produto), ['Mandioca', 'Coco', 'Pão']);
-eq('lanche com carne é prato pronto, não a carne do mercado', ['FRANGO NA CHAPA', 'BIFE A PARMEGIANA', 'FILE DE TILAPIA EMPANADO', 'FRANGO INTEIRO CONGELADO KG', 'PEITO DE FRANGO KG'].map(x => N.padronizar(x).produto), ['Pratos prontos', 'Pratos prontos', 'Pratos prontos', 'Frango', 'Frango']);
-eq('miúdos à parte da carne', ['FIGADO BOVINO kg', 'CORACAO DE FRANGO', 'MOELA FGO', 'AT CUPIM KG', 'CARNE MOIDA'].map(x => N.padronizar(x).produto), ['Miúdos', 'Miúdos', 'Miúdos', 'Carne bovina', 'Carne bovina']);
+eq('lanche com carne é prato pronto, não a carne do mercado', ['FRANGO NA CHAPA', 'BIFE A PARMEGIANA', 'FILE DE TILAPIA EMPANADO', 'FRANGO INTEIRO CONGELADO KG', 'PEITO DE FRANGO KG'].map(x => N.padronizar(x).produto), ['Pratos prontos', 'Pratos prontos', 'Pratos prontos', 'Frangos e aves', 'Frangos e aves']);
+eq('miúdos à parte da carne', ['FIGADO BOVINO kg', 'CORACAO DE FRANGO', 'MOELA FGO', 'AT CUPIM KG', 'CARNE MOIDA'].map(x => N.padronizar(x).produto), ['Miúdos bovinos', 'Miúdos de frango', 'Miúdos de frango', 'Carne bovina', 'Carne bovina']);
 eq('hortifruti com nome próprio', ['BATATA DOCE KG', 'BATATA INGLESA', 'CEBOLINHA MACO', 'CEBOLA KG', 'AGUA DE COCO 1L', 'AGUA MINERAL 500ML', 'CAMISETA MANGA LONGA', 'MANGA PALMER KG', 'FLOCAO DE MILHO', 'MILHO VERDE 5UN'].map(x => N.padronizar(x).produto),
   ['Batata doce', 'Batata', 'Cheiro-verde', 'Cebola', 'Água de coco', 'Água mineral', 'Camiseta manga longa', 'Manga', 'Cuscuz', 'Milho']);
 eq('singular e plural juntos', N.resumoProdutos([{ data: '2026-12-01', itens: [{ nome: 'Paçocas', qtd: 2, total: 2 }, { nome: 'Paçoca', qtd: 1, total: 1 }, { nome: 'Paçoca', qtd: 1, total: 1 }] }], {}).map(p => [p.produto, p.qtd]), [['Paçoca', 4]]);
@@ -391,5 +394,92 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
   eq('peso de verdade (KG) não é presumido', N.resumoProdutos([C('2026-12-02', 'B', [I('QUEIJO MUSSARELA', 0.352, 'KG', 14.08)])])[0].pesoPresumido || 0, 0);
   const h5 = N.habitos([C('2026-12-02', 'B', [I('QUEIJO MUSSARELA 500G', 0.352, 'UN', 14.08)])]), k5 = Object.keys(h5)[0];
   eq('tamanho no nome com quantidade quebrada não ensina hábito de granel', [h5[k5].granel, h5[k5].medido], [null, null]); }
+/* v82: compra a compra de um produto (data, loja, quantidade, valor pago, preço na medida) */
+{ const C = (data, loja, itens) => ({ data, loja, itens }), I = (nome, qtd, un, total) => ({ nome, qtd, un, total });
+  const cq = [C('2026-12-02', 'A', [I('QUEIJO MUSSARELA', 0.352, 'KG', 14.08)]), C('2026-12-20', 'B', [I('QUEIJO MUSSARELA', 0.3, 'KG', 13.5), I('QUEIJO MUSSARELA', 0.2, 'KG', 9)]), C('2026-12-10', 'A', [I('QUEIJO MUSSARELA 500G', 1, 'UN', 25)]), C('2026-12-11', 'A', [I('ARROZ 5KG', 1, 'UN', 25)])];
+  const q = N.comprasProduto(cq, null, 'Queijo');
+  eq('queijo: um grupo (kg), 3 compras, da mais recente', [q.length, q[0].base, q[0].compras.map(x => x.data)], [1, 'kg', ['2026-12-20', '2026-12-10', '2026-12-02']]);
+  eq('duas linhas na mesma nota = uma compra (soma quantidade e valor; preço do kg)', (x => [x.qtd, x.gasto, x.unit, x.linhas, x.loja])(q[0].compras[0]), [0.5, 22.5, 45, 2, 'B']);
+  eq('embalagem de 500 g: 0,5 kg, preço do kg 50', (x => [x.qtd, x.gasto, x.unit, x.embPacotes])(q[0].compras[1]), [0.5, 25, 50, 1]);
+  eq('a peso: 0,352 kg por R$ 14,08 = R$ 40 o kg', (x => [x.qtd, x.unit, x.embPacotes])(q[0].compras[2]), [0.352, 40, 0]);
+  eq('soma das compras = gasto do resumo', Math.round(q[0].compras.reduce((a, x) => a + x.gasto * 100, 0)) / 100, N.resumoProdutos(cq).find(p => N.chave(p.produto) === N.chave('Queijo')).gasto);
+  const sc = N.comprasProduto([C('2026-12-02', 'A', [I('SACOLA BIO VERDE', 2, 'UN', 0.3)]), C('2026-12-05', 'A', [I('SACOLA BIO VERDE', 3, 'UN', 0.45)])], null, 'Sacola bio verde')[0];
+  eq('sacola: unidade, quantidade e preço da unidade em cada compra', [sc.base, sc.compras.map(x => [x.data, x.qtd, x.gasto, x.unit])], ['un', [['2026-12-05', 3, 0.45, 0.15], ['2026-12-02', 2, 0.3, 0.15]]]);
+  const pa = N.comprasProduto([C('2026-12-02', 'P', [I('PAO FRANCES', 0.45, 'KG', 8.1)]), C('', 'P', [I('PAO FRANCES', 0.3, 'KG', 6)])], null, 'Pão')[0];
+  eq('pão a peso: preço do kg; compra sem data no fim', pa.compras.map(x => [x.data, x.qtd, x.unit]), [['2026-12-02', 0.45, 18], ['', 0.3, 20]]);
+  eq('produto que não existe: lista vazia', N.comprasProduto(cq, null, 'Feijão'), []);
+  const pp = N.comprasProduto([C('2026-12-02', 'B', [I('QUEIJO MUSSARELA', 0.352, 'UN', 14.08)])], null, 'Queijo')[0].compras[0];
+  eq('peso presumido marcado na compra', [pp.qtd, !!pp.pesoDed], [0.352, true]); }
+/* v82: carnes por tipo (bovina, suína, frangos e aves, peixes, frutos do mar, miúdos bovinos, miúdos de frango, cordeiro e cabrito) */
+{ const P = x => N.padronizar(x).produto;
+  const casos = [['CHAMBARIL BOVINO KG', 'Carne bovina'], ['CHAMBARIL KG', 'Carne bovina'], ['OSSOBUCO KG', 'Carne bovina'], ['CAPA DE FILE KG', 'Carne bovina'], ['CORACAO DA ALCATRA', 'Carne bovina'],
+    ['CARNE DE SOL', 'Carne bovina'], ['CHARQUE', 'Carne bovina'], ['PEIXINHO KG', 'Carne bovina'], ['PICANHA SUINA', 'Carne suína'], ['PANCETA SUINA KG', 'Carne suína'], ['PE DE PORCO', 'Carne suína'],
+    ['ORELHA SUINA', 'Carne suína'], ['CARRE SUINO', 'Carne suína'], ['GALINHA CAIPIRA', 'Frangos e aves'], ['PERU TEMPERADO KG', 'Frangos e aves'], ['CODORNA', 'Frangos e aves'], ['PATO INTEIRO CONG', 'Frangos e aves'],
+    ['TILAPIA FILE KG', 'Peixes'], ['SALMAO POSTA', 'Peixes'], ['COSTELA DE TAMBAQUI', 'Peixes'], ['FILE DE CACAO', 'Peixes'], ['CAMARAO CINZA', 'Frutos do mar'], ['LULA ANEIS', 'Frutos do mar'],
+    ['POLVO KG', 'Frutos do mar'], ['MEXILHAO', 'Frutos do mar'], ['FIGADO BOVINO', 'Miúdos bovinos'], ['FIGADO', 'Miúdos bovinos'], ['RABADA', 'Miúdos bovinos'], ['MOCOTO', 'Miúdos bovinos'], ['LINGUA BOVINA', 'Miúdos bovinos'],
+    ['CORACAO BOVINO', 'Miúdos bovinos'], ['FIGADO DE FRANGO', 'Miúdos de frango'], ['CORACAO DE FRANGO', 'Miúdos de frango'], ['CORACAO', 'Miúdos de frango'], ['MOELA FGO', 'Miúdos de frango'], ['PE DE FRANGO', 'Miúdos de frango'],
+    ['PALETA DE CORDEIRO', 'Cordeiro e cabrito'], ['CARRE DE CORDEIRO', 'Cordeiro e cabrito']];
+  eq('cortes e miúdos no tipo de carne certo', casos.map(c => P(c[0])), casos.map(c => c[1]));
+  const fora = [['PEITO DE PERU FATIADO', 'Peito de peru'], ['CHOCOLATE LINGUA DE GATO', 'Chocolate'], ['BISCOITO PEIXINHO', 'Biscoito'], ['AMACIANTE DE CARNE', 'Caldo e tempero'], ['CALDO DE GALINHA', 'Caldo e tempero'],
+    ['LINGUICA TOSCANA', 'Linguiça'], ['HAMBURGUER BOVINO', 'Hambúrguer'], ['SARDINHA LATA', 'Sardinha'], ['FRANGO NA CHAPA', 'Pratos prontos']];
+  eq('não é carne crua (frios, doce, tempero, embutido, prato pronto)', fora.map(c => P(c[0])), fora.map(c => c[1]));
+  eq('nome com carne no meio não vira carne', ['RABO DE GALO', 'GARRAFAO VAZIO 20L', 'PATO GEL ADESIVO', 'CACAU SHOW'].map(P).some(x => /Carne|Frango|Peixe|Miúdos|mar/.test(x)), false);
+  eq('correção antiga do usuário ("Frango", "Peixe", "Camarão", "Miúdos") vai para o grupo novo', [P.call(null, 'X') && N.padronizar('X', { X: 'Frango' }).produto, N.padronizar('Y', { Y: 'Peixe' }).produto, N.padronizar('Z', { Z: 'Camarão' }).produto,
+    N.padronizar('MOELA', { MOELA: 'Miúdos' }).produto, N.padronizar('FIGADO', { FIGADO: 'Miúdos' }).produto], ['Frangos e aves', 'Peixes', 'Frutos do mar', 'Miúdos de frango', 'Miúdos bovinos']);
+  const C = (data, loja, itens) => ({ data, loja, itens }), I = (nome, qtd, un, total, produto) => (produto ? { nome, qtd, un, total, produto } : { nome, qtd, un, total });
+  const rb = N.resumoProdutos([C('2026-12-02', 'A', [I('CHAMBARIL KG', 1.2, 'KG', 42)]), C('2026-12-09', 'A', [I('PATINHO MOIDO', 0.5, 'KG', 22.5)]), C('2026-12-10', 'B', [I('COXINHA DA ASA', 1, 'KG', 18, 'Frango')])]);
+  eq('chambaril e patinho somam na carne bovina; produto digitado "Frango" entra em frangos e aves', rb.map(p => [p.produto, p.qtd, p.gasto, p.vezes]), [['Carne bovina', 1.7, 64.5, 2], ['Frangos e aves', 1, 18, 1]]); }
+/* v82: limpeza, hortifrúti e itens em que o número do nome é capacidade (contam por unidade) */
+{ const C = (itens) => ({ data: '2026-12-02', loja: 'A', itens }), I = (nome, qtd, un, total) => ({ nome, qtd, un, total });
+  const M = (x, q) => (r => [r.produto, r.qtd, r.base])(N.resumoProdutos([C([I(x, q || 1, 'UN', 10)])])[0]);
+  eq('saco de lixo conta sacos (os litros são o tamanho do saco) e junta os nomes', [M('SACO P/ LIXO 50L C/30'), M('SACO LIXO 100L 10UN', 2), M('SACO PARA LIXO 30 LITROS'), M('SACOS DE LIXO 15L C/50')],
+    [['Saco de lixo', 30, 'un'], ['Saco de lixo', 20, 'un'], ['Saco de lixo', 1, 'un'], ['Saco de lixo', 50, 'un']]);
+  eq('utensílio e descartável por unidade', [M('BALDE 10L'), M('POTE PLASTICO 500ML', 2), M('GARRAFA TERMICA 1L'), M('COPO DESCARTAVEL 200ML C/100'), M('MARMITA DESCARTAVEL 750ML C/10'), M('GARRAFAO VAZIO 20L')].map(x => [x[1], x[2]]),
+    [[1, 'un'], [2, 'un'], [1, 'un'], [100, 'un'], [10, 'un'], [1, 'un']]);
+  eq('conteúdo continua na medida (sorvete, arroz, gelo, água)', [M('SORVETE POTE 1,5L'), M('ARROZ SACO 5KG'), M('SACO DE GELO 5KG'), M('AGUA MINERAL 20L')],
+    [['Sorvete', 1.5, 'L'], ['Arroz', 5, 'kg'], ['Saco de gelo', 5, 'kg'], ['Água mineral', 20, 'L']]);
+  eq('marmita descartável não é prato pronto; marmita de comida é', [M('MARMITA DESCARTAVEL 750ML C/10')[0] !== 'Pratos prontos', M('MARMITA FIT FRANGO')[0]], [true, 'Pratos prontos']);
+  const P = x => N.padronizar(x).produto;
+  const lim = [['ALCOOL 70 1L', 'Álcool'], ['ALCOOL GEL 500ML', 'Álcool'], ['LIMPADOR MULTIUSO VEJA 500ML', 'Limpador multiuso'], ['LIMPADOR SANITARIO 500ML', 'Limpador sanitário'], ['PATO GEL ADESIVO', 'Limpador sanitário'],
+    ['LIMPA VIDROS 500ML', 'Limpa-vidros'], ['LUSTRA MOVEIS 200ML', 'Lustra-móveis'], ['PALHA DE ACO BOMBRIL C/8', 'Palha de aço'], ['ALVEJANTE 1L', 'Alvejante'], ['VANISH 450G', 'Tira-manchas'], ['INSETICIDA SBP', 'Inseticida'],
+    ['BOM AR AEROSOL', 'Odorizador'], ['LUVA LATEX M', 'Luva'], ['PANO DE CHAO', 'Pano de limpeza'], ['PANO MULTIUSO PERFEX C/5', 'Pano de limpeza'], ['ESPONJA MULTIUSO C/3', 'Esponja'], ['CERVEJA SEM ALCOOL', 'Cerveja']];
+  eq('limpeza: nomes de lojas diferentes no mesmo produto', lim.map(c => P(c[0])), lim.map(c => c[1]));
+  const hf = [['BERINJELA KG', 'Berinjela'], ['BATATA BAROA KG', 'Mandioquinha'], ['MANDIOQUINHA KG', 'Mandioquinha'], ['ALHO PORO', 'Alho-poró'], ['ALHO KG', 'Alho'], ['CHAMPIGNON 100G', 'Cogumelo'],
+    ['PIMENTA DO REINO 50G', 'Pimenta do reino'], ['PIMENTAO VERDE KG', 'Pimentão'], ['KIWI KG', 'Kiwi'], ['PESSEGO KG', 'Pêssego'], ['SUCO DE PESSEGO 1L', 'Suco'], ['AMEIXA SECA 200G', 'Ameixa seca'], ['AMEIXA KG', 'Ameixa'], ['ACELGA', 'Acelga'],
+    ['AGRIAO', 'Agrião'], ['HORTELA', 'Hortelã'], ['MANJERICAO', 'Manjericão'], ['BATATA DOCE KG', 'Batata doce'], ['BATATA INGLESA KG', 'Batata']];
+  eq('hortifrúti: nomes no produto certo', hf.map(c => P(c[0])), hf.map(c => c[1])); }
+/* v82, revisão: falsos positivos, menor e maior preço como na tabela, comparação pelo mesmo corte, tamanho padrão antigo */
+{ const P = x => N.padronizar(x).produto, C = (data, loja, itens) => ({ data, loja, itens }), I = (nome, qtd, un, total) => ({ nome, qtd, un, total });
+  const cs = [['BANANINHA PARAIBUNA 300G', 'Bananinha paraibuna'], ['BANANINHA SEM ACUCAR 200G', 'Bananinha sem acucar'], ['ASSADO DE TIRA KG', 'Carne bovina'], ['FRANGO ASSADO', 'Pratos prontos'],
+    ['PTO PERU SADIA FAT KG', 'Peito de peru'], ['PERU FATIADO SADIA KG', 'Peito de peru'], ['SALAME DE PERU', 'Salame'], ['MORTADELA DE PERU', 'Mortadela'], ['PEITO DE PERU TEMPERADO KG', 'Frangos e aves'],
+    ['RIM BOVINO KG', 'Miúdos bovinos'], ['BANHA DE PORCO 1KG', 'Banha'], ['PELE DE PORCO SALGADINHO', 'Torresmo'], ['BOLINHO DE BACALHAU', 'Pratos prontos'], ['SARDINHA FRESCA KG', 'Peixes'], ['SARDINHA LATA', 'Sardinha'],
+    ['BOMBOM CORACAO', 'Chocolate'], ['PIRULITO CORACAO', 'Bala e chiclete'], ['HEINEKEN ZERO ALCOOL', 'Heineken zero alcool'], ['CERVEJA SEM ALCOOL', 'Cerveja'], ['LEITE ZERO LACTOSE 1L', 'Leite'], ['ACUCAR UNIAO 1KG', 'Açúcar'],
+    ['GELATINA PESSEGO', 'Gelatina'], ['CHA DE PESSEGO', 'Chá'], ['GELEIA DE AMEIXA', 'Geleia'], ['BALA HORTELA', 'Bala e chiclete'], ['SALGADINHO PIMENTA', 'Salgadinho'], ['MOLHO DE PIMENTA', 'Molho de pimenta'],
+    ['COBERTURA SORVETE', 'Cobertura e casquinha'], ['CHA DE DENTRO KG', 'Carne bovina'], ['MARMITA ALUM 750ML C/10', 'Embalagem descartável'], ['MARMITA FIT FRANGO', 'Pratos prontos'], ['EMBALIXO SACO LIXO 50L C/30', 'Saco de lixo'], ['SC LIXO 30L C/50', 'Saco de lixo']];
+  eq('revisão: cada nome no produto certo', cs.map(c => P(c[0])), cs.map(c => c[1]));
+  const M = x => (r => [r.qtd, r.base])(N.resumoProdutos([C('2026-12-02', 'A', [I(x, 1, 'UN', 10)])])[0]);
+  eq('saco de lixo com a marca na frente e abreviado conta sacos; marmita abreviada por unidade; pote de sorvete e saco de pão pelo conteúdo', [M('EMBALIXO SACO LIXO 50L C/30'), M('SC LIXO 30L C/50'), M('MARMITA 750ML C/10'), M('POTE SORVETE 2L'), M('SACO PAO 1KG')],
+    [[30, 'un'], [50, 'un'], [10, 'un'], [2, 'L'], [1, 'kg']]);
+  const pc = N.resumoProdutos([C('2026-12-02', 'A', [I('PICANHA BOVINA KG', 1, 'KG', 80), I('PICANHA BOVINA KG', 1, 'KG', 60)]), C('2026-12-05', 'B', [I('ACEM KG', 1, 'KG', 30)])])[0];
+  eq('menor e maior preço pela linha da tabela (duas linhas iguais na nota somam) e com o item', [pc.menor.unit, pc.menor.item, pc.maior.unit, pc.maior.item, pc.variosItens], [30, 'Acém', 70, 'Picanha', true]);
+  const cm = N.compararMercados([C('2026-12-02', 'A', [I('PICANHA KG', 1, 'KG', 80), I('ACEM KG', 1, 'KG', 30)]), C('2026-12-05', 'B', [I('PICANHA KG', 1, 'KG', 70), I('CAMARAO KG', 1, 'KG', 90)]), C('2026-12-06', 'C', [I('LULA KG', 1, 'KG', 40)])]);
+  eq('preço entre mercados na carne: só o mesmo corte (picanha com picanha); camarão não se compara com lula', cm.map(x => [x.produto, x.item, x.lojas.map(l => l.loja + ' ' + l.unit)]), [['Carne bovina', 'Picanha', ['B 70', 'A 80']]]);
+  eq('tamanho padrão salvo como "Frango" continua valendo', N.resumoProdutos([C('2026-12-02', 'A', [I('FRANGO PASSARINHO', 2, 'UN', 30)])], { padroes: { FRANGO: { valor: 1.5, base: 'kg' } } })[0].qtd, 3);
+  eq('nome do item com acento', ['ACEM KG', 'COXAO MOLE KG', 'MUSCULO BOVINO', 'PAO FRANCES KG'].map(N.nomeDoItem), ['Acém', 'Coxão mole', 'Músculo', 'Pão francês']); }
+/* v82, segunda revisão: sabor no nome, comida em saco/pote/copo, marmitex, utensílios, pratos com carne, cortes; centavos */
+{ const P = x => N.padronizar(x).produto, T = x => (p => p.tamanho ? p.tamanho.valor + ' ' + p.tamanho.base : '')(N.padronizar(x));
+  const cs = [['CR DENT COLGATE HORTELA', 'Creme dental'], ['FIO DENTAL HORTELA', 'Fio dental hortela'], ['REFRESCO PESSEGO', 'Refresco pessego'], ['DESODORANTE KIWI', 'Desodorante kiwi'], ['BOLO DE AMEIXA', 'Bolo de ameixa'],
+    ['AMENDOIM PIMENTA', 'Amendoim pimenta'], ['FAROFA DOURADA', 'Farofa dourada'], ['DOURADA KG', 'Peixes'], ['ALCOOL COMUM', 'Alcool comum'], ['PIMENTA DEDO DE MOCA', 'Pimenta'], ['PESSEGO KG', 'Pêssego'],
+    ['MARMITEX', 'Pratos prontos'], ['MARMITEX FRANGO', 'Pratos prontos'], ['MARMITEX N8 C/100', 'Embalagem descartável'], ['MARMITA DE ALUMINIO 750ML', 'Embalagem descartável'], ['COPO DESCARTAVEL CAFE 50ML C/100', 'Copo descartável'],
+    ['JARRA SUCO 1,5L', 'Jarra suco'], ['COPO TULIPA', 'Copo tulipa'], ['GALINHA PINTADINHA COPO', 'Galinha pintadinha copo'], ['TULIPA FGO KG', 'Frangos e aves'], ['CASQUINHA DE SIRI', 'Pratos prontos'], ['MOLHO DE OSTRA', 'Molho de ostra'],
+    ['COLHER DE CHA INOX', 'Colher de cha inox'], ['PALITO DE SORVETE C/50', 'Palito de sorvete'], ['REVISTA VEJA', 'Revista veja'], ['VEJA MULTIUSO 500ML', 'Limpador multiuso'], ['APRESUNTADO DE PERU', 'Apresuntado'],
+    ['PESCOCO DE PERU', 'Frangos e aves'], ['EMPADA FRANGO', 'Pratos prontos'], ['COXINHA FRANGO', 'Pratos prontos'], ['COXINHA DA ASA KG', 'Frangos e aves'], ['STROGONOFF DE CARNE', 'Pratos prontos'], ['RABO DE PORCO SALGADO', 'Carne suína'],
+    ['LOMBO DE ATUM', 'Peixes'], ['LOMBO SUINO KG', 'Carne suína'], ['BIFE DE FIGADO', 'Miúdos bovinos'], ['BIFE DE ALCATRA', 'Carne bovina']];
+  eq('segunda revisão: cada nome no produto certo', cs.map(c => P(c[0])), cs.map(c => c[1]));
+  eq('comida em saco, pote e copo fica com o peso; utensílio vazio conta por unidade', ['SACO LIMAO TAHITI 1KG', 'SACO DE CAFE 500G', 'POTE NUTELLA 350G', 'COPO PUDIM 120G', 'POTE SORVETE 2L', 'BALDE 10L', 'COPO DESCARTAVEL 200ML C/100', 'SACO DE LIXO 30 LITROS 30 SACOS'].map(T),
+    ['1 kg', '0.5 kg', '0.35 kg', '0.12 kg', '2 L', '', '100 un', '30 un']);
+  eq('chã de dentro com til', N.nomeDoItem('CHA DE DENTRO KG'), 'Chã de dentro');
+  const cp = N.comprasProduto([{ data: '2026-12-02', loja: 'A', itens: [{ nome: 'ACEM KG', qtd: 0.3335, un: 'KG', total: 11.25 }, { nome: 'ACEM KG', qtd: 0.2, un: 'KG', total: 6.75 }] }], null, 'Carne bovina')[0].compras[0];
+  eq('preço da linha com a quantidade sem arredondar (R$ 18,00 / 0,5335 kg)', [cp.qtd, Math.round(cp.unit * 100) / 100], [0.534, 33.74]); }
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
 process.exit(falhas.length ? 1 : 0);
