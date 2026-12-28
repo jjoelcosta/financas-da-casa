@@ -512,5 +512,16 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
   Lt.push({ data: '2026-11-12', loja: 'A', itens: [{ nome: 'LEITE INTEGRAL ITALAC CX C/12', qtd: 1, un: 'UN', total: 55 }] }, { data: '2026-11-13', loja: 'A', itens: [{ nome: 'LEITE INTEGRAL ITALAC', qtd: 1, un: 'UN', total: 5 }] });
   eq('v83 revisão: com maioria clara (9 de 10 em litro) o item sem tamanho usa o litro', N.resumoProdutos(Lt).map(p => [p.base, p.qtd, p.presumidos || 0]).sort(), [['L', 10, 1], ['un', 12, 0]].sort());
   eq('v83 revisão: seções dos produtos novos', ['Cereal matinal', 'Barra de cereal'].map(N.secaoDe), ['Mercearia', 'Doces e lanches']); }
+/* v83, 2ª revisão fria: carne de sopa, coração da alcatra, multiuso de qualquer marca, marmita, cereal, amido, pet, milho antigo */
+{ const P = x => N.padronizar(x).produto;
+  const cs = [['CARNE DE SOPA KG', 'Carne bovina'], ['FRANGO SOPA', 'Frangos e aves'], ['SOPA DE LEGUMES', 'Pratos prontos'], ['BOVINO CORACAO DA ALCATRA', 'Carne bovina'], ['FRANGO CORACAO', 'Miúdos de frango'],
+    ['MINUANO MULTIUSO 500ML', 'Limpador multiuso'], ['SPRAY MULTIUSO', 'Limpador multiuso'], ['TESOURA MULTIUSO', 'Tesoura multiuso'], ['MARMITEX N8', 'Embalagem descartável'], ['MARMITA N 8 ALUMINIO', 'Embalagem descartável'],
+    ['MARMITEX M 1UN', 'Pratos prontos'], ['MARMITA 500G', 'Pratos prontos'], ['BARRINHA DE CEREAL 20G', 'Barra de cereal'], ['CEREAL BARRA TRIO 3UN', 'Barra de cereal'], ['AMIDO DE MANDIOCA 500G', 'Polvilho'],
+    ['AMIDO DE MILHO 500G', 'Amido de milho'], ['GATO PATE 85G', 'Ração e petiscos pet'], ['MILHO VERDE CONG 300G', 'Milho verde'], ['MILHO PARA GALINHA 5KG', 'Ração e petiscos pet'], ['MILHO PIP YOKI 500G', 'Milho de pipoca'],
+    ['CURAU DE MILHO 200G', 'Curau'], ['BOLO DE MILHO KG', 'Bolo de milho'], ['SACO MULTIUSO', 'Saco multiuso'], ['PANO MULTIUSO PERFEX C/5', 'Pano de limpeza']];
+  eq('v83 2ª revisão: cada nome no produto certo', cs.map(c => P(c[0])), cs.map(c => c[1]));
+  eq('v83 2ª revisão: correção antiga "Milho" no amido continua amido', N.nomeAtual('Milho', 'AMIDO DE MILHO 500G'), 'Amido de milho');
+  eq('v83 2ª revisão: tamanho padrão do "Milho" antigo vale no milho verde', N.resumoProdutos([{ data: '2026-11-01', loja: 'A', itens: [{ nome: 'MILHO VERDE', qtd: 2, un: 'UN', total: 10 }] }], { padroes: { MILHO: { valor: 5, base: 'un' } } }).map(p => [p.produto, p.qtd]), [['Milho verde', 10]]);
+  eq('v83 2ª revisão: seção de nome estranho', N.secaoDe('constructor'), 'Outros'); }
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
 process.exit(falhas.length ? 1 : 0);

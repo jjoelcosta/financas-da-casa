@@ -1895,8 +1895,10 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 .pc-tit{min-width:0}
 .pc-med{display:block;color:var(--muted);font-size:12.5px;font-weight:600;margin-top:1px}
 /* v83: aba Compras: filtros de categoria e seção, cabeçalho de seção, comparação com o período anterior, compras sem itens */
-.prod-cats,.prod-secs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-.prod-cats .pill,.prod-secs .pill{min-height:40px;padding:0 12px;font-size:13.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prod-cats,.prod-secs{display:flex;flex-wrap:nowrap;gap:6px;margin:8px 0;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 1px}
+.prod-cats::-webkit-scrollbar,.prod-secs::-webkit-scrollbar{display:none}
+.prod-cats .pill,.prod-secs .pill{flex:0 0 auto}
+.prod-cats .pill,.prod-secs .pill{min-height:40px;padding:0 12px;font-size:13.5px;max-width:85%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .prod-cats .pill[aria-pressed="true"],.prod-secs .pill[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
 @media (pointer:coarse){.prod-cats .pill,.prod-secs .pill{min-height:44px}}
 .prod-notas{margin:8px 0 2px}.prod-notas .note{margin:4px 0}
@@ -1904,9 +1906,12 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 .pc-sec-v{font-size:13px;font-weight:600;color:var(--muted)}
 .pc-ant{display:block;font-size:12.5px;color:var(--muted);margin-top:2px;padding-right:84px}
 .sem-itens{margin:6px 0;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
-.sem-itens summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center}
+.sem-itens summary{cursor:pointer;font-weight:600;min-height:32px;display:flex;align-items:center;gap:8px;list-style:none}
+.sem-itens summary::-webkit-details-marker{display:none}
+.sem-itens summary::before{content:'▸';color:var(--accent);flex:none}
+.sem-itens[open] summary::before{content:'▾'}
 .si-lin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .si-lin .btn{grid-column:1/-1;justify-self:start}
 .si-n{display:flex;flex-direction:column;min-width:0;overflow-wrap:break-word}.si-n small{color:var(--muted)}
-@media print{.prod-cats,.prod-secs,.sem-itens{display:none!important}}
+@media print{.prod-cats,.prod-secs,.sem-itens{display:none!important}.pc-sec{break-after:avoid;page-break-after:avoid}}
 

@@ -1017,12 +1017,14 @@ function quadrosProdutos(P){
   const antIni=P.semana?Pant.ini:Pant.meses.length?Pant.meses[0]+'-01':'',pIni0=P.semana?P.ini:(P.meses||[]).length?P.meses.slice().sort()[0]+'-01':'',hj0=hoje();
   /* período em andamento (tem o dia de hoje): o anterior conta só até o mesmo ponto (no dia 5, os 5 primeiros dias dele), como o resto do app */
   const pFim0=P.semana?P.fim:(P.meses||[]).length?addDias(addMes(P.meses.slice().sort()[P.meses.length-1],1)+'-01',-1):'',emCurso=!!(pIni0&&pIni0<=hj0&&hj0<=pFim0);
-  const antFim=addDias(pIni0,-1),limAnt=emCurso?(d=>d<antFim?d:antFim)(addDias(antIni,Math.round((Date.parse(hj0)-Date.parse(pIni0))/864e5))):'';
+  const antFim=addDias(pIni0,-1),fimMes=ym=>addDias(addMes(ym,1)+'-01',-1);
+  const pontoAnt=()=>{if(P.semana)return addDias(antIni,Math.round((Date.parse(hj0)-Date.parse(pIni0))/864e5));const nm=(Number(hj0.slice(0,4))-Number(pIni0.slice(0,4)))*12+Number(hj0.slice(5,7))-Number(pIni0.slice(5,7)),ym=addMes(antIni.slice(0,7),nm),f=fimMes(ym);return ym+'-'+hj0.slice(8)>f?f:ym+'-'+hj0.slice(8)};
+  const limAnt=emCurso?(d=>d<antFim?d:antFim)(pontoAnt()):'';
   /* sem notas com itens desde o começo do anterior, a comparação enganaria (tudo pareceria aumento) */
-  const priN=rows('gastos').reduce((a,g)=>Array.isArray(g.itens)&&g.itens.length&&/^\d{4}-\d\d-\d\d$/.test(g.data||'')&&(!a||g.data<a)?g.data:a,''),antIncompleto=!!(priN&&antIni&&priN>antIni);
+  const priN=rows('gastos').reduce((a,g)=>Array.isArray(g.itens)&&g.itens.length&&/^\d{4}-\d\d-\d\d$/.test(g.data||'')&&(!catSel||(g.categoria||'Sem categoria')===catSel)&&(!a||g.data<a)?g.data:a,''),antIncompleto=!!(priN&&antIni&&priN>antIni);
   const Cant=antIncompleto||faltando(anosAnt.flatMap(y=>YEARLY.map(c=>keyOf(c,y)))).length?[]:comprasDe(dadosPeriodo(Pant).G,true).filter(c=>(!catSel||catDe(c)===catSel)&&(!limAnt||!c.data||c.data<=limAnt));
   const rotAnt0=P.semana?'semana anterior':(P.meses||[]).length===1?'mês anterior':'período anterior',rotAnt=rotAnt0+(limAnt?' (até '+dataBR(limAnt).slice(0,5)+')':'');
-  const rpAnt=Cant.length?Nota.resumoProdutos(Cant,aj):[],antP={},antS={},naAnt=(P.semana?'na ':'no ')+rotAnt;
+  const rpAnt=Cant.length?Nota.resumoProdutos(Cant,aj):[],antP={},antS={},naAnt=(P.semana?'na ':'no ')+rotAnt,aoAnt=(P.semana?'à ':'ao ')+rotAnt;
   rpAnt.forEach(p=>{antP[p.chave]=(antP[p.chave]||0)+cents(p.gasto);const sc=Nota.secaoDe(p.produto);antS[sc]=(antS[sc]||0)+cents(p.gasto)});
   const dif=(a,b)=>{const d=a-b;return d>0?h('span',{class:'neg'},'▲ '+brl(d)+' a mais'):d<0?h('span',{class:'pos'},'▼ '+brl(-d)+' a menos'):h('span',null,'igual')};
   /* v83: seções (carnes, hortifrúti, limpeza…): a de maior gasto primeiro, Outros (o que o app não reconhece) no fim */
@@ -1039,7 +1041,7 @@ function quadrosProdutos(P){
   /* v83: o mesmo produto em dois cartões (medidas diferentes): a medida no título, para não parecer repetido */
   const nCart={};rp.forEach(p=>{const k=Nota.chave(p.produto);nCart[k]=(nCart[k]||0)+1});
   const medida=p=>nCart[Nota.chave(p.produto)]>1?(p.semMedida?'sem peso ou tamanho':p.base==='kg'?'por quilo':p.base==='L'?'por litro':'por unidade'):'';
-  const cartao=p=>h('button',{type:'button',class:'prod-card','data-prod':p.produto,'data-chave':p.chave,onclick:()=>dlgProduto(p.produto,{C,txt:noPeriodo(P),ini:perIni,fim:perFim}),title:'Ver cada compra de '+p.produto+(medida(p)?' ('+medida(p)+')':'')},
+  const cartao=p=>h('button',{type:'button',class:'prod-card','data-prod':p.produto,'data-chave':p.chave,onclick:()=>dlgProduto(p.produto,{C,txt:noPeriodo(P),ini:perIni,fim:perFim,kk:medida(p)?p.base+'|'+(p.semMedida?1:0):''}),title:'Ver cada compra de '+p.produto+(medida(p)?' ('+medida(p)+')':'')},
     h('span',{class:'pc-top'},h('span',{class:'pc-tit'},h('b',{class:'pc-nome'},p.produto),medida(p)?h('small',{class:'pc-med'},medida(p)):null),h('b',{class:'pc-gasto num'},brl(cents(p.gasto)))),
     h('span',{class:'pc-dados'},
       p.semMedida?dado('Quantidade','sem peso ou tamanho'):dado('Quantidade',qt(p.qtd)+un(p.base)),
@@ -1050,8 +1052,11 @@ function quadrosProdutos(P){
     Cant.length&&antP[p.chave]!=null?h('small',{class:'pc-ant num'},rotAnt.charAt(0).toUpperCase()+rotAnt.slice(1)+': '+brl(antP[p.chave])+' (',dif(cents(p.gasto),antP[p.chave]),')'):null,
     h('span',{class:'pc-seta so-tela','aria-hidden':'true'},'ver compras ›'));
   /* cabeçalho de seção na lista: total e diferença para o período anterior */
-  const cabSec=x=>h('h3',{class:'pc-sec'},h('span',null,x),h('span',{class:'pc-sec-v num'},brl(secTot[x]),Cant.length?(antS[x]!=null?[' · ',dif(secTot[x],antS[x]),antS[x]===secTot[x]?' ao '+rotAnt:' que '+naAnt]:' · não teve '+naAnt):null));
-  const comSecoes=ver=>{const o=[];let ult=null;ver.forEach(p=>{const x=Nota.secaoDe(p.produto);if(!secSel&&secs.length>1&&x!==ult){o.push(cabSec(x));ult=x}o.push(cartao(p))});return o};
+  const nSec={};rp.forEach(p=>{const sc=Nota.secaoDe(p.produto);nSec[sc]=(nSec[sc]||0)+1});
+  const cabSec=(x,vis,q)=>h('h3',{class:'pc-sec'},h('span',null,x),q?h('span',{class:'pc-sec-v num'},brl(vis.v)+' encontrados'):h('span',{class:'pc-sec-v num'},brl(secTot[x]),vis.n<nSec[x]?' · '+vis.n+' de '+nSec[x]+' produtos à vista':null,
+    Cant.length?(antS[x]!=null?(antS[x]===secTot[x]?' · igual '+aoAnt:[' · ',dif(secTot[x],antS[x]),' que '+naAnt]):' · não teve '+naAnt):null));
+  const comSecoes=(ver,q)=>{const o=[],vis={};ver.forEach(p=>{const x=Nota.secaoDe(p.produto),v=vis[x]||(vis[x]={n:0,v:0});v.n++;v.v+=cents(p.gasto)});let ult=null;
+    ver.forEach(p=>{const x=Nota.secaoDe(p.produto);if(!secSel&&secs.length>1&&x!==ult){o.push(cabSec(x,vis[x],q));ult=x}o.push(cartao(p))});return o};
   const pills=(cls,rot,L,sel,clique)=>h('div',{class:cls+' so-tela',role:'group','aria-label':rot},L.map(([v,t])=>h('button',{type:'button',class:'pill','aria-pressed':String(sel===v),onclick(e){clique(v,e.currentTarget)}},t)));
   const chipsCat=cats.length>1?pills('prod-cats','Categoria do gasto',[['','Todas as categorias']].concat(cats.map(c=>[c,c])),catSel,v=>{S.prodCat=v;S.prodSec='';S.prodTodos=false;render(true)}):null;
   const chipsSec=secs.length>1?pills('prod-secs','Seção',[['','Todas as seções']].concat(secs.map(x=>[x,x+' · '+brl(secTot[x])])),secSel,(v,b)=>{S.prodSec=v;secSel=v;S.prodTodos=false;for(const o of b.parentNode.children)o.setAttribute('aria-pressed',String(o===b));pintar()}):null;
@@ -1062,36 +1067,40 @@ function quadrosProdutos(P){
   const pintar=()=>{const q=norm((S.prodBusca||'').trim()),o=ORD.find(x=>x[0]===ordem.value)||ORD[0],L=rp.filter(p=>(!q||norm(p.produto).includes(q))&&(!secSel||Nota.secaoDe(p.produto)===secSel)).sort(o[2]),ver0=S.prodTodos||q?L:L.slice(0,MAXP),pos=new Map(ver0.map((p,i)=>[p,i]));
     /* os 40 primeiros pela ordem escolhida (o que mais pesou não fica escondido atrás de uma seção grande), mostrados agrupados por seção */
     const ver=ver0.slice().sort((a,b)=>secIdx[Nota.secaoDe(a.produto)]-secIdx[Nota.secaoDe(b.produto)]||pos.get(a)-pos.get(b));
-    lista.replaceChildren(h('div',{class:'prod-lista-in'},ver.length?comSecoes(ver):h('p',{class:'empty'},q?'Nenhum produto com "'+(S.prodBusca||'').trim()+'"'+(secSel?' em '+secSel:'')+' neste período.':'Nenhum produto'+(secSel?' em '+secSel:'')+' neste período.'),
+    lista.replaceChildren(h('div',{class:'prod-lista-in'},ver.length?comSecoes(ver,q):h('p',{class:'empty'},q?'Nenhum produto com "'+(S.prodBusca||'').trim()+'"'+(secSel?' em '+secSel:'')+' neste período.':'Nenhum produto'+(secSel?' em '+secSel:'')+' neste período.'),
       L.length>ver.length?h('button',{type:'button',class:'btn small ghost so-tela prod-todos',onclick(){const ja=new Set(ver.map(p=>p.chave));S.prodTodos=true;pintar();
         /* a lista é trocada inteira (o botão some): o foco vai para o primeiro produto que apareceu (os novos ficam no meio das seções) */
-        const novo=[...lista.querySelectorAll('.prod-card')].find(c=>!ja.has(c.dataset.chave));if(novo)novo.focus()}},'Ver todos ('+L.length+')'):null));
-    conta.textContent=q?L.length+(L.length===1?' produto encontrado':' produtos encontrados')+', '+brl(cents(sum(L,x=>x.gasto)))+' no período.':secSel?L.length+(L.length===1?' produto':' produtos')+' em '+secSel+', '+brl(cents(sum(L,x=>x.gasto)))+'.':''};
+        const novo=[...lista.querySelectorAll('.prod-card')].find(c=>!ja.has(c.dataset.chave));if(novo)novo.focus()}},'Ver todos ('+L.length+')'):null,
+      L.length>ver.length?h('p',{class:'note so-print'},'Mostrando '+ver.length+' de '+L.length+' produtos (para imprimir todos, toque em "Ver todos" antes).'):null));
+    conta.textContent=q?L.length+(L.length===1?' produto encontrado':' produtos encontrados')+(secSel?' em '+secSel:'')+', '+brl(cents(sum(L,x=>x.gasto)))+' no período.':secSel?L.length+(L.length===1?' produto':' produtos')+' em '+secSel+', '+brl(cents(sum(L,x=>x.gasto)))+'.':''};
   pintar();
   /* v83: de quando a quando são as compras, desde quando há notas com itens, quanto do gasto de compras tem itens e quais compras ainda não têm */
   const ds=C.map(c=>c.data).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)).sort(),dI=ds[0]||'',dF=ds[ds.length-1]||'';
-  const priNota=rows('gastos').reduce((a,g)=>Array.isArray(g.itens)&&g.itens.length&&/^\d{4}-\d\d-\d\d$/.test(g.data||'')&&(!a||g.data<a)?g.data:a,'');
+  const priNota=priN;
   const temItens=g=>Array.isArray(g.itens)&&g.itens.some(x=>x&&typeof x==='object'),donoDe=g=>g.grupo&&Number(g.parcela)>1?rows('gastos').find(x=>x.grupo===g.grupo&&Number(x.parcela)===1)||null:g;
   /* compras de mercado (mercado, padaria, farmácia, feira, açougue, limpeza, higiene) que pedem itens em Ajustes; geladeira e roupa não entram */
   const deMercado=cat=>pedeItens(cat)&&/mercado|supermerc|atacad|mercearia|padaria|farmac|drogar|feira|hortifruti|acougue|limpeza|higiene/.test(norm(cat||''));
-  const GC=D.G.filter(g=>deMercado(g.categoria)&&(!catSel||(g.categoria||'Sem categoria')===catSel)&&donoDe(g)),semP=GC.filter(g=>!temItens(donoDe(g)));
-  const porC=new Map();semP.forEach(g=>{const d=donoDe(g),k=g.grupo||g.id,x=porC.get(k)||{g:d,v:0,n:0,data:g.data||''};x.v+=cents(g.valor);x.n++;if((g.data||'')>x.data)x.data=g.data||'';porC.set(k,x)});
+  const GC=D.G.filter(g=>deMercado(g.categoria)&&(!catSel||(g.categoria||'Sem categoria')===catSel)&&!(g.data&&g.data>hj0)&&donoDe(g)),semP=GC.filter(g=>!temItens(donoDe(g)));
+  const porC=new Map();semP.forEach(g=>{const d=donoDe(g),k=g.grupo||g.id,x=porC.get(k)||{g:d,v:0,n:0,data:g.data||'',parc:g.grupo?g:null};x.v+=cents(g.valor);x.n++;if((g.data||'')>x.data)x.data=g.data||'';porC.set(k,x)});
   const semIt=[...porC.values()].sort((a,b)=>b.v-a.v),vTot=sum(GC,g=>cents(g.valor)),vSem=sum(semIt,x=>x.v),catsGC=[...new Set(GC.map(g=>g.categoria||'Sem categoria'))],lst=L=>L.length>1?L.slice(0,-1).join(', ')+' e '+L[L.length-1]:L[0]||'';
-  const MAXS=6;let semTodas=false;const listaSem=h('div',{class:'si-lista'});
-  const pintarSem=()=>{const ver=semTodas?semIt:semIt.slice(0,MAXS);listaSem.replaceChildren(h('div',null,ver.map(({g,v,n,data})=>h('div',{class:'si-lin'},h('span',{class:'si-n'},h('span',null,g.descricao||lojaDe(g)),h('small',{class:'num'},(data?dataBR(data).slice(0,5)+' · ':'')+(g.categoria||'')+(n>1?' · '+n+' parcelas no período':''))),
-      h('b',{class:'num'},brl(v)),h('button',{type:'button',class:'btn small ghost',onclick:()=>formGasto(g,null,{foco:'itens'})},'Adicionar itens'))),
-    semIt.length>ver.length?h('button',{type:'button',class:'btn small ghost',onclick(){semTodas=true;pintarSem();const n=listaSem.querySelectorAll('.si-lin button')[MAXS];if(n)n.focus()}},'Ver todas ('+semIt.length+')'):null))};
+  const MAXS=6;let semTodas=!!S.semTodas;const listaSem=h('div',{class:'si-lista'});
+  /* depois de salvar os itens a compra sai da lista: o foco vai para a compra seguinte (data-foco-alt), ou para o resumo da lista */
+  const pintarSem=()=>{const ver=semTodas?semIt:semIt.slice(0,MAXS),fk=x=>'semit:'+(x.g.grupo||x.g.id);listaSem.replaceChildren(h('div',null,ver.map((x,i)=>{const {g,v,n,data,parc}=x,prox=ver[i+1]||ver[i-1];
+      return h('div',{class:'si-lin'},h('span',{class:'si-n'},h('span',null,g.descricao||lojaDe(g)),h('small',{class:'num'},(data?dataBR(data).slice(0,5)+' · ':'')+(g.categoria||'')+(n>1?' · '+n+' parcelas no período':parc&&Number(parc.parcelas)>1?' · parcela '+parc.parcela+' de '+parc.parcelas:''))),
+      h('b',{class:'num'},brl(v)),h('button',{type:'button',class:'btn small ghost','data-foco':fk(x),'data-foco-alt':prox?fk(prox):'semit:resumo',onclick:()=>formGasto(g,null,{foco:'itens'})},'Adicionar itens'))}),
+    semIt.length>ver.length?h('button',{type:'button',class:'btn small ghost',onclick(){semTodas=S.semTodas=true;pintarSem();const n=listaSem.querySelectorAll('.si-lin button')[MAXS];if(n)n.focus()}},'Ver todas ('+semIt.length+')'):null))};
   pintarSem();
   const notasPer=h('div',{class:'prod-notas'},
     h('p',{class:'note num prod-datas'},C.length+(C.length===1?' compra com itens':' compras com itens')+(dI?(dI===dF?', em '+dataBR(dI):', de '+(dI.slice(0,4)===dF.slice(0,4)?dataBR(dI).slice(0,5):dataBR(dI))+' a '+dataBR(dF)):'')+'.'),
-    priNota&&perIni&&priNota>perIni?h('p',{class:'note prod-ini'},'A primeira nota com itens é de '+dataBR(priNota)+': antes dela não há produtos, por isso semana, mês e trimestre podem mostrar as mesmas compras.'):null,
+    priNota&&perIni&&priNota>perIni?h('p',{class:'note prod-ini'},'A primeira nota com itens'+(catSel?' em '+catSel:'')+' é de '+dataBR(priNota)+': antes dela não há produtos, por isso semana, mês e trimestre podem mostrar as mesmas compras'+(antIncompleto&&!Cant.length?', e ainda não há comparação com '+(P.semana?'a ':'o ')+rotAnt0:'')+'.'):null,
     catSel?h('p',{class:'note prod-filtrado'},'Mostrando só '+catSel+'.'):null,
     semIt.length&&vTot?h('p',{class:'note num prod-cob'},'Compras de mercado com itens: '+brl(vTot-vSem)+' de '+brl(vTot)+' em '+lst(catsGC)+' ('+Math.min(99,Math.round((vTot-vSem)/vTot*100))+'%).'):null,
-    antIncompleto&&Cant.length===0&&antIni?h('p',{class:'note prod-semant'},'A comparação com '+(P.semana?'a ':'o ')+rotAnt0+' aparece quando ele tiver notas com itens desde o começo (a primeira é de '+dataBR(priN)+').'):null,
-    semIt.length?h('details',{class:'sem-itens so-tela'},h('summary',null,semIt.length+(semIt.length===1?' compra sem itens':' compras sem itens')+' · '+brl(vSem)),
+    antIncompleto&&Cant.length===0&&antIni&&!(priNota&&perIni&&priNota>perIni)?h('p',{class:'note prod-semant'},'A comparação com '+(P.semana?'a ':'o ')+rotAnt0+' aparece quando '+(P.semana?'ela':'ele')+' tiver notas com itens desde o começo (a primeira'+(catSel?' em '+catSel:'')+' é de '+dataBR(priN)+').'):null,
+    semIt.length?h('details',{class:'sem-itens so-tela',open:!!S.semAberto,ontoggle(e){S.semAberto=e.currentTarget.open}},h('summary',{'data-foco':'semit:resumo'},semIt.length+(semIt.length===1?' compra sem itens':' compras sem itens')+' · '+brl(vSem)),
       h('p',{class:'note'},'Adicione os itens (QR code, nota colada, foto ou digitados) para ver os produtos e comparar preços.'),listaSem):null);
   const out=[cardDobra('produtos',true,'Gasto por produto',brl(cents(sum(rp,x=>x.gasto))),null,
     chipsCat,h('div',{class:'prod-resumo num'},dado('Produtos',String(rp.length)),dado(C.length===1?'Compra com itens':'Compras com itens',String(C.length)),dado('Gasto com itens',brl(cents(sum(rp,x=>x.gasto))))),
+    Cant.length?(t=>{const a=sum(Object.keys(antS),k=>antS[k]);return h('p',{class:'note num prod-totant'},rotAnt.charAt(0).toUpperCase()+rotAnt.slice(1)+': '+brl(a)+' · ',a===t?'igual':dif(t,a))})(cents(sum(rp,x=>x.gasto))):null,
     notasPer,chipsSec,h('div',{class:'prod-filtro so-tela'},busca,ordem),conta,lista,
     h('p',{class:'note'},'Preço levado ao quilo, ao litro ou à unidade, para comparar embalagens diferentes. Toque num produto para ver cada compra, o mês a mês e o consumo médio.'+(C.some(c=>c.ref.grupo)?' Compra parcelada conta inteira no mês da compra, por isso este total pode passar do que o mês mostra em gastos.':'')+(C.some(c=>c.descontado)?' Nota com desconto: o desconto foi dividido entre os itens, para o gasto ser o que foi pago.':'')),
     rp.some(p=>p.presumidos||p.semMedida||p.pesoPresumido)?h('p',{class:'note'},(rp.some(p=>p.pesoPresumido)?'Item de balança que veio na nota como unidade ("0,352 UN") conta como peso, 0,352 kg (peso presumido). ':'')+'Item lançado sem tamanho usa o tamanho que o produto mais teve nas outras compras (presumido). Sem peso nem tamanho conhecido, entra no gasto mas fica fora da comparação de preço. Para acertar, escreva o tamanho no nome do item ("ovos c/30", "banana 0,8kg") ou defina o tamanho padrão em Ajustes.'):null)];
@@ -1118,7 +1127,7 @@ function dlgProduto(produto,per){
   const dCurta=d=>/^\d{4}-\d\d-\d\d$/.test(d)?d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(2,4):'Sem data',prC=b=>b==='un'?'Preço da un.':b==='kg'?'Preço do kg':'Preço do L',MAXC=30;let todasC={},nAtual=30;
   const tabCompras=(p,g)=>{if(!g||!g.compras.length)return null;const L=g.compras,kk=g.base+'|'+(g.semMedida?1:0),ver=todasC[kk]?L:L.slice(0,MAXC),varios=g.itens.length>1;
     /* produto que junta itens diferentes (carne bovina: chambaril, patinho…): o total de cada um e o nome do item em cada compra */
-    return h('div',{class:'prod-cc'},varios?[h('h3',{class:'sub'},'Por item'),
+    return h('div',{class:'prod-cc','data-kk':kk},varios?[h('h3',{class:'sub'},'Por item'),
       h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,(p.semMedida?['Item','Pago']:['Item','Comprado','Pago',prC(p.base)]).map(x=>h('th',null,x)))),
         h('tbody',null,g.itens.map(y=>h('tr',null,h('td',null,h('span',{class:'cc-item'},y.nome),h('small',null,y.vezes+(y.vezes===1?' compra':' compras'))),
           p.semMedida?null:h('td',{class:'num'},qt(y.qtd)+un(p.base)),h('td',{class:'num'},brl(cents(y.gasto))),p.semMedida?null:h('td',{class:'num'},y.qtd>0?brl(cents(y.unit)):'—'))))))]:null,
@@ -1164,7 +1173,9 @@ function dlgProduto(produto,per){
         p.total.mesesNoPeriodo>1?h('tfoot',null,h('tr',null,h('td',null,'Média por mês'),h('td',{class:'num'},qt(p.total.mediaMensal)+un(p.base)),h('td',{class:'num'},brl(cents(p.total.gastoMedioMensal))),h('td',{class:'num'},brl(cents(p.total.unitMedio))+base(p.base)))):null))]),
     !r.length?h('p',{class:'empty'},'Nenhuma compra deste produto.'):null,
     h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));
-  mostrar(per?-1:JAN.some(j=>j[0]===S.prodJanela)?S.prodJanela:30);mostraDlg(dlg)}
+  mostrar(per?-1:JAN.some(j=>j[0]===S.prodJanela)?S.prodJanela:30);mostraDlg(dlg);
+  /* cartão com a medida no título ("por unidade"): a janela mostra o bloco dessa medida (as outras continuam acima e abaixo) */
+  if(per&&per.kk)setTimeout(()=>{const bs=[...resumoJanela.querySelectorAll('.prod-cc')],b=bs.find(x=>x.dataset.kk===per.kk);if(b&&bs.length>1&&dlg.open){const t=b.previousElementSibling&&b.previousElementSibling.tagName==='H3'?b.previousElementSibling:b;try{t.scrollIntoView({block:'start'})}catch(_){}}},60)}
 /* Ajustes: tamanho padrão do produto ("Ovos: 30 unidades por cartela"), usado quando a nota não diz o tamanho */
 function cardPadroes(){
   const pd=cfg().padroes||{},ks=Object.keys(pd).filter(k=>pd[k]&&pd[k].valor>0);

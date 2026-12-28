@@ -687,13 +687,14 @@ function parcelas(totalC,n){const base=Math.floor(totalC/n);const out=Array(n).f
    e devolve o foco ao equivalente; sem isso o leitor de tela voltava ao topo da página a cada lançamento */
 /* data-foco: o mesmo item (a caixa da mesma conta), mesmo que a lista mude de ordem depois de salvar */
 function chaveFoco(el){const app=$('#app');if(el&&el.id&&!app.contains(el)&&!el.closest('dialog')&&document.body.contains(el))return{id:el.id};if(!el||!app||!app.contains(el))return null;
-  if(el.getAttribute('data-foco'))return{foco:el.getAttribute('data-foco'),sel:el.tagName.toLowerCase(),i:0};
+  if(el.getAttribute('data-foco'))return{foco:el.getAttribute('data-foco'),alt:el.getAttribute('data-foco-alt'),sel:el.tagName.toLowerCase(),i:0};
   const sel=el.tagName.toLowerCase()+[...el.classList].map(c=>'.'+CSS.escape(c)).join('');return{sel,i:[...app.querySelectorAll(sel)].indexOf(el)}}
 function voltarFoco(k){const app=$('#app');if(!k||!app||$('#dlg').open)return;
   if(k.id){const e=document.getElementById(k.id);if(e&&!e.disabled&&e.style.visibility!=='hidden'){try{e.focus({preventScroll:true})}catch(_){}return}k={sel:'h1 .titulo',i:0}}
   /* só um elemento à vista recebe o foco: o equivalente escondido (outra aba de Períodos, quadro fechado) mandava o foco para o BODY */
   const vis=e=>!!e&&e.getClientRects().length>0;
-  if(k.foco){const e=[...app.querySelectorAll('[data-foco]')].find(x=>x.getAttribute('data-foco')===k.foco&&vis(x));if(e){try{e.focus({preventScroll:true})}catch(_){}return}k={sel:'h1 .titulo',i:0}}
+  /* data-foco-alt: o item sumiu da lista (a compra ganhou itens): o foco vai para o vizinho */
+  if(k.foco){const ach=f=>f?[...app.querySelectorAll('[data-foco]')].find(x=>x.getAttribute('data-foco')===f&&vis(x)):null,e=ach(k.foco)||ach(k.alt);if(e){try{e.focus({preventScroll:true})}catch(_){}return}k={sel:'h1 .titulo',i:0}}
   const l=app.querySelectorAll(k.sel);let el=l[Math.min(k.i,l.length-1)];
   if(!vis(el))el=[...app.querySelectorAll('.abas-per [aria-pressed="true"],h1 .titulo,h2')].find(vis)||null;if(el){if(!el.hasAttribute('tabindex')&&!/^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(el.tagName))el.setAttribute('tabindex','-1');try{el.focus({preventScroll:true})}catch(_){}}}
 /* a falha aqui não passa calada: o formulário continua aberto com o erro, e salvar de novo termina a limpeza (os códigos continuam guardados) */
