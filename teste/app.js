@@ -1765,12 +1765,12 @@ function cardAtencao(c,m,s){
   const MAX=3,todos=!!S.atencaoTodos&&itens.length>MAX,titAt=itens.every(o=>o.pagar)?'Próximos a vencer':'Precisa de atenção';
   const btTodos=h('button',{type:'button',class:'at-todos','aria-expanded':String(todos),onclick(){S.atencaoTodos=!todos;render(true);const b=document.querySelector('.at-todos');if(b)b.focus({preventScroll:true})}},todos?'Mostrar menos':'Ver todos ('+itens.length+')');
   return h('section',{class:'card atencao'+(todos?'':' at-carro')+(itens.length===1?' at-um':''),'aria-label':titAt},h('div',{class:'at-top'},h('h2',null,titAt,h('span',{class:'at-n num'},itens.length)),
-      itens.length>MAX?btTodos:h('a',{class:'lk',href:'#contas'},'Ver contas')),
+      itens.length>MAX?btTodos:h('a',{class:'lk',href:'#contas',onclick(){S.planIr='contas'}},'Ver contas')),
     h('div',{class:'at-lista'},itens.map((o,i)=>h('div',{class:'at-row'+(!todos&&i>=MAX?' at-extra':'')},/* os de fora aparecem só no PDF */
       h('span',{class:'icq '+(o.cls==='vencida'?'bad':'warn'),'aria-hidden':'true'},o.ico),
       h('button',{class:'at-hit',type:'button',onclick:o.abrir,title:'Abrir'},h('span',{class:'at-t'},o.t),h('span',{class:'at-sub'},chip(o.d,o.cls),h('b',{class:'num at-v'},brl(o.v)))),
       o.pagar?h('button',{class:'btn contorno at-pagar',type:'button','aria-label':'Pagar '+o.t,onclick:()=>o.pagar()},'Pagar'):o.acao?h('button',{class:'btn contorno at-pagar',type:'button','aria-label':o.acao[0]+': '+o.t,onclick:()=>o.acao[1]()},o.acao[0]):null))),
-    todos?h('a',{class:'lk at-contas so-tela',href:'#contas'},'Ver contas'):null);
+    todos?h('a',{class:'lk at-contas so-tela',href:'#contas',onclick(){S.planIr='contas'}},'Ver contas'):null);
 }
 /* topo do mês com locais cadastrados: saldo disponível de verdade, o saldo de cada local e o total */
 /* locais lado a lado no topo (até 3 por linha; mais que isso quebra a linha) */
@@ -2791,14 +2791,15 @@ function viewMes(){
 
   /* metas */
   const metas=rows('metas').slice().sort((a,b)=>a.criado-b.criado),allR=rows('reservas');
-  resumo.push(cardDobra('metas',false,'Metas',null,addBtn('Meta',()=>formMeta()),metas.length?h('div',{class:'metas'},metas.map(mt=>{
+  const corpoMetas=()=>metas.length?h('div',{class:'metas'},metas.map(mt=>{
     const todas=allR.filter(r=>r.metaId===mt.id&&r.mes<=m),mine=todas.filter(r=>!programado(r)),progV=sum(todas.filter(programado),r=>cents(r.valor)),tot=sum(mine,r=>cents(r.valor)),mesV=sum(mine.filter(r=>r.mes===m),r=>cents(r.valor)),alvo=cents(mt.alvo),falta=Math.max(0,alvo-tot);
     return h('button',{class:'meta',type:'button',onclick:()=>formMeta(mt),'aria-label':'Editar meta '+mt.nome},
       h('h3',null,h('span',null,mt.nome),h('span',{class:'num'},brl(alvo))),
       h('dl',{class:'num'},h('dt',null,'Reservado neste mês'),h('dd',null,brl(mesV)),h('dt',null,'Total já reservado'),h('dd',null,brl(tot)),h('dt',null,'Falta para completar'),h('dd',null,falta?brl(falta):'Meta completa'),progV?[h('dt',null,'Programado'),h('dd',null,brl(progV))]:null,
         planoMeta(mt,m,tot,mesV,alvo),typeof previsaoMeta==='function'?previsaoMeta(mt):null),
       h('div',{class:'track'},h('i',{class:'res',style:'width:'+Math.min(100,alvo?tot/alvo*100:0)+'%'})))
-  })):h('p',{class:'empty'},'Crie uma meta (reserva de emergência, um curso, uma viagem) e ligue a ela os valores guardados em Reservas e investimentos.')));
+  })):h('p',{class:'empty'},'Crie uma meta (reserva de emergência, um curso, uma viagem) e ligue a ela os valores guardados em Reservas e investimentos.');
+  resumo.push(cardDobra('metas',false,'Metas',null,addBtn('Meta',()=>formMeta()),corpoMetas()));
 
   /* listas */
   const lContas=abaContas(c,m,{prevTem,copiando,faltaCp,antC});
@@ -2808,7 +2809,7 @@ function viewMes(){
   {const pn=resumo.find(e=>e&&e.classList&&e.classList.contains('panels')),mt=resumo.find(e=>e&&e.getAttribute&&e.getAttribute('data-dobra')==='metas');
     if(pn){pn.classList.add('mais-analises');if(mt){resumo.splice(resumo.indexOf(mt),1);pn.append(mt)}resumo.splice(resumo.indexOf(pn),0,h('h3',{class:'rot-secao mais-tit'},'Mais análises'))}}
   const kpiCedo=resumo[0]&&resumo[0].classList&&resumo[0].classList.contains('kpis')?resumo.shift():null;
-  out.push(h('div',{class:'mes-corpo vista-'+S.view},h('div',{class:'so-resumo'},heroEl,typeof avisoViagem==='function'?avisoViagem(m):null,atEl,avisos,typeof Inicio!=='undefined'?[Inicio.anel(c,m),Inicio.dica(m)]:null,kpiCedo,typeof cardAvisos==='function'&&!vazioMes?cardAvisos(m):null,resumo),h('div',{class:'so-contas'},lContas),h('div',{class:'so-lanc'},lanc)));
+  out.push(h('div',{class:'mes-corpo vista-'+S.view},h('div',{class:'so-resumo'},heroEl,typeof avisoViagem==='function'?avisoViagem(m):null,atEl,avisos,typeof Inicio!=='undefined'?[Inicio.anel(c,m),Inicio.dica(m)]:null,kpiCedo,typeof cardAvisos==='function'&&!vazioMes?cardAvisos(m):null,resumo),h('div',{class:'so-contas'},S.view==='contas'&&typeof Analises!=='undefined'?Analises.planejar(lContas,m,c,corpoMetas):lContas),h('div',{class:'so-lanc'},lanc)));
   return out;
 }
 /* aba Contas: resumo (pagas, falta, barra), vencidas de meses anteriores, contas do mês como lista de tarefas e faturas */
@@ -3015,8 +3016,8 @@ function viewPeriodos(){
   const Pant=P.semana?{semana:true,ini:addDias(P.ini,-7),fim:addDias(P.fim,-7)}:{meses:P.meses.map(mm=>addMes(mm,-P.passo)),passo:P.passo},
     Dant=dadosPeriodo(Pant),antOk=!faltando((Pant.semana?anosSemana(Pant):[...new Set(Pant.meses.map(anoDe))]).flatMap(y=>YEARLY.map(col=>keyOf(col,y)))).length,
     antRot=P.semana?'semana anterior':P.passo===1?MESES_ABR[Number(Pant.meses[0].slice(5))-1]:'período anterior',antTit=P.semana?'Semana anterior':P.passo===1?nomeMes(Pant.meses[0]):'Período anterior',catsAnt={};
-  /* Entradas e Saídas: ▲/▼ em % contra o período anterior do mesmo tamanho */
-  if(antOk&&temAbas){const vt=variacoesTotais(P,D,Dant),ks=kpis.children;if(vt&&vt.e)ks[0].append(vt.e);if(vt&&vt.s)ks[1].append(vt.s)}
+  let varS=null;/* Entradas e Saídas: ▲/▼ em % contra o período anterior do mesmo tamanho */
+  if(antOk&&temAbas){const vt=variacoesTotais(P,D,Dant),ks=kpis.children;if(vt&&vt.e)ks[0].append(vt.e);if(vt&&vt.s){varS=vt.s.cloneNode(true);ks[1].append(vt.s)}}
   for(const g of Dant.G)catsAnt[g.categoria||'Outros']=(catsAnt[g.categoria||'Outros']||0)+cents(g.valor);
   const catsPeriodo=()=>{const l=Object.entries(cats).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...l.map(x=>x[1])),da=(G,n)=>G.filter(g=>(g.categoria||'Outros')===n);
     const cores=coresCategorias(P.semana?P.ini.slice(0,7):P.meses[0]);
@@ -3042,7 +3043,9 @@ function viewPeriodos(){
       return aba('categorias',card('Gastos e contas por quem lançou',brl(D.gastos+D.contas),null,bars(porQuem,D.gastos+D.contas,'Os gastos e as contas pagas do período aparecem aqui, separados por quem lançou.')))})()));
   /* Resumo enxuto: categorias em poucas linhas (só na tela), meta de gastos, planejei guardar × guardei, fixos e variáveis */
   if(temAbas){const cores=coresCategorias(P.semana?P.ini.slice(0,7):P.meses[0]),abreCat=n=>dlgCategoria({nome:n,titulo:P.label,rotTotal:'Total do período',L:D.G.filter(g=>(g.categoria||'Outros')===n),total:D.gastos,ant:antOk?{rot:antTit,v:catsAnt[n]||0}:null,variosAnos:false});
-    const cc=quadroCategoriasCurto(cats,D.gastos,cores,abreCat);if(cc)cc.classList.add('so-tela');
+    /* v88: o painel abre o Resumo; a rosca toma o lugar do quadro curto de categorias (que fica para quem não tem o analises.js) */
+    let cc=null;if(typeof Analises!=='undefined')out.splice(out.indexOf(kpis),0,...aba('resumo',Analises.painel(P,D,{cats,cores,abre:abreCat,varS})));
+    else{cc=quadroCategoriasCurto(cats,D.gastos,cores,abreCat);if(cc)cc.classList.add('so-tela')}
     const novos=[cc,quadroMetaGastos(P,D,cats),quadroGuardar(P,D),quadroFixosVariaveis(D)].filter(Boolean);
     if(novos.length)out.push(aba('resumo',h('div',{class:'panels'},novos)))}
   if(P.semana){
@@ -3316,7 +3319,7 @@ function viewAjustes(){
       ['regras','Regras automáticas',n1((c.regrasCat||[]).length,'regra','regras').replace(/^0 regras$/,'Nenhuma regra'),()=>[cardRegras(c)]],
       ['itens','Itens e produtos','Categorias com itens da compra · tamanho padrão',()=>[cardCatItens(c),typeof cardPadroes==='function'?cardPadroes():null]]]],
     ['Planejamento',[['metas','Metas do mês','Meta de gastos e quanto guardar',()=>[typeof cardMetasMes==='function'?cardMetasMes(c):null]],
-      ['orcamento','Orçamento por categoria',n1(Object.keys(c.orcamento||{}).length,'limite definido','limites definidos').replace(/^0 limites definidos$/,'Nenhum limite definido'),()=>[cardOrcamento(c)]]]],
+      ['orcamento','Orçamento por categoria',n1(Object.values(c.orcamentos||{}).filter(v=>cents(v)>0).length,'limite definido','limites definidos').replace(/^0 limites definidos$/,'Nenhum limite definido'),()=>[cardOrcamento(c)]]]],
     ['Aparelho e dados',[['aparencia','Aparência','Tema '+((TEMAS.find(x=>x[0]===temaGuardado())||[])[1]||'').toLowerCase()+' · '+((CORES.find(x=>x[0]===corGuardada())||[])[1]||''),()=>[cardAparencia()]],
       ['backup','Cópia de segurança','Baixar ou restaurar todos os dados',()=>[cardBackup()]]]
       .concat(S.email?[['conta','Seu nome e sua conta',S.email,()=>[cardUsuario()]]]:[])]];
@@ -3464,7 +3467,7 @@ function render(force){
       /* Períodos e Ajustes: o "+" fica (sem o buraco no rodapé) e leva ao Mês para lançar */
       fora=!vistaMes()&&dentro&&!S.naoMembro&&(S.view==='periodos'||S.view==='ajustes');
     $('#nav-mais').style.visibility=vm&&S.mesPronto||fora?'':'hidden';if(typeof Deslizar!=='undefined'&&Deslizar.aberto())Deslizar.fechar(true);$('#nav-mais').disabled=!(vm&&S.mesPronto||fora);
-    $('#tela-tit').textContent=!dentro||S.naoMembro?'Finanças da casa':S.view==='mes'?MESES[Number(S.mes.slice(5))-1]:S.view==='lancamentos'?'Lançamentos':S.view==='contas'?'Contas':S.view==='saidas'?'Saídas':S.view==='entradas'?'Entradas':S.view==='periodos'?'Períodos':'Ajustes';
+    $('#tela-tit').textContent=!dentro||S.naoMembro?'Finanças da casa':S.view==='mes'?MESES[Number(S.mes.slice(5))-1]:S.view==='lancamentos'?'Lançamentos':S.view==='contas'?'Planejar':S.view==='saidas'?'Saídas':S.view==='entradas'?'Entradas':S.view==='periodos'?'Análises':'Ajustes';
     $('#top-mes').replaceChildren(vm?pilulaMes():'');$('#top-aj').hidden=!dentro||S.naoMembro;
     /* v88: a inicial de quem usa, com a engrenagem no canto, abre os Ajustes; a lupa busca em todos os meses */
     {const nm=euNome(),aj=$('#top-aj');aj.replaceChildren(nm?h('b',{'aria-hidden':'true'},nm.trim()[0].toUpperCase()):svgIco('pessoa',20),h('i',{'aria-hidden':'true'},svgIco('ajustes',12)));

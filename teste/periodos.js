@@ -46,7 +46,7 @@ function abasPeriodo(out){
     /* a faixa fica à vista: se a pessoa rolou para baixo, volta para o começo das abas */
     const r=nav.getBoundingClientRect();if(r.top<0)nav.scrollIntoView({block:'start'})}},rot));
   const fala=h('span',{class:'so-leitor','aria-live':'polite'});
-  const nav=h('nav',{class:'abas-per pills so-tela','aria-label':'Partes de Períodos'},botoes,fala);
+  const nav=h('nav',{class:'abas-per pills so-tela','aria-label':'Partes de Análises'},botoes,fala);
   /* caixas sem aba própria (a grade dos quadros) somem quando nada dentro delas é da aba: sem buraco no topo */
   const caixas=out.filter(el=>el&&el.nodeType===1&&!el.hasAttribute('data-aba')&&el.querySelector('[data-aba]'));
   const aplicar=k=>{for(const el of marcados)el.classList.toggle('fora-aba',el.getAttribute('data-aba')!==k);
@@ -110,7 +110,7 @@ function formMetasMes(){
 function cardMetasMes(c){
   const g=cents(c.metaGastos),r=cents(c.metaGuardar);
   return card('Metas do mês',null,null,
-    h('p',{class:'note',style:'margin-bottom:8px'},'Aparecem em Períodos, no Resumo de cada mês: quanto ainda pode gastar e quanto guardou do planejado.'),
+    h('p',{class:'note',style:'margin-bottom:8px'},'Aparecem na tela inicial e em Análises, no Resumo de cada mês: quanto ainda pode gastar e quanto guardou do planejado.'),
     h('dl',{class:'num metas-mes'},h('dt',null,'Meta de gastos'),h('dd',null,g>0?brl(g)+' por mês':'Não definida'),
       h('dt',null,'Guardar por mês'),h('dd',null,r>0?brl(r):'Pelo prazo das metas')),
     h('button',{type:'button',class:'btn small',onclick:formMetasMes},'Definir metas do mês'))}
@@ -176,7 +176,7 @@ function quadroCategoriasCurto(cats,total,cores,abre){
 function irQuadroPer(aba,quadro){
   const b=document.querySelector('[data-aba-bt="'+aba+'"]');if(b&&b.getAttribute('aria-pressed')!=='true')b.click();
   const secs=[...document.querySelectorAll('#app section.card')],sec=secs.find(s=>s.getAttribute('data-dobra')===quadro)||secs.find(s=>s.getAttribute('data-titulo')===quadro);
-  if(!sec)return;const bt=sec.querySelector('.dobra-bt');
+  if(!sec){const nv=document.querySelector('.abas-per');if(nv)nv.scrollIntoView({block:'start'});return}const bt=sec.querySelector('.dobra-bt');
   if(sec.classList.contains('fechado')&&bt)bt.click();
   const alvo=bt||sec.querySelector('h2');if(alvo){if(!/^BUTTON$/.test(alvo.tagName))alvo.setAttribute('tabindex','-1');try{alvo.focus({preventScroll:true})}catch(_){}}
   sec.scrollIntoView({block:'start'})}

@@ -1524,7 +1524,7 @@ function corpoAssinaturas(as){
 const dadosPergunta=()=>({gastos:gastosAvisos(),entradas:entradasAvisos(),contas:contasAvisos(),categorias:cfg().categorias,tiposEntrada:cfg().tiposEntrada});
 function respostaPergunta(q,d){const r=Avisos.responder(q,d,hoje()),p=(...t)=>h('p',{class:'note'},t);
   const cfx=!r.ok&&r.motivo==='assunto'&&r.termo?rows('contas').find(c=>c.nome&&norm(c.nome).includes(norm(r.termo))):null;
-  if(cfx)return h('div',{class:'av-resp nao'},h('b',null,'"'+cfx.nome+'" é uma conta fixa.'),p('Nas perguntas entram só as contas fixas já pagas, e esta ainda não foi paga no período. Veja o valor previsto na aba Contas.'));
+  if(cfx)return h('div',{class:'av-resp nao'},h('b',null,'"'+cfx.nome+'" é uma conta fixa.'),p('Nas perguntas entram só as contas fixas já pagas, e esta ainda não foi paga no período. Veja o valor previsto em Planejar, na parte Contas.'));
   if(!r.ok)return h('div',{class:'av-resp nao'},h('b',null,'Não entendi a pergunta.'),p(r.motivo==='assunto'?'Não achei "'+r.termo+'" nas categorias, nos comércios, nos marcadores, nas contas fixas já pagas nem nos tipos de entrada.'
     :r.motivo==='periodo'?'Não reconheci o período. Use um de cada vez: "este mês", "mês passado", "em novembro", "em 2025" ou "nos últimos 3 meses".':'Comece com "Quanto gastei", "Quanto recebi", "Qual o maior gasto" ou "Quantas vezes fui em".'),p('Toque num dos exemplos para ver como perguntar.'));
   const a=r.assunto,ent=r.intencao==='recebi',conta=a&&a.tipo==='conta',per=r.periodo.rot,Per=per[0].toUpperCase()+per.slice(1),TIP={categoria:['Categoria','Categorias'],marcador:['Marcador','Marcadores'],comercio:['Comércio','Comércios'],conta:['Conta fixa','Contas fixas']},

@@ -1,6 +1,6 @@
 /* Dados inventados do endereço de teste: três meses até hoje. Nada aqui é real. */
 (()=>{const m=S.mesHoje,dia=+hoje().slice(8,10),p2=n=>String(n).padStart(2,'0');let n=0;
-const menos=(x,q)=>{let[a,b]=x.split('-').map(Number);b-=q;while(b<1){b+=12;a--}return a+'-'+p2(b)};
+const menos=(x,q)=>{let[a,b]=x.split('-').map(Number);b-=q;while(b<1){b+=12;a--}while(b>12){b-=12;a++}return a+'-'+p2(b)};
 const meses=[menos(m,2),menos(m,1),m],ini=meses[0];
 S.config=Object.assign({},S.config||{},{pessoas:['Ana','Bruno'],cartoes:['Nubank','Itaú'],locais:[
 {id:'A',nome:'Conta Itaú',tipo:'conta',dono:'Ana',inicial:1800,desde:ini},{id:'B',nome:'Vale alimentação',tipo:'outro',dono:'Bruno',inicial:300,desde:ini},{id:'C',nome:'Dinheiro',tipo:'dinheiro',dono:'',inicial:420,desde:ini}]});
