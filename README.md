@@ -1001,7 +1001,13 @@ Enquanto a remodelação não termina, `teste/` pode estar em uma versão mais n
 - Nova seção Lanches: cachorro-quente (o "DOG" de lanchonete), X-salada, sanduíche, misto-quente, salgado, espetinho, cafezinho.
 - Item que o app não conhece pelo nome fica na seção do tipo do gasto: lanche, iFood e restaurante em Lanches ("MOLHO DUPLO" do cachorro-quente); farmácia, roupa ou presente com o nome do tipo. Compras de mercado e padaria continuam em "Outros", porque o tipo do gasto não diz o que é o item.
 - Cada regra tem uma lista do que o produto não é, para não errar com o nome parecido. Por exemplo, folha de mostarda, cravo vermelho (flor), tinta louro, vela de canela, saco para lanche, mistura para bolo, pão e salsicha de cachorro-quente e milho de pipoca não entram nesses produtos.
-- Correção salva que era só o nome que o próprio app deu ao item quando não o conhecia ("Azeitona verde fatia") cede à regra nova. Correção feita com outro nome continua valendo.
+- As regras novas só valem quando a palavra abre o nome, com uma marca ou prefixo conhecido antes. No meio do nome ela costuma ser sabor, cor ou perfume ("SABONETE ERVA DOCE", "CAMISA MOSTARDA", "MEIA CANELA"), e o item fica com o tipo do gasto.
+- Folha de mostarda tem produto próprio, "Mostarda (folha)", em Hortifrúti. Mistura para bolo vai para "Massa pronta". Pasta e manteiga de amendoim têm produto próprio.
+- Temperos, lanches, castanhas, molhos, amendoim, bolo, paçoca e pipoca comparam preço item com item, como as carnes: o cravo não é comparado com o orégano, nem o X-salada com o cafezinho. O cartão mostra os itens; com mais de 4, os de maior gasto e "e mais N".
+- Comprado num gasto de lanche ou restaurante, o que seria carne, hortifrúti, frios, padaria, mercearia ou prato pronto conta como Lanches ("DOG FRANGO", hambúrguer, batata frita). Assim, não muda o preço do quilo do mercado. Bebida, doce e o produto digitado no item continuam como estão.
+- A seção pelo tipo do gasto vem do histórico todo, igual em qualquer período, e só vale para produto que o app não conhece pelo nome. Categoria parecida com uma seção existente vai para ela ("Pets" vai para Pet).
+- A busca da aba Compras acha também os cortes e os nomes dos itens ("picanha", "cravo").
+- Correções salvas: uma migração única (os Ajustes guardam `apelidosV: 91`) tira só a correção que era o nome que o app dava ao item quando não o conhecia ("Azeitona verde fatia") e que só uma regra nova reconhece. A resposta "É outro produto" dada antes continua valendo. Correção que juntava grafias no nome antigo passa para o produto novo, e o tamanho padrão salvo com o nome antigo do item continua valendo.
 
 ## Versão 90: correções da revisão independente da 89
 

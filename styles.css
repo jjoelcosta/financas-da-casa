@@ -2228,5 +2228,5 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
   .lan-row:hover{background:var(--line-in)}
 }
 /* v91: cortes de cada grupo de carne no cartão do produto ("Miúdos bovinos · Item: Fígado") */
-.pc-cortes{display:block;font-size:13px;line-height:1.35;color:var(--muted2);margin:2px 0 4px;text-align:left;overflow-wrap:break-word}
+.pc-cortes{display:block;min-width:0;font-size:13px;line-height:1.35;color:var(--muted2);margin:2px 0 4px;text-align:left;overflow-wrap:break-word}
 .pc-cortes small{font-size:12px;font-weight:700;color:var(--muted)}

@@ -569,7 +569,9 @@ function quadrosEvolucao(P){
    ===================================================================================== */
 const ajustesNota=()=>{const aj={apelidos:cfg().apelidos||{},padroes:cfg().padroes||{}};
   /* tamanho habitual de cada produto, tirado de todas as compras com itens já carregadas (a mesma regra em todos os quadros) */
-  if(typeof Nota!=='undefined'&&Nota.habitos)aj.habitos=Nota.habitos(comprasDe(rows('gastos')),aj);return aj};
+  if(typeof Nota!=='undefined'&&Nota.habitos)aj.habitos=Nota.habitos(comprasDe(rows('gastos')),aj);
+  /* v91: a seção de cada produto desconhecido pelo tipo do gasto vem do histórico todo (a mesma em qualquer período) */
+  if(typeof Nota!=='undefined'&&Nota.secoesGasto)aj.secoes=Nota.secoesGasto(comprasDe(rows('gastos')),aj);return aj};
 const lojaDe=g=>nomeLimpo(g.nota&&g.nota.loja||g.descricao||g.categoria||'Sem nome');
 const comprasDe=(G,pago)=>G.map(g=>({g,itens:Array.isArray(g.itens)?g.itens.filter(x=>x&&typeof x==='object'):[]})).filter(o=>o.itens.length).map(({g,itens})=>{const ip=pago?itensPagos(g,itens):itens;
   const o={data:g.data||'',loja:lojaDe(g),itens:ip,ref:g};if(ip!==itens)o.descontado=true;return o});
@@ -877,7 +879,7 @@ function campoItens(val,api){
         return[h('p',null,'"'+d.nome+'" '+(d.motivo==='incerto'?'foi entendido como '+d.produto+'. É isso?':'parece com um produto que você já tem. É o mesmo?')),
           h('div',{class:'addline'},d.sugestoes.map(sg=>h('button',{type:'button',class:'btn small',onclick:fixar(sg)},(d.motivo==='incerto'?'Sim, é ':'É ')+sg)),h('button',{type:'button',class:'btn small ghost',onclick:fixar(d.outro)},'É outro produto'))]})));
       const hist=comprasDe(rows('gastos').filter(g=>!(api.it&&g.id===api.it.id))),v=api.vals();
-      if(hist.length){const al=Nota.alertasPreco({data:v.data,loja:lojaDe({nota:st.nota,descricao:v.descricao,categoria:v.categoria}),itens:st.itens.map(x=>Object.assign({},x,{produto:x.produto||undefined}))},hist,{apelidos:apelidos(),padroes:cfg().padroes||{}}).slice(0,6);
+      if(hist.length){const al=Nota.alertasPreco({data:v.data,loja:lojaDe({nota:st.nota,descricao:v.descricao,categoria:v.categoria}),ref:{categoria:v.categoria},itens:st.itens.map(x=>Object.assign({},x,{produto:x.produto||undefined}))},hist,{apelidos:apelidos(),padroes:cfg().padroes||{}}).slice(0,6);
         const base=b=>b==='un'?' a unidade':b==='kg'?' o quilo':' o litro';
         if(al.length)alertas.append(h('div',{class:'itens-al'},h('p',null,h('b',null,'Preço em relação às suas compras')),al.map(a=>h('p',{class:a.tipo==='mais_caro'?'neg':'pos'},a.produto+(a.item?' ('+a.item+')':'')+': '+brl(cents(a.unit))+base(a.base)+', '+NF_PCT.format(Math.abs(a.pct))+'% '+(a.tipo==='mais_caro'?'acima do menor preço dos últimos 90 dias (':'abaixo da última compra (')+brl(cents(a.ref.unit))+base(a.base)+(a.ref.loja?' em '+a.ref.loja:'')+').'))))}}
     if(btColarT)btColarT.textContent=st.itens.length?'Colar outra nota':'Colar nota';limpar.hidden=!st.itens.length;if(limpar.dataset.sure){delete limpar.dataset.sure;limpar.textContent='Limpar itens'}atualizarResumo()};
@@ -1056,7 +1058,7 @@ function quadrosProdutos(P){
   const cartao=p=>h('button',{type:'button',class:'prod-card','data-prod':p.produto,'data-chave':p.chave,onclick:()=>dlgProduto(p.produto,{C,txt:noPeriodo(P),ini:perIni,fim:perFim,kk:medida(p)?p.base+'|'+(p.semMedida?1:0):''}),title:'Ver cada compra de '+p.produto+(medida(p)?' ('+medida(p)+')':'')},
     h('span',{class:'pc-top'},h('span',{class:'pc-tit'},h('b',{class:'pc-nome'},p.produto),medida(p)?h('small',{class:'pc-med'},medida(p)):null),h('b',{class:'pc-gasto num'},brl(cents(p.gasto)))),
     /* v91: nos grupos de cortes, o nome de cada corte, mesmo quando é um só ("Miúdos bovinos: Fígado") */
-    p.cortes&&p.cortes.length?h('span',{class:'pc-cortes'},h('small',null,/^(Carne|Cordeiro)/.test(p.produto)||p.produto==='Frangos e aves'?(p.cortes.length>1?'Cortes: ':'Corte: '):(p.cortes.length>1?'Itens: ':'Item: ')),p.cortes.map(x=>x.nome).join(', ')):null,
+    p.cortes&&p.cortes.length?h('span',{class:'pc-cortes'},h('small',null,/^(Carne|Cordeiro)/.test(p.produto)||p.produto==='Frangos e aves'?(p.cortes.length>1?'Cortes: ':'Corte: '):(p.cortes.length>1?'Itens: ':'Item: ')),p.cortes.slice(0,4).map(x=>x.nome).join(', ')+(p.cortes.length>4?' e mais '+(p.cortes.length-4):'')):null,
     h('span',{class:'pc-dados'},
       p.semMedida?dado('Quantidade','sem peso ou tamanho'):dado('Quantidade',qt(p.qtd)+un(p.base)),
       emb(p)?dado(emb(p)===1?'Embalagem':'Embalagens',qt(emb(p))):null,
@@ -1080,7 +1082,7 @@ function quadrosProdutos(P){
   const lista=h('div',{class:'prod-lista'}),conta=h('p',{class:'note prod-conta','aria-live':'polite'}),MAXP=40;
   const busca=h('input',{type:'search',class:'prod-busca',placeholder:'Buscar produto (ex.: ovos)',autocomplete:'off','aria-label':'Buscar produto',value:S.prodBusca||'',oninput(){S.prodBusca=busca.value;S.prodTodos=false;pintar()}});
   const ordem=h('select',{class:'prod-ordem','aria-label':'Ordenar produtos',onchange(){S.prodOrdem=ordem.value;pintar()}},ORD.map(([k,l])=>h('option',{value:k},l)));ordem.value=ORD.some(o=>o[0]===S.prodOrdem)?S.prodOrdem:'gasto';
-  const pintar=()=>{const q=norm((S.prodBusca||'').trim()),o=ORD.find(x=>x[0]===ordem.value)||ORD[0],L=rp.filter(p=>(!q||norm(p.produto).includes(q))&&(!secSel||secP(p)===secSel)).sort(o[2]),ver0=S.prodTodos||q?L:L.slice(0,MAXP),pos=new Map(ver0.map((p,i)=>[p,i]));
+  const pintar=()=>{const q=norm((S.prodBusca||'').trim()),o=ORD.find(x=>x[0]===ordem.value)||ORD[0],L=rp.filter(p=>(!q||norm(p.produto).includes(q)||(p.cortes||[]).some(c=>norm(c.nome).includes(q))||(p.nomes||[]).some(n=>norm(n).includes(q)))&&(!secSel||secP(p)===secSel)).sort(o[2]),ver0=S.prodTodos||q?L:L.slice(0,MAXP),pos=new Map(ver0.map((p,i)=>[p,i]));
     /* os 40 primeiros pela ordem escolhida (o que mais pesou não fica escondido atrás de uma seção grande), mostrados agrupados por seção */
     const ver=ver0.slice().sort((a,b)=>secIdx[secP(a)]-secIdx[secP(b)]||pos.get(a)-pos.get(b));
     lista.replaceChildren(h('div',{class:'prod-lista-in'},ver.length?comSecoes(ver,q):h('p',{class:'empty'},q?'Nenhum produto com "'+(S.prodBusca||'').trim()+'"'+(secSel?' em '+secSel:'')+' neste período.':'Nenhum produto'+(secSel?' em '+secSel:'')+' neste período.'),
