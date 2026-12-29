@@ -10,17 +10,17 @@ const linha = r => r.itens.map(i => [i.nome, i.qtd, i.un, i.unit, i.total]);
 /* ---- números ---- */
 eq('numero BR', [N.numero('1.234,56'), N.numero('27,50'), N.numero('1.00'), N.numero('0.356'), N.numero('R$ 5,90')], [1234.56, 27.5, 1, 0.356, 5.9]);
 
-/* ---- chave e QR (chave real de documento público, citada em nota de reembolso parlamentar) ---- */
-const CH = '53230205901688000102650020002174981849639893';
+/* ---- chave e QR (chave fictícia, com CNPJ de exemplo e dígito verificador calculado) ---- */
+const CH = '53230211222333000181650020002174981849639912';
 const c = N.lerChave(CH);
-eq('chave: campos', [c.uf, c.mes, c.cnpj, c.modelo, c.serie, c.numero, c.valida, c.nfce], ['DF', '2023-02', '05901688000102', '65', 2, 217498, true, true]);
+eq('chave: campos', [c.uf, c.mes, c.cnpj, c.modelo, c.serie, c.numero, c.valida, c.nfce], ['DF', '2023-02', '11222333000181', '65', 2, 217498, true, true]);
 eq('chave: dígito errado', N.lerChave(CH.slice(0, 43) + '4').valida, false);
 eq('chave: tamanho errado', N.lerChave('123'), null);
 const URL1 = 'https://ww1.receita.fazenda.df.gov.br/DecVisualizador/Nfce/qrcode?p=' + CH + '%7C2%7C1%7C1%7CBCFD251D49A2995E08F57036A9E8844E539B66B9';
 eq('QR v2 codificado', [N.lerQr(URL1).chave, N.lerQr(URL1).url === URL1], [CH, true]);
 eq('QR v2 com barras', N.lerQr('http://www.fazenda.df.gov.br/nfce/qrcode?p=' + CH + '|2|1|1|ABCDEF').chave, CH);
 eq('QR v1 chNFe', N.lerQr('http://x.gov.br/nfce?chNFe=' + CH + '&nVersao=100&tpAmb=1').chave, CH);
-eq('QR: só a chave com espaços', N.lerQr('5323 0205 9016 8800 0102 6500 2000 2174 9818 4963 9893').chave, CH);
+eq('QR: só a chave com espaços', N.lerQr('5323 0211 2223 3300 0181 6500 2000 2174 9818 4963 9912').chave, CH);
 eq('QR: texto qualquer', N.lerQr('https://exemplo.com/promo'), null);
 /* nota em contingência: 35º número da chave é 9; o QR traz o dia e o valor total */
 { const dv = c43 => { let s = 0, p = 2; for (let i = 42; i >= 0; i--) { s += Number(c43[i]) * p; p = p === 9 ? 2 : p + 1; } const r = 11 - (s % 11); return r >= 10 ? 0 : r; };
@@ -61,7 +61,7 @@ Cartão de Débito 26,20
 Informação dos Tributos Totais Incidentes (Lei Federal 12.741/2012) R$: 3,10
 
 Chave de acesso:
-5323 0205 9016 8800 0102 6500 2000 2174 9818 4963 9893
+5323 0211 2223 3300 0181 6500 2000 2174 9818 4963 9912
 
 Informações gerais da Nota
 EMISSÃO NORMAL
@@ -341,7 +341,8 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
   eq('foto sem nota: nenhum item', [F(['uma paisagem qualquer\n12 34']).itens.length,F(['']).itens.length,F([]).itens.length], [0,0,0]);
   eq('foto: linha de total e de pagamento não viram item', F([limpo]).itens.some(x=>/TOTAL|DEBITO|CARTAO/i.test(x.nome)), false);
   eq('foto: CNPJ com dígito errado não é aceito', F([limpo.replace('11222333000181','11222333000189')]).cnpj, '');
-  eq('foto: chave só entra se o dígito confere', [F([limpo+'\n5323 0205 9016 8800 0102 6500 2000 2174 9818 4963 9893']).chave.length, F([limpo+'\n5323 0205 9016 8800 0102 6500 2000 2174 9818 4963 9890']).chave], [0,'']);
+  eq('foto: chave só entra se o dígito confere', [F([limpo+'\n5323 0211 2223 3300 0181 6500 2000 2174 9818 4963 9912']).chave.length, F([limpo+'\n5323 0211 2223 3300 0181 6500 2000 2174 9818 4963 9910']).chave], [44,'']);
+  eq('foto: chave de outra loja (CNPJ diferente do da nota) não entra', F([limpo+'\n5323 0211 4447 7700 0161 6500 2000 2174 9818 4963 9912']).chave, '');
   /* com desconto: vale o VALOR A PAGAR (como na nota colada); a soma dos itens confere com o total antes do desconto */
   { const its='1 ARROZ TIPO 1 5KG        1,000Un  24,90     24,90\n2 FEIJAO 1KG               1,000Un   8,49      8,49\n3 CAFE 500G                1,000Un  24,90     24,90\n';
     const d=F([its+'VALOR TOTAL R$ 58,29\nDESCONTO R$ 3,29\nVALOR A PAGAR R$ 55,00\nDinheiro 55,00']);
