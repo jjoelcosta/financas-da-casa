@@ -1,0 +1,2 @@
+zxing-wasm 3.1.9 (https://github.com/Sec-ant/zxing-wasm), licença MIT; usa o ZXing-C++ (Apache-2.0).
+Cópia sem alteração, servida daqui (sem CDN). Só a parte de leitura. Quem usa é o leitorqr.js.
