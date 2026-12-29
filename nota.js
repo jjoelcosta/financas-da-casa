@@ -894,13 +894,30 @@
   /* v90: aceita também o cupom impresso "NOME 1,554 KG x 29,90 46,46": o "x" entre a unidade e o preço, a quantidade inteira só quando vem o "x"
      ("2 UN x 4,99") e o preço meio borrado ("t1,93", "241,9)"), que só serve de pista: acertarItem acha o preço que fecha a conta */
   var LINHA_FOTO = /^\W{0,4}(?:([0-9IlOo|]{1,3})\W{0,2}\s+)?(?:([0-9OoNnDdCcQIlGgEeASsBb|)\]]{6,16})\W{0,2}\s+)?(.+?)\s+(\d{1,3}[.,]\s?\d{3}|\d{1,3}(?=\s*[A-Za-z][A-Za-z0-9]{0,3}\W{0,4}\s+[xX\u00d7*]\s))\s*([A-Za-z][A-Za-z0-9]{0,3})\W{0,4}\s+(?:[xX\u00d7*]\s+)?\W{0,3}(?:[A-Za-z](?=\d))?(\d{1,5}[.,]\d{1,3})\)?\s+\W{0,3}(\d{1,5}[.,]\d{2})\W{0,3}$/;
+  /* v90: outros desenhos de linha de item (farmácia, restaurante, loja, padaria, cupom antigo), lidos do fim para o começo:
+     VALOR (a coluna mais confiável) ← "=" ← PREÇO (pode vir borrado: só pista) ← "x" ← UNIDADE conhecida ← QUANTIDADE (inteira ou com casas).
+     Aceita "R$" antes dos valores e o código fiscal depois do valor ("T1", "F"), que sai antes (semTaxa). A unidade precisa ser uma das conhecidas:
+     é ela que impede um número solto no nome ("BISCOITO 2 PACOTES") de virar quantidade */
+  var UN_GERAL = '(UNID|UNI|UND|UN|KGS|KG|GRS|GR|G|LTS|LT|L|ML|PCTS|PCT|PCS|PC|CXS|CX|DZ|FDS|FD|M2|M3|MT|M|SC|PAR|KIT|RL|TB|FR|GL|BD|BJ|EMB|POTE|VD)\\.?';
+  var CAUDA_GERAL = '(\\d{1,4}(?:[.,]\\s?\\d{1,3})?)\\s*' + UN_GERAL + '\\s+(?:[xX\\u00d7*]\\s*)?(?:R\\$\\s*)?\\W{0,2}([0-9OoIlBSgZ|]{1,5}[.,][0-9OoIlBSgZ]{1,3})\\)?\\s+(?:=\\s*)?(?:R\\$\\s*)?\\W{0,3}(\\d{1,5}[.,]\\d{2})\\W{0,3}$';
+  var LINHA_GERAL = new RegExp('^\\W{0,4}(?:([0-9IlOo|]{1,3})\\W{0,2}\\s+)?(?:([0-9OoNnDdCcQIlGgEeASsBb|)\\]]{6,16})\\W{0,2}\\s+)?(.+?)\\s+' + CAUDA_GERAL, 'i');
+  /* a segunda linha de um item em duas linhas: só os números ("1 UN x 24,90 24,90") */
+  var SO_NUMEROS = new RegExp('^\\W{0,3}' + CAUDA_GERAL, 'i');
+  function semTaxa(l) { var m = /^(.*\d[.,]\d{2})\s+[A-Za-z]{1,2}\d{0,2}\W{0,2}$/.exec(l); return m ? m[1] : l; }
+  /* letras que a foto põe no lugar de números, só dentro do preço (que é pista): B=8, S=5, g=9, Z=2 */
+  function precoFoto(s) { return String(s).replace(/B/g, '8').replace(/S/g, '5').replace(/g/g, '9').replace(/Z/g, '2'); }
+  function linhaItem(l, prox) { var m = LINHA_FOTO.exec(l); if (m) return { m: m, usa: 1 };
+    m = LINHA_GERAL.exec(semTaxa(l)); if (m) return { m: m, usa: 1 };
+    /* nome nesta linha, números na seguinte */
+    if (prox && /[A-Za-z]{2}/.test(l) && !FIM_FOTO.test(l) && SO_NUMEROS.test(semTaxa(prox))) { var j = l + ' ' + prox; m = LINHA_FOTO.exec(j) || LINHA_GERAL.exec(semTaxa(j)); if (m) return { m: m, usa: 2 }; }
+    return null; }
   var FIM_FOTO = /total|itens|cart[aã]o|d[eé]bito|cr[eé]dito|dinheiro|\bpix\b|troco|desconto|tribut|consumidor|chave de acesso/i;
   function lerUmaFoto(texto) {
     var linhas = String(texto || '').slice(0, 60000).replace(/\r/g, '').replace(/[\u2014\u2013]/g, '-').split('\n').map(function (l) { return l.replace(/[\u00a0\t]/g, ' ').replace(/\s+/g, ' ').trim(); }).filter(Boolean);
     var o = { itens: [], total: NaN, bruto: NaN, desconto: NaN, loja: '', cnpj: '', data: '', chave: '', contingencia: false }, m, i, comecou = false, fim = -1;
     for (i = 0; i < linhas.length; i++) {
-      var l = linhas[i];
-      if ((m = LINHA_FOTO.exec(l)) && /[A-Za-z]{2}/.test(m[3])) {
+      var l = linhas[i], li = linhaItem(l, linhas[i + 1]);
+      if (li && (m = li.m) && /[A-Za-z]{2}/.test(m[3])) { if (li.usa === 2) i++; m[6] = precoFoto(m[6]);
         var a = acertarItem(m[4].replace(/\s/g, ''), m[6], m[7]), nome = limparNome(semAcento(codigoFora(m[3])).replace(/^[^A-Za-z0-9]+/, '').replace(/[^A-Za-z0-9%.,+/ -]/g, ' ').replace(/\s+/g, ' ')).toUpperCase();
         var cod = String(m[2] || '').replace(/[OoQDd]/g, '0').replace(/[Il|]/g, '1'); if (!/^\d{6,14}$/.test(cod)) cod = '';
         var it = item(nome, cod, a.qtd, unFoto(m[5]), a.unit, a.total); it.num = m[1] ? Number(String(m[1]).replace(/[OoQ]/g, '0').replace(/[Il|]/g, '1')) || 0 : 0; it.ok = a.ok; it.pos = o.itens.length; if (a.outro != null) it.outro = { total: a.outro, qtd: numFoto(m[4].replace(/\s/g, '')), unit: numFoto(m[6]) };
@@ -913,7 +930,7 @@
     var t = linhas.join('\n');
     /* TOTAL: o que foi pago. Com desconto, a NFC-e traz "VALOR TOTAL" (antes do desconto), "DESCONTO" e "VALOR A PAGAR": vale o valor a pagar,
        como na nota colada. Sem essas linhas, "TOTAL R$ 30,39" (às vezes sem a primeira letra); sem o total, o valor da forma de pagamento menos o troco */
-    var vp = /(?:^|\n)\W{0,3}(?:valor\s+)?(?:\w{0,2}tal\s+)?a\s+pagar\D{0,8}(\d{1,6}[.,]\d{2})/i.exec(t),
+    var vp = /(?:^|\n)\W{0,3}(?:valor\s+|[a-z0-9]{2,6}\s+(?=(?:\w{0,2}tal\s+)?[aà]\s+pagar))?(?:\w{0,2}tal\s+)?[aà]\s+pagar\D{0,8}(\d{1,6}[.,]\d{2})/i.exec(t),
       /* v90: "VALOR" lido borrado ("AALOR TOTAL R$ 110,20") também vale */
       vt = /(?:^|\n)\W{0,3}(?:valor\s+|[a-z0-9]{2,6}\s+(?=total))?\w{0,2}tal\s*(?:a\s+pagar)?\s*R?\$?\s*:?\s*(\d{1,6}[.,]\d{2})\s*(?:\n|$)/i.exec(t),
       vd = /(?:^|\n)\W{0,3}\w{0,2}sconto\w{0,2}\D{0,12}(\d{1,6}[.,]\d{2})/i.exec(t);

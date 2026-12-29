@@ -1,0 +1,100 @@
+[
+ {
+  "nome": "mercado padrão (3 casas)",
+  "texto": "001 7891000100103 ARROZ TIPO 1 5KG 1,000 UN 24,90 24,90\n002 7891000100110 FEIJAO PRETO 1KG 2,000 UN 8,49 16,98\nVALOR TOTAL R$ 41,88",
+  "itens": 2,
+  "total": 41.88,
+  "soma": 41.88
+ },
+ {
+  "nome": "mercado qtd inteira, sem x",
+  "texto": "001 7891000100103 ARROZ TIPO 1 5KG 1 UN 24,90 24,90\n002 7891000100110 FEIJAO PRETO 1KG 2 UN 8,49 16,98\nVALOR TOTAL R$ 41,88",
+  "itens": 2,
+  "total": 41.88,
+  "soma": 41.88
+ },
+ {
+  "nome": "com \"x\" e \"=\"",
+  "texto": "1 ARROZ TIPO 1 5KG 1 UN x 24,90 = 24,90\n2 FEIJAO PRETO 1KG 2 UN x 8,49 = 16,98\nTOTAL R$ 41,88",
+  "itens": 2,
+  "total": 41.88,
+  "soma": 41.88
+ },
+ {
+  "nome": "duas linhas por item",
+  "texto": "001 7891000100103 ARROZ TIPO 1 5KG\n1 UN x 24,90 24,90\n002 7891000100110 FEIJAO PRETO 1KG\n2 UN x 8,49 16,98\nVALOR TOTAL R$ 41,88",
+  "itens": 2,
+  "total": 41.88,
+  "soma": 41.88
+ },
+ {
+  "nome": "duas linhas, 3 casas",
+  "texto": "001 DIPIRONA 500MG 10CP\n1,000 UN 12,90 12,90\n002 PROTETOR SOLAR FPS50\n1,000 UN 59,90 59,90\nVALOR A PAGAR R$ 72,80",
+  "itens": 2,
+  "total": 72.8,
+  "soma": 72.8
+ },
+ {
+  "nome": "farmácia com desconto",
+  "texto": "001 DIPIRONA 500MG 10CP 1 UN 12,90 12,90\n002 PROTETOR SOLAR FPS50 1 UN 59,90 59,90\nVALOR TOTAL R$ 72,80\nDESCONTO R$ 10,00\nVALOR A PAGAR R$ 62,80",
+  "itens": 2,
+  "total": 62.8,
+  "soma": 72.8
+ },
+ {
+  "nome": "restaurante",
+  "texto": "1 X-SALADA 2 UN 18,00 36,00\n2 SUCO LARANJA 500ML 1 UN 9,90 9,90\n3 TAXA DE SERVICO 1 UN 4,59 4,59\nVALOR TOTAL R$ 50,49",
+  "itens": 3,
+  "total": 50.49,
+  "soma": 50.49
+ },
+ {
+  "nome": "posto",
+  "texto": "1 GASOLINA COMUM 30,512 L x 5,899 179,99\nVALOR A PAGAR R$ 179,99",
+  "itens": 1,
+  "total": 179.99,
+  "soma": 179.99
+ },
+ {
+  "nome": "código fiscal no fim (T1/F)",
+  "texto": "001 SABAO EM PO 1KG 1 UN 15,90 15,90 T1\n002 DETERGENTE 500ML 3 UN 2,49 7,47 F\nTOTAL R$ 23,37",
+  "itens": 2,
+  "total": 23.37,
+  "soma": 23.37
+ },
+ {
+  "nome": "R$ nos valores",
+  "texto": "1 CANETA AZUL 2 UN R$ 2,50 R$ 5,00\n2 CADERNO 96F 1 UN R$ 15,00 R$ 15,00\nTOTAL R$ 20,00",
+  "itens": 2,
+  "total": 20,
+  "soma": 20
+ },
+ {
+  "nome": "loja com PC e CX",
+  "texto": "1 PARAFUSO 6MM 10 PC 0,35 3,50\n2 LUVA LATEX 1 CX 29,90 29,90\nVALOR TOTAL R$ 33,40",
+  "itens": 2,
+  "total": 33.4,
+  "soma": 33.4
+ },
+ {
+  "nome": "padaria kg 3 casas sem x",
+  "texto": "1 PAO FRANCES 0,482 KG 18,90 9,11\n2 LEITE INTEGRAL 1L 2 UN 5,49 10,98\nVALOR A PAGAR R$ 20,09",
+  "itens": 2,
+  "total": 20.09,
+  "soma": 20.09
+ },
+ {
+  "nome": "foto: preço borrado e lixo",
+  "texto": "(1 PAO FRANCES 0,482 KG 1B,9O 9,11\n|2 LEITE INTEGRAL 1L 2 UN 5,4g 10,98\nAALOR A PAGAR R$ 20,09",
+  "itens": 2,
+  "total": 20.09,
+  "soma": 20.09
+ },
+ {
+  "nome": "foto: duas linhas com lixo",
+  "texto": "| 001 DIPIRONA 500MG 10CP\n1 UN x 12,9O 12,90\n; 002 PROTETOR SOLAR FPS50\n1 UN x 59,90 59,90\nVALOR A PAGAR R$ 72,80",
+  "itens": 2,
+  "total": 72.8,
+  "soma": 72.8
+ }
+]

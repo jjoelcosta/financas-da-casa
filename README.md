@@ -981,6 +981,12 @@ Enquanto a remodelação não termina, `teste/` pode estar em uma versão mais n
 - Menu: Início, Lançamentos, Planejar (era Contas) e Análises (era Períodos). Os endereços internos continuam `#mes`, `#contas` e `#periodos`.
 - `analises.js`: painel no alto do Resumo (rosca das saídas, evolução de seis meses, previsão de caixa e compras; cada cartão leva à parte completa) e as partes de Planejar: Contas, Cartões, Metas e limites.
 
+## Versão 91: foto de qualquer tipo de nota
+
+- A leitura da foto deixou de depender de um único desenho de cupom. Além do formato de mercado, lê quantidade inteira sem "x" ("2 UN 8,49 16,98"), item em duas linhas (nome numa linha, quantidade e valores na seguinte), "=" antes do valor, "R$" antes dos valores, o código fiscal depois do valor ("T1", "F"), unidades como PC, CX, PCT, LT e DZ, e "VALOR A PAGAR" com a primeira letra borrada. Vale para farmácia, restaurante, padaria, posto e loja.
+- Para não confundir rodapé com item, a linha só vira item com uma unidade conhecida entre a quantidade e o preço, e com a conta quantidade × preço fechando com o valor. Pagamento, troco, tributos, endereço e "total de itens" ficam de fora.
+- Testes: 14 desenhos de cupom inventados em `testes/cupons-foto.json` e 8 linhas que não podem virar item.
+
 ## Versão 90: correções da revisão independente da 89
 
 - Lançamento rápido: a categoria sugerida pelo histórico só acompanha o valor que a pessoa digita. Ela não troca mais a categoria que a nota decidiu (nota colada, itens ou QR code lido), nem muda a cada item digitado.

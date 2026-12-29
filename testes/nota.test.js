@@ -535,5 +535,11 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
   const q = F([cab + '1 ARROZ TIPO 1 5KG 2 UN x 24,90 49,80\n2 FEIJAO PRETO 1KG 1 UN x 8,49 8,49\nVALOR TOTAL R$ 58,29']);
   eq('v90 foto "x": quantidade inteira com "x"', q.itens.map(x => x.nome + ':' + x.qtd + 'x' + x.unit).join(' | '), 'ARROZ TIPO 1 5KG:2x24.9 | FEIJAO PRETO 1KG:1x8.49');
   eq('v90 foto "x": sem "x", número solto não vira quantidade', F([cab + 'BISCOITO 2 PACOTES 3,49 6,98\nTOTAL 6,98']).itens.length, 0); }
+/* v91: outros desenhos de cupom (dados inventados): cada um precisa dar os itens certos e a soma igual ao total */
+{ const F = N.lerNotaFoto, CAB = 'LOJA EXEMPLO LTDA\nCNPJ: 11.222.333/0001-81\nDOCUMENTO AUXILIAR DA NOTA FISCAL DE CONSUMIDOR ELETRONICA\n';
+  const C = require('path').join(__dirname, 'cupons-foto.json'), L = JSON.parse(require('fs').readFileSync(C, 'utf8'));
+  L.forEach(function (c) { const r = F([CAB + c.texto]); eq('v91 cupom ' + c.nome + ': itens e total', [r.itens.length, r.total, r.itens.length ? Math.round(r.itens.reduce(function (a, x) { return a + x.total * 100; }, 0)) : 0].join(' '), [c.itens, c.total, Math.round(c.soma * 100)].join(' ')); });
+  ['Cartao de Credito 1 X 50,00', 'Tributos Totais Incidentes R$ 7,15', 'QTD. TOTAL DE ITENS 3', 'Rua 2 Lote 10 Casa 3,00 5,00', 'BISCOITO 2 PACOTES 3,49 6,98', 'Mesa 12 Pessoas 4 120,00', 'Troco R$ 50,00', 'Desconto 1 UN 2,00'].forEach(function (l) {
+    eq('v91 não é item: ' + l, F([CAB + l + '\nTOTAL R$ 9,99']).itens.length, 0); }); }
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
 process.exit(falhas.length ? 1 : 0);
