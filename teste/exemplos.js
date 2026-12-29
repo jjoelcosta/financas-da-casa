@@ -21,5 +21,9 @@ g('Gasolina','Combustível',240,'Débito',13,'Bruno','A');g('Restaurante','Resta
 const c=(nome,v,x)=>{const pago=!at||x<Math.min(dia,16);add('contas',Object.assign({nome,planejado:r(v),dia:x,mes:mm,pago},pago?{dataPago:d(x),local:'A',quem:'Ana'}:{}))};
 c('Aluguel',2200,5);c('Internet',119.9,10);c('Energia',238,15);c('Condomínio',480,20);c('Faculdade',890,28);
 add('reservas',{descricao:'Reserva',valor:500,mes:mm,data:d(6),mov:'aporte',local:'A',quem:'Ana'})});
+/* a fatura mais antiga já foi paga; a do mês passado ainda não */
+for(const k of ['Nubank','Itaú'])add('movs',{tipo:'fatura',mes:meses[0],cartao:k,valor:S.store&&Object.entries(S.store).filter(e=>e[0].startsWith('gastos')).flatMap(e=>e[1]).filter(g=>g.cartao===k&&g.mes===meses[0]).reduce((s,g)=>Math.round((s+g.valor)*100)/100,0),dataPago:meses[1]+'-10',local:'A'});
+/* um gasto fora do costume, para o aviso aparecer */
+add('gastos',{descricao:'Passeio no parque',categoria:'Lazer',valor:389.9,forma:'Débito',data:hoje(),mes:m,quem:'Bruno',parcelas:1,local:'A'});
 add('metas',{nome:'Viagem de férias',alvo:8000,prazo:menos(m,-8)});
 S.mes=m;render(true)})();
