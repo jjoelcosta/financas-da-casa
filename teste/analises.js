@@ -31,7 +31,8 @@ function evolucao(P,o){const fim=P.semana?P.ini.slice(0,7):P.meses[P.meses.lengt
   return h('button',{type:'button',class:'an-tile so-tela',onclick(){if(typeof irQuadroPer==='function')irQuadroPer('evolucao','')},'aria-label':'Evolução das saídas: '+ms.map((m,i)=>mesAbr(m)+' '+brl(v[i])).join(', ')+'. Ver a evolução'},
     h('span',{class:'an-rot'},'Evolução das saídas'),h('b',{class:'an-v num'},sem(v[5])),
     h('span',{class:'an-barras','aria-hidden':'true'},v.map((x,i)=>h('span',{class:i===5?'hoje':null},h('i',{style:'height:calc((100% - 16px)*'+Math.max(x>0?.04:0,x/mx).toFixed(3)+')'}),h('small',null,MESES_ABR[+ms[i].slice(5)-1].toLowerCase())))),
-    o.varS?h('span',{class:'an-var num '+(o.varS.className||'')},o.varS.textContent):h('span',{class:'an-var num'},'em '+nomeMes(fim).toLowerCase()))}
+    /* v90: o número grande é de um mês só; a variação de Saídas (contra o período anterior) só vale ao lado dele quando o período é esse mês */
+    o.varS&&!P.semana&&P.meses.length===1?h('span',{class:'an-var num '+(o.varS.className||'')},o.varS.textContent):h('span',{class:'an-var num'},'em '+nomeMes(fim).toLowerCase()))}
 
 function previsao(){if(typeof dadosPrevisao!=='function'||typeof Previsao==='undefined'||!rows('entradas').length&&!rows('contas').length&&!rows('gastos').length)return null;
   const d=dadosPrevisao(6);if(d.falta)return null;const pr=Previsao.projetar(d.saldo,d.linhas),k=S.prevMedia?'saldoMedia':'saldo',L=pr.linhas;if(!L.length)return null;

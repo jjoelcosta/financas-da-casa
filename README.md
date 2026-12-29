@@ -981,6 +981,21 @@ Enquanto a remodelação não termina, `teste/` pode estar em uma versão mais n
 - Menu: Início, Lançamentos, Planejar (era Contas) e Análises (era Períodos). Os endereços internos continuam `#mes`, `#contas` e `#periodos`.
 - `analises.js`: painel no alto do Resumo (rosca das saídas, evolução de seis meses, previsão de caixa e compras; cada cartão leva à parte completa) e as partes de Planejar: Contas, Cartões, Metas e limites.
 
+## Versão 90: correções da revisão independente da 89
+
+- Lançamento rápido: a categoria sugerida pelo histórico só acompanha o valor que a pessoa digita. Ela não troca mais a categoria que a nota decidiu (nota colada, itens ou QR code lido), nem muda a cada item digitado.
+- Os quadrinhos do saldo (A pagar, A receber, Vai sair) não quebram mais o valor no meio; sem espaço, o último desce para a linha de baixo. Em tela estreita com três contas, o nome da conta volta a caber.
+- Análises: o cartão "Evolução das saídas" só mostra a variação ao lado do valor quando o período é o mesmo mês do valor.
+- Resumo dos Avisos: entradas e gastos são os mesmos números da tela, então a parcela no crédito conta desde o dia 1 do mês, como em "Saídas" e na sobra. Resgate de reserva maior que as saídas aparece à parte, sem "saíram" negativo.
+- Nota lida pelo QR e salva sem itens (a Fazenda ainda não tinha a nota) também entra no aviso de nota já lançada.
+- Trocar entre Gasto, Entrada e Conta: o que foi levado continua escolhido na troca seguinte, o marcador vai junto, a conta com nome escrito pede para salvar antes, e o valor vai para reserva ou transferência escolhida em "…".
+- Etiquetas do quadro "Precisa de atenção" inteiras; a dica de deslizar não faz mais a lista pular; com uma linha aberta, deslizar em outra só fecha; depois de excluir, o foco vai para a linha vizinha.
+- Leitor de tela: o selo da folha rápida lê a data, a conta e a pessoa; a categoria sugerida é anunciada; a mensagem de erro usa o nome do campo que está na tela ("Quanto foi?"). Apagar num valor que já veio pronto tira só o último número.
+- iPhone com sistema antigo: a tela inicial não usa mais a busca "para trás" em texto, que o Safari antes do iOS 16.4 não aceita (o arquivo inteiro deixava de carregar), e as barras da Evolução têm cor também antes do iOS 16.2. Em tela baixa, o teclado do valor cabe sem ficar atrás do Salvar.
+- Foto da nota: o cupom impresso no formato "NOME 1,554 KG x 29,90 46,46" (com o "x" entre a unidade e o preço) passou a ser lido; antes saía "nenhum item". O preço meio borrado na foto é consertado pela conta (quantidade × preço = valor do item), e "VALOR TOTAL" com a primeira letra borrada também vale.
+- "Colar nota" só abre a caixa e põe o cursor nela: tocar e segurar mostra o Colar do próprio iPhone, e colar ali já lê a nota. O pedido direto ao que estava copiado não funcionava no iPhone.
+- Atualizar o app não espera mais o download do leitor de QR: ele é guardado na instalação. O endereço de teste abre extrato em PDF e não entra mais na cópia guardada do app de verdade.
+
 ## Versão 89: correções da revisão independente da 88
 
 - Excluir pela lista (deslizar) ou pela folha do lançamento voltou a respeitar a alteração feita no outro celular: se o lançamento mudou depois de aparecer na tela, não exclui e avisa.

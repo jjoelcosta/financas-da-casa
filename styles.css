@@ -1929,10 +1929,12 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 
 
 /* ===== v86: quadro do saldo mais limpo ===== */
-.hero-faixa{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;gap:6px;width:100%;margin-top:8px;--hf-bg:rgba(255,255,255,.12)}
-.hero-faixa .hf-cel{display:flex;flex-direction:column;gap:1px;min-width:0;padding:8px 10px;border-radius:12px;background:var(--hf-bg);text-align:left;font-size:13.5px}
+/* v90: os quadrinhos dividem a linha e, sem espaço para o valor inteiro, o último desce para a linha de baixo (antes o valor quebrava no meio: "R$ 4.225," / "00") */
+.hero-faixa{display:flex;flex-wrap:wrap;gap:6px;width:100%;margin-top:8px;--hf-bg:rgba(255,255,255,.12)}
+.hero-faixa .hf-cel{flex:1 1 0;display:flex;flex-direction:column;gap:1px;min-width:min-content;padding:8px 10px;border-radius:12px;background:var(--hf-bg);text-align:left;font-size:13.5px}
 .hf-cel .hf-rot{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;opacity:.85}
-.hf-cel b{font-size:16px;line-height:1.2;overflow-wrap:anywhere}
+.hf-cel b{font-size:16px;line-height:1.2;white-space:nowrap}
+.hero-faixa .hf-cel:first-child:nth-last-child(3) b,.hero-faixa .hf-cel:first-child:nth-last-child(3)~.hf-cel b{font-size:14.5px}
 .hf-cel .hf-sub{font-size:11.5px;line-height:1.25;opacity:.85}
 @media screen{
   .hero2 .hero-top{gap:0}
@@ -2189,7 +2191,7 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 .an-graf{position:relative;flex:none;width:118px;height:118px}.an-graf svg{width:100%;height:100%;display:block}
 .an-meio{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15}.an-meio small{font-size:11px;color:var(--muted)}.an-meio b{font-size:16px;font-weight:800;letter-spacing:-.02em}
 .an-leg{flex:1;min-width:0;display:flex;flex-direction:column}
-.an-lin{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;align-items:center;gap:7px;min-height:36px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.an-lin{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;align-items:center;gap:7px;min-height:44px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .an-lin i{width:10px;height:10px;border-radius:50%}.an-n{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.an-lin small{font-size:12px;color:var(--muted)}.an-lin b{font-size:13.5px;white-space:nowrap}
 .an-tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}.an-tiles.um{grid-template-columns:1fr}
 .an-tile{display:flex;flex-direction:column;align-items:stretch;gap:6px;min-width:0;padding:14px;border:0;border-radius:22px;background:var(--surface);box-shadow:var(--sombra);outline:1px solid var(--borda);color:inherit;font:inherit;text-align:left;cursor:pointer}
@@ -2209,3 +2211,19 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 @media (max-width:360px){.an-barras small{font-size:9px;letter-spacing:-.02em}.an-barras{gap:3px}.an-lin small{display:none}.an-lin{grid-template-columns:10px minmax(0,1fr) auto}}
 .pl-parte .card>header{flex-wrap:nowrap}
 @media print{.so-tela{display:none!important}}
+/* v90: etiqueta do cartão "Precisa de atenção" inteira, abaixo do valor (cortada em 112 px, "vencida em 12/11" virava "vencida em 12/1…") */
+@media screen{.at-carro .at-sub .chip{position:static;max-width:100%;white-space:normal;overflow:visible;text-overflow:clip;align-self:flex-start;order:2;line-height:1.3;text-align:left}
+  .at-carro .at-row .at-sub .at-v{order:1}}
+/* v90: tela estreita com três contas no topo: o espaço menor volta a valer (o padding de 10 px do visual da 88 vinha depois e cortava "Carteira") */
+@media screen and (max-width:345px){.hero2 .hl-item,.hero2 .hl-tres .hl-item{padding:7px 6px}}
+/* v90: tela baixa (iPhone pequeno, com a barra do Safari): o teclado do valor encolhe para a última fileira não ficar atrás do Salvar */
+@media (max-height:600px){.lr-tecla{min-height:38px;font-size:19px;border-radius:14px}.lr-teclado{gap:4px}form.lr[data-fase="rapida"] .btn.salvar{min-height:44px}}
+/* v90: iPhone com iOS anterior ao 16.2 não tem color-mix: o que veio com o visual da 86 a 88 também tem fundo pelas variáveis prontas
+   (sem isso as barras da Evolução ficavam sem cor, menos a do mês atual) */
+@supports not (background:color-mix(in srgb,red 50%,blue)){
+  .an-barras>span>i{background:var(--line)}
+  .icq.ct,.cat-btn .ci.ct,.tf-ico.ct{background:var(--line-in)}
+  .dia-tot{background:var(--line-in)}.dia-tot.pos{background:var(--good-bg)}
+  .an-q{background:var(--warn-bg)}
+  .lan-row:hover{background:var(--line-in)}
+}

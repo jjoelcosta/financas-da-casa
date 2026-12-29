@@ -207,7 +207,7 @@ function lerExtrato(txt){return /<STMTTRN>/i.test(txt)?lerOFX(txt):lerCSV(txt)}
 /* ---------- PDF: o texto vem com a posição de cada pedaço; vira linhas e colunas ---------- */
 let pdfjsP=null;
 function carregarPdfjs(){
-  if(!pdfjsP)pdfjsP=import('./vendor/pdfjs/pdf.min.mjs').then(m=>{m.GlobalWorkerOptions.workerSrc=new URL('../vendor/pdfjs/pdf.worker.min.mjs',location.href).href;return m}).catch(e=>{pdfjsP=null;throw e});
+  if(!pdfjsP)pdfjsP=import('../vendor/pdfjs/pdf.min.mjs').then(m=>{m.GlobalWorkerOptions.workerSrc=new URL('../vendor/pdfjs/pdf.worker.min.mjs',location.href).href;return m}).catch(e=>{pdfjsP=null;throw e});
   return pdfjsP}
 /* linhas do PDF: [{p,y,t,cel:[{x,x2,s}]}]; senha errada ou pedida vira erro com .senha (1 pedida, 2 errada) */
 async function linhasPdf(buf,senha){

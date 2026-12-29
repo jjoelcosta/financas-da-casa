@@ -12,7 +12,7 @@ VIS="(s)=>{const e=document.querySelector('#dlg '+s);return !!e&&e.getClientRect
 CH='53230211222333000181650020002174981849639912'
 URL='http://www.fazenda.df.gov.br/nfce/qrcode?p='+CH+'|2|1|1|ABCDEF0123'
 NOTA="""LANCHONETE TESTE LTDA
-CNPJ: 05.901.688/0001-02
+CNPJ: 11.222.333/0001-81
 X-SALADA (Código: 11) Qtde.:2 UN: UN Vl. Unit.: 18,00 Vl. Total 36,00
 SUCO LARANJA (Código: 12) Qtde.:1 UN: UN Vl. Unit.: 9,90 Vl. Total 9,90
 Qtd. total de itens: 2

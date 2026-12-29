@@ -18,15 +18,21 @@ const Lancar=(()=>{
   const guardar=m=>{try{localStorage.setItem(CH,m)}catch(_){}};
   /* veio do "+" (ou da troca Gasto/Entrada/Conta): a conta fixa também mostra a troca no alto */
   let doMais=false;
-  /* v89: a troca leva também o que foi escolhido em "Mais detalhes" e existe no outro tipo (data, quem e conta) */
+  /* v89: a troca leva também o que foi escolhido em "Mais detalhes" e existe no outro tipo (data, quem e conta).
+     v90: o que foi levado continua marcado como escolhido (Gasto → Entrada → Gasto não volta para hoje), e o marcador vai junto */
+  const evValor=()=>{try{return new InputEvent('input',{bubbles:true})}catch(_){return new Event('input',{bubbles:true})}};
+  function porValor(el,valor){if(!valor||!el)return;el.value=valor;el.dispatchEvent(evValor())}
   function trocar(k,valor,leva){doMais=true;try{if(k==='gasto')formGasto();else if(k==='entrada')formEntrada();else formConta()}finally{doMais=false}
-    const el=document.getElementById(k==='conta'?'f-valorC':'f-valor');
-    if(valor&&el){el.value=valor;el.dispatchEvent(new Event('input',{bubbles:true}))}
-    for(const[id,v]of Object.entries(leva||{})){const c=document.getElementById(id);if(!c||v==null||c.value===v)continue;if(c.tagName==='SELECT'&&![...c.options].some(o=>o.value===v))continue;c.value=v;c.dispatchEvent(new Event('change',{bubbles:true}))}}
+    porValor(document.getElementById(k==='conta'?'f-valorC':'f-valor'),valor);
+    for(const[id,v]of Object.entries(leva||{})){const c=document.getElementById(id);if(!c||v==null)continue;if(c.tagName==='SELECT'&&![...c.options].some(o=>o.value===v))continue;
+      c.dataset.mexido='1';if(c.value===v)continue;c.value=v;c.dispatchEvent(new Event('change',{bubbles:true}))}}
+  /* o que vai junto na troca: data, quem e conta escolhidos, e o marcador escrito */
+  function oQueLeva(){const leva={};for(const id of['f-data','f-quem','f-local']){const c=document.getElementById(id);if(c&&c.dataset.mexido)leva[id]=c.value}
+    const mk=document.getElementById('f-marcador');if(mk&&mk.value.trim())leva['f-marcador']=mk.value;return leva}
   const TIPOS=[['gasto','Gasto'],['entrada','Entrada'],['conta','Conta']];
   function barraTipos(atual,valorEl,podeTrocar){
-    return h('div',{class:'lr-tipos',role:'group','aria-label':'O que lançar'},TIPOS.map(([k,l])=>h('button',{type:'button','data-tipo':k,'aria-pressed':String(k===atual),onclick(){if(k!==atual&&podeTrocar()){const leva={};for(const id of['f-data','f-quem','f-local']){const c=document.getElementById(id);if(c&&c.dataset.mexido)leva[id]=c.value}trocar(k,valorEl&&valorEl.value,leva)}}},l)),
-      h('button',{type:'button',class:'lr-outros','aria-label':'Outras opções: reserva, transferência, pagar fatura, viagem e mais',onclick(){if(podeTrocar())menuLancar()}},svgIco('pontos',20)))}
+    return h('div',{class:'lr-tipos',role:'group','aria-label':'O que lançar'},TIPOS.map(([k,l])=>h('button',{type:'button','data-tipo':k,'aria-pressed':String(k===atual),onclick(){if(k!==atual&&podeTrocar())trocar(k,valorEl&&valorEl.value,oQueLeva())}},l)),
+      h('button',{type:'button',class:'lr-outros','aria-label':'Outras opções: reserva, transferência, pagar fatura, viagem e mais',onclick(){if(podeTrocar())menuLancar(valorEl&&valorEl.value)}},svgIco('pontos',20)))}
   /* botões para escolher o valor de um <select> que continua no formulário (escondido): tocar troca o select e avisa como sempre */
   function botoes(c,rotulo,op){op=op||{};const sel=c.el,ops=[...sel.options].sort((a,b)=>!a.value-!b.value),max=op.max||99,bts=[];
     const muda=v=>{if(sel.value===v)return;sel.dataset.mexido='1';sel.value=v;sel.dispatchEvent(new Event('change'))};
@@ -37,6 +43,7 @@ const Lancar=(()=>{
     const s0=c.sync;c.sync=()=>{if(s0)s0();sinc()};sel.addEventListener('change',sinc);sinc();
     /* o que o campo mostrava antes (lista ou botões simples) sai de vista; o select continua valendo */
     for(const f of [...c.wrap.children])if(f!==sel&&!f.matches('.lbl,label,small'))f.remove();
+    for(const l of c.wrap.querySelectorAll('label[for]'))if(l.htmlFor===sel.id)l.removeAttribute('for');
     sel.classList.add('seg-sel');sel.tabIndex=-1;sel.setAttribute('aria-hidden','true');c.wrap.insertBefore(g,sel);return g}
   /* data: Hoje, Ontem ou Outro dia (o campo de data aparece quando não é hoje nem ontem) */
   function botoesData(c){const el=c.el,hj=hoje(),on=addDias(hj,-1);
@@ -63,7 +70,7 @@ const Lancar=(()=>{
   /* teclado próprio: escreve no campo de valor (mesma máscara). O primeiro número substitui um valor que já veio pronto */
   function teclado(el,jaVeio){let novo=!!jaVeio;const manda=(v,tipo)=>{el.value=v;let ev;try{ev=new InputEvent('input',{bubbles:true,inputType:tipo})}catch(_){ev=new Event('input',{bubbles:true})}el.dispatchEvent(ev)};
     const num=t=>()=>{const a=novo?'':el.value.replace(/\D/g,'').replace(/^0+/,'');novo=false;if(!a&&/^0+$/.test(t))return;if((a+t).length>10)return;manda(a+t,'insertText')};
-    const apaga=()=>{const a=novo?'':el.value.replace(/\D/g,'').replace(/^0+/,'');novo=false;manda(a.slice(0,-1),'deleteContentBackward')};
+    const apaga=()=>{const a=el.value.replace(/\D/g,'').replace(/^0+/,'');novo=false;manda(a.slice(0,-1),'deleteContentBackward')};
     el.addEventListener('keydown',()=>{novo=false});
     const t=(r,f,x)=>h('button',Object.assign({type:'button',class:'lr-tecla',onclick:f,onpointerdown:e=>e.preventDefault()},x||{}),r);
     return h('div',{class:'lr-teclado lr-so-rap',role:'group','aria-label':'Teclado do valor'},['1','2','3','4','5','6','7','8','9'].map(n=>t(n,num(n))),
@@ -71,7 +78,7 @@ const Lancar=(()=>{
   /* chamado pelo openForm depois de montar o formulário. x: {dlg,form,ctl,o,vals,show} */
   function montar(x){const{form,ctl,o,vals}=x,r=o.rapido,topo=form.querySelector('.form-top'),tit=topo.querySelector('h2');
     if(modo()!=='rapido')return null;
-    if(r.tipo==='conta'){if(doMais)topo.after(barraTipos('conta',ctl.valorC&&ctl.valorC.el,()=>true));return null}
+    if(r.tipo==='conta'){if(doMais)topo.after(barraTipos('conta',ctl.valorC&&ctl.valorC.el,()=>{const n=ctl.nome&&ctl.nome.el;if(!n||!n.value.trim())return true;toast('Esta conta já tem nome. Salve ou feche antes de trocar.');return false}));return null}
     const err=form.querySelector('.err'),acoes=form.querySelector('.acoes-form'),V=ctl.valor,K=ctl.categoria||ctl.tipo,tituloDet='Mais detalhes',titulo=tit.textContent;
     form.classList.add('lr');
     const temConteudo=()=>{const v=vals();return !!(v.itens&&(v.itens.n>0||v.itens.pend||v.itens.nota)||v.descricao)};
@@ -83,7 +90,7 @@ const Lancar=(()=>{
     const ordem=['data','local','forma','cartao','parcelas','proximo','quem','progTxt','fatura','viagemTxt','naViagem'].map(k=>ctl[k]&&ctl[k].wrap).filter(Boolean);
     for(const w of ordem.reverse())det.insertBefore(w,det.firstChild);
     for(const g of det.querySelectorAll('.grid2'))if(!g.children.length)g.remove();
-    const lb=(k,t)=>{const l=ctl[k]&&ctl[k].wrap.querySelector('label,.lbl');if(l)l.textContent=t};
+    const lb=(k,t)=>{const l=ctl[k]&&ctl[k].wrap.querySelector('label,.lbl');if(l)l.textContent=t;const f=(o.fields||[]).find(z=>z&&z.name===k);if(f)f.label=t};
     if(ctl.data){botoesData(ctl.data);lb('data','Quando')}
     if(ctl.quem&&ctl.quem.el.options.length<=8){botoes(ctl.quem,'De quem');lb('quem','De quem')}
     if(ctl.cartao&&ctl.cartao.el.options.length<=8)botoes(ctl.cartao,'Cartão');
@@ -92,13 +99,13 @@ const Lancar=(()=>{
     /* o resumo de "Mais opções" não repete a data e a pessoa, que agora estão à vista */
     const resumoAnt=o.maisResumo;if(resumoAnt)o.maisResumo=v=>resumoAnt(Object.assign({},v,{data:'',quem:'',parcelas:1}));
     /* 3. valor grande, selo com o resumo, atalhos e teclado */
-    rostoValor(V);{const l=V.wrap.querySelector('label');if(l)l.textContent='Quanto foi?'}
+    rostoValor(V);lb('valor','Quanto foi?');
     const selo=h('button',{type:'button',class:'lr-selo lr-so-rap','aria-label':'Mudar data, conta e pessoa',onclick:()=>fase('detalhes')});
     const seloTxt=()=>{const v=vals(),P=[],cr=v.forma!=null&&isCredito(v.forma),pl=(i,t)=>{if(t)P.push(h('span',{class:'lr-s-it'},i?svgIco(i,15):null,t))};
       pl('mes',v.data===hoje()?'Hoje':v.data===addDias(hoje(),-1)?'Ontem':dataResumo(v.data)||'Sem data');
       if(cr)pl('cartao',v.cartao||'Crédito');else{const l=v.local&&locais().find(z=>z.id===v.local);if(l)pl(icoLocal(l.tipo),l.nome);else if(v.forma)pl('',v.forma)}
       if(cr&&(v.parcelas||1)>1)pl('',v.parcelas+'x');pl('',v.quem);if(v.marcador)pl('marcador',v.marcador);
-      selo.replaceChildren(...P)};
+      selo.replaceChildren(...P);selo.setAttribute('aria-label',P.map(x=>x.textContent).filter(Boolean).join(', ')+'. Mudar data, conta e pessoa')};
     V.wrap.after(selo);if(rep){rep.classList.add('lr-so-rap');K.wrap.before(rep)}
     const qr=r.tipo==='gasto'&&ctl.itens?h('button',{type:'button',class:'lr-atalho',onclick(){fase('detalhes');
       /* categoria que não pede itens: entra no modo "só a nota"; nos dois casos a câmera abre neste mesmo toque */
@@ -114,8 +121,13 @@ const Lancar=(()=>{
     if(S.mes!==hoje().slice(0,7))V.wrap.insertBefore(h('p',{class:'lr-mes lr-so-rap'},'Lançando em '+nomeMes(S.mes)),V.wrap.firstChild);
     /* 4. categoria sugerida pelo histórico: enquanto a pessoa não escolher outra (nem uma regra ou nota decidir), acompanha o valor digitado */
     if(r.sugere){const dica=h('span',{class:'lr-sug',hidden:true},'sugerida pelo seu histórico'),lbk=K.wrap.querySelector('.lbl');if(lbk)lbk.append(dica);let t=0,ult=null;
-      const rodar=()=>{t=0;if(!form.isConnected)return;if(!r.podeSugerir()){dica.hidden=true;return}const v=vals(),k=r.sugere(v.valor,v.quem);if(!k){dica.hidden=true;return}ult=k;if(K.el.value!==k)r.por(k);dica.hidden=K.el.value!==k};
-      V.el.addEventListener('input',()=>{clearTimeout(t);t=setTimeout(rodar,350)});K.el.addEventListener('change',()=>{if(K.el.value!==ult||!r.podeSugerir())dica.hidden=true});
+      /* v90: a categoria que muda sozinha é anunciada ao leitor de tela */
+      const fala=h('span',{class:'so-leitor','aria-live':'polite'});K.wrap.append(fala);
+      const temNota=v=>!!(v.itens&&(v.itens.n>0||v.itens.pend||v.itens.nota||v.itens.qr));
+      const rodar=()=>{t=0;if(!form.isConnected)return;const v=vals();if(!r.podeSugerir()||temNota(v)){dica.hidden=true;return}const k=r.sugere(v.valor,v.quem);if(!k){dica.hidden=true;return}ult=k;
+        if(K.el.value!==k){r.por(k);if(K.el.value===k)fala.textContent='Categoria '+k+', sugerida pelo seu histórico'}dica.hidden=K.el.value!==k};
+      /* v90: valor posto pelo app (soma dos itens, total da nota) chega como Event simples; o do teclado próprio e o digitado, como InputEvent */
+      V.el.addEventListener('input',e=>{if(!(e.isTrusted||typeof InputEvent!=='undefined'&&e instanceof InputEvent))return;clearTimeout(t);t=setTimeout(rodar,350)});K.el.addEventListener('change',()=>{if(K.el.value!==ult||!r.podeSugerir())dica.hidden=true});
       form.addEventListener('submit',()=>clearTimeout(t),true);if(r.podeSugerir())rodar()}
     const fase=(f,semFoco)=>{const d=f==='detalhes';form.setAttribute('data-fase',f);tit.textContent=d?tituloDet:titulo;V.el.inputMode=d?'numeric':'none';
       if(!d)seloTxt();if(semFoco)return;const a=document.activeElement;if(a&&a.blur&&a!==document.body)a.blur();x.dlg.scrollTop=0;

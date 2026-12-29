@@ -697,7 +697,7 @@ function campoItens(val,api){
   const pendBox=h('div',{class:'note',hidden:true});
   if(!soLer&&!st.itens.length&&urlNotaPend(g0)){pendBox.hidden=false;pendBox.append(h('div',{class:'qr-ok qr-pend'},h('p',null,h('b',null,'Nota lida pelo QR code, ainda sem os itens')),
     h('a',{class:'btn primary qr-abrir',href:urlNotaPend(g0),target:'_blank',rel:'noopener noreferrer'},'Tentar abrir a nota na Fazenda'),
-    h('p',null,'Se abrir: Selecionar tudo, Copiar, voltar aqui e tocar em "Colar nota". Se ainda disser "Chave não encontrada", a loja não enviou a nota: tente outro dia ou digite os itens.')))}
+    h('p',null,'Se abrir: Selecionar tudo, Copiar, voltar aqui, tocar em "Colar nota" e colar na caixa. Se ainda disser "Chave não encontrada", a loja não enviou a nota: tente outro dia ou digite os itens.')))}
   /* parte: [x, y, largura, altura] em pontos da imagem; sem ela, a imagem inteira */
   const ler=async(fonte,w,h0,max,parte,insistir)=>{if(!(w>0&&h0>0))return'';const[sx,sy,sw,sh]=parte||[0,0,w,h0];
     const esc=Math.min(1,max/Math.max(sw,sh));cv.width=Math.max(1,Math.round(sw*esc));cv.height=Math.max(1,Math.round(sh*esc));const cx=cv.getContext('2d',{willReadFrequently:true});if(!cx)return'';
@@ -705,7 +705,7 @@ function campoItens(val,api){
   const mostrarQr=t=>{const q=t?Nota.lerQr(t):null;
     if(!q){avisoQr('Não achei o QR code de uma nota fiscal.');return false}
     if(!q.valida){avisoQr('A chave desse QR não confere. Tente ler de novo.');return false}
-    qrRes.replaceChildren();st.qr=q;const ja=rows('gastos').find(g=>g.nota&&g.nota.chave===q.chave&&!(api.it&&g.id===api.it.id));
+    qrRes.replaceChildren();st.qr=q;const ja=rows('gastos').find(g=>chaveDaNota(g)===q.chave&&!(api.it&&g.id===api.it.id));
     /* tudo dentro de um h(): ele ignora o que é nulo e abre as listas (o append do navegador escrevia "null" e "[object ...]" na tela) */
     qrRes.append(h('div',{class:'qr-ok'},h('p',null,h('b',null,'Nota reconhecida'),' · '+(q.uf||'')+' · '+q.mes.slice(5)+'/'+q.mes.slice(0,4)+' · nº '+q.numero),
       ja?h('p',{class:'neg'},'Esta nota já foi lançada em '+dataBR(ja.data)+' ('+(ja.descricao||ja.categoria)+').'):null,
@@ -714,7 +714,7 @@ function campoItens(val,api){
       q.valor&&api.ctl&&api.ctl.valor?h('p',{class:'qr-valor'},'O QR code traz o total da nota: ',h('b',{class:'num'},brl(cents(q.valor))),' ',h('button',{type:'button',class:'btn small',onclick(){st.auto=true;porValor(cents(q.valor));/* o total da nota fica fixo: itens digitados depois não trocam o valor (a diferença aparece) */st.autoC=null;
         if(!api.it&&api.ctl.data&&q.data&&dataReal(q.data)&&api.vals().data===api.dataInicial){api.ctl.data.el.value=q.data;api.ctl.data.el.dispatchEvent(new Event('change'))}}},'Usar como valor do gasto')):null,
       q.url?[h('a',{class:'btn primary qr-abrir',href:q.url,target:'_blank',rel:'noopener noreferrer'},'Abrir a nota na Fazenda'),h('p',null,'Endereço: '+(()=>{try{return new URL(q.url).hostname}catch(_){return''}})()),
-        h('p',null,'Na página da Fazenda: toque e segure num texto, Selecionar tudo, Copiar. Volte aqui e toque em "Colar nota": o app lê o que foi copiado.'),
+        h('p',null,'Na página da Fazenda: toque e segure num texto, Selecionar tudo, Copiar. Volte aqui, toque em "Colar nota" e cole na caixa: o app lê a nota sozinho.'),
         h('p',{class:'note qr-ajuda'},'Apareceu "Chave não encontrada"? A nota ainda não chegou à Fazenda: acontece quando a loja envia depois (comum em farmácia e lanchonete). Salve o gasto assim mesmo: ele guarda o endereço da nota para você tentar de novo outro dia, ou digite os itens.')]:h('p',null,'Sem o endereço da Fazenda neste QR. Use "Colar nota" com o texto da nota.')));
     /* só o QR: não traz a loja nem os itens, mas o CNPJ já diz a categoria se essa loja foi lançada antes */
     catPelaNota({cnpj:q.cnpj},[]);
@@ -952,15 +952,10 @@ function campoItens(val,api){
         /* a caixa abre no próprio toque, antes de pedir o que foi copiado: o iPhone só responde depois que a pessoa toca no balão "Colar", e até lá parecia que nada tinha acontecido.
            Tocar de novo nunca fecha a caixa (para fechar há o Cancelar): com texto nela, lê; vazia, pede de novo o que foi copiado */
         if(!areaColar.hidden&&txt.value.trim()){btLer.click();return}
-        areaColar.hidden=false;msg.textContent='';const g=++pedeCopia;carregar().then(desenhar,()=>{});
-        if(!(navigator.clipboard&&typeof navigator.clipboard.readText==='function')){dicaCola.textContent=DICA_MAO;txt.focus();return}
-        dicaCola.textContent='Se aparecer "Colar" na tela, toque nele: o app lê a nota sozinho.';
-        /* no iPhone o pedido trava a tela até a resposta: espera a caixa ser desenhada antes de pedir (o toque continua valendo por 1 segundo) */
-        await new Promise(r=>setTimeout(r,120));if(g!==pedeCopia||!wrap.isConnected||areaColar.hidden||txt.value.trim())return;
-        let t='';try{t=await navigator.clipboard.readText()}catch(_){t=''}
-        if(g!==pedeCopia||!wrap.isConnected||areaColar.hidden||txt.value.trim())return;
-        if(t&&t.trim().length>=8){dicaCola.textContent='Lendo a nota…';poeCola(t.slice(0,200000));doCopiado=true;btLer.click();return}
-        dicaCola.textContent=DICA_MAO;txt.focus({preventScroll:true});try{areaColar.scrollIntoView({block:'nearest'})}catch(_){}}},icoNota('colar'),btColarT=h('span',{class:'nb-t'},st.itens.length?'Colar outra nota':'Colar nota')),
+        areaColar.hidden=false;msg.textContent='';++pedeCopia;carregar().then(desenhar,()=>{});
+        /* v90: só abre a caixa e põe o cursor nela. Pedir o que está copiado (navigator.clipboard) não funcionava no iPhone instalado; tocar e
+           segurar na caixa mostra o "Colar" do próprio iPhone, e colar ali já lê a nota sozinho */
+        dicaCola.textContent=DICA_MAO;try{txt.focus({preventScroll:true})}catch(_){}try{areaColar.scrollIntoView({block:'nearest'})}catch(_){}}},icoNota('colar'),btColarT=h('span',{class:'nb-t'},st.itens.length?'Colar outra nota':'Colar nota')),
       btEditar,limpar),
     foto,fotoMsg,areaColar,notaBox,pendBox,areaQr,msg);
   /* o leitor da nota já fica pronto enquanto a pessoa preenche: o primeiro toque não espera carregar */
@@ -972,7 +967,7 @@ function campoItens(val,api){
   desenhar();
   return{wrap,el:wrap,atualizar:atualizarResumo,
     /* leve: o formulário pede os valores a cada tecla; limpar os itens fica para a hora de salvar */
-    get(){return soLer?null:{st,n:st.itens.length,pend:st.soNota?'':rapido.value.trim(),nota:!!(st.soNota&&(st.nota||st.qr))}}}}
+    get(){return soLer?null:{st,n:st.itens.length,pend:st.soNota?'':rapido.value.trim(),nota:!!(st.soNota&&(st.nota||st.qr)),qr:!!st.qr}}}}
 /* ao salvar o gasto: nota repetida pergunta antes; os itens vão só no gasto (ou na 1ª parcela) */
 function prepararItens(v,it){
   const c=v.itens,st=c&&c.st;delete v.itens;
@@ -986,11 +981,13 @@ function prepararItens(v,it){
     iv.nota=Object.keys(n).length?n:null;iv.soNota=!!iv.nota}
   /* QR lido mas a Fazenda ainda não tinha a nota ("Chave não encontrada"): o gasto guarda o endereço para tentar de novo outro dia */
   iv.pend=iv.itens.length||iv.soNota?null:st.qr&&st.qr.url?{chave:st.qr.chave,url:st.qr.url}:it&&it.notaPend&&typeof it.notaPend==='object'?it.notaPend:null;
-  const ch=iv.nota&&iv.nota.chave;
+  const ch=iv.nota&&iv.nota.chave||iv.pend&&iv.pend.chave;
   /* só pergunta quando a nota é nova neste gasto (editar um gasto que já tinha essa nota não pergunta de novo) */
-  if(ch&&iv.st.repetidaOk!==ch&&!(it&&it.nota&&it.nota.chave===ch)){const ja=rows('gastos').find(g=>g.nota&&g.nota.chave===ch&&!(it&&(g.id===it.id||it.grupo&&g.grupo===it.grupo)));
+  if(ch&&iv.st.repetidaOk!==ch&&!(it&&chaveDaNota(it)===ch)){const ja=rows('gastos').find(g=>chaveDaNota(g)===ch&&!(it&&(g.id===it.id||it.grupo&&g.grupo===it.grupo)));
     if(ja){iv.st.repetidaOk=ch;throw{field:1,message:'Esta nota já foi lançada em '+dataBR(ja.data)+' ('+(ja.descricao||ja.categoria)+', '+brl(cents(ja.valor))+'). Toque em Salvar de novo para lançar assim mesmo.'}}}
   return iv}
+/* v90: chave da nota de um gasto, lida (nota) ou guardada para ler depois (notaPend: QR lido, Fazenda ainda sem a nota) */
+function chaveDaNota(g){return g&&(g.nota&&g.nota.chave||g.notaPend&&typeof g.notaPend==='object'&&g.notaPend.chave)||''}
 function aplicarItens(o,iv){if(iv.itens.length){o.itens=iv.itens;if(iv.nota)o.nota=iv.nota;else delete o.nota}else if(iv.soNota){delete o.itens;o.nota=iv.nota}else{delete o.itens;delete o.nota}if(iv.pend)o.notaPend=iv.pend;else delete o.notaPend;return o}
 /* endereço guardado de uma nota ainda não disponível: só vira link se for de órgão público (gov.br) */
 const urlNotaPend=(g,daNota)=>{const u=daNota?g&&g.nota&&g.nota.url:g&&g.notaPend&&g.notaPend.url;if(typeof u!=='string'||/\s/.test(u))return'';try{const x=new URL(u);return(x.protocol==='https:'||x.protocol==='http:')&&!x.username&&!x.password&&/(^|\.)gov\.br$/i.test(x.hostname)?u:''}catch(_){return''}};
@@ -1490,7 +1487,8 @@ function cardAvisos(m){if(!temAvisos()||m>S.mesHoje)return null;
   const G=gastosAvisos();if(!G.length)return atual?h('p',{class:'note av-linha'},'Avisos: ainda não há gastos para comparar.'):null;
   /* v86: o saldo dos locais (quando há locais e tudo já carregou) entra na frase do resumo, para explicar a diferença entre a sobra do mês e o saldo */
   let saldoHoje=null;try{const sl=typeof saldosLocais==='function'&&typeof locais==='function'&&locais().length?saldosLocais(m):null;if(sl&&!sl.falta&&sl.total)saldoHoje=sl.total.fim}catch(_){}
-  const cM=calc(m),fr=Avisos.resumo({gastos:G,entradas:entradasAvisos(),contas:cM.contasPagas,reservas:cM.reservas,saldo:saldoHoje},m,hoje());
+  /* v90: entradas e gastos do resumo são os mesmos números da tela (calc): a parcela no crédito conta no mês da fatura desde o dia 1, como em "Saídas" */
+  const cM=calc(m),fr=Avisos.resumo({gastos:G,entradas:entradasAvisos(),contas:cM.contasPagas,reservas:cM.reservas,saldo:saldoHoje,totais:{entradas:cM.entradas,gastos:cM.gastos}},m,hoje());
   const parte=(t,...c)=>h('section',{class:'av-parte'},h('h3',null,t),c);
   const frases=fr.length?parte('Resumo',h('ul',{class:'av-frases num'},fr.map(f=>h('li',null,f.texto)))):null;
   if(!atual)return fr.length?cardDobra('avisos',false,'Avisos','resumo do mês',null,frases):null;

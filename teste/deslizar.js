@@ -6,7 +6,7 @@
    destino() decide se o gesto abre ou volta (também no Node). */
 (function(root){'use strict';
 const L=typeof WeakMap==='function'?new WeakMap():null,LARG=70,CH='fin.dica-deslizar';
-let aberto=null,g=null,semClique=0;
+let aberto=null,g=null,semClique=0,fechouEm=-1e9;
 /* dx: quanto a linha andou (negativo = esquerda); vel: pontos por ms no fim do gesto; larg: largura das ações */
 function destino(dx,vel,larg,era){if(vel<-.35&&dx<-12)return true;if(vel>.35)return false;return -dx>larg*(era?.7:.4)}
 function ligar(el,acoes){if(L&&el){L.set(el,acoes);el.setAttribute('data-dz','')}return el}
@@ -18,19 +18,21 @@ const mover=(a,x)=>{a.x=x;a.el.style.transform=x?'translate3d('+x+'px,0,0)':''};
 function tirar(a){a.c.remove();a.el.classList.remove('dz-linha','dz-solta');a.el.style.transform=''}
 function fechar(ja){const a=aberto;if(!a)return;aberto=null;if(!a.el.isConnected||ja){tirar(a);return}
   a.el.classList.add('dz-solta');mover(a,0);setTimeout(()=>{if(!aberto||aberto.el!==a.el)tirar(a);else a.c.remove()},220)}
-function abrir(a){if(aberto&&aberto!==a)fechar();aberto=a;a.el.classList.add('dz-solta');mover(a,-a.larg);viuDica()}
+function abrir(a){if(aberto&&aberto!==a)fechar();aberto=a;a.el.classList.add('dz-solta');mover(a,-a.larg);viuDica(true)}
 function abrirSemDedo(el,foco){if(aberto&&aberto.el===el){fechar();return}fechar(true);const a=camada(el);if(!a)return;void a.el.offsetWidth;abrir(a);if(foco){const b=a.c.querySelector('button');if(b)b.focus({preventScroll:true})}}
 /* a dica aparece até a pessoa deslizar uma vez ou fechar */
 const dicaVista=()=>{try{return localStorage.getItem(CH)==='1'}catch(_){return false}};
-function viuDica(){if(dicaVista())return;try{localStorage.setItem(CH,'1')}catch(_){}const d=document.querySelector('.dz-dica');if(d)d.remove()}
+function viuDica(guardaLugar){if(dicaVista())return;try{localStorage.setItem(CH,'1')}catch(_){}const d=document.querySelector('.dz-dica');if(!d)return;
+  /* v90: pelo gesto, a dica fica invisível no mesmo lugar (tirá-la fazia a lista subir 60 px e os botões saíam de baixo do dedo); some no próximo desenho */
+  if(guardaLugar){d.style.visibility='hidden';d.setAttribute('aria-hidden','true')}else d.remove()}
 function dica(){if(dicaVista()||!(root.matchMedia&&root.matchMedia('(pointer:coarse)').matches))return null;
-  return h('p',{class:'dz-dica so-tela'},svgIco('esq',18),h('span',null,'Deslize um lançamento para a esquerda para repetir, editar ou excluir.'),h('button',{type:'button','aria-label':'Fechar a dica',onclick:viuDica},svgIco('fechar',16)))}
+  return h('p',{class:'dz-dica so-tela'},svgIco('esq',18),h('span',null,'Deslize um lançamento para a esquerda para repetir, editar ou excluir.'),h('button',{type:'button','aria-label':'Fechar a dica',onclick:()=>viuDica()},svgIco('fechar',16)))}
 if(typeof document!=='undefined'&&L){
   const linha=t=>t&&t.closest?t.closest('[data-dz]'):null;
   document.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||!e.isPrimary)return;
     semClique=0;/* toque novo: o clique do gesto anterior já passou */
     if(aberto&&!aberto.el.isConnected)aberto=null;
-    if(aberto&&!aberto.c.contains(e.target)&&linha(e.target)!==aberto.el){fechar();semClique=Date.now()+400}
+    if(aberto&&!aberto.c.contains(e.target)&&linha(e.target)!==aberto.el){fechar();semClique=Date.now()+400;fechouEm=Date.now()}
     const el=linha(e.target);if(!el||!L.has(el))return;
     g={el,id:e.pointerId,x0:e.clientX,y0:e.clientY,x:e.clientX,t:e.timeStamp,vel:0,a:null,era:!!aberto&&aberto.el===el}},true);
   document.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const dx=e.clientX-g.x0,dy=e.clientY-g.y0;
@@ -50,7 +52,8 @@ if(typeof document!=='undefined'&&L){
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&aberto){const el=aberto.el;fechar();const b=el.matches('button')?el:el.querySelector('button');if(b)b.focus({preventScroll:true});return}
     if(e.key!=='ArrowLeft'||e.altKey||e.ctrlKey||e.metaKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;const el=linha(e.target);if(el&&L.has(el)){e.preventDefault();abrirSemDedo(el,true)}});
 }
-const api={ligar,fechar,destino,dica,aberto:()=>!!aberto};
+/* aberto(): há linha aberta, ou o toque em andamento acabou de fechar uma (v90) */
+const api={ligar,fechar,destino,dica,aberto:()=>!!aberto||Date.now()-fechouEm<600};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 root.Deslizar=api;
 })(typeof window!=='undefined'?window:globalThis);

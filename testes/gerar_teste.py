@@ -32,8 +32,12 @@ a=troca(a,"if('serviceWorker' in navigator&&window.isSecureContext){","if(false)
 a,n=re.subn(r"'Modo de demonstração: o Supabase ainda não foi configurado\.[^']*'","'Versão de TESTE com dados inventados. Pode lançar, editar e apagar à vontade: nada daqui vai para o app de vocês, e tudo volta ao começo ao reabrir.'",a);assert n==1
 a=troca(a,"set('off','Demonstração','Modo de demonstração: nada é salvo')","set('off','TESTE','Versão de teste: nada é salvo')")
 grava('app.js',a)
+# v90: todo endereço de vendor/ entre aspas, com ou sem "./" (o import('./vendor/pdfjs/...') ficava de fora e o PDF não abria no teste)
+VEND=re.compile('([\'"])(?:\\./)?vendor/')
 for n in('foto.js','importar.js','leitorqr.js'):
-    x=ler(n);assert "'vendor/" in x;grava(n,x.replace("'vendor/","'../vendor/"))
+    x=ler(n);x,q=VEND.subn(r'\1../vendor/',x);assert q>0,n
+    assert not VEND.search(x),n
+    grava(n,x)
 m=ler('manifest.webmanifest');m=troca(m,'"name": "Finanças da casa"','"name": "TESTE Finanças da casa"');m=troca(m,'"short_name": "Finanças"','"short_name": "Finanças TESTE"');grava('manifest.webmanifest',m)
 grava('exemplos.js',r"""/* Dados inventados do endereço de teste: três meses até hoje. Nada aqui é real. */
 (()=>{const m=S.mesHoje,dia=+hoje().slice(8,10),p2=n=>String(n).padStart(2,'0');let n=0;

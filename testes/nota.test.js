@@ -524,5 +524,16 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
   eq('v83 2ª revisão: correção antiga "Milho" no amido continua amido', N.nomeAtual('Milho', 'AMIDO DE MILHO 500G'), 'Amido de milho');
   eq('v83 2ª revisão: tamanho padrão do "Milho" antigo vale no milho verde', N.resumoProdutos([{ data: '2026-11-01', loja: 'A', itens: [{ nome: 'MILHO VERDE', qtd: 2, un: 'UN', total: 10 }] }], { padroes: { MILHO: { valor: 5, base: 'un' } } }).map(p => [p.produto, p.qtd]), [['Milho verde', 10]]);
   eq('v83 2ª revisão: seção de nome estranho', N.secaoDe('constructor'), 'Outros'); }
+/* v90: cupom impresso com "QTD UN x PREÇO TOTAL" (dados inventados, com os erros típicos da foto: preço borrado, "VALOR" sem a primeira letra) */
+{ const F = N.lerNotaFoto, cab = 'MERCADO EXEMPLO LTDA\nCNPJ: 11.222.333/0001-81 - I.E: 0000000000000\nCod Descr. Qtd. Unid. Preco Total\n';
+  const r = F([cab + '(1 RABADA K 1,554 KG x 23,90 46,46\n; ABOBORA BAIANA KG 0,970 KG x t1,93 5,81\n| COSTELA BOVINA KG 0,980 KG x 241,9) 23,42\nÉ | CARNE PANELA C/ OSSO 1,444 UN x 25,90 34,51\nQTD. TOTAL DE ITENS 4\nAALOR TOTAL R$ 110,20\nCartao de debito 110,20']);
+  eq('v90 foto "x": 4 itens', r.itens.length, 4);
+  eq('v90 foto "x": total pelo VALOR TOTAL borrado', r.total, 110.2);
+  eq('v90 foto "x": preços consertados pela conta', r.itens.map(x => x.unit).join(' '), '29.9 5.99 23.9 23.9');
+  eq('v90 foto "x": quantidades', r.itens.map(x => x.qtd + x.un).join(' '), '1.554KG 0.97KG 0.98KG 1.444UN');
+  eq('v90 foto "x": confiança alta (soma = total)', r.confianca, 'alta');
+  const q = F([cab + '1 ARROZ TIPO 1 5KG 2 UN x 24,90 49,80\n2 FEIJAO PRETO 1KG 1 UN x 8,49 8,49\nVALOR TOTAL R$ 58,29']);
+  eq('v90 foto "x": quantidade inteira com "x"', q.itens.map(x => x.nome + ':' + x.qtd + 'x' + x.unit).join(' | '), 'ARROZ TIPO 1 5KG:2x24.9 | FEIJAO PRETO 1KG:1x8.49');
+  eq('v90 foto "x": sem "x", número solto não vira quantidade', F([cab + 'BISCOITO 2 PACOTES 3,49 6,98\nTOTAL 6,98']).itens.length, 0); }
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
 process.exit(falhas.length ? 1 : 0);

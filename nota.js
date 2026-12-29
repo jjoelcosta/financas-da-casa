@@ -849,6 +849,8 @@
     for (i = 1; i <= m; i++) for (j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
     return d[m][n]; }
   function numFoto(s) { var x = String(s).replace(/[oO]/g, '0').replace(/[lI|]/g, '1').replace(/\./g, ','), p = x.split(','); if (p.length > 2) x = p.slice(0, -1).join('') + ',' + p[p.length - 1]; return Number(x.replace(',', '.')); }
+  /* o valor do item sai exato da conta (arredondado ou cortado nos centavos), sem a folga de 1 centavo */
+  function exata(q, u, t) { var x = q * u * 100, c = Math.round(t * 100); return Math.round(x) === c || Math.floor(x + 1e-6) === c; }
   function fechaConta(q, u, t) { return Math.abs(Math.round(q * u * 100) - Math.round(t * 100)) <= 1; }
   /* conserta um número de uma linha de item quando só um conserto fecha a conta */
   function acertarItem(qs, us, ts) {
@@ -862,10 +864,10 @@
     var ops = [], c, k, s, d;
     /* preço lido errado: os preços que fecham a conta com a quantidade e o valor do item */
     for (k = Math.max(1, Math.floor((t - 0.015) / q * 100)); k <= Math.ceil((t + 0.015) / q * 100) && ops.length < 400; k++) {
-      c = k / 100; if (fechaConta(q, c, t)) { s = String(k); d = distancia(du, s); ops.push({ campo: 'unit', v: c, d: d }); } }
+      c = k / 100; if (fechaConta(q, c, t)) { s = String(k); d = distancia(du, s); ops.push({ campo: 'unit', v: c, d: d, ex: exata(q, c, t) }); } }
     /* quantidade lida errada (3 casas, como "0,895") */
     if (u > 0 && !uRuim) for (k = Math.max(1, Math.floor((t - 0.015) / u * 1000)); k <= Math.ceil((t + 0.015) / u * 1000) && ops.length < 800; k++) {
-      c = k / 1000; if (fechaConta(c, u, t)) { s = ('000' + k).slice(-Math.max(4, String(k).length)); d = distancia(dq.replace(/^0+(?=\d{4})/, ''), s); ops.push({ campo: 'qtd', v: c, d: d }); } }
+      c = k / 1000; if (fechaConta(c, u, t)) { s = ('000' + k).slice(-Math.max(4, String(k).length)); d = distancia(dq.replace(/^0+(?=\d{4})/, ''), s); ops.push({ campo: 'qtd', v: c, d: d, ex: exata(c, u, t) }); } }
     /* valor do item lido errado */
     if (u > 0 && !uRuim) { k = Math.round(q * u * 100); if (k > 0) { d = distancia(dt, String(k)); ops.push({ campo: 'total', v: k / 100, d: d }); } }
     /* entre preços igualmente parecidos com o que foi lido, o mais comum em etiqueta (final 99, depois 90/49/50/00, depois 9) */
@@ -876,6 +878,9 @@
       /* mesma distância em campos diferentes: fica com o valor do item (coluna da direita, a mais confiável) e conserta o outro */
       if (empate.length) { var pref = ops.filter(function (o) { return o.d === melhor.d && o.campo !== 'total'; })[0], outro = ops.filter(function (o) { return o.d === melhor.d && o.campo === 'total'; })[0];
         if (pref) melhor = pref; /* a outra saída (trocar o valor do item) fica guardada: a soma com o TOTAL da nota decide */ if (outro) r.outro = outro.v; }
+      /* v90: a conta aceita 1 centavo de folga; entre preços (ou quantidades) parecidos com o lido, o que dá o valor exato (arredondado ou cortado) ganha
+         de um que só chega perto, se estiver a no máximo um número a mais de distância ("241,9)": 23,90 dá 23,42 exatos; 23,89 dá 23,41) */
+      if (melhor.campo !== 'total' && !melhor.ex) { var exa = ops.filter(function (o) { return o.campo === melhor.campo && o.ex && o.d <= melhor.d + 1 && o.d <= 3; }).sort(function (a, b) { return a.d - b.d || comum(a) - comum(b); })[0]; if (exa) melhor = exa; }
       if (melhor.d <= 1 || melhor.campo !== 'total') { if (melhor.campo === 'total' ) r.outro = t; r[melhor.campo] = melhor.v; r.ok = true; r.consertou = melhor.campo; return r; }
     }
     /* não deu para consertar com segurança: fica o valor do item e o preço que fecha com a quantidade lida */
@@ -886,7 +891,9 @@
   /* código do produto lido com letras no lugar dos zeros ("000P0POOPNO1234 ARROZ"): não faz parte do nome.
      É a primeira palavra, comprida, sem minúsculas e com número no meio, seguida do nome de verdade */
   function codigoFora(s) { var m = /^\W*([0-9A-Z|)\]]{8,16})\W{0,2}\s+(.*[A-Za-z]{2}.*)$/.exec(String(s)); return m && /\d/.test(m[1]) && (m[1].match(/[0-9OQD]/g) || []).length >= m[1].length / 2 ? m[2] : s; }
-  var LINHA_FOTO = /^\W{0,4}(?:([0-9IlOo|]{1,3})\W{0,2}\s+)?(?:([0-9OoNnDdCcQIlGgEeASsBb|)\]]{6,16})\W{0,2}\s+)?(.+?)\s+(\d{1,3}[.,]\s?\d{3})\s*([A-Za-z][A-Za-z0-9]{0,3})\W{0,4}\s+\W{0,3}(\d{1,5}[.,]\d{2,3})\s+\W{0,3}(\d{1,5}[.,]\d{2})\W{0,3}$/;
+  /* v90: aceita também o cupom impresso "NOME 1,554 KG x 29,90 46,46": o "x" entre a unidade e o preço, a quantidade inteira só quando vem o "x"
+     ("2 UN x 4,99") e o preço meio borrado ("t1,93", "241,9)"), que só serve de pista: acertarItem acha o preço que fecha a conta */
+  var LINHA_FOTO = /^\W{0,4}(?:([0-9IlOo|]{1,3})\W{0,2}\s+)?(?:([0-9OoNnDdCcQIlGgEeASsBb|)\]]{6,16})\W{0,2}\s+)?(.+?)\s+(\d{1,3}[.,]\s?\d{3}|\d{1,3}(?=\s*[A-Za-z][A-Za-z0-9]{0,3}\W{0,4}\s+[xX\u00d7*]\s))\s*([A-Za-z][A-Za-z0-9]{0,3})\W{0,4}\s+(?:[xX\u00d7*]\s+)?\W{0,3}(?:[A-Za-z](?=\d))?(\d{1,5}[.,]\d{1,3})\)?\s+\W{0,3}(\d{1,5}[.,]\d{2})\W{0,3}$/;
   var FIM_FOTO = /total|itens|cart[aã]o|d[eé]bito|cr[eé]dito|dinheiro|\bpix\b|troco|desconto|tribut|consumidor|chave de acesso/i;
   function lerUmaFoto(texto) {
     var linhas = String(texto || '').slice(0, 60000).replace(/\r/g, '').replace(/[\u2014\u2013]/g, '-').split('\n').map(function (l) { return l.replace(/[\u00a0\t]/g, ' ').replace(/\s+/g, ' ').trim(); }).filter(Boolean);
@@ -907,7 +914,8 @@
     /* TOTAL: o que foi pago. Com desconto, a NFC-e traz "VALOR TOTAL" (antes do desconto), "DESCONTO" e "VALOR A PAGAR": vale o valor a pagar,
        como na nota colada. Sem essas linhas, "TOTAL R$ 30,39" (às vezes sem a primeira letra); sem o total, o valor da forma de pagamento menos o troco */
     var vp = /(?:^|\n)\W{0,3}(?:valor\s+)?(?:\w{0,2}tal\s+)?a\s+pagar\D{0,8}(\d{1,6}[.,]\d{2})/i.exec(t),
-      vt = /(?:^|\n)\W{0,3}(?:valor\s+)?\w{0,2}tal\s*(?:a\s+pagar)?\s*R?\$?\s*:?\s*(\d{1,6}[.,]\d{2})\s*(?:\n|$)/i.exec(t),
+      /* v90: "VALOR" lido borrado ("AALOR TOTAL R$ 110,20") também vale */
+      vt = /(?:^|\n)\W{0,3}(?:valor\s+|[a-z0-9]{2,6}\s+(?=total))?\w{0,2}tal\s*(?:a\s+pagar)?\s*R?\$?\s*:?\s*(\d{1,6}[.,]\d{2})\s*(?:\n|$)/i.exec(t),
       vd = /(?:^|\n)\W{0,3}\w{0,2}sconto\w{0,2}\D{0,12}(\d{1,6}[.,]\d{2})/i.exec(t);
     if (vd) { var dsc = numFoto(vd[1]); if (dsc > 0) o.desconto = dsc; }
     if (vp) { o.total = numFoto(vp[1]); if (vt && vt.index !== vp.index) o.bruto = numFoto(vt[1]); }

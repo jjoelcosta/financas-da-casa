@@ -109,7 +109,10 @@ const txtBase=n=>n===1?'do mês anterior com gastos':'dos '+n+' meses anteriores
 /* d: {gastos, entradas:[{valor,mes,data}], contas (total das contas fixas pagas no mês, em centavos)}; devolve de 0 a 5 frases {tipo,texto} */
 function resumo(d,mes,hoje){const L=preparar(d.gastos),E=preparar(d.entradas),H=hoje.slice(0,7),anda=mes===H,out=[],doMes=x=>x.mes===mes&&(!anda||x.dia<=hoje);
   if(mes>H)return out;
-  const G=L.filter(doMes),ent=soma(E.filter(doMes)),gas=soma(G),ct=Math.round(d.contas||0);
+  /* v90: d.totais {entradas,gastos} (centavos, opcional): os números que a tela mostra. Com eles a frase bate com "Saídas" e com a sobra
+     (a parcela no crédito conta no mês da fatura desde o dia 1, e não só no dia da compra repetido no mês) */
+  const T=d.totais&&isFinite(d.totais.entradas)&&isFinite(d.totais.gastos)?d.totais:null;
+  const G=L.filter(doMes),ent=T?Math.round(T.entradas):soma(E.filter(doMes)),gas=T?Math.round(T.gastos):soma(G),ct=Math.round(d.contas||0);
   if(ent>0){const s=ent-gas,t=s-ct;
     /* v86: um número só de saídas (gastos + contas pagas), igual ao quadro "Saídas" da tela, com as duas partes entre parênteses; antes a frase
        falava só dos gastos e tirava as contas depois, e parecia que os números não batiam. d.saldo (centavos, opcional, só no mês em andamento):
@@ -118,8 +121,11 @@ function resumo(d,mes,hoje){const L=preparar(d.gastos),E=preparar(d.entradas),H=
     /* d.reservas (centavos, opcional): o que foi guardado no mês também é saída no quadro da tela; negativo = resgate */
     const rs=Math.round(d.reservas||0),tot=gas+ct+rs,sb=ent-tot,P=[gas?brl(gas)+' em gastos':'',ct>0?brl(ct)+' em contas pagas':'',rs>0?brl(rs)+' guardados em reservas':''].filter(Boolean),
       lista=P.length>1?P.slice(0,-1).join(', ')+' e '+P[P.length-1]:P[0]||'';
+    /* v90: resgate maior que as saídas (ou sem saídas): a frase conta o resgate à parte, sem "saíram" negativo */
+    const volta=rs<0&&tot<=0;
     out.push({tipo:'sobra',texto:(anda?'Até agora entraram ':'Entraram ')+brl(ent)+
-      (!P.length?', sem nenhuma saída':P.length===1&&rs>=0?' e saíram '+lista:' e saíram '+brl(tot)+' ('+lista+(rs<0?', já descontados '+brl(-rs)+' resgatados de reservas':'')+')')+
+      (volta?(P.length?' e saíram '+lista:', sem nenhuma saída')+', e voltaram '+brl(-rs)+' de reservas':
+       !P.length?', sem nenhuma saída':P.length===1&&rs>=0?' e saíram '+lista:' e saíram '+brl(tot)+' ('+lista+(rs<0?', já descontados '+brl(-rs)+' resgatados de reservas':'')+')')+
       ': '+(sb>=0?'sobram '+brl(sb):'faltam '+brl(-sb))+' no mês.'+
       (sd!==null&&sd!==sb?' O saldo disponível hoje é '+brl(sd)+': ele também conta o que veio dos meses anteriores, e compra no crédito só sai da conta quando a fatura é paga. A conta completa está em Detalhes.':'')})}
   else if(gas>0)out.push({tipo:'sobra',texto:'Os gastos somam '+brl(gas)+', e ainda não há entradas lançadas neste mês.'});

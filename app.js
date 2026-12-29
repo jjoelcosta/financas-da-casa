@@ -939,15 +939,22 @@ function excluirRegistro(col,x){const at=rows(col).find(r=>r.id===x.id);if(!at){
   if(col==='reservas'){const msg=metaNegativa(at,null);if(msg){toast(msg);return}}
   const v=brl(Math.abs(col==='contas'?contaValor(at):cents(at.valor)));
   const msg=col==='gastos'?(at.grupo?'Parcela '+at.parcela+'/'+at.parcelas+' de '+v+' excluída.':'Gasto de '+v+' excluído.'):col==='entradas'?'Entrada de '+v+' excluída.':col==='contas'?'Conta '+at.nome+' de '+nomeMes(at.mes)+' excluída.':col==='reservas'?'Reserva de '+v+' excluída.':'Transferência de '+v+' excluída.';
+  /* v90: antes de excluir, guarda a linha vizinha (a seguinte, ou a anterior na última): depois, sem foco em lugar nenhum, ele vai para ela */
+  const L=[...document.querySelectorAll('#app [data-dz-id]')].filter(e=>e.getClientRects().length),i=L.findIndex(e=>e.getAttribute('data-dz-id')===col+':'+x.id),
+    viz=i<0?null:(L[i+1]||L[i-1]||null),vk=viz&&viz.getAttribute('data-dz-id');
   /* v89: vai a versão que a pessoa estava vendo (x): se o outro celular mudou o lançamento depois, não exclui e avisa, como no formulário */
-  return apagarComDesfazer(col,[x],msg).then(()=>true,e=>{if(e&&e.field&&e.message)toast(e.message);else if(!(e&&e.shown))console.error(e);return false})}
+  return apagarComDesfazer(col,[x],msg).then(()=>{setTimeout(()=>focoDepoisDeExcluir(vk),120);return true},e=>{if(e&&e.field&&e.message)toast(e.message);else if(!(e&&e.shown))console.error(e);return false})}
+function focoDepoisDeExcluir(vk){const a=document.activeElement;if($('#dlg').open||a&&a!==document.body&&document.body.contains(a))return;
+  const e=vk?[...document.querySelectorAll('#app [data-dz-id]')].find(z=>z.getAttribute('data-dz-id')===vk&&z.getClientRects().length):null;
+  if(!e){voltarFoco({sel:'h1 .titulo',i:0});return}
+  const b=/^(BUTTON|A)$/.test(e.tagName)?e:e.querySelector('button,a[href]')||e;if(b===e&&!/^(BUTTON|A)$/.test(e.tagName)&&!e.hasAttribute('tabindex'))e.setAttribute('tabindex','-1');try{b.focus({preventScroll:true})}catch(_){}}
 /* as ações de uma linha ao deslizar: Repetir (gasto e entrada), Pagar (conta em aberto), Editar e Excluir */
 function acoesDaLinha(col,x){const at=()=>rows(col).find(r=>r.id===x.id)||x;
   return[col==='gastos'?['Repetir','repetir','verde',()=>formGasto(null,at())]:col==='entradas'?['Repetir','repetir','verde',()=>formEntrada(null,at())]
       :col==='contas'&&!contaQuitada(x)&&!contaCredito(x)&&!contaFolha(x)?['Pagar','check','verde',()=>pagarConta(at())]:null,
     ['Editar','editar','azul',()=>{const r=at();if(col==='gastos')formGasto(r);else if(col==='entradas')formEntrada(r);else if(col==='contas')formConta(r);else if(col==='reservas')formReserva(r);else formTransf(r)}],
     ['Excluir','lixo','vermelho',()=>excluirRegistro(col,x)]]}
-const deslizavel=(el,col,x)=>typeof Deslizar!=='undefined'&&x&&x.id?Deslizar.ligar(el,()=>acoesDaLinha(col,x)):el;
+const deslizavel=(el,col,x)=>{if(typeof Deslizar==='undefined'||!x||!x.id)return el;el.setAttribute('data-dz-id',col+':'+x.id);return Deslizar.ligar(el,()=>acoesDaLinha(col,x))};
 const btExcluir=(col,x)=>h('button',{type:'button',class:'btn danger txt-del vg-excluir',onclick(){$('#dlg').close();excluirRegistro(col,x)}},svgIco('lixo',18),'Excluir');
 function verRegistro(col,x){
   if(col==='gastos'){verGasto(x);return}
@@ -3243,7 +3250,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='89',MODULOS={};let versaoNova=false;
+const VERSAO='90',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));
@@ -3353,8 +3360,10 @@ function parcelaNaDesc(desc,data){const m=norm(desc).match(/(parc(?:ela)?\.?\s*)
 /* importar extrato: o código fica em importar.js, baixado na primeira vez que se abre (o app abre mais leve) */
 function abrirImportar(){modulo('importar').then(()=>abrirImportarJa(),e=>toast(e.message))}
 /* menu de lançamentos: o "+" no meio do rodapé */
-function menuLancar(){
-  const dlg=$('#dlg'),fechar=fn=>()=>{fn()};
+function menuLancar(valor){
+  /* v90: valor que veio da folha rápida ("…"): vai para o formulário escolhido, se ele abrir com o valor vazio */
+  const leva=()=>{if(typeof valor!=='string'||!valor.trim())return;for(const id of['f-valor','f-valorC']){const el=document.getElementById(id);if(el&&$('#dlg').contains(el)&&!el.value.trim()){el.value=valor;el.dispatchEvent(new Event('input',{bubbles:true}));return}}};
+  const dlg=$('#dlg'),fechar=fn=>()=>{fn();leva()};
   /* ao fechar o que foi aberto pelo menu, o foco volta para o "+" */
   if(!dlg.open){const k=chaveFoco(document.activeElement);if(k)dlg.addEventListener('close',()=>setTimeout(()=>voltarFoco(k),80),{once:true})}
   const s=locais().length?saldosLocais(S.mes):null,fats=s&&!s.falta&&s.temAtivo?s.faturas.filter(f=>f.pend&&!f.pg||f.falta&&!f.pend):[];
@@ -3543,7 +3552,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 (()=>{let x0=null,y0=0,t0=0,naLinha=false,linhaAberta=false;const app=$('#app');
   app.addEventListener('touchstart',e=>{const t=e.target;if(e.touches.length!==1||t.closest('input,select,textarea,.scroll,.year-chart,dialog,.pills,.rapidos,.at-carro .at-lista,.dz-acoes')){x0=null;return}/* v89: numa linha com ações, deslizar para a direita ainda volta um mês (para a esquerda é da linha) */naLinha=!!t.closest('[data-dz]');linhaAberta=typeof Deslizar!=='undefined'&&Deslizar.aberto();x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now()},{passive:true});
   app.addEventListener('touchend',e=>{if(x0==null||$('#dlg').open||!(vistaMes()&&S.mesPronto||S.view==='periodos'))return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
-    if(!(Math.abs(dx)>80&&Math.abs(dy)<45&&Date.now()-t0<600))return;if(naLinha&&(dx<0||linhaAberta))return;const n=dx<0?1:-1;
+    if(!(Math.abs(dx)>80&&Math.abs(dy)<45&&Date.now()-t0<600))return;if(naLinha&&dx<0||linhaAberta)return;const n=dx<0?1:-1;
     if(vistaMes())go(addMes(S.mes,n));else{const P=periodoAtual();if(P.semana){S.semana=addDias(P.ini,7*n);render(true)}else go(addMes(S.mes,P.passo*n))}},{passive:true});
 })();
 /* aba do mês lembrada durante a sessão */
