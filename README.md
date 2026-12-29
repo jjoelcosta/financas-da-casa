@@ -81,7 +81,7 @@ Não há etapa de build nem dependências a instalar.
 - HTML, CSS e JavaScript puros, sem framework
 - Supabase: autenticação por e-mail e senha, banco Postgres, Row Level Security e Realtime
 - GitHub Pages para hospedagem
-- Fontes Figtree e Bricolage Grotesque do Google Fonts (sem elas, o navegador usa a fonte do sistema)
+- Fonte Inter do Google Fonts (sem elas, o navegador usa a fonte do sistema)
 
 ## Como os dados são protegidos
 
@@ -946,3 +946,37 @@ Correções da revisão fria da versão 80:
 - **Contas do saldo**: o valor de cada conta fica na mesma linha, mesmo quando um nome quebra em duas.
 - **Resumo dos Avisos**: a primeira frase usa o mesmo total do quadro "Saídas" (gastos + contas pagas + o que foi guardado em reservas), com as partes entre parênteses. Antes falava só dos gastos e tirava as contas depois, e parecia que os números não batiam.
 - **Saldo x sobra do mês**: no mês em andamento, quando o saldo das contas é diferente da sobra do mês, a frase explica: o saldo também conta o que veio dos meses anteriores, e compra no crédito só sai da conta quando a fatura é paga.
+
+## Nova experiência, etapa 1: base visual e lançar em poucos toques (versão 87)
+
+Nenhuma função foi retirada. Primeira das cinco etapas do desenho aprovado (base visual e lançar; depois tela inicial, listas com deslizar, navegação e Análises).
+
+- **O + abre no valor**: valor grande, teclado próprio (o teclado do celular não sobe), categoria em botões e Salvar. Módulo `lancar.js`, que monta essa tela por cima do formulário de sempre: os campos, as regras e o Salvar são os mesmos do `app.js`.
+- **Gasto, Entrada, Conta e "…"** no alto da folha. O "…" abre o menu com todas as outras opções (reserva, transferir, pagar fatura, calendário, viagem, marcadores, importar, buscar). Trocar de tipo leva o valor; com descrição ou itens já digitados, avisa e não troca.
+- **Mais detalhes**: quando (Hoje, Ontem, Outro dia), de onde saiu (contas em cartões com o saldo), forma, cartão, parcelas e pessoa em botões; itens, nota, descrição e "Mais opções" logo abaixo. Um erro num campo dos detalhes abre os detalhes nele.
+- **Categoria sugerida pelo histórico**: `Lancar.sugerir` (últimos 180 dias; valor parecido, recência, pessoa e dia da semana; com menos de 5 gastos não sugere). Para de sugerir quando a pessoa escolhe, ou quando uma regra ou a nota decide.
+- **Puxar a folha para baixo** acompanha o dedo; nos detalhes volta para o valor, no valor fecha.
+- **Jeito de lançar** em Ajustes > Aparência: Rápido (padrão) ou Completo (o + abre o menu e o formulário vem inteiro, como antes). Vale por aparelho. Editar um lançamento abre sempre o formulário inteiro.
+- **Base visual**: fonte Inter, sombra leve no lugar das bordas (no escuro, a borda continua), ícone redondo com a cor de cada categoria igual em todas as telas (`TONS` no `app.js`; sem vermelho, que é de avisos), número do saldo com "R$" e centavos menores, aba ativa em destaque.
+
+Testes: `testes/lancar.test.js` e `testes/telas/lancar_v87.py`. Os testes de tela antigos usam o jeito Completo (`comum.py`).
+
+## Endereço de teste
+
+`…/financas-da-casa/teste/` abre uma cópia do app só com dados inventados, para experimentar no celular uma versão que ainda não foi publicada.
+Ela não tem Supabase nem service worker, e guarda as preferências do aparelho separadas das do app (prefixo `teste.`). O que se lança ali some ao reabrir.
+
+A pasta `teste/` é gerada: não edite os arquivos dela. Para refazer: `python3 testes/gerar_teste.py`.
+Enquanto a remodelação não termina, `teste/` pode estar em uma versão mais nova que a raiz.
+
+## Versão 88: tela inicial em painel e leitor de QR code novo
+
+- `inicio.js`: sobra do mês embaixo do saldo, anel do mês (contra a meta de gastos ou, sem meta, contra as entradas), dica com o alerta mais importante e o botão de ocultar valores (preferência só do aparelho, `fin.oculto`; o PDF sai com os valores).
+- "Próximos a vencer" em cartões que correm de lado; "Ver todos" abre a lista inteira. Chama "Precisa de atenção" quando há item que não é de pagar.
+- A inicial do nome abre os Ajustes; a lupa abre a busca em todos os meses.
+- `leitorqr.js` + `vendor/zxing`: leitor de QR code mais forte, com o jsQR de reserva. No iPhone escolhe a lente que foca de perto e começa em 2x; botões de zoom e de luz quando a câmera tem.
+- Mês sem nenhum lançamento dava erro no visual Azul profundo: corrigido.
+- `deslizar.js`: deslizar uma linha para a esquerda (Lançamentos, Contas e Entradas) mostra Repetir ou Pagar, Editar e Excluir; no computador, botão direito ou a seta para a esquerda. Excluir usa o mesmo Desfazer dos formulários. Nessas linhas e nos cartões que correm de lado, o gesto não troca o mês; no resto da tela continua trocando.
+- A folha de um lançamento ganhou Excluir, e a de uma entrada, "Lançar de novo". A busca de Lançamentos acha também pelo produto e pela loja.
+- Menu: Início, Lançamentos, Planejar (era Contas) e Análises (era Períodos). Os endereços internos continuam `#mes`, `#contas` e `#periodos`.
+- `analises.js`: painel no alto do Resumo (rosca das saídas, evolução de seis meses, previsão de caixa e compras; cada cartão leva à parte completa) e as partes de Planejar: Contas, Cartões, Metas e limites.

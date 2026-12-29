@@ -611,7 +611,7 @@ function campoItens(val,api){
   st.soNota=!soLer&&!st.itens.length&&!!(st.nota&&(st.nota.chave||st.nota.loja));st.lidos=[];
   const wrap=h('div',{class:'fld itens-fld'}),corpo=h('div',{class:'itens-corpo'}),msg=h('p',{class:'note','aria-live':'polite'});
   let carregado=typeof Nota!=='undefined';
-  const carregar=async qr=>{if(!carregado){await modulo('nota');carregado=true}if(qr&&typeof jsQR==='undefined')await modulo('jsQR')};
+  const carregar=async qr=>{if(!carregado){await modulo('nota');carregado=true}if(qr){await Promise.all([typeof jsQR==='undefined'?modulo('jsQR'):0,typeof LeitorQR==='undefined'?modulo('leitorqr'):0]);LeitorQR.preparar()}};
   const apelidos=()=>Object.assign({},cfg().apelidos||{},st.apelidos);
   /* produto digitado com o nome de antes da versão 82 ("Frango", "Miúdos") aparece com o nome do grupo novo */
   const produtoDe=it=>it.produto?(carregado&&Nota.nomeAtual?Nota.nomeAtual(it.produto,Nota.normalizar(it.nome)):it.produto):(carregado?Nota.padronizar(it.nome,apelidos()).produto:'');
@@ -672,7 +672,9 @@ function campoItens(val,api){
   const video=h('video',{playsinline:true,muted:true,autoplay:true,hidden:true,class:'qr-video'}),qrRes=h('div',{class:'note','aria-live':'polite'}),cv=document.createElement('canvas');let stream=null,laco=0,gen=0;
   /* tela cheia da câmera: um diálogo por cima do formulário, com a mira no meio e o botão de fechar embaixo */
   const camTela=h('dialog',{class:'cam-tela','aria-label':'Ler o QR code da nota'},video,h('div',{class:'cam-mira','aria-hidden':'true'}),
-    h('p',{class:'cam-dica',role:'status'},'Aponte para o QR code da nota'),h('button',{type:'button',class:'cam-fechar',onclick:()=>pararCam()},'Fechar'));
+    h('p',{class:'cam-dica',role:'status'},'Aponte para o QR code da nota'),h('div',{class:'cam-bts'},
+      h('button',{type:'button',class:'cam-op cam-zoom',hidden:true,'aria-label':'Mudar o zoom'},'2x'),h('button',{type:'button',class:'cam-fechar',onclick:()=>pararCam()},'Fechar'),
+      h('button',{type:'button',class:'cam-op cam-luz',hidden:true,'aria-pressed':'false'},'Luz')));
   camTela.addEventListener('cancel',()=>pararCam());camTela.addEventListener('close',()=>{if(stream&&!camTela.open)pararCam()});/* o 'close' chega depois (assíncrono): se a câmera já reabriu, ele é da vez anterior e não desliga a nova */
   /* cada abertura da câmera tem um número: parar invalida também a que ainda espera a permissão ou o leitor */
   const pararCam=()=>{gen++;clearTimeout(laco);const s=stream;stream=null;if(s)s.getTracks().forEach(t=>t.stop());video.srcObject=null;video.hidden=true;if(camAtual===pararCam)camAtual=null;
@@ -696,9 +698,10 @@ function campoItens(val,api){
   if(!soLer&&!st.itens.length&&urlNotaPend(g0)){pendBox.hidden=false;pendBox.append(h('div',{class:'qr-ok qr-pend'},h('p',null,h('b',null,'Nota lida pelo QR code, ainda sem os itens')),
     h('a',{class:'btn primary qr-abrir',href:urlNotaPend(g0),target:'_blank',rel:'noopener noreferrer'},'Tentar abrir a nota na Fazenda'),
     h('p',null,'Se abrir: Selecionar tudo, Copiar, voltar aqui e tocar em "Colar nota". Se ainda disser "Chave não encontrada", a loja não enviou a nota: tente outro dia ou digite os itens.')))}
-  const ler=(fonte,w,h0,max,parte)=>{if(!(w>0&&h0>0))return'';const p=parte||[0,0,1],sx=Math.round(w*p[0]),sy=Math.round(h0*p[1]),sw=Math.round(w*p[2]),sh=Math.round(h0*p[2]);
+  /* parte: [x, y, largura, altura] em pontos da imagem; sem ela, a imagem inteira */
+  const ler=async(fonte,w,h0,max,parte,insistir)=>{if(!(w>0&&h0>0))return'';const[sx,sy,sw,sh]=parte||[0,0,w,h0];
     const esc=Math.min(1,max/Math.max(sw,sh));cv.width=Math.max(1,Math.round(sw*esc));cv.height=Math.max(1,Math.round(sh*esc));const cx=cv.getContext('2d',{willReadFrequently:true});if(!cx)return'';
-    cx.drawImage(fonte,sx,sy,sw,sh,0,0,cv.width,cv.height);const d=cx.getImageData(0,0,cv.width,cv.height),r=jsQR(d.data,d.width,d.height,{inversionAttempts:'dontInvert'});cv.width=1;cv.height=1;return r&&r.data?r.data:''};
+    cx.drawImage(fonte,sx,sy,sw,sh,0,0,cv.width,cv.height);const d=cx.getImageData(0,0,cv.width,cv.height);cv.width=1;cv.height=1;return LeitorQR.ler(d,insistir)};
   const mostrarQr=t=>{const q=t?Nota.lerQr(t):null;
     if(!q){avisoQr('Não achei o QR code de uma nota fiscal.');return false}
     if(!q.valida){avisoQr('A chave desse QR não confere. Tente ler de novo.');return false}
@@ -727,7 +730,7 @@ function campoItens(val,api){
     try{await carregar(true)}catch(e){if(vale())avisoQr(e.message);else semAbrindo();return}
     if(!vale()){semAbrindo();return}
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){avisoQr('Este navegador não libera a câmera. Use "Foto da nota".');return}
-    let s;try{s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false})}catch(_){if(vale())avisoQr('Não consegui abrir a câmera (permissão negada ou câmera ocupada). Use "Foto da nota".');else semAbrindo();return}
+    let s;try{s=await LeitorQR.abrirCamera(vale)}catch(_){if(vale())avisoQr('Não consegui abrir a câmera (permissão negada ou câmera ocupada). Use "Foto da nota".');else semAbrindo();return}
     /* fechou o formulário, tocou de novo ou trocou de app enquanto esperava: desliga esta e não mostra nada */
     if(!vale()){s.getTracks().forEach(t=>t.stop());semAbrindo();return}
     semAvisoQr();/* a câmera abriu: saem os avisos, a nota já reconhecida fica (volta à vista se fechar sem ler) */
@@ -736,11 +739,21 @@ function campoItens(val,api){
     s.getTracks().forEach(t=>t.addEventListener('ended',()=>{if(stream===s)pararCam()}));
     /* sem esperar o play(): se ele demorar ou nunca terminar, o laço abaixo já confere a cada volta se a câmera pode seguir ligada */
     try{const p=video.play();if(p&&p.catch)p.catch(()=>{})}catch(_){}
-    const passo=()=>{if(stream!==s)return;if(!camPode()){pararCam();return}
-      /* alterna a imagem inteira com o miolo ampliado (onde fica a mira): o QR da nota é denso e pequeno na imagem inteira */
-      try{if(video.readyState>=2&&video.videoWidth){volta++;const w=video.videoWidth,a=video.videoHeight,t=volta%2?ler(video,w,a,1000):ler(video,w,a,1100,[0.2,0.2,0.6]);if(t&&mostrarQr(t)){pararCam();return}
-        if(t&&volta>3){const d=camTela.querySelector('.cam-dica');if(d)d.textContent='Este QR code não é de nota fiscal'}}}catch(_){pararCam();avisoQr('A leitura pela câmera parou. Use "Foto da nota".');return}
-      laco=setTimeout(passo,140)};let volta=0;{const d=camTela.querySelector('.cam-dica');if(d)d.textContent='Aponte para o QR code da nota'}passo()};
+    /* zoom de 2x para começar: a pessoa afasta o celular, a imagem fica nítida e o QR continua grande. Luz só onde a câmera tem */
+    {const aj=LeitorQR.ajustes(s.getVideoTracks()[0]),bz=camTela.querySelector('.cam-zoom'),bl=camTela.querySelector('.cam-luz');bz.hidden=!aj.zoom;bl.hidden=!aj.luz;bl.setAttribute('aria-pressed','false');
+      if(aj.zoom){const ns=[1,2,3].filter(n=>n>=aj.zoom.min&&n<=aj.zoom.max);let k=Math.max(0,ns.indexOf(2));const por=()=>{const n=ns[k];bz.textContent=n+'x';return aj.porZoom(n)};
+        if(ns.length<2)bz.hidden=true;else{por().then(ok=>{if(!ok&&stream===s)bz.hidden=true});bz.onclick=()=>{k=(k+1)%ns.length;por()}}}
+      bl.onclick=()=>{const v=bl.getAttribute('aria-pressed')!=='true';aj.porLuz(v).then(ok=>{if(ok)bl.setAttribute('aria-pressed',String(v));else bl.hidden=true})}}
+    const dica=t=>{const d=camTela.querySelector('.cam-dica');if(d&&d.textContent!==t)d.textContent=t},inicio=Date.now();let outro=0;
+    const passo=async()=>{if(stream!==s)return;if(!camPode()){pararCam();return}
+      /* duas vezes o que está na mira, em tamanho real, e uma vez a imagem inteira: o QR da nota é denso e não pode ser encolhido */
+      try{if(video.readyState>=2&&video.videoWidth){volta++;const w=video.videoWidth,a=video.videoHeight;let q=null;if(volta%3){const r=camTela.querySelector('.cam-mira').getBoundingClientRect(),m=LeitorQR.recorte(w,a,innerWidth,innerHeight,{x:r.left,y:r.top,w:r.width,h:r.height},.12);q=[m.x,m.y,m.l,m.l]}
+        const t=await ler(video,w,a,q?1200:1600,q);
+        /* enquanto lia, a pessoa pode ter fechado a câmera */
+        if(stream!==s)return;if(t&&mostrarQr(t)){pararCam();return}
+        const seg=(Date.now()-inicio)/1000;if(t)outro=Date.now();
+        dica(outro&&Date.now()-outro<2500?'Este QR code não é de nota fiscal':seg<5?'Aponte para o QR code da nota':seg<14?'Afaste um palmo, até a imagem ficar nítida':'Não leu? Estique a nota, evite sombra ou toque em "Fechar" e use "Foto da nota"')}}catch(_){pararCam();avisoQr('A leitura pela câmera parou. Use "Foto da nota".');return}
+      laco=setTimeout(passo,LeitorQR.comMotor()?60:140)};let volta=0;dica('Aponte para o QR code da nota');passo()};
   /* "Foto da nota": 1º procura o QR code na foto (como sempre); 2º lê o TEXTO da nota na foto, no próprio aparelho (foto.js), e traz os itens.
      A foto não é enviada a lugar nenhum nem guardada; do texto lido só ficam os itens, a loja e o total (CPF do consumidor não fica) */
   const fotoMsg=h('div',{class:'note foto-msg','aria-live':'polite',hidden:true});let fotoVez=0;
@@ -777,8 +790,8 @@ function campoItens(val,api){
   const foto=h('input',{type:'file',accept:'image/*',class:'vis-oculto foto-arq',tabindex:-1,'aria-hidden':'true',async onchange(){const f=foto.files&&foto.files[0];foto.value='';if(!f)return;
     fotoVez++;fotoDiz(h('p',null,'Abrindo a foto…'));semAvisoQr();recolheQr();
     try{await carregar(true)}catch(e){fotoDiz(h('p',{class:'foto-atencao'},e.message));return}
-    const img=new Image(),u=URL.createObjectURL(f);img.onload=()=>{let t='';try{const w=img.naturalWidth,h0=img.naturalHeight;t=ler(img,w,h0,900);if(!t&&Math.max(w,h0)>900)t=ler(img,w,h0,2000);if(!t&&Math.max(w,h0)>1200)t=ler(img,w,h0,1600,[0.25,0.25,0.5])}catch(_){t=''}
-      URL.revokeObjectURL(u);
+    const img=new Image(),u=URL.createObjectURL(f);img.onload=async()=>{const vf=fotoVez;let t='';try{await Promise.race([LeitorQR.preparar(),new Promise(r=>setTimeout(r,8000))]);const w=img.naturalWidth,h0=img.naturalHeight;t=await ler(img,w,h0,900,null,true);if(!t&&Math.max(w,h0)>900)t=await ler(img,w,h0,2000,null,true);if(!t&&Math.max(w,h0)>1200)t=await ler(img,w,h0,1600,[w*.25,h0*.25,w*.5,h0*.5].map(Math.round),true)}catch(_){t=''}
+      URL.revokeObjectURL(u);if(vf!==fotoVez||!wrap.isConnected)return;
       /* com QR code na foto, a área do QR abre com o resultado (abrir na Fazenda etc.); sem QR, segue direto para o texto */
       const q=t?Nota.lerQr(t):null,temQr=!!(q&&q.valida);if(temQr){areaColar.hidden=true;areaQr.hidden=false;mostrarQr(t)}
       lerTextoFoto(f,temQr)};img.onerror=()=>{URL.revokeObjectURL(u);fotoDiz(h('p',{class:'foto-atencao'},'Não consegui abrir essa imagem.'))};img.src=u}});
@@ -1511,7 +1524,7 @@ function corpoAssinaturas(as){
 const dadosPergunta=()=>({gastos:gastosAvisos(),entradas:entradasAvisos(),contas:contasAvisos(),categorias:cfg().categorias,tiposEntrada:cfg().tiposEntrada});
 function respostaPergunta(q,d){const r=Avisos.responder(q,d,hoje()),p=(...t)=>h('p',{class:'note'},t);
   const cfx=!r.ok&&r.motivo==='assunto'&&r.termo?rows('contas').find(c=>c.nome&&norm(c.nome).includes(norm(r.termo))):null;
-  if(cfx)return h('div',{class:'av-resp nao'},h('b',null,'"'+cfx.nome+'" é uma conta fixa.'),p('Nas perguntas entram só as contas fixas já pagas, e esta ainda não foi paga no período. Veja o valor previsto na aba Contas.'));
+  if(cfx)return h('div',{class:'av-resp nao'},h('b',null,'"'+cfx.nome+'" é uma conta fixa.'),p('Nas perguntas entram só as contas fixas já pagas, e esta ainda não foi paga no período. Veja o valor previsto em Planejar, na parte Contas.'));
   if(!r.ok)return h('div',{class:'av-resp nao'},h('b',null,'Não entendi a pergunta.'),p(r.motivo==='assunto'?'Não achei "'+r.termo+'" nas categorias, nos comércios, nos marcadores, nas contas fixas já pagas nem nos tipos de entrada.'
     :r.motivo==='periodo'?'Não reconheci o período. Use um de cada vez: "este mês", "mês passado", "em novembro", "em 2025" ou "nos últimos 3 meses".':'Comece com "Quanto gastei", "Quanto recebi", "Qual o maior gasto" ou "Quantas vezes fui em".'),p('Toque num dos exemplos para ver como perguntar.'));
   const a=r.assunto,ent=r.intencao==='recebi',conta=a&&a.tipo==='conta',per=r.periodo.rot,Per=per[0].toUpperCase()+per.slice(1),TIP={categoria:['Categoria','Categorias'],marcador:['Marcador','Marcadores'],comercio:['Comércio','Comércios'],conta:['Conta fixa','Contas fixas']},
