@@ -21,6 +21,7 @@ async def abre(pw,w,perm=True,semApi=False):
     async def ab(route): await route.abort()
     await p.route('https://**',ab)
     errs=[]; p.on('pageerror',lambda e:errs.append(str(e)[:300]))
+    await p.add_init_script("try{if(!localStorage.getItem('fin.lancar'))localStorage.setItem('fin.lancar','completo')}catch(e){}")  # v87: jeito Completo, o formulário inteiro
     await p.goto('file://'+APP+'/index.html'); await p.wait_for_timeout(1500)
     await p.evaluate(SEED); await p.wait_for_timeout(600)
     return br,p,errs

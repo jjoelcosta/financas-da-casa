@@ -25,6 +25,8 @@ S.mes=m;render(true)}"""
 async def abrir(pw,pasta,w=390):
     br=await pw.chromium.launch(executable_path=CHROME,args=['--no-sandbox'])
     ctx=await br.new_context(viewport={'width':w,'height':844},service_workers='block',is_mobile=True,has_touch=True)
+    # os testes antigos usam o formulário inteiro de uma vez (Aparência > Jeito de lançar > Completo); a tela rápida tem teste próprio (lancar_v87.py)
+    await ctx.add_init_script("try{if(!localStorage.getItem('fin.lancar'))localStorage.setItem('fin.lancar','completo')}catch(e){}")
     p=await ctx.new_page()
     async def rc(route): await route.fulfill(body='window.FINANCAS_CONFIG={}',content_type='application/javascript')
     await p.route('**/config.js*',rc)

@@ -34,6 +34,7 @@ async def main():
                 errs=[]; fora=[]; envios=[]
                 p.on('pageerror',lambda e:errs.append(str(e)[:300]))
                 p.on('request',lambda r:(fora.append(r.url) if not r.url.startswith(('http://127.0.0.1','blob:','data:','https://fonts.')) else None,envios.append(r.url) if r.method!='GET' else None))
+                await p.add_init_script("try{if(!localStorage.getItem('fin.lancar'))localStorage.setItem('fin.lancar','completo')}catch(e){}")  # v87: jeito Completo, o formulário inteiro
                 await p.goto(f'http://127.0.0.1:{porta}/index.html'); await p.wait_for_timeout(1500); await p.evaluate(SEED); await p.wait_for_timeout(600)
                 # botão à vista, sem abrir o QR code
                 await novo(p)
