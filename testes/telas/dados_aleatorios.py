@@ -32,7 +32,9 @@ GERA="""(seed)=>{let s=seed;const rnd=()=>{s=(s*1664525+1013904223)%4294967296;r
 INV="""()=>{const out=[],H=S.mesHoje,eq=(n,a,b)=>{if(a!==b)out.push(n+': '+a+' != '+b)};
  // previsão: a soma das faturas das linhas é a soma das faturas que vencem de (hoje-12) até (hoje+n), cada uma uma vez só
  for(const n of [6,12]){const d=dadosPrevisao(n);if(d.falta){out.push('previsao falta');continue}
-   let esp=0;const vistos=new Set();for(let i=-12;i<=n;i++)for(const f of faturasVencem(addMes(H,i))){const k=f.mes+'|'+f.k;if(vistos.has(k))out.push('fatura contada duas vezes '+k);vistos.add(k);esp+=f.valor}
+   let esp=0;const vistos=new Set();const sl=locais().length?saldosLocais(H):null,janF=sl?addMes(sl.primeiro,-1):'';/* a mesma regra do app: com locais, nada de antes do início deles; sem locais, a fatura que já venceu conta como paga; e o pagamento de fatura com data num mês seguinte sai nesse mês */
+   for(let i=1;i<=n;i++)esp+=sum(pagosFaturaEm(addMes(H,i)),f=>f.valor);
+   for(let i=-12;i<=n;i++)for(const f of faturasVencem(addMes(H,i)).filter(f=>i>0||(sl?f.mes>=janF:!faturaVenceu(f.mes,f.k)))){const k=f.mes+'|'+f.k;if(vistos.has(k))out.push('fatura contada duas vezes '+k);vistos.add(k);esp+=f.valor}
    eq('previsao faturas '+n,sum(d.linhas,l=>l.faturas),esp);
    const pr=Previsao.projetar(d.saldo,d.linhas);let a=d.saldo;for(const l of pr.linhas){a+=l.entradas-l.contas-l.faturas-(l.outros||0);eq('saldo '+l.mes,l.saldo,a);if(l.saldoMedia>l.saldo)out.push('media maior que conhecido '+l.mes)}
    for(const l of d.linhas)for(const k of ['entradas','contas','faturas','variavel'])if(!(Number.isInteger(l[k])&&l[k]>=0))out.push('valor estranho '+l.mes+' '+k+' '+l[k])}
@@ -41,10 +43,10 @@ INV="""()=>{const out=[],H=S.mesHoje,eq=(n,a,b)=>{if(a!==b)out.push(n+': '+a+' !
    eq('relatorio resultado '+ano,d.tot.resultado,r);eq('relatorio entradas '+ano,d.tot.entradas,e);
    eq('categorias somam gastos '+ano,sum(d.cats,x=>x.total),d.tot.gastos);eq('fixas somam contas '+ano,sum(d.fixas,x=>x.total),d.tot.contas);eq('tipos somam entradas '+ano,sum(d.tipos,x=>x.total),d.tot.entradas);
    const L=csvLancamentos(d).replace('\\ufeff','').trim().split('\\r\\n');const col=l=>{const o=[];let c='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch==='"'){if(l[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===';'){o.push(c);c=''}else c+=ch}o.push(c);return o};
-   let s=0;for(const l of L.slice(1)){const c=col(l);if(c.length!==13)out.push('linha com '+c.length+' colunas: '+l.slice(0,60));s+=Math.round(parseFloat(c[11].replace(',','.'))*100);if(/^[=+@-]/.test(c[3]))out.push('texto que vira fórmula: '+c[3]);if(c[11]==='-0,00')out.push('menos zero')}
+   let s=0;for(const l of L.slice(1)){const c=col(l);if(c.length!==14)out.push('linha com '+c.length+' colunas: '+l.slice(0,60));s+=Math.round(parseFloat(c[11].replace(',','.'))*100);if(/^[=+@-]/.test(c[3]))out.push('texto que vira fórmula: '+c[3]);if(c[11]==='-0,00')out.push('menos zero')}
    eq('planilha soma '+ano,s,d.tot.resultado);csvResumo(d)}
  // comércios: a soma dos grupos mais os gastos sem nome é a soma de todos os gastos; juntar não muda o total
- {const G=rows('gastos'),r=Comercio.agrupar(comprasComercio(G),{}),tot=sum(G,g=>cents(g.valor));eq('comercios somam os gastos',sum(r.lista,x=>x.total)+r.semNomeTotal,tot);eq('comercios contam os gastos',sum(r.lista,x=>x.n)+r.semNome,G.length);
+ {const G=rows('gastos'),r=Comercio.agrupar(comprasComercio(G),{}),tot=sum(G,g=>cents(g.valor));eq('comercios somam os gastos',sum(r.lista,x=>x.total)+r.semNomeTotal,tot);/* compra parcelada conta uma vez (as parcelas se juntam) */eq('comercios contam as compras',sum(r.lista,x=>x.n)+r.semNome,G.filter(g=>!(g.grupo&&(Number(g.parcelas)||0)>1)).length+new Set(G.filter(g=>g.grupo&&(Number(g.parcelas)||0)>1).map(g=>g.grupo)).size);
    if(r.lista.length>1){const j=Comercio.agrupar(comprasComercio(G),{[r.lista[1].chave]:r.lista[0].chave});eq('juntar mantém o total',sum(j.lista,x=>x.total)+j.semNomeTotal,tot);eq('juntar tira um grupo',j.lista.length,r.lista.length-1)}
    for(const x of r.lista)eq('mensal soma o grupo '+x.chave,sum(Comercio.mensal(x.compras),m=>m.total),x.total)}
  // cartões no Início

@@ -8,8 +8,8 @@ def ok(n,c,d=''):
     if not c:F.append(n)
 T="(document.querySelector('#dlg').innerText||'').replace(/\\u00a0/g,' ')"
 FECHA="document.querySelector('#dlg').close();0"
-# chave de exemplo (pública, de documentação), com o 35º número trocado para 9 e o dígito final recalculado na página
-CH9="(()=>{const b='53230205901688000102650020002174989'.slice(0,34)+'9'+'18496398'.slice(0,8);let s=0,p=2;for(let i=42;i>=0;i--){s+=Number(b[i])*p;p=p===9?2:p+1}const r=11-(s%11);return b+(r>=10?0:r)})()"
+# chave fictícia, com o 35º número trocado para 9 e o dígito final recalculado na página
+CH9="(()=>{const b='53230211222333000181650020002174989'+'84963991';let s=0,p=2;for(let i=42;i>=0;i--){s+=Number(b[i])*p;p=p===9?2:p+1}const r=11-(s%11);return b+(r>=10?0:r)})()"
 async def main():
     async with async_playwright() as pw:
         for w in (320,390):

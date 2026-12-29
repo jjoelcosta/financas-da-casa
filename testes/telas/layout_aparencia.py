@@ -22,7 +22,7 @@ async def main():
             c=await p.evaluate(CARD('Gastos por categoria')); ok(f'{w}: um toque abre e mostra as categorias',not c[1] and 'Mercado' in c[0] and 'Maior categoria' in c[0],c)
             await p.evaluate("render(true);0"); await p.wait_for_timeout(300)
             ok(f'{w}: o aparelho lembra que ficou aberto',(await p.evaluate(CARD('Gastos por categoria')))[1]==False)
-            pos=await p.evaluate("(()=>{const y=t=>{const c=[...document.querySelectorAll('.card,.hero,.kpis')].find(x=>t.test(x.getAttribute('data-titulo')||x.getAttribute('aria-label')||x.className));return c?Math.round(c.getBoundingClientRect().top+scrollY):-1};return [Math.round(document.querySelector('.hero').getBoundingClientRect().top+scrollY),y(/Precisa de atenção|Próximos a vencer/),y(/Cartões de crédito/),y(/Para onde foi/)]})()")
+            pos=await p.evaluate("(()=>{const y=t=>{const c=[...document.querySelectorAll('.card,.hero,.kpis')].find(x=>t.test(x.getAttribute('data-titulo')||x.getAttribute('aria-label')||x.className));return c?Math.round(c.getBoundingClientRect().top+scrollY):-1};return [Math.round(document.querySelector('.hero').getBoundingClientRect().top+scrollY),y(/Precisa de atenção|Próximos a vencer|Contas a pagar/),y(/Cartões de crédito/),y(/Para onde foi/)]})()")
             ok(f'{w}: ordem: saldo, o que vence, cartões e depois o resto',0<=pos[0]<pos[1]<pos[2]<pos[3],pos)
             # 2 limite junto do cartão
             c=await p.evaluate(CARD('Cartões de crédito'))

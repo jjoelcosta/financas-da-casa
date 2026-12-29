@@ -8,8 +8,8 @@ def ok(n,c,d=''):
     if not c:F.append(n)
 T="(document.querySelector('#dlg').innerText||'').replace(/\\u00a0/g,' ')"
 VIS="(s)=>{const e=document.querySelector('#dlg '+s);return !!e&&e.getClientRects().length>0}"
-# nota fictícia (chave de exemplo de documentação)
-CH='53230205901688000102650020002174981849639893'
+# nota fictícia (chave fictícia, com dígito verificador calculado)
+CH='53230211222333000181650020002174981849639912'
 URL='http://www.fazenda.df.gov.br/nfce/qrcode?p='+CH+'|2|1|1|ABCDEF0123'
 NOTA="""LANCHONETE TESTE LTDA
 CNPJ: 05.901.688/0001-02
@@ -18,7 +18,7 @@ SUCO LARANJA (Código: 12) Qtde.:1 UN: UN Vl. Unit.: 9,90 Vl. Total 9,90
 Qtd. total de itens: 2
 Valor a pagar R$: 45,90
 Chave de acesso:
-5323 0205 9016 8800 0102 6500 2000 2174 9818 4963 9893
+5323 0211 2223 3300 0181 6500 2000 2174 9818 4963 9912
 """
 async def cat(p,k):
     await p.evaluate("(k)=>{const c=document.getElementById('f-categoria');c.value=k;c.dispatchEvent(new Event('change'))}",k); await p.wait_for_timeout(250)
