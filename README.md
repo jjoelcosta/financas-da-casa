@@ -980,3 +980,13 @@ Enquanto a remodelação não termina, `teste/` pode estar em uma versão mais n
 - A folha de um lançamento ganhou Excluir, e a de uma entrada, "Lançar de novo". A busca de Lançamentos acha também pelo produto e pela loja.
 - Menu: Início, Lançamentos, Planejar (era Contas) e Análises (era Períodos). Os endereços internos continuam `#mes`, `#contas` e `#periodos`.
 - `analises.js`: painel no alto do Resumo (rosca das saídas, evolução de seis meses, previsão de caixa e compras; cada cartão leva à parte completa) e as partes de Planejar: Contas, Cartões, Metas e limites.
+
+## Versão 89: correções da revisão independente da 88
+
+- Excluir pela lista (deslizar) ou pela folha do lançamento voltou a respeitar a alteração feita no outro celular: se o lançamento mudou depois de aparecer na tela, não exclui e avisa.
+- Ocultar valores: só o valor fica borrado (a frase e o botão em volta continuam legíveis), o total no meio da rosca também some, e o texto trocado depois (busca, filtro) é borrado de novo.
+- O quadro do que vence chama "Contas a pagar" quando há conta vencida, "Próximos a vencer" quando nenhuma venceu e "Precisa de atenção" quando há item que não é de pagar.
+- No lançamento rápido, trocar entre Gasto, Entrada e Conta leva a data, a pessoa e a conta que já tinham sido escolhidas.
+- Numa linha com ações, deslizar para a direita volta um mês; para a esquerda continua abrindo as ações.
+- O leitor de QR code (ZXing) fica guardado no aparelho desde a instalação. O botão "Ver todos" não sai mais no PDF.
+- Testes: a chave de nota usada era de um documento público real e foi trocada por uma fictícia; `dados_aleatorios.py` estava desatualizado (a planilha tem 14 colunas desde a coluna Parte, e a conferência da previsão não seguia as regras do app para faturas já vencidas) e voltou a passar.

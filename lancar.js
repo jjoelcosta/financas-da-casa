@@ -18,16 +18,18 @@ const Lancar=(()=>{
   const guardar=m=>{try{localStorage.setItem(CH,m)}catch(_){}};
   /* veio do "+" (ou da troca Gasto/Entrada/Conta): a conta fixa também mostra a troca no alto */
   let doMais=false;
-  function trocar(k,valor){doMais=true;try{if(k==='gasto')formGasto();else if(k==='entrada')formEntrada();else formConta()}finally{doMais=false}
+  /* v89: a troca leva também o que foi escolhido em "Mais detalhes" e existe no outro tipo (data, quem e conta) */
+  function trocar(k,valor,leva){doMais=true;try{if(k==='gasto')formGasto();else if(k==='entrada')formEntrada();else formConta()}finally{doMais=false}
     const el=document.getElementById(k==='conta'?'f-valorC':'f-valor');
-    if(valor&&el){el.value=valor;el.dispatchEvent(new Event('input',{bubbles:true}))}}
+    if(valor&&el){el.value=valor;el.dispatchEvent(new Event('input',{bubbles:true}))}
+    for(const[id,v]of Object.entries(leva||{})){const c=document.getElementById(id);if(!c||v==null||c.value===v)continue;if(c.tagName==='SELECT'&&![...c.options].some(o=>o.value===v))continue;c.value=v;c.dispatchEvent(new Event('change',{bubbles:true}))}}
   const TIPOS=[['gasto','Gasto'],['entrada','Entrada'],['conta','Conta']];
   function barraTipos(atual,valorEl,podeTrocar){
-    return h('div',{class:'lr-tipos',role:'group','aria-label':'O que lançar'},TIPOS.map(([k,l])=>h('button',{type:'button','data-tipo':k,'aria-pressed':String(k===atual),onclick(){if(k!==atual&&podeTrocar())trocar(k,valorEl&&valorEl.value)}},l)),
+    return h('div',{class:'lr-tipos',role:'group','aria-label':'O que lançar'},TIPOS.map(([k,l])=>h('button',{type:'button','data-tipo':k,'aria-pressed':String(k===atual),onclick(){if(k!==atual&&podeTrocar()){const leva={};for(const id of['f-data','f-quem','f-local']){const c=document.getElementById(id);if(c&&c.dataset.mexido)leva[id]=c.value}trocar(k,valorEl&&valorEl.value,leva)}}},l)),
       h('button',{type:'button',class:'lr-outros','aria-label':'Outras opções: reserva, transferência, pagar fatura, viagem e mais',onclick(){if(podeTrocar())menuLancar()}},svgIco('pontos',20)))}
   /* botões para escolher o valor de um <select> que continua no formulário (escondido): tocar troca o select e avisa como sempre */
   function botoes(c,rotulo,op){op=op||{};const sel=c.el,ops=[...sel.options].sort((a,b)=>!a.value-!b.value),max=op.max||99,bts=[];
-    const muda=v=>{if(sel.value===v)return;sel.value=v;sel.dispatchEvent(new Event('change'))};
+    const muda=v=>{if(sel.value===v)return;sel.dataset.mexido='1';sel.value=v;sel.dispatchEvent(new Event('change'))};
     ops.forEach((o,i)=>{bts.push(h('button',{type:'button',class:op.classe||'lr-chip','data-v':o.value,hidden:i>=max,'aria-pressed':'false',onclick:()=>muda(o.value)},op.rosto?op.rosto(o):o.textContent))});
     const mais=ops.length>max?h('button',{type:'button',class:'lr-chip lr-chip-mais','aria-expanded':'false',onclick(){bts.forEach(b=>{b.hidden=false});mais.remove();try{bts[max].focus({preventScroll:true})}catch(_){}}},'Outros…'):null;
     const sinc=()=>bts.forEach(b=>{const e=b.getAttribute('data-v')===sel.value;b.setAttribute('aria-pressed',String(e));if(e)b.hidden=false});
@@ -38,11 +40,11 @@ const Lancar=(()=>{
     sel.classList.add('seg-sel');sel.tabIndex=-1;sel.setAttribute('aria-hidden','true');c.wrap.insertBefore(g,sel);return g}
   /* data: Hoje, Ontem ou Outro dia (o campo de data aparece quando não é hoje nem ontem) */
   function botoesData(c){const el=c.el,hj=hoje(),on=addDias(hj,-1);
-    const por=v=>{el.value=v;outro=false;el.dispatchEvent(new Event('change'));sinc()};let outro=false;
+    const por=v=>{el.dataset.mexido='1';el.value=v;outro=false;el.dispatchEvent(new Event('change'));sinc()};let outro=false;
     const b=[h('button',{type:'button',class:'lr-chip',onclick:()=>por(hj)},'Hoje'),h('button',{type:'button',class:'lr-chip',onclick:()=>por(on)},'Ontem'),
       h('button',{type:'button',class:'lr-chip',onclick(){outro=true;sinc();try{el.focus({preventScroll:true});if(el.showPicker)el.showPicker()}catch(_){}}},svgIco('mes',17),'Outro dia')];
     const sinc=()=>{const v=el.value,q=!outro&&v===hj?0:!outro&&v===on?1:2;b.forEach((x,i)=>x.setAttribute('aria-pressed',String(i===q)));el.hidden=q!==2};
-    const s0=c.sync;c.sync=()=>{if(s0)s0();sinc()};el.addEventListener('change',()=>{if(el.value===hj||el.value===on)outro=false;sinc()});sinc();
+    const s0=c.sync;c.sync=()=>{if(s0)s0();sinc()};el.addEventListener('change',e=>{if(e&&e.isTrusted)el.dataset.mexido='1';if(el.value===hj||el.value===on)outro=false;sinc()});sinc();
     c.wrap.insertBefore(h('div',{class:'lr-chips',role:'group','aria-label':'Quando'},b),el)}
   const icoLocal=t=>({conta:'banco',dinheiro:'dinheiro',beneficio:'cartao'})[t]||'banco';
   /* contas em cartões, com o saldo de hoje de cada uma */
