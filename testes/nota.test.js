@@ -550,7 +550,7 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
     ['MOLHO SHOYU 150ML', 'Molhos prontos'], ['PALMITO PUPUNHA', 'Palmito'], ['CASTANHA DE CAJU', 'Castanhas e nozes'], ['PACOCA', 'Paçoca e pé de moleque'], ['DOG CHOW 1KG', 'Ração e petiscos pet'],
     /* o que não é: verdura, flor, tinta, vela, saco, mistura, pão e salsicha do cachorro-quente, milho de pipoca */
     ['FOLHA DE MOSTARDA', 'Mostarda (folha)'], ['CRAVO VERMELHO', 'Cravo vermelho'], ['TINTA LOURO CLARO', 'Tinta louro claro'], ['VELA AROMATICA CANELA', 'Vela aromatica canela'], ['SACO P/ LANCHE', 'Saco p lanche'],
-    ['MISTURA PARA BOLO', 'Massa pronta'], ['PAO HOT DOG', 'Pão'], ['SALSICHA HOT DOG', 'Salsicha'], ['MILHO DE PIPOCA', 'Milho de pipoca'], ['BISCOITO SALGADO', 'Biscoito'], ['MANTEIGA DE AMENDOIM', 'Pasta de amendoim'],
+    ['MISTURA PARA BOLO', 'Mistura para bolo'], ['PAO HOT DOG', 'Pão'], ['SALSICHA HOT DOG', 'Salsicha'], ['MILHO DE PIPOCA', 'Milho de pipoca'], ['BISCOITO SALGADO', 'Biscoito'], ['MANTEIGA DE AMENDOIM', 'Pasta de amendoim'],
     ['CHA DE CANELA', 'Chá'], ['DESODORANTE SANITARIO', 'Desodorante sanitario'], ['PIMENTA DEDO DE MOCA', 'Pimenta']];
   eq('v91: cada nome no produto certo', casos.map(c => P(c[0])), casos.map(c => c[1]));
   eq('v91: nada disso cai em "Outros"', ['CRAVO DA INDIA 10G', 'AZEITONA 80G VERDE FATIA', 'MOSTARDA MARCA Y 180G', 'BICARBONATO 100%', 'AMENDOIM TORRADO', 'COMBO DOG SIMPLES', 'SACOLA BIO VERDE'].map(S).filter(x => x === 'Outros'), []);
@@ -561,9 +561,13 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
   { const m = N.migrarApelidos91({ 'AZEITONA 80G VERDE FATIA': 'Azeitona verde fatia', 'CAMISETA COR LARANJA': 'Camiseta cor laranja', 'COPO LEITE VIDRO': 'Copo leite vidro',
       'AMEND JAP MARCA 145G': 'Amendoim japones', 'TENDER MARCA KG': 'Carne suína', 'LEITE INT 1L': 'Leite integral', 'PILHA AA C 4': 'Pilha' });
     eq('v91 migração: tira só a correção que era o nome automático e que só regra nova reconhece', m.apelidos, { 'CAMISETA COR LARANJA': 'Camiseta cor laranja', 'COPO LEITE VIDRO': 'Copo leite vidro',
-      'AMEND JAP MARCA 145G': 'Amendoim', 'TENDER MARCA KG': 'Carne suína', 'LEITE INT 1L': 'Leite integral', 'PILHA AA C 4': 'Pilha' });
+      'AMEND JAP MARCA 145G': 'Amendoim japones', 'TENDER MARCA KG': 'Carne suína', 'LEITE INT 1L': 'Leite integral', 'PILHA AA C 4': 'Pilha' });
     eq('v91 migração: "É outro produto" dado a uma regra de antes continua valendo', [P2('CAMISETA COR LARANJA', m.apelidos), P2('COPO LEITE VIDRO', m.apelidos)], ['Camiseta cor laranja', 'Copo leite vidro']);
-    eq('v91 migração: grafias juntas continuam juntas', [P2('AMEND JAP MARCA 145G', m.apelidos), P2('AMENDOIM JAPONES', m.apelidos)], ['Amendoim', 'Amendoim']);
+    eq('v91 migração: nome escolhido pela pessoa nunca muda (o cartão dele continua), e ganha a seção pelo nome', [P2('AMEND JAP MARCA 145G', m.apelidos), N.secaoDe('Amendoim japones'), N.secaoDe('Cachorro quente'), N.secaoDe('Leite integral')], ['Amendoim japones', 'Doces e lanches', 'Lanches', 'Frios, laticínios e ovos']);
+    eq('v91 migração: nome escolhido continua mesmo quando uma regra nova reconhece o nome', N.migrarApelidos91({ 'DOG FRANGO': 'Cachorro quente', 'TODDYNHO 200ML': 'Lanche escola', 'CAPSULA DOLCE GUSTO': 'Cafezinho', 'FLOR ARRANJO': 'Cravo', 'KIT CHURRASCO 5KG': 'Combo churrasco' }).mudou, 0);
+    eq('v91 migração: "É outro produto" dado ao frango no DOG FRANGO vai para Lanches (a regra nova reconhece pelo começo); a camiseta laranja continua', N.migrarApelidos91({ 'DOG FRANGO': 'Dog frango', 'CAMISETA COR LARANJA': 'Camiseta cor laranja' }).apelidos, { 'CAMISETA COR LARANJA': 'Camiseta cor laranja' });
+    eq('v91 migração: a regra de antes é a da v90 (DOG CHOW e mistura para bolo não eram reconhecidos)', N.migrarApelidos91({ 'MISTURA P BOLO': 'Mistura p bolo' }).apelidos, {});
+    eq('v91: seção pelo nome só no começo (a camiseta laranja não é hortifrúti)', N.secaoDe('Camiseta cor laranja'), 'Outros');
     eq('v91 migração: sem nada para mudar', N.migrarApelidos91({ 'PILHA AA C 4': 'Pilha' }).mudou, 0); }
   eq('v91: correção do usuário continua valendo', [P2('TENDER MARCA KG', { 'TENDER MARCA KG': 'Carne suína' }), P2('LEITE INT 1L', { 'LEITE INT 1L': 'Leite integral' })], ['Carne suína', 'Leite integral']);
   function P2(n, ap) { return N.padronizar(n, ap).produto; }
@@ -584,7 +588,7 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
   const meio = ['SAB PROTEX ERVA DOCE 85G', 'LAVA LOUCAS ALECRIM', 'TINTURA LOURO CLARO', 'MEIA CANELA ALTA', 'CAPPUCCINO CANELA 200G', 'CREAM CHEESE ERVAS FINAS', 'CAMISA MOSTARDA M', 'CALCINHA FIO DENTAL',
     'CREME PENTEAR CASTANHA', 'SUPORTE BOLO', 'ESPETINHO BAMBU C/50', 'PALITO ESPETINHO', 'MOLHO CACHORRO QUENTE 340G', 'XICARA CAFEZINHO', 'PORTA GUARDANAPO INOX', 'TAPETE ABSORVENTE PET', 'EMPADA DE PALMITO', 'DESOD SANIT PEDRA', 'XAROPE GUACO'];
   eq('v91 revisão: no meio do nome não vira o produto novo', meio.map(n => N.secaoDe(P(n))), meio.map(() => 'Outros'));
-  const rev = [['COLORAU 100G', 'Temperos e especiarias'], ['TEMP COLORAU 80G', 'Temperos e especiarias'], ['BOLO CONFEITADO MORANGO KG', 'Bolo'], ['BOLO CENOURA BANDEJA 400G', 'Bolo'], ['MIST BOLO LARANJA', 'Massa pronta'],
+  const rev = [['COLORAU 100G', 'Temperos e especiarias'], ['TEMP COLORAU 80G', 'Temperos e especiarias'], ['BOLO CONFEITADO MORANGO KG', 'Bolo'], ['BOLO CENOURA BANDEJA 400G', 'Bolo'], ['MIST BOLO LARANJA', 'Mistura para bolo'],
     ['MOSTARDA MACO', 'Mostarda (folha)'], ['HORT MOSTARDA', 'Mostarda (folha)'], ['MOSTARDA MARCA Y 180G', 'Mostarda'], ['DESOD AMB BOM AR', 'Odorizador'], ['CANELA BOVINA KG', 'Carne bovina'], ['ERVA DOCE CHA 10G', 'Chá'],
     ['DOG', 'Lanches'], ['DOG CALABRESA', 'Lanches'], ['DOGAO COMPLETO', 'Lanches'], ['CACH QUENTE', 'Lanches'], ['DOG FRANGO', 'Lanches'], ['X PICANHA', 'Lanches'], ['DOG ESPECIAL RACAO 10KG', 'Ração e petiscos pet'], ['DOG SHOP PET', 'Dog shop pet'],
     ['PIM REINO MOIDA 50G', 'Temperos e especiarias'], ['PIMENTA DA JAMAICA', 'Temperos e especiarias'], ['NOZ PECA', 'Castanhas e nozes'], ['AMEND TORRADO', 'Amendoim'], ['BICARB SODIO', 'Bicarbonato'], ['ESC DENTAL', 'Escova dental'],
@@ -605,6 +609,30 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
     const CH = [{ data: '2026-11-03', loja: 'L', ref: { categoria: 'iFood e lanches' }, itens: [{ nome: 'MOLHO DUPLO', qtd: 1, un: 'UN', total: 2 }] }, { data: '2026-12-03', loja: 'M', ref: { categoria: 'Mercado' }, itens: [{ nome: 'MOLHO DUPLO', qtd: 1, un: 'UN', total: 2 }] }];
     const sh = N.secoesGasto(CH), so = N.secoesGasto(CH.slice(0, 1));
     eq('v91 revisão: seção pelo histórico, igual em qualquer período', [N.secaoDoResumo(N.resumoProdutos(CH.slice(0, 1), { secoes: sh })[0]), N.secaoDoResumo(N.resumoProdutos(CH.slice(0, 1), { secoes: so })[0])], ['Outros', 'Lanches']); }
+  /* revisão 2 */
+  const rev2 = [['COMBO SHAMPOO COND', 'Shampoo'], ['COMBO FRALDA', 'Fralda'], ['COMBO CERVEJA', 'Cerveja'], ['COMBO LEITE 12UN', 'Leite'], ['COMBO COXA SOBRECOXA 5KG', 'Frangos e aves'], ['COMBO 1', 'Lanches'], ['COMBO FAMILIA', 'Lanches'], ['COMBO DOG SIMPLES', 'Lanches'], ['COMBO X SALADA', 'Lanches'],
+    ['DOG EXCELLENCE ADULTO 15KG', 'Dog excellence adulto'], ['DOG MENU SACHE', 'Dog menu sache'], ['DOG CLEAN SHAMPOO 500ML', 'Shampoo'], ['COND ALECRIM 325ML', 'Condicionador'], ['COND CANELA', 'Condicionador'], ['X BOX CONTROLE', 'X box controle'], ['BARBECUE RUFFLES', 'Salgadinho'],
+    ['MACADAMIA COND 300ML', 'Condicionador'], ['EMPADA AZEITONA', 'Empada azeitona'], ['COLGATE BICARBONATO', 'Colgate bicarbonato'], ['MOSTARDA CRESPA', 'Mostarda (folha)'], ['MISTURA P BOLO 400G', 'Mistura para bolo'], ['AZEIT PTA FAT', 'Azeitona'], ['AZEIT VDE', 'Azeitona'],
+    ['XIS SALADA', 'Lanches'], ['X-BACON', 'Lanches'], ['TEMP BAIANO', 'Temperos e especiarias'], ['CONDIMENTO MISTO', 'Temperos e especiarias'], ['COMBO BIG MAC', 'Lanches'], ['PASTA DE AZEITONA', 'Azeitona']];
+  eq('v91 revisão 2: cada nome no produto certo', rev2.map(c => P(c[0])), rev2.map(c => c[1]));
+  { /* tamanho habitual de cada item nos produtos novos: o salgado de 500 g e a ração de 15 kg não mudam o DOG */
+    const CL = [{ data: '2026-10-01', loja: 'L', ref: { categoria: 'iFood e lanches' }, itens: [{ nome: 'SALGADOS FESTA 500G', qtd: 1, un: 'UN', total: 30 }] },
+      { data: '2026-11-01', loja: 'L', ref: { categoria: 'iFood e lanches' }, itens: [{ nome: 'DOG', qtd: 2, un: 'UN', total: 31 }, { nome: 'X SALADA', qtd: 1, un: 'UN', total: 25 }] },
+      { data: '2026-11-05', loja: 'L', ref: { categoria: 'iFood e lanches' }, itens: [{ nome: 'SALGADOS SORTIDOS', qtd: 0.6, un: 'KG', total: 40 }] },
+      { data: '2026-11-08', loja: 'M', ref: { categoria: 'Mercado' }, itens: [{ nome: 'SHOYU SAKURA 1L', qtd: 1, un: 'UN', total: 20 }, { nome: 'MOLHO INGLES', qtd: 1, un: 'UN', total: 8 }] }];
+    const R2 = N.resumoProdutos(CL), un = R2.find(p => p.produto === 'Lanches' && p.base === 'un');
+    eq('v91 revisão 2: DOG e X-salada por unidade, sem presumir tamanho nem ficar sem medida', [un && un.qtd, un && !un.semMedida, un && !un.presumidos], [3, true, true]);
+    const mi = R2.find(p => p.produto === 'Molhos prontos' && p.base === 'un');
+    eq('v91 revisão 2: o shoyu de 1 L não dá tamanho ao molho inglês', mi && mi.qtd, 1);
+    eq('v91 revisão 2: sem aviso entre o DOG e o salgado', N.alertasPreco({ data: '2026-12-01', loja: 'L2', ref: { categoria: 'iFood e lanches' }, itens: [{ nome: 'DOG', qtd: 1, un: 'UN', total: 18 }] }, CL, {}).filter(x => x.tipo === 'mais_caro').map(x => x.pct), [16.1]); }
+  { /* correção confirmada continua no gasto de lanche; compra de pet com DOG é ração; batata frita da lanchonete não ensina tamanho à batata do mercado; marmitex continua prato pronto */
+    eq('v91 revisão 2: correção confirmada continua no gasto de restaurante', N.resumoProdutos([{ data: '2026-12-01', loja: 'R', ref: { categoria: 'Restaurante' }, itens: [{ nome: 'KIT ESPETO CRU', qtd: 1, un: 'UN', total: 40 }] }], { apelidos: { 'KIT ESPETO CRU': 'Carne bovina' } }).map(p => p.produto), ['Carne bovina']);
+    eq('v91 revisão 2: DOG numa compra de pet não é lanche', N.produtoDe({ nome: 'DOG PREMIUM' }, {}, { ref: { categoria: 'Pets' } }), 'Ração e petiscos pet');
+    eq('v91 revisão 2: marmitex no restaurante continua prato pronto', N.produtoDe({ nome: 'MARMITEX GRANDE' }, {}, { ref: { categoria: 'Restaurante' } }), 'Pratos prontos');
+    const CB = [{ data: '2026-11-01', loja: 'I', ref: { categoria: 'iFood e lanches' }, itens: [{ nome: 'BATATA FRITA 400G', qtd: 1, un: 'UN', total: 15 }] }, { data: '2026-11-02', loja: 'M', ref: { categoria: 'Mercado' }, itens: [{ nome: 'BATATA LAVADA', qtd: 2, un: 'UN', total: 6 }] }];
+    eq('v91 revisão 2: batata da lanchonete não ensina tamanho à do mercado', N.resumoProdutos(CB).filter(p => p.produto === 'Batata').map(p => [p.base, p.qtd, !!p.presumidos]), [['un', 2, false]]);
+    eq('v91 revisão 2: cartão com o nome digitado também mostra os itens', N.resumoProdutos([{ data: '2026-12-01', loja: 'L', ref: { categoria: 'Lanches' }, itens: [{ nome: 'DOG', produto: 'Lanches', qtd: 1, un: 'UN', total: 10 }, { nome: 'X SALADA', qtd: 1, un: 'UN', total: 20 }] }]).map(p => (p.cortes || []).map(x => x.nome)), [['X salada', 'Dog']]);
+    eq('v91 revisão 2: acentos nos itens novos', ['OREGANO 10G', 'ACAFRAO DA TERRA', 'PACOCA ROLHA', 'MOLHO INGLES', 'CRAVO DA INDIA'].map(N.nomeDoItem), ['Orégano', 'Açafrão da terra', 'Paçoca rolha', 'Molho inglês', 'Cravo da índia']); }
   /* tamanho padrão salvo com o nome antigo do item continua valendo */
   eq('v91 revisão: padrão com o nome antigo continua', N.resumoProdutos([{ data: '2026-12-01', loja: 'M', itens: [{ nome: 'PIMENTA DO REINO', qtd: 2, un: 'UN', total: 10 }] }], { padroes: { 'PIMENTA DO REINO': { valor: 0.05, base: 'kg' } } }).map(p => [p.base, p.qtd]), [['kg', 0.1]]);
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));

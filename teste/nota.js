@@ -289,15 +289,15 @@
     /* v91: temperos secos e especiarias (cravo, canela, orégano…), azeitona, mostarda, bicarbonato e amendoim saíam em "Outros" */
     /* v91 (revisão): as regras novas só valem quando a palavra abre o nome (com uma marca ou prefixo conhecido antes): no meio do nome ela costuma ser
        sabor, cor ou perfume ("SABONETE ERVA DOCE", "CAMISA MOSTARDA", "MEIA CANELA"), e aí o item fica com o tipo do gasto */
-    ['Temperos e especiarias', /^(?:(?:TEMP(?:ERO)?|COND(?:IMENTO)?|ESPECIARIAS?|KITANO|HIKARI|BRASILSECO|SINHA|ARISCO|FLV|HORT\w*|HF|ORG\w*|GRANEL)\s+)?(?:CRAVO\b(?!\s+(?:DE\s+)?(?:DEFUNTO|FLOR|VERMELHO|BRANCO|ROSA|AMARELO|MESCLADO))|CANELA\b|OREGANO|LOURO\b|COLORAU|COLORIFICO|URUCUM|COMINHO|PAPRICA|NOZ\s*-?\s*MOSCADA|(?:PIMENTA|PIM)\s+(?:DO\s+|DA\s+)?(?:REINO|JAMAICA|SIRIA)\b|(?:PIMENTA|PIM)\s+(?:PRETA|BRANCA|CALABRESA|ROSA|EM\s+PO|MOIDA|EM\s+GRAOS?|GRAOS?)\b|ACAFRAO|CURCUMA|CHIMICHURRI|ERVAS?\s+FINAS|ALECRIM|TOMILHO|CURRY\b|ERVA\s*-?\s*DOCE|LEMON\s+PEPPER|GENGIBRE\s+(?:EM\s+)?PO\b|SALSA\s+(?:DESID\w*|EM\s+FLOCOS)|GERGELIM|CEBOLA\s+(?:EM\s+)?(?:PO|FLOCOS|DESID\w*)\b|ALHO\s+(?:EM\s+)?(?:PO|FLOCOS|DESID\w*|GRANULADO)\b)/],
-    ['Azeitona', /\bAZEITONAS?\b|^AZEIT\s+(?:VERDES?|PRETAS?|FAT\w*|S\s*C|C\s*C|RECH\w*)\b/], ['Mostarda (folha)', /^(?:FLV|HORT\w*|HF|ORG\w*)\s+MOSTARDA\b|^FOLHAS?\s+(?:DE\s+)?MOSTARDA\b|^MOSTARDA\b(?=.*\b(?:FOLHAS?|MACOS?|MC|HORTA)\b)/], ['Mostarda', /^MOSTARDA\b/],
-    ['Bicarbonato', /\bBICARB\w*/], ['Pasta de amendoim', /^(?:PASTA|PASTINHA|MANTEIGA|CREME)\s+(?:DE\s+)?AMENDOIM/], ['Amendoim', /^(?:AMENDOI(?:M|NS)|AMEND)\b/],
+    ['Temperos e especiarias', /^(?:TEMP|CONDIMENTOS?)\s+(?:BAIANO|MISTO|COMPLETO|ARABE|CHIMICHURRI|LEMON\s+PEPPER)\b|^CONDIMENTOS?\b|^(?:(?:TEMP(?:ERO)?|CONDIMENTO|ESPECIARIAS?|KITANO|HIKARI|BRASILSECO|SINHA|ARISCO|FLV|HORT\w*|HF|ORG\w*|GRANEL)\s+)?(?:CRAVO\b(?!\s+(?:DE\s+)?(?:DEFUNTO|FLOR|VERMELHO|BRANCO|ROSA|AMARELO|MESCLADO))|CANELA\b|OREGANO|LOURO\b|COLORAU|COLORIFICO|URUCUM|COMINHO|PAPRICA|NOZ\s*-?\s*MOSCADA|(?:PIMENTA|PIM)\s+(?:DO\s+|DA\s+)?(?:REINO|JAMAICA|SIRIA)\b|(?:PIMENTA|PIM)\s+(?:PRETA|BRANCA|CALABRESA|ROSA|EM\s+PO|MOIDA|EM\s+GRAOS?|GRAOS?)\b|ACAFRAO|CURCUMA|CHIMICHURRI|ERVAS?\s+FINAS|ALECRIM|TOMILHO|CURRY\b|ERVA\s*-?\s*DOCE|LEMON\s+PEPPER|GENGIBRE\s+(?:EM\s+)?PO\b|SALSA\s+(?:DESID\w*|EM\s+FLOCOS)|GERGELIM|CEBOLA\s+(?:EM\s+)?(?:PO|FLOCOS|DESID\w*)\b|ALHO\s+(?:EM\s+)?(?:PO|FLOCOS|DESID\w*|GRANULADO)\b)/],
+    ['Azeitona', /^(?:PASTA\s+(?:DE\s+)?)?AZEITONAS?\b|^AZEIT\s+(?:VERDES?|VDE|VD|PRETAS?|PTA|PT|FAT\w*|S\s*C|C\s*C|RECH\w*)\b/], ['Mostarda (folha)', /^(?:FLV|HORT\w*|HF|ORG\w*)\s+MOSTARDA\b|^FOLHAS?\s+(?:DE\s+)?MOSTARDA\b|^MOSTARDA\b(?=.*\b(?:FOLHAS?|MACOS?|MC|HORTA|CRESPA|LISA)\b)/], ['Mostarda', /^MOSTARDA\b/],
+    ['Bicarbonato', /^BICARB\w*/], ['Pasta de amendoim', /^(?:PASTA|PASTINHA|MANTEIGA|CREME)\s+(?:DE\s+)?AMENDOIM/], ['Amendoim', /^(?:AMENDOI(?:M|NS)|AMEND)\b/],
     /* v91: lanche pronto (lanchonete, carrinho, barraca): cachorro-quente ("DOG"), X-salada, sanduíche, salgado, espetinho, cafezinho */
-    ['Lanches', /^(?:COMBO\s+)?(?:CACHORRO\s*-?\s*QUENTE|CACH\s+QUENTE|HOT\s*-?\s*DOGS?|DOG(?:AO|UINHO)?|SUPER\s+DOG|MINI\s+DOG|X(?:\s+|\s*-\s*)[A-Z]{3,}|XBURGUER|XBURGER|XSALADA|XTUDO|XEGG|XBACON|SANDUICHES?|MISTO\s+QUENTE|BAURU|SALGADOS?|ESPETINHOS?|CAFEZINHO|LANCHES?)\b|^COMBO\b/],
+    ['Lanches', /^(?:COMBO\s+)?(?:CACHORRO\s*-?\s*QUENTE|CACH\s+QUENTE|HOT\s*-?\s*DOGS?|DOG(?:AO|UINHO)?|SUPER\s+DOG|MINI\s+DOG|(?:X|XIS)(?:\s+|\s*-\s*)(?:SALADA|BURGUER|BURGER|BURG|TUDO|EGG|BACON|EGG\s+BACON|FRANGO|FRANGUINHO|PICANHA|CALABRESA|CALAB|CHEDDAR|FILE|CORACAO|CARNE|DUPLO|MINEIRO|CABOQUINHO|BAIANO|GAUCHO|ESPECIAL|LOMBO|PRESUNTO|QUEIJO|MISTO|SIMPLES|COMPLETO|MAIONESE|ALCATRA|CONTRA\s*FILE)|BIG\s+MAC|XBURGUER|XBURGER|XSALADA|XTUDO|XEGG|XBACON|SANDUICHES?|MISTO\s+QUENTE|BAURU|SALGADOS?|ESPETINHOS?|CAFEZINHO|LANCHES?)\b|^COMBO\s+(?:\d+|N\s*\d+|FAMILIA|INDIVIDUAL|CASAL|KIDS|INFANTIL|DUPLO|SIMPLES|ESPECIAL|PROMO\w*|DO\s+DIA|LANCHE)\b|^COMBO\s*$/],
     ['Caldo e tempero', /\bCALDO\b(?!\s+(DE\s+)?CANA)|\bTEMPERO|\bSAZON\b|\bAMAC\w*\s+(DE\s+)?CARNE/],
     /* ingrediente e corte com nome de salgado ("MASSA PARA PASTEL", "FERMENTO P/ PIZZA", "COXINHA DA ASA") não são prato pronto:
        a palavra deles vem antes e ganha; salgadinho de pacote também não é prato */
-    ['Fermento', /\bFERMENTO\b/], ['Massa pronta', /\bMASSA\b.*\b(PASTEL|PIZZA|LASANHA|TORTA|EMPADA)\b|\bDISCO\s+(DE\s+)?PIZZA|^(MIST(URA)?|PO|MASSA)\s+(P\s+|PARA\s+|PRA\s+|DE\s+)?BOLOS?\b/],
+    ['Fermento', /\bFERMENTO\b/], ['Mistura para bolo', /^(MIST(URA)?|PO|MASSA)\s+(P\s+|PARA\s+|PRA\s+|DE\s+)?BOLOS?\b/], ['Massa pronta', /\bMASSA\b.*\b(PASTEL|PIZZA|LASANHA|TORTA|EMPADA)\b|\bDISCO\s+(DE\s+)?PIZZA/],
     ['Frangos e aves', /\bFRANGO|\bFRANGUINHO|\bFGO\b|\bFRGO\b|\bGALINHA\b(?!\s+PINTADINHA)|\bGALETO|\bSOBRECOXA|\bCOXA\b|\bCOXINHAS?\s+(DA\s+|DE\s+)?ASA|\bMEIO\s+DA\s+ASA|\bTULIPAS?\s+(DE\s+)?(FRANGO|FGO|KG|CONG\w*|RESF\w*|TEMPERAD\w*)|\bASAS?\s+(DE\s+)?(FRANGO|GALINHA|PERU|PATO)|\bASINHAS?\b|\bSASSAMI|\bCHESTER|\bPERU\b|\bCODORNAS?\b|\bMARRECO|\bMAGRET|\bPATO\s+(INTEIRO|CONG|RESF|KG|TEMPERADO)|\b(PEITO|COXA|SOBRECOXA)\s+(DE\s+)?PATO|\bDORSO\b|\bCARCACA/],
     ['Pratos prontos', /\bPARMEGIANA|\bMARMIT(AS?|EX)\b(?!.*\b(C\s*\d+|([2-9]|\d\d+)\s*(UN|UND|UNID)|\d+\s*(ML|L|LT)|(N|NO|NR)\s*\d+|ALUM\w*|DESC\w*|PLAST\w*|ISOPOR)\b|\s+\d+\s*$)|\bCASQUINHAS?\s+(DE\s+)?(SIRI|CARANGUEJO)|\bBOLINHOS?\s+(DE\s+)?(BACALHAU|CARNE|AIPIM|MANDIOCA|ARROZ|FEIJOADA|PEIXE|SIRI|CAMARAO)|\bREFEICAO|\bPRATO\s+FEITO|\bLASANHA|\bNUGGETS?\b|\bEMPANADO|\bSOPA\b|\bPIZZA|\bCOXINHA|\bPASTEL\b|\bESFIHA/],
     ['Hambúrguer', /\bHAMBURG/],
@@ -412,13 +412,13 @@
      ("SORVETE POTE 1,5L" e "ARROZ SACO 5KG" são conteúdo); saco de carvão, gelo ou alimento também é conteúdo */
   var CAPACIDADE = /^(SACOS?|SAQUINHOS?)\b(?!\s+(DE\s+)?(CARVAO|GELO|ARROZ|FEIJAO|ACUCAR|BATATA|CEBOLA|LARANJA|AREIA|RACAO|FARINHA|PAO|PAES))|^POTES?\b(?!\s+(DE\s+)?(SORVETE|ACAI|REQUEIJAO|DOCE|MEL|MARGARINA|MANTEIGA|IOGURTE|CREME))|^COPOS?\b(?!\s+(DE\s+)?(AGUA|REQUEIJAO|IOGURTE|ACAI|SUCO|GELATINA|MILK|LEITE))|^(BALDES?|BACIAS?|PANELAS?|JARRAS?|GARRAFAS?\s+(TERMICA|SQUEEZE|PLASTICA|DE\s+VIDRO)|SQUEEZE|LIXEIRAS?|CAIXAS?\s+(ORGANIZADORA|TERMICA)|ORGANIZADOR\w*|COOLER\b(?!.*\d\s*ML\b)|CANECAS?|TACAS?|PRATOS?\s+DESCART\w*|MARMITEX|MARMITAS?\s+(DESCART|ALUMINIO|PLASTIC|ISOPOR)\w*|EMBALAGE\w*\s+(DESCART|MARMITA|PLASTIC|ALUMINIO)\w*|GARRAFAO\s+VAZIO|GALAO\s+VAZIO|BORRIFADOR|PULVERIZADOR|REGADOR|FORMAS?\s+(DE\s+)?(BOLO|ALUMINIO|GELO)|ASSADEIRAS?)\b/;
   /* v83: seção de cada produto, para agrupar a aba Compras; o que não está na lista (nome próprio, correção com outro nome) fica em Outros */
-  var SECOES = { "Carnes e peixes": ["Carne bovina", "Carne suína", "Frangos e aves", "Peixes", "Frutos do mar", "Miúdos bovinos", "Miúdos de frango", "Cordeiro e cabrito", "Linguiça", "Salsicha", "Bacon", "Hambúrguer", "Banha", "Torresmo"], "Frios, laticínios e ovos": ["Leite", "Leite em pó", "Leite fermentado", "Bebida vegetal", "Creme de leite", "Iogurte", "Queijo", "Requeijão", "Manteiga", "Margarina", "Presunto", "Apresuntado", "Peito de peru", "Mortadela", "Salame", "Tender", "Patê", "Ovos"], "Hortifrúti": ["Mostarda (folha)", "Milho verde", "Mandioca", "Mandioquinha", "Alho-poró", "Berinjela", "Acelga", "Agrião", "Hortelã", "Manjericão", "Rabanete", "Salsão", "Cogumelo", "Pimenta", "Kiwi", "Pêssego", "Ameixa", "Caqui", "Batata doce", "Cheiro-verde", "Couve-flor", "Banana", "Maçã", "Laranja", "Limão", "Mamão", "Tomate", "Batata", "Cebola", "Alho", "Cenoura", "Alface", "Abacaxi", "Melancia", "Melão", "Uva", "Pera", "Manga", "Goiaba", "Abacate", "Morango", "Maracujá", "Tangerina", "Coco", "Abobrinha", "Abóbora", "Chuchu", "Pepino", "Pimentão", "Beterraba", "Repolho", "Couve", "Brócolis", "Coentro", "Inhame", "Gengibre", "Quiabo", "Jiló", "Vagem", "Rúcula", "Espinafre"], "Padaria": ["Pão", "Pão de forma", "Pão de queijo", "Bolo", "Bolo de milho", "Broa de milho"], "Mercearia": ["Arroz", "Feijão", "Açúcar", "Adoçante", "Sal", "Temperos e especiarias", "Azeitona", "Mostarda", "Bicarbonato", "Palmito", "Molhos prontos", "Café", "Azeite", "Óleo", "Vinagre", "Macarrão", "Macarrão instantâneo", "Farinha de mandioca", "Farinha de trigo", "Farinha de milho", "Fubá", "Tapioca", "Polvilho", "Cuscuz", "Aveia", "Granola", "Amido de milho", "Creme de milho", "Milho em conserva", "Milho de pipoca", "Canjica", "Cereal matinal", "Ervilha", "Batata palha", "Molho de tomate", "Extrato de tomate", "Maionese", "Ketchup", "Molho de pimenta", "Molho de ostra", "Caldo e tempero", "Fermento", "Massa pronta", "Atum", "Sardinha", "Leite de coco", "Leite condensado", "Achocolatado", "Gelatina", "Geleia", "Chá"], "Doces e lanches": ["Barra de cereal", "Curau", "Chocolate", "Bala e chiclete", "Salgadinho", "Sorvete", "Cobertura e casquinha", "Biscoito", "Doce de leite", "Amendoim", "Pasta de amendoim", "Castanhas e nozes", "Paçoca e pé de moleque", "Pipoca"], "Bebidas": ["Refrigerante", "Suco", "Cerveja", "Água mineral", "Água de coco", "Cooler (bebida)"], "Pratos prontos": ["Pratos prontos"], "Lanches": ["Lanches"], "Limpeza e descartáveis": ["Água sanitária", "Saco de lixo", "Álcool", "Limpador sanitário", "Limpa-vidros", "Limpador multiuso", "Lustra-móveis", "Palha de aço", "Tira-manchas", "Alvejante", "Inseticida", "Odorizador", "Luva", "Pano de limpeza", "Detergente", "Sabão em pó", "Sabão líquido", "Sabão em barra", "Amaciante", "Desinfetante", "Esponja", "Papel toalha", "Copo descartável", "Guardanapo", "Papel alumínio", "Filme plástico", "Prato descartável", "Talher descartável", "Embalagem descartável"], "Higiene": ["Sabonete", "Shampoo", "Condicionador", "Creme dental", "Papel higiênico", "Fralda", "Escova dental", "Fio dental", "Desodorante", "Absorvente"], "Pet": ["Ração e petiscos pet"] };
+  var SECOES = { "Carnes e peixes": ["Carne bovina", "Carne suína", "Frangos e aves", "Peixes", "Frutos do mar", "Miúdos bovinos", "Miúdos de frango", "Cordeiro e cabrito", "Linguiça", "Salsicha", "Bacon", "Hambúrguer", "Banha", "Torresmo"], "Frios, laticínios e ovos": ["Leite", "Leite em pó", "Leite fermentado", "Bebida vegetal", "Creme de leite", "Iogurte", "Queijo", "Requeijão", "Manteiga", "Margarina", "Presunto", "Apresuntado", "Peito de peru", "Mortadela", "Salame", "Tender", "Patê", "Ovos"], "Hortifrúti": ["Mostarda (folha)", "Milho verde", "Mandioca", "Mandioquinha", "Alho-poró", "Berinjela", "Acelga", "Agrião", "Hortelã", "Manjericão", "Rabanete", "Salsão", "Cogumelo", "Pimenta", "Kiwi", "Pêssego", "Ameixa", "Caqui", "Batata doce", "Cheiro-verde", "Couve-flor", "Banana", "Maçã", "Laranja", "Limão", "Mamão", "Tomate", "Batata", "Cebola", "Alho", "Cenoura", "Alface", "Abacaxi", "Melancia", "Melão", "Uva", "Pera", "Manga", "Goiaba", "Abacate", "Morango", "Maracujá", "Tangerina", "Coco", "Abobrinha", "Abóbora", "Chuchu", "Pepino", "Pimentão", "Beterraba", "Repolho", "Couve", "Brócolis", "Coentro", "Inhame", "Gengibre", "Quiabo", "Jiló", "Vagem", "Rúcula", "Espinafre"], "Padaria": ["Pão", "Pão de forma", "Pão de queijo", "Bolo", "Bolo de milho", "Broa de milho"], "Mercearia": ["Arroz", "Feijão", "Açúcar", "Adoçante", "Sal", "Temperos e especiarias", "Azeitona", "Mostarda", "Bicarbonato", "Palmito", "Molhos prontos", "Café", "Azeite", "Óleo", "Vinagre", "Macarrão", "Macarrão instantâneo", "Farinha de mandioca", "Farinha de trigo", "Farinha de milho", "Fubá", "Tapioca", "Polvilho", "Cuscuz", "Aveia", "Granola", "Amido de milho", "Creme de milho", "Milho em conserva", "Milho de pipoca", "Canjica", "Cereal matinal", "Ervilha", "Batata palha", "Molho de tomate", "Extrato de tomate", "Maionese", "Ketchup", "Molho de pimenta", "Molho de ostra", "Caldo e tempero", "Fermento", "Mistura para bolo", "Massa pronta", "Atum", "Sardinha", "Leite de coco", "Leite condensado", "Achocolatado", "Gelatina", "Geleia", "Chá"], "Doces e lanches": ["Barra de cereal", "Curau", "Chocolate", "Bala e chiclete", "Salgadinho", "Sorvete", "Cobertura e casquinha", "Biscoito", "Doce de leite", "Amendoim", "Pasta de amendoim", "Castanhas e nozes", "Paçoca e pé de moleque", "Pipoca"], "Bebidas": ["Refrigerante", "Suco", "Cerveja", "Água mineral", "Água de coco", "Cooler (bebida)"], "Pratos prontos": ["Pratos prontos"], "Lanches": ["Lanches"], "Limpeza e descartáveis": ["Água sanitária", "Saco de lixo", "Álcool", "Limpador sanitário", "Limpa-vidros", "Limpador multiuso", "Lustra-móveis", "Palha de aço", "Tira-manchas", "Alvejante", "Inseticida", "Odorizador", "Luva", "Pano de limpeza", "Detergente", "Sabão em pó", "Sabão líquido", "Sabão em barra", "Amaciante", "Desinfetante", "Esponja", "Papel toalha", "Copo descartável", "Guardanapo", "Papel alumínio", "Filme plástico", "Prato descartável", "Talher descartável", "Embalagem descartável"], "Higiene": ["Sabonete", "Shampoo", "Condicionador", "Creme dental", "Papel higiênico", "Fralda", "Escova dental", "Fio dental", "Desodorante", "Absorvente"], "Pet": ["Ração e petiscos pet"] };
   var SECAO_DE = {}; Object.keys(SECOES).forEach(function (sc) { SECOES[sc].forEach(function (p) { SECAO_DE[p] = sc; }); });
   /* v91: seção de um item desconhecido pelo tipo do gasto: lanche, iFood e restaurante são "Lanches" ("MOLHO DUPLO" do cachorro-quente);
      farmácia, roupa, presente… ficam com o nome do tipo. Mercado, padaria, compras online e "Outros" não dizem o que é o item: null (fica em "Outros") */
   function secaoDoGasto(cat) {
     var c = String(cat || '').trim(), k = normalizar(c);
-    if (!c || /\b(MERCADO|SUPERMERCADO|ATACAD\w*|ATACAREJO|PADARIA|HORTIFRUTI|ACOUGUE|FEIRA|COMPRAS ONLINE|OUTROS|SEM CATEGORIA)\b/.test(k)) return null;
+    if (!c || /\b(MERCADO|MERCADINHO|SUPERMERCADO|MINIMERCADO|MERCEARIA|ATACAD\w*|ATACAREJO|PADARIA|HORTIFRUTI|SACOLAO|QUITANDA|EMPORIO|CONVENIENCIA|DISTRIBUIDORA|ACOUGUE|FEIRA|COMPRAS ONLINE|OUTROS|SEM CATEGORIA)\b/.test(k)) return null;
     if (/\b(LANCHES?|LANCHONETE|IFOOD|RESTAURANTES?|DELIVERY)\b/.test(k)) return 'Lanches';
     /* categoria parecida com uma seção que já existe vai para ela (não cria "Pets" ao lado de "Pet") */
     if (/\bPETS?\b/.test(k)) return 'Pet';
@@ -429,23 +429,26 @@
     return c;
   }
   /* v91: produtos novos. Antes eles caíam em "Outros" com o próprio nome do item */
-  var NOVO_V91 = {}; ['Temperos e especiarias', 'Azeitona', 'Mostarda (folha)', 'Mostarda', 'Bicarbonato', 'Pasta de amendoim', 'Amendoim', 'Lanches', 'Bolo', 'Palmito', 'Paçoca e pé de moleque', 'Pipoca',
+  var NOVO_V91 = {}; ['Temperos e especiarias', 'Azeitona', 'Mostarda (folha)', 'Mostarda', 'Bicarbonato', 'Mistura para bolo', 'Pasta de amendoim', 'Amendoim', 'Lanches', 'Bolo', 'Palmito', 'Paçoca e pé de moleque', 'Pipoca',
     'Castanhas e nozes', 'Molhos prontos', 'Escova dental', 'Fio dental', 'Desodorante', 'Absorvente', 'Guardanapo', 'Papel alumínio', 'Filme plástico'].forEach(function (k) { NOVO_V91[k] = 1; });
   /* as regras de antes da v91 (sem os produtos novos e sem a lista do que não é) */
+  var V90 = { 'Ração e petiscos pet': /\bRACAO|\bPEDIGREE|\bWHISKAS|\bFRISKIES|\bFELIX\b|\bSHEBA|\bKITEKAT|\bPETISCO|\b(SACHE|PATE)\b.*\b(GATOS?|CAES|CAO|CACHORROS?|PET)\b|\b(GATOS?|CAES|CAO|CACHORROS?)\b.*\b(SACHE|PATE)\b|\bMILHO\s+(P\s+|PARA\s+|PRA\s+)?(GALINHAS?|AVES|PASSAROS|PINTINHOS|ANIMAIS|CRIACAO)\b|\bMILHO\s+(TRITURADO|QUEBRADO|DEBULHADO)\b(?=.*\b([5-9]|\d\d+)\s*KG\b)/,
+    'Massa pronta': /\bMASSA\b.*\b(PASTEL|PIZZA|LASANHA|TORTA|EMPADA)\b|\bDISCO\s+(DE\s+)?PIZZA/,
+    'Pimenta': /^((FLV|HORT\w*|HF|ORG\w*)\s+)?PIMENTAS?\b(?!\s+(DO\s+REINO|REINO|PRETA|BRANCA|CALABRESA|SIRIA|JAMAICA|ROSA|EM\s+PO|MOIDA|EM\s+GRAOS?|GRAOS?)\b)/ };
   function regraAntes91(nr) { var melhor = null, pos = Infinity;
-    for (var i = 0; i < REGRAS.length; i++) { if (NOVO_V91[REGRAS[i][0]]) continue; var m = REGRAS[i][1].exec(nr); if (m && m.index < pos) { pos = m.index; melhor = REGRAS[i][0]; } }
+    for (var i = 0; i < REGRAS.length; i++) { if (NOVO_V91[REGRAS[i][0]]) continue; var m = (V90[REGRAS[i][0]] || REGRAS[i][1]).exec(nr); if (m && m.index < pos) { pos = m.index; melhor = REGRAS[i][0]; } }
     return melhor; }
-  /* migração única das correções salvas (o app grava apelidosV: 91 nos Ajustes e não roda de novo):
-     1. a correção que é só o nome que o app dava ao item quando não o conhecia ("Azeitona verde fatia") e que só uma regra nova reconhece sai:
-        o item passa para o produto novo. Resposta "É outro produto" dada a uma regra de antes continua (essa regra já reconhecia o item).
-     2. a correção que juntava grafias no nome antigo ("AMEND JAP ELMA" -> "Amendoim japones") passa para o produto novo, para continuarem juntas */
+  /* migração única das correções salvas (o app grava apelidosV: 91 nos Ajustes e não roda de novo; até gravar, as telas aplicam na leitura).
+     Só sai a correção que é o próprio nome que o app dava ao item ("Azeitona verde fatia"), e só quando uma regra nova o reconhece:
+     1. nenhuma regra de antes reconhecia o item: era o nome automático, o item passa para o produto novo;
+     2. uma regra de antes reconhecia o item no meio do nome ("DOG FRANGO" ia para o frango, e a resposta "É outro produto" dizia que não era frango)
+        e agora uma regra nova de produto que junta itens com o nome reconhece o item pelo começo do nome: o item vai para o produto novo e aparece com o nome dele.
+     Correção com outro nome (escolhido ou digitado: "Cachorro quente", "Lanche escola") nunca muda: o cartão e o nome continuam (a seção vem do nome, ver secaoDe) */
   function migrarApelidos91(apelidos) {
     var out = {}, mudou = 0;
     Object.keys(apelidos || {}).forEach(function (n) {
-      var v = String(apelidos[n]), nr = semComida(n), vn = normalizar(v), novo = regraDe(nr).melhor;
-      if (normalizar(nomeProprio(n, null)) === vn && !regraAntes91(nr) && NOVO_V91[novo]) { mudou++; return; }
-      var rv = regraDe(semComida(vn)).melhor;
-      if (secaoDe(nomeAtual(v, n)) === 'Outros' && normalizar(nomeProprio(n, null)) !== vn && !regraAntes91(semComida(vn)) && NOVO_V91[rv]) { out[n] = rv; mudou++; return; }
+      var v = String(apelidos[n]), nr = semComida(n), vn = normalizar(v), rg = regraDe(nr), novo = rg.melhor;
+      if (normalizar(nomeProprio(n, null)) === vn && NOVO_V91[novo] && (!regraAntes91(nr) || (GRUPO_DE_ITENS[novo] && rg.pos === 0))) { mudou++; return; }
       out[n] = apelidos[n];
     });
     return { apelidos: out, mudou: mudou };
@@ -456,7 +459,7 @@
      todas as compras dele num mesmo tipo de gasto que diz o que ele é. O app passa em ajustes.secoes; sem isso, vale o período */
   function secoesGasto(compras, ajustes) {
     var aj = lerAjustes(ajustes), por = {};
-    (compras || []).forEach(function (c) { if (!c) return; var sg = secaoDoGasto(c.ref && c.ref.categoria);
+    (compras || []).forEach(function (c) { if (!c) return; var sg = secaoDaCompra(c);
       (c.itens || []).forEach(function (it) { if (!it || !it.nome || !(it.total > 0)) return; var pr = produtoNoGasto(it, aj.apelidos, c); if (secaoDe(pr) !== 'Outros') return;
         var k = chave(pr); (por[k] || (por[k] = {}))[sg || ''] = 1; }); });
     var out = {}; Object.keys(por).forEach(function (k) { var L = Object.keys(por[k]); out[k] = L.length === 1 && L[0] ? L[0] : ''; });
@@ -464,8 +467,19 @@
   }
   /* v91: produto de nome próprio que já tem cartão com esse nome ("Sacola bio verde"): fica com o nome e só ganha a seção */
   var SECAO_DO_NOME = [[/^SACOLAS?\b/, 'Limpeza e descartáveis']];
+  /* produto fora da lista (nome escolhido pela pessoa: "Cachorro quente", "Amendoim japones", "Leite integral"): a seção da regra que reconhece o nome
+     pelo começo; no meio do nome não ("Camiseta cor laranja" não é hortifrúti) */
+  var memSec = {};
   function secaoDe(produto) {
-    if (!Object.prototype.hasOwnProperty.call(SECAO_DE, produto)) { var nn = normalizar(String(produto || '')); for (var q = 0; q < SECAO_DO_NOME.length; q++) if (SECAO_DO_NOME[q][0].test(nn)) return SECAO_DO_NOME[q][1]; } return Object.prototype.hasOwnProperty.call(SECAO_DE, produto) ? SECAO_DE[produto] : 'Outros'; }
+    if (Object.prototype.hasOwnProperty.call(SECAO_DE, produto)) return SECAO_DE[produto];
+    var kp = String(produto || ''); if (Object.prototype.hasOwnProperty.call(memSec, kp)) return memSec[kp];
+    var nn = normalizar(kp), r = 'Outros';
+    for (var q = 0; q < SECAO_DO_NOME.length; q++) if (SECAO_DO_NOME[q][0].test(nn)) { r = SECAO_DO_NOME[q][1]; break; }
+    if (r === 'Outros' && nn) { var nr = semComida(nn), rg = SO_UTENSILIO_INI.test(nr) || MULTIUSO_NAO_LIMPA.test(nr) ? null : regraDe(nr), pr = rg && rg.pos === 0 ? rg.melhor : null;
+      if (pr && CARNES[pr]) { for (var j = 0; j < ESPECIE.length; j++) if (ESPECIE[j][1].test(nn)) { pr = ESPECIE[j][0]; break; } }
+      if (pr === 'Miúdos') pr = miudosDe(nn);
+      if (pr && Object.prototype.hasOwnProperty.call(SECAO_DE, pr)) r = SECAO_DE[pr]; }
+    return (memSec[kp] = r); }
   /* produtos que sempre contam por unidade, qualquer que seja o tamanho no nome */
   var POR_UNIDADE = { 'Saco de lixo': 1, 'Embalagem descartável': 1, 'Copo descartável': 1, 'Prato descartável': 1, 'Talher descartável': 1 };
   /* utensílio que nunca vem com comida dentro: o tamanho é sempre a capacidade */
@@ -499,16 +513,17 @@
      a tinta louro e a vela de canela não são tempero, o saco para lanche não é lanche, a mistura para bolo não é bolo, a manteiga de amendoim não é manteiga */
   var NAO_E = {
     'Temperos e especiarias': /\b(TINTA|TINTURA|COLORAC\w*|COLORANTE|DESCOLORANTE|MATIZADOR|IMEDIA|KOLESTON|NUTRISSE|SABONETE|SAB|SABAO|SHAMPOO|SHAMP|CONDICIONADOR|HIDRATANTE|CREME|LOCAO|PERFUME|COLONIA|DEO|SPRAY|ESSENCIA|AROMA\w*|INCENSO|DIFUSOR|ODORIZ\w*|VELAS?|FLOR|FLORES|VASO|MUDA|BUQUE|ADESIVO|REMOVEDOR|NASAL|FACIAL|ESMALTE|BATOM|MASCARA|ROSCA|ROCAMBOLE|CHURROS?|BOLO|BALA|BISC\w*|CHICLETE|BOVIN\w*|BOI|SUIN\w*|OSSO|CARNE|CHA|VELHO|MEIAS?|SAPATO)\b/,
-    'Mostarda': /\b(FOLHAS?|MACOS?|MC)\b/,
+    'Mostarda': /\b(FOLHAS?|MACOS?|MC|CRESPA|LISA)\b/,
     'Azeitona': /\b(CAMISA|CAMISETA|BLUSA|VESTIDO|CALCA|COR|ESMALTE|TINTA)\b/,
-    'Lanches': /\b(P|PARA|PRA)\s+(LANCHES?|SALGADOS?|CACHORRO|HOT|DOG|ESPETINHOS?)\b|\b(BAMBU|MADEIRA|PALITOS?|CARVAO|CHOW|RACAO|LANCHEIRAS?|XICARAS?|TERMIC\w*|SHOP|PET|PETS|CAES|CAO|GATOS?|COLEIRA|BRINQUEDO|PETISCOS?)\b/,
+    'Lanches': /^(?:HOT\s+)?DOGS?\b.*\b(?:ADULTOS?|FILHOTES?|EXCELLENCE|MENU|SHOW|STAR|CLEAN|CARE|SHAMPOO|BIFINHO|SACHE|RACAO|RACA|PORTE|SENIOR|LIGHT|\d+(?:[.,]\d+)?\s*KG)\b|\b(P|PARA|PRA)\s+(LANCHES?|SALGADOS?|CACHORRO|HOT|DOG|ESPETINHOS?)\b|\b(BAMBU|MADEIRA|PALITOS?|CARVAO|CHOW|RACAO|LANCHEIRAS?|XICARAS?|TERMIC\w*|SHOP|PET|PETS|CAES|CAO|GATOS?|COLEIRA|BRINQUEDO|PETISCOS?)\b/,
     'Bolo': /\b(MISTURA|BOLEIRA|CONFEITOS?|CONFEITEIRO)\b/,
     'Desodorante': /\b(AMB\w*|SANIT\w*|PEDRA|VASO|PISO|CARRO)\b/,
     'Absorvente': /\b(PET|PETS|TAPETE|PAPEL|TOALHA|PANO)\b/,
     'Manteiga': /\b(AMENDOIM|CACAU|KARITE)\b/,
     'Pipoca': /\b(SACO|SAQUINHOS?|PANELA|PIPOQUEIRA|BALDE|EMBALAGE\w*)\b/,
     'Paçoca e pé de moleque': /\b(CARNE|CHARQUE|SOL)\b/,
-    'Castanhas e nozes': /\b(BEBIDA|LEITE|OLEO|SABONETE|HIDRATANTE|SHAMPOO|CONDICIONADOR|LOCAO|CREME|TINTURA|MASCARA)\b/
+    'Castanhas e nozes': /\b(BEBIDA|LEITE|OLEO|SABONETE|SAB|HIDRATANTE|HIDRAT\w*|SHAMPOO|SHAMP|CONDICIONADOR|COND|LOCAO|CREME|TINTURA|MASCARA)\b|\d\s*ML\b/,
+    'Molhos prontos': /\b(RUFFLES|DORITOS|CHIPS|BATATA|BATATAS|SALGADINHO|ELMA|PRINGLES|LAYS|CEBOLITOS|FANDANGOS|AMENDOIM|PIPOCA|TORCIDA|SNACKS?)\b/
   };
   function regraDe(nr) {
     var melhor = null, pos = Infinity;
@@ -626,12 +641,23 @@
   /* v91: comprado num gasto de lanche ou restaurante, o que seria carne, hortifrúti, frios, padaria, mercearia ou prato pronto é lanche ("DOG FRANGO",
      "HAMBURGUER", "BATATA FRITA" da lanchonete não mudam o preço do quilo do frango, da carne e da batata do mercado). Bebida e doce continuam.
      O produto digitado pela pessoa no item continua valendo */
-  var VIRA_LANCHE = { 'Carnes e peixes': 1, 'Hortifrúti': 1, 'Frios, laticínios e ovos': 1, 'Padaria': 1, 'Mercearia': 1, 'Pratos prontos': 1 };
-  function produtoNoGasto(it, apelidos, c) {
-    var x = produtoDoItem(it, apelidos);
-    if (!it.produto && c && c.ref && secaoDoGasto(c.ref.categoria) === 'Lanches' && VIRA_LANCHE[secaoDe(x.produto)]) return 'Lanches';
+  /* prato pronto (marmitex, prato feito) continua prato pronto: não muda preço do mercado. A correção confirmada pela pessoa também continua.
+     Numa compra de pet, "DOG ..." é do cachorro, não cachorro-quente */
+  var VIRA_LANCHE = { 'Carnes e peixes': 1, 'Hortifrúti': 1, 'Frios, laticínios e ovos': 1, 'Padaria': 1, 'Mercearia': 1 };
+  var memSG = {};
+  function secaoDaCompra(c) { var k = String((c && c.ref && c.ref.categoria) || ''); return Object.prototype.hasOwnProperty.call(memSG, k) ? memSG[k] : (memSG[k] = secaoDoGasto(k)); }
+  function noGasto(x, it, c) {
+    if (it.produto || x.pd.confirmado || !c) return x.produto;
+    var sg = secaoDaCompra(c);
+    if (sg === 'Lanches' && VIRA_LANCHE[secaoDe(x.produto)]) return 'Lanches';
+    if (sg === 'Pet' && x.produto === 'Lanches') return 'Ração e petiscos pet';
     return x.produto;
   }
+  function produtoNoGasto(it, apelidos, c) { return noGasto(produtoDoItem(it, apelidos), it, c); }
+  /* v91: nos produtos novos que juntam itens de tamanhos muito diferentes (o salgado de 500 g e o DOG, o shoyu de 1 L e o molho inglês),
+     o tamanho habitual é de cada item: um item nunca presume o tamanho nem fica "sem medida" pelo outro */
+  var HABITO_POR_ITEM = { 'Temperos e especiarias': 1, 'Lanches': 1, 'Castanhas e nozes': 1, 'Molhos prontos': 1, 'Amendoim': 1, 'Bolo': 1, 'Paçoca e pé de moleque': 1, 'Pipoca': 1 };
+  function chaveHab(produto, nome) { return HABITO_POR_ITEM[produto] ? chave(produto) + '|' + nomeDoItem(nome) : chave(produto); }
   /* hábitos de cada produto no histórico: { 'PRODUTO': { tam:{valor,base}|null, granel:'kg'|'L'|null } }
      tam = o tamanho de embalagem mais frequente (empate: o mais recente); granel = costuma vir a peso ou volume */
   function habitos(compras, ajustes) {
@@ -640,8 +666,9 @@
       if (!c) return;
       (c.itens || []).forEach(function (it) {
         if (!it || !it.nome || !(it.total > 0)) return;
-        var x = produtoDoItem(it, aj.apelidos), m = medidaDe(it, x.pd, padroes, x.produto), k = chave(x.produto), o = cont[k] || (cont[k] = { tams: {}, granel: {}, nomes: {} });
-        o.nomes[normalizar(x.produto)] = 1;
+        /* o produto como nas contas (a batata frita da lanchonete é lanche: não ensina tamanho à batata do mercado) */
+        var x = produtoDoItem(it, aj.apelidos), pr = noGasto(x, it, c), m = medidaDe(it, x.pd, padroes, pr), k = chaveHab(pr, it.nome), o = cont[k] || (cont[k] = { tams: {}, granel: {}, nomes: {} });
+        if (!HABITO_POR_ITEM[pr]) o.nomes[normalizar(pr)] = 1;
         if (m.origem === 'nome') { var t = m.tam.valor + '|' + m.tam.base, e = o.tams[t] || (o.tams[t] = { n: 0, data: '', tam: m.tam }); e.n++; if ((c.data || '') > e.data) e.data = c.data || ''; }
         else if (m.origem === 'peso' && !m.deduzido) o.granel[m.base] = (o.granel[m.base] || 0) + 1;
         if (m.base !== 'un' && !m.deduzido) o.medido = m.base;
@@ -674,8 +701,8 @@
       if (!c) return;
       (c.itens || []).forEach(function (it) {
         if (!it || !it.nome || !(it.total > 0)) return;
-        var x = produtoDoItem(it, apelidos), produto = produtoNoGasto(it, apelidos, c), m = fracaoPeloHabito(medidaDe(it, x.pd, padroes, produto), hab[chave(produto)]), presumido = false, semMedida = false;
-        if (!m.origem) { var hb = hab[chave(produto)], qtd = it.qtd > 0 ? it.qtd : 1;
+        var x = produtoDoItem(it, apelidos), produto = noGasto(x, it, c), kh = chaveHab(produto, it.nome), m = fracaoPeloHabito(medidaDe(it, x.pd, padroes, produto), hab[kh]), presumido = false, semMedida = false;
+        if (!m.origem) { var hb = hab[kh], qtd = it.qtd > 0 ? it.qtd : 1;
           if (hb && hb.tam) { m = { base: hb.tam.base, emBase: qtd * hb.tam.valor, emb: qtd }; presumido = true; }
           else if (hb && (hb.granel || hb.medido)) semMedida = true; }
         var k = chave(produto) + '|' + m.base + (semMedida ? '|sem' : '');
@@ -685,7 +712,7 @@
         p.produto = Object.keys(p.contaNome).sort(function (a, b) { return p.contaNome[b] - p.contaNome[a] || (a < b ? -1 : a > b ? 1 : 0); })[0];
         if (p.nomes.indexOf(it.nome) < 0) p.nomes.push(it.nome);
         /* v91: item que o app não reconhece pelo nome: guarda o tipo do gasto de cada compra, para a seção (ver secaoDoGasto) */
-        if (secaoDe(produto) === 'Outros') { var sg = secaoDoGasto(c.ref && c.ref.categoria); (p.secGasto || (p.secGasto = {}))[sg || ''] = 1; }
+        if (secaoDe(produto) === 'Outros') { var sg = secaoDaCompra(c); (p.secGasto || (p.secGasto = {}))[sg || ''] = 1; }
         var r = { data: c.data || '', loja: c.loja || '', nome: it.nome, item: nomeDoItem(it.nome), emb: m.emb, qtd: Math.round(m.emBase * 10000) / 10000, total: it.total, unit: Math.round(it.total / m.emBase * 10000) / 10000 };
         if (presumido) r.presumido = true;
         /* ci: de qual compra veio (o mesmo item em duas linhas da nota é uma compra só).
@@ -699,7 +726,7 @@
   }
   /* para a tela, na hora de digitar um item: como ele vai ser medido -> { base, tam, presumido, semMedida, granel } */
   function comoMede(it, ajustes) {
-    var aj = lerAjustes(ajustes), x = produtoDoItem(it, aj.apelidos), hb = ((ajustes && ajustes.habitos) || {})[chave(x.produto)] || null, m = fracaoPeloHabito(medidaDe(it, x.pd, aj.padroes || {}, x.produto), hb);
+    var aj = lerAjustes(ajustes), x = produtoDoItem(it, aj.apelidos), hb = ((ajustes && ajustes.habitos) || {})[chaveHab(x.produto, it.nome)] || null, m = fracaoPeloHabito(medidaDe(it, x.pd, aj.padroes || {}, x.produto), hb);
     if (m.origem) return { produto: x.produto, base: m.base, presumido: false, semMedida: false };
     if (hb && hb.tam) return { produto: x.produto, base: hb.tam.base, tam: hb.tam, presumido: true, semMedida: false };
     if (hb && (hb.granel || hb.medido)) return { produto: x.produto, base: 'un', presumido: false, semMedida: true, granel: hb.granel || hb.medido };
@@ -726,6 +753,7 @@
     out.forEach(function (x) { x.total = x.total / 100; x.unit = x.qtd > 0 ? Math.round(x.total / x.qtd * 10000) / 10000 : 0; });
     return out;
   }
+  function ehGrupo(p) { return !!GRUPO_DE_ITENS[p.produto] || Object.keys(p.contaNome || {}).some(function (n) { return !!GRUPO_DE_ITENS[n]; }); }
   function nCompras(rs) { var vistos = {}, n = 0; rs.forEach(function (r) { if (r.ci == null) { n++; return; } if (!vistos[r.ci]) { vistos[r.ci] = 1; n++; } }); return n; }
 
   /* quanto se gastou por produto, do que mais pesou para o que menos pesou */
@@ -751,7 +779,7 @@
       /* variosItens: o produto junta itens diferentes (cortes, marcas): o menor e o maior preço dizem qual */
       var vi = {}; rs.forEach(function (r) { vi[r.item] = 1; }); if (Object.keys(vi).length > 1) o.variosItens = true;
       /* v91: nos grupos de cortes (carne bovina e suína, miúdos, aves, peixes…), os cortes com o nome, mesmo quando é um só ("Fígado", "Tender"), do maior gasto ao menor */
-      if (GRUPO_DE_ITENS[p.produto]) { var ct = {}; rs.forEach(function (r) { ct[r.item] = (ct[r.item] || 0) + cent(r.total); });
+      if (ehGrupo(p)) { var ct = {}; rs.forEach(function (r) { ct[r.item] = (ct[r.item] || 0) + cent(r.total); });
         o.cortes = Object.keys(ct).sort(function (a, b) { return ct[b] - ct[a] || (a < b ? -1 : 1); }).map(function (k) { return { nome: k, gasto: ct[k] / 100 }; }); }
       /* a seção vem da grafia conhecida que o cartão junta ("Ovo" digitado com "Ovos" da nota é Frios, laticínios e ovos), mesmo quando o nome mostrado é a outra */
       var sNome = Object.keys(p.contaNome).map(secaoDe).filter(function (x) { return x !== 'Outros'; })[0]; if (sNome) o.secaoNome = sNome;
@@ -804,7 +832,8 @@
     BROCOLIS: 'BRÓCOLIS', CHA: 'CHÁ', SUINO: 'SUÍNO', SUINA: 'SUÍNA', AGUA: 'ÁGUA', SABAO: 'SABÃO', PO: 'PÓ', ALCOOL: 'ÁLCOOL', LIQUIDO: 'LÍQUIDO', SANITARIA: 'SANITÁRIA', HIGIENICO: 'HIGIÊNICO', CAFE: 'CAFÉ',
     REQUEIJAO: 'REQUEIJÃO', PESSEGO: 'PÊSSEGO', CAMAROES: 'CAMARÕES', CORACOES: 'CORAÇÕES', LEITAO: 'LEITÃO',
     PESCOCO: 'PESCOÇO', PE: 'PÉ', PES: 'PÉS', AGRIAO: 'AGRIÃO', MANJERICAO: 'MANJERICÃO', LINGUICA: 'LINGUIÇA', MACA: 'MAÇÃ', HORTELA: 'HORTELÃ', SALSAO: 'SALSÃO', PIMENTAO: 'PIMENTÃO',
-    CORACAOZINHO: 'CORAÇÃOZINHO', LAGARTO: 'LAGARTO', PERU: 'PERU', CHAMPIGNON: 'CHAMPIGNON', ACAI: 'AÇAÍ', ACOUGUE: 'AÇOUGUE', LOMBO: 'LOMBO' };
+    CORACAOZINHO: 'CORAÇÃOZINHO', OREGANO: 'ORÉGANO', ACAFRAO: 'AÇAFRÃO', PAPRICA: 'PÁPRICA', PACOCA: 'PAÇOCA', INGLES: 'INGLÊS', AVELA: 'AVELÃ', AVELAS: 'AVELÃS', INDIA: 'ÍNDIA',
+    CURCUMA: 'CÚRCUMA', AMENDOA: 'AMÊNDOA', AMENDOAS: 'AMÊNDOAS', COLORIFICO: 'COLORÍFICO', SANDUICHE: 'SANDUÍCHE', DOGAO: 'DOGÃO', LAGARTO: 'LAGARTO', PERU: 'PERU', CHAMPIGNON: 'CHAMPIGNON', ACAI: 'AÇAÍ', ACOUGUE: 'AÇOUGUE', LOMBO: 'LOMBO' };
   var memItem = {};
   function nomeDoItem(nome) {
     var k = String(nome); if (Object.prototype.hasOwnProperty.call(memItem, k)) return memItem[k];
@@ -848,7 +877,7 @@
     Object.keys(agora).forEach(function (k) {
       var h = hist[k]; if (!h || h.semMedida || agora[k].semMedida) return;
       var ant = h.registros.filter(function (r) { return !dia || !r.data || r.data <= dia; }).sort(porData); if (!ant.length) return;
-      var grupo = !!GRUPO_DE_ITENS[agora[k].produto];
+      var grupo = ehGrupo(agora[k]) || ehGrupo(h);
       agora[k].registros.forEach(function (r) {
         var antI = grupo ? ant.filter(function (x) { return x.item === r.item; }) : ant; if (!antI.length) return;
         var rec = antI.filter(function (x) { return !limite || x.data >= limite; });
@@ -869,7 +898,7 @@
       var p = mapa[k];
       if (p.semMedida) return;   /* sem peso nem tamanho não há preço comparável */
       /* nos grupos de cortes, cada item à parte ("Carne bovina · Picanha"): picanha não se compara com acém */
-      var partes = {}; p.registros.forEach(function (r) { var q = GRUPO_DE_ITENS[p.produto] ? r.item : ''; (partes[q] = partes[q] || []).push(r); });
+      var partes = {}; p.registros.forEach(function (r) { var q = ehGrupo(p) ? r.item : ''; (partes[q] = partes[q] || []).push(r); });
       Object.keys(partes).forEach(function (q) {
         var ult = {};
         partes[q].slice().sort(porData).forEach(function (r) { if (r.loja) ult[normalizar(r.loja)] = r; });
