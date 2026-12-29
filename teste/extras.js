@@ -1014,6 +1014,8 @@ function barraCompras(P,Pc){const n=Number(S.perCompras)||0,bt=(v,t)=>h('button'
   return h('section',{class:'compras-per'+(n?'':' so-tela'),'aria-label':'Período das compras'},h('span',{class:'cp-rot'},'Compras de'),h('div',{class:'cp-bts',role:'group','aria-label':'Período das compras'},bt(0,semRot),bt(3,'3 meses'),bt(6,'6 meses'),bt(12,'12 meses')),
     n?h('p',{class:'note'},'Mostrando '+Pc.label+'.',h('span',{class:'cp-outras'},' As outras abas continuam '+noPeriodo(P)+'.')):null)}
 /* Períodos: gasto por produto e preço entre mercados (só quando há gasto com itens no período) */
+/* v91: seção do produto no resumo (a de Lanches vem do tipo do gasto) */
+const secP=p=>typeof Nota.secaoDoResumo==='function'?Nota.secaoDoResumo(p):Nota.secaoDe(p.produto);
 function quadrosProdutos(P){
   const D=dadosPeriodo(P),C0=comprasDe(D.G,true);if(!C0.length)return null;
   if(typeof Nota==='undefined'){modulo('nota').then(()=>render(true),()=>{});return[card('Gasto por produto',null,null,h('p',{class:'note'},'Carregando…'))]}
@@ -1035,10 +1037,10 @@ function quadrosProdutos(P){
   const Cant=antIncompleto||faltando(anosAnt.flatMap(y=>YEARLY.map(c=>keyOf(c,y)))).length?[]:comprasDe(dadosPeriodo(Pant).G,true).filter(c=>(!catSel||catDe(c)===catSel)&&(!limAnt||!c.data||c.data<=limAnt));
   const rotAnt0=P.semana?'semana anterior':(P.meses||[]).length===1?'mês anterior':'período anterior',rotAnt=rotAnt0+(limAnt?' (até '+dataBR(limAnt).slice(0,5)+')':'');
   const rpAnt=Cant.length?Nota.resumoProdutos(Cant,aj):[],antP={},antS={},naAnt=(P.semana?'na ':'no ')+rotAnt,aoAnt=(P.semana?'à ':'ao ')+rotAnt;
-  rpAnt.forEach(p=>{antP[p.chave]=(antP[p.chave]||0)+cents(p.gasto);const sc=Nota.secaoDe(p.produto);antS[sc]=(antS[sc]||0)+cents(p.gasto)});
+  rpAnt.forEach(p=>{antP[p.chave]=(antP[p.chave]||0)+cents(p.gasto);const sc=secP(p);antS[sc]=(antS[sc]||0)+cents(p.gasto)});
   const dif=(a,b)=>{const d=a-b;return d>0?h('span',{class:'neg'},'▲ '+brl(d)+' a mais'):d<0?h('span',{class:'pos'},'▼ '+brl(-d)+' a menos'):h('span',null,'igual')};
   /* v83: seções (carnes, hortifrúti, limpeza…): a de maior gasto primeiro, Outros (o que o app não reconhece) no fim */
-  const secTot={};rp.forEach(p=>{const sc=Nota.secaoDe(p.produto);secTot[sc]=(secTot[sc]||0)+cents(p.gasto)});
+  const secTot={};rp.forEach(p=>{const sc=secP(p);secTot[sc]=(secTot[sc]||0)+cents(p.gasto)});
   const secs=Object.keys(secTot).sort((a,b)=>(a==='Outros')-(b==='Outros')||secTot[b]-secTot[a]),secIdx={};secs.forEach((x,i)=>{secIdx[x]=i});
   let secSel=secs.length>1&&secs.includes(S.prodSec)?S.prodSec:'';
   /* nos grupos de cortes cada corte é um cartão ("Carne bovina · Picanha"): a contagem e o limite de 40 são por produto */
@@ -1053,6 +1055,8 @@ function quadrosProdutos(P){
   const medida=p=>nCart[Nota.chave(p.produto)]>1?(p.semMedida?'sem peso ou tamanho':p.base==='kg'?'por quilo':p.base==='L'?'por litro':'por unidade'):'';
   const cartao=p=>h('button',{type:'button',class:'prod-card','data-prod':p.produto,'data-chave':p.chave,onclick:()=>dlgProduto(p.produto,{C,txt:noPeriodo(P),ini:perIni,fim:perFim,kk:medida(p)?p.base+'|'+(p.semMedida?1:0):''}),title:'Ver cada compra de '+p.produto+(medida(p)?' ('+medida(p)+')':'')},
     h('span',{class:'pc-top'},h('span',{class:'pc-tit'},h('b',{class:'pc-nome'},p.produto),medida(p)?h('small',{class:'pc-med'},medida(p)):null),h('b',{class:'pc-gasto num'},brl(cents(p.gasto)))),
+    /* v91: nos grupos de cortes, o nome de cada corte, mesmo quando é um só ("Miúdos bovinos: Fígado") */
+    p.cortes&&p.cortes.length?h('span',{class:'pc-cortes'},h('small',null,/^(Carne|Cordeiro)/.test(p.produto)||p.produto==='Frangos e aves'?(p.cortes.length>1?'Cortes: ':'Corte: '):(p.cortes.length>1?'Itens: ':'Item: ')),p.cortes.map(x=>x.nome).join(', ')):null,
     h('span',{class:'pc-dados'},
       p.semMedida?dado('Quantidade','sem peso ou tamanho'):dado('Quantidade',qt(p.qtd)+un(p.base)),
       emb(p)?dado(emb(p)===1?'Embalagem':'Embalagens',qt(emb(p))):null,
@@ -1062,13 +1066,13 @@ function quadrosProdutos(P){
     Cant.length&&antP[p.chave]!=null?h('small',{class:'pc-ant num'},rotAnt.charAt(0).toUpperCase()+rotAnt.slice(1)+': '+brl(antP[p.chave])+' (',dif(cents(p.gasto),antP[p.chave]),')'):null,
     h('span',{class:'pc-seta so-tela','aria-hidden':'true'},'ver compras ›'));
   /* cabeçalho de seção na lista: total e diferença para o período anterior */
-  const nSec={};rp.forEach(p=>{const sc=Nota.secaoDe(p.produto);nSec[sc]=(nSec[sc]||0)+1});
+  const nSec={};rp.forEach(p=>{const sc=secP(p);nSec[sc]=(nSec[sc]||0)+1});
   /* v84: o total da seção num selo em destaque (cor do tema, borda e relevo); o que vem junto (à vista, comparação) na linha de baixo */
   const cabSec=(x,vis,q)=>{const ext=q?[]:[vis.n<nSec[x]?vis.n+' de '+nSec[x]+' produtos à vista':null,Cant.length?(antS[x]!=null?(antS[x]===secTot[x]?'igual '+aoAnt:[dif(secTot[x],antS[x]),' que '+naAnt]):'não teve '+naAnt):null].filter(Boolean);
     return h('h3',{class:'pc-sec'},h('span',{class:'pc-sec-n'},x),h('b',{class:'pc-sec-tot num'},brl(q?vis.v:secTot[x]),q?h('small',null,' encontrados'):null),
       ext.length?h('span',{class:'pc-sec-v num'},ext.map((e,i)=>[i?' · ':'',e])):null)};
-  const comSecoes=(ver,q)=>{const o=[],vis={};ver.forEach(p=>{const x=Nota.secaoDe(p.produto),v=vis[x]||(vis[x]={n:0,v:0});v.n++;v.v+=cents(p.gasto)});let ult=null;
-    ver.forEach(p=>{const x=Nota.secaoDe(p.produto);if(!secSel&&secs.length>1&&x!==ult){o.push(cabSec(x,vis[x],q));ult=x}o.push(cartao(p))});return o};
+  const comSecoes=(ver,q)=>{const o=[],vis={};ver.forEach(p=>{const x=secP(p),v=vis[x]||(vis[x]={n:0,v:0});v.n++;v.v+=cents(p.gasto)});let ult=null;
+    ver.forEach(p=>{const x=secP(p);if(!secSel&&secs.length>1&&x!==ult){o.push(cabSec(x,vis[x],q));ult=x}o.push(cartao(p))});return o};
   const pills=(cls,rot,L,sel,clique)=>h('div',{class:cls+' so-tela',role:'group','aria-label':rot},L.map(([v,t])=>h('button',{type:'button',class:'pill','aria-pressed':String(sel===v),onclick(e){clique(v,e.currentTarget)}},t)));
   const chipsCat=cats.length>1?pills('prod-cats','Categoria do gasto',[['','Todas as categorias']].concat(cats.map(c=>[c,c])),catSel,v=>{S.prodCat=v;S.prodSec='';S.prodTodos=false;render(true)}):null;
   const chipsSec=secs.length>1?pills('prod-secs','Seção',[['','Todas as seções']].concat(secs.map(x=>[x,x+' · '+brl(secTot[x])])),secSel,(v,b)=>{S.prodSec=v;secSel=v;S.prodTodos=false;for(const o of b.parentNode.children)o.setAttribute('aria-pressed',String(o===b));pintar()}):null;
@@ -1076,9 +1080,9 @@ function quadrosProdutos(P){
   const lista=h('div',{class:'prod-lista'}),conta=h('p',{class:'note prod-conta','aria-live':'polite'}),MAXP=40;
   const busca=h('input',{type:'search',class:'prod-busca',placeholder:'Buscar produto (ex.: ovos)',autocomplete:'off','aria-label':'Buscar produto',value:S.prodBusca||'',oninput(){S.prodBusca=busca.value;S.prodTodos=false;pintar()}});
   const ordem=h('select',{class:'prod-ordem','aria-label':'Ordenar produtos',onchange(){S.prodOrdem=ordem.value;pintar()}},ORD.map(([k,l])=>h('option',{value:k},l)));ordem.value=ORD.some(o=>o[0]===S.prodOrdem)?S.prodOrdem:'gasto';
-  const pintar=()=>{const q=norm((S.prodBusca||'').trim()),o=ORD.find(x=>x[0]===ordem.value)||ORD[0],L=rp.filter(p=>(!q||norm(p.produto).includes(q))&&(!secSel||Nota.secaoDe(p.produto)===secSel)).sort(o[2]),ver0=S.prodTodos||q?L:L.slice(0,MAXP),pos=new Map(ver0.map((p,i)=>[p,i]));
+  const pintar=()=>{const q=norm((S.prodBusca||'').trim()),o=ORD.find(x=>x[0]===ordem.value)||ORD[0],L=rp.filter(p=>(!q||norm(p.produto).includes(q))&&(!secSel||secP(p)===secSel)).sort(o[2]),ver0=S.prodTodos||q?L:L.slice(0,MAXP),pos=new Map(ver0.map((p,i)=>[p,i]));
     /* os 40 primeiros pela ordem escolhida (o que mais pesou não fica escondido atrás de uma seção grande), mostrados agrupados por seção */
-    const ver=ver0.slice().sort((a,b)=>secIdx[Nota.secaoDe(a.produto)]-secIdx[Nota.secaoDe(b.produto)]||pos.get(a)-pos.get(b));
+    const ver=ver0.slice().sort((a,b)=>secIdx[secP(a)]-secIdx[secP(b)]||pos.get(a)-pos.get(b));
     lista.replaceChildren(h('div',{class:'prod-lista-in'},ver.length?comSecoes(ver,q):h('p',{class:'empty'},q?'Nenhum produto com "'+(S.prodBusca||'').trim()+'"'+(secSel?' em '+secSel:'')+' neste período.':'Nenhum produto'+(secSel?' em '+secSel:'')+' neste período.'),
       L.length>ver.length?h('button',{type:'button',class:'btn small ghost so-tela prod-todos',onclick(){const ja=new Set(ver.map(p=>p.chave));S.prodTodos=true;pintar();
         /* a lista é trocada inteira (o botão some): o foco vai para o primeiro produto que apareceu (os novos ficam no meio das seções) */
@@ -1137,7 +1141,7 @@ function dlgProduto(produto,per){
   const JAN=(per?[[-1,'Este período']]:[]).concat([[15,'15 dias'],[30,'30 dias'],[61,'2 meses'],[182,'6 meses'],[365,'1 ano'],[0,'Tudo']]);
   /* v82: compra a compra (data, loja, quantidade, valor pago e preço do kg, do litro ou da unidade), da mais recente; as 30 primeiras e "Ver todas" */
   const dCurta=d=>/^\d{4}-\d\d-\d\d$/.test(d)?d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(2,4):'Sem data',prC=b=>b==='un'?'Preço da un.':b==='kg'?'Preço do kg':'Preço do L',MAXC=30;let todasC={},nAtual=30;
-  const tabCompras=(p,g)=>{if(!g||!g.compras.length)return null;const L=g.compras,kk=g.base+'|'+(g.semMedida?1:0),ver=todasC[kk]?L:L.slice(0,MAXC),varios=g.itens.length>1;
+  const tabCompras=(p,g)=>{if(!g||!g.compras.length)return null;const L=g.compras,kk=g.base+'|'+(g.semMedida?1:0),ver=todasC[kk]?L:L.slice(0,MAXC),varios=g.itens.length>1||typeof Nota.temCortes==='function'&&Nota.temCortes(p.produto);
     /* produto que junta itens diferentes (carne bovina: chambaril, patinho…): o total de cada um e o nome do item em cada compra */
     return h('div',{class:'prod-cc','data-kk':kk},varios?[h('h3',{class:'sub'},'Por item'),
       h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,(p.semMedida?['Item','Pago']:['Item','Comprado','Pago',prC(p.base)]).map(x=>h('th',null,x)))),

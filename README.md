@@ -987,6 +987,22 @@ Enquanto a remodelação não termina, `teste/` pode estar em uma versão mais n
 - Para não confundir rodapé com item, a linha só vira item com uma unidade conhecida entre a quantidade e o preço, e com a conta quantidade × preço fechando com o valor. Pagamento, troco, tributos, endereço e "total de itens" ficam de fora.
 - Testes: 14 desenhos de cupom inventados em `testes/cupons-foto.json` e 8 linhas que não podem virar item.
 
+### Classificação dos produtos nas análises
+
+- Carne suína, carne bovina, miúdos, aves, peixes e frutos do mar mostram no cartão o nome de cada corte ("Cortes: Panceta, Bisteca"; "Item: Fígado"), mesmo quando é um só. O detalhe "ver compras" também mostra o corte em cada compra.
+- Itens que caíam em "Outros" passaram a ter produto:
+  - Temperos e especiarias: cravo, canela, orégano, louro, cominho, páprica, pimenta-do-reino e outros.
+  - Mercearia: azeitona, mostarda, bicarbonato, palmito e molhos prontos (shoyu, inglês, barbecue).
+  - Doces e lanches: amendoim, castanhas e nozes, paçoca, pipoca.
+  - Padaria: bolo. "BOLO DE CENOURA" ia para a cenoura e mudava o preço do quilo dela.
+  - Higiene: escova e fio dental, desodorante, absorvente.
+  - Limpeza e descartáveis: guardanapo, papel-alumínio, filme plástico; as sacolas ficam com o nome que já tinham ("Sacola bio verde").
+  - Ração "Dog Chow" / "Cat Chow" vai para Pet.
+- Nova seção Lanches: cachorro-quente (o "DOG" de lanchonete), X-salada, sanduíche, misto-quente, salgado, espetinho, cafezinho.
+- Item que o app não conhece pelo nome fica na seção do tipo do gasto: lanche, iFood e restaurante em Lanches ("MOLHO DUPLO" do cachorro-quente); farmácia, roupa ou presente com o nome do tipo. Compras de mercado e padaria continuam em "Outros", porque o tipo do gasto não diz o que é o item.
+- Cada regra tem uma lista do que o produto não é, para não errar com o nome parecido. Por exemplo, folha de mostarda, cravo vermelho (flor), tinta louro, vela de canela, saco para lanche, mistura para bolo, pão e salsicha de cachorro-quente e milho de pipoca não entram nesses produtos.
+- Correção salva que era só o nome que o próprio app deu ao item quando não o conhecia ("Azeitona verde fatia") cede à regra nova. Correção feita com outro nome continua valendo.
+
 ## Versão 90: correções da revisão independente da 89
 
 - Lançamento rápido: a categoria sugerida pelo histórico só acompanha o valor que a pessoa digita. Ela não troca mais a categoria que a nota decidiu (nota colada, itens ou QR code lido), nem muda a cada item digitado.
