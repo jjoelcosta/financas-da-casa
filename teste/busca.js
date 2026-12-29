@@ -13,7 +13,9 @@
 
   /* ---------- períodos ---------- */
   function anosConhecidos() {
-    const a = new Set(S.mode === 'cloud' && Array.isArray(S.anos) ? S.anos : []);
+    /* S.anos: os anos que têm lançamento no banco (um Set); o "Tudo" carrega só esses, sem acrescentar o de antes e o de depois
+       (cada ano carregado vira uma chave nova do S.store, e acrescentar vizinhos fazia a lista crescer sem parar) */
+    const a = new Set(S.mode === 'cloud' && S.anos && typeof S.anos[Symbol.iterator] === 'function' ? S.anos : []);
     for (const k in S.store) { const m = k.match(/:(\d{4})$/); if (m) a.add(Number(m[1])); }
     a.add(anoDe(S.mesHoje));
     return [...a].sort((x, y) => x - y);
@@ -225,7 +227,8 @@
     const L = C.slice().sort((a, b) => String(b.data).localeCompare(String(a.data)));
     for (const c of L.slice(0, LIM)) {
       const m = String(c.data).slice(0, 7); if (m !== mes) { mes = m; out.push(h('h3', { class: 'sub num' }, nomeMes(m))); }
-      const v = c.itens.reduce((t, it) => t + cents(it.total), 0), its = c.itens.map(it => Nota.nomeDoItem(it.nome) + (it.qtd > 0 && it.qtd !== 1 ? ' · ' + NF_QTD.format(it.qtd) + (it.un ? ' ' + String(it.un).toLowerCase() : '') : '')).join(', ');
+      const v = c.itens.reduce((t, it) => t + cents(it.total), 0), its = c.itens.map(it => { const un = String(it.un || '').toLowerCase(), peso = /^(kg|g|l|ml|lt)$/.test(un);
+        return Nota.nomeDoItem(it.nome) + (it.qtd > 0 && (it.qtd !== 1 || peso) ? ' ' + NF_QTD.format(it.qtd) + (un ? ' ' + un : '') : ''); }).join(', ');
       out.push(h('button', { type: 'button', class: 'fat-item', onclick: () => { if (c.ref) abrirLanc('gastos', c.ref); }, title: 'Abrir' }, h('span', { class: 'fd num' }, c.data ? diaMes(c.data) : '—'),
         h('span', { class: 'ft' }, c.loja || (c.ref && c.ref.categoria) || 'Compra', h('small', null, its)), h('b', { class: 'num' }, brl(v))));
     }
@@ -242,13 +245,14 @@
       ix.prods.filter(p => norm(p.nome).includes(t)).slice(0, 5).map(p => ({ t: 'prod', v: p.nome, r: p.nome })),
       ix.cortes.filter(c => norm(c.c).includes(t)).slice(0, 4).map(c => ({ t: 'corte', v: c.p + SEP + c.c, r: c.c + ' (' + c.p + ')' }))) : [];
     const marcs = (typeof marcadores === 'function' ? marcadores() : []).filter(m => norm(m.nome).includes(t)).slice(0, 3);
+    /* comércio: só a loja que veio da nota (a descrição digitada já entra na busca pelo texto, logo abaixo) */
     const lojas = []; const vistas = new Set(cats.map(norm));
-    for (const g of rows('gastos')) { const l = lojaDe(g), k = norm(l); if (!vistas.has(k) && k.includes(t)) { vistas.add(k); lojas.push(l); if (lojas.length >= 3) break; } }
-    const per = S.buscaPer;
-    return [grupo('Tipo de gasto', cats.map(c => chip(c, () => escolher({ t: 'cat', v: c }, per)))),
-      !ix && typeof Nota === 'undefined' ? h('p', { class: 'note' }, 'Carregando os produtos das notas…') : grupo('Produtos das notas', prods.map(p => chip(p.r, () => escolher({ t: p.t, v: p.v }, per)))),
-      grupo('Marcador', marcs.map(m => chip(m.nome, () => escolher({ t: 'marc', v: m.nome }, per)))),
-      grupo('Comércio', lojas.map(l => chip(l, () => escolher({ t: 'loja', v: l }, per))))].filter(Boolean);
+    for (const g of rows('gastos')) { if (!(g.nota && g.nota.loja)) continue; const l = lojaDe(g), k = norm(l); if (!vistas.has(k) && k.includes(t)) { vistas.add(k); lojas.push(l); if (lojas.length >= 3) break; } }
+    /* a sugestão usa o período escolhido nos botões na hora do toque */
+    return [grupo('Tipo de gasto', cats.map(c => chip(c, () => escolher({ t: 'cat', v: c })))),
+      !ix && typeof Nota === 'undefined' ? h('p', { class: 'note' }, 'Carregando os produtos das notas…') : grupo('Produtos das notas', prods.map(p => chip(p.r, () => escolher({ t: p.t, v: p.v })))),
+      grupo('Marcador', marcs.map(m => chip(m.nome, () => escolher({ t: 'marc', v: m.nome })))),
+      grupo('Comércio', lojas.map(l => chip(l, () => escolher({ t: 'loja', v: l }))))].filter(Boolean);
   }
   function atalhos() {
     const sv = salvas(), sg = sugeridos().filter(s => !sv.some(b => mesmaSel(b, s) && b.p === s.p)), out = [];
@@ -270,9 +274,9 @@
     tipo.hidden = !!sel;
     volta.textContent = sel ? '‹ Voltar às sugestões' : '‹ Voltar';
     if (S.mode === 'cloud' && P.k === 'tudo' && !S.anosOk) { res.replaceChildren(h('p', { class: 'note' }, S.anosErro ? 'Sem conexão para buscar em todos os anos. Tente de novo em instantes.' : 'Carregando os anos…')); tm = setTimeout(desenhar, 500); return; }
-    const anos = anosDe(P.k === 'tudo' ? P.meses : P.meses.concat(P.ant || []).sort()), falta = faltaCarregar(anos);
+    const anos = P.k === 'tudo' ? anosConhecidos() : anosDe(P.meses.concat(P.ant || []).sort()), falta = faltaCarregar(anos);
     /* o período anterior só compara quando já carregou; o período escolhido precisa estar todo carregado */
-    const faltaP = falta.filter(k => anosDe(P.meses).some(y => k.slice(-4) === String(y)));
+    const doP = P.k === 'tudo' ? anos : anosDe(P.meses), faltaP = falta.filter(k => doP.some(y => k.slice(-4) === String(y)));
     if (faltaP.length) { const erro = faltaP.some(k => S.falhas.has(k)) || !navigator.onLine;
       res.replaceChildren(h('p', { class: 'note' }, erro ? 'Sem conexão para carregar ' + P.rot + '. Tentando de novo…' : 'Carregando os lançamentos de ' + P.rot + '…')); tm = setTimeout(desenhar, erro ? 1500 : 400); return; }
     if (falta.length) tm = setTimeout(desenhar, 600);

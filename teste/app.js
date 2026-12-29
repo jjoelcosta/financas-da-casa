@@ -3475,6 +3475,7 @@ function render(force){
   if(typeof Inicio!=='undefined')try{Inicio.esconder(app)}catch(e){console.error(e)}
   if(typeof atualizaTelaViva==='function')try{atualizaTelaViva()}catch(e){console.error(e)}
   try{atualizaTelaRefaz()}catch(e){console.error(e)}
+  try{migrarApelidos91()}catch(e){console.error(e)}
   if(digitado.length){const novos=[...app.querySelectorAll('form input,form select,form textarea')];for(const[k,v]of digitado){const L=novos.filter(e=>chCampo(e)===k);
     if(L.length===1&&L[0].value!==v&&(L[0].tagName!=='SELECT'||[...L[0].options].some(o=>o.value===v))){L[0].value=v;L[0].dataset.sujo='1'}}}
   $('#sair').hidden=S.mode!=='cloud';
@@ -3511,6 +3512,12 @@ document.addEventListener('focusout',()=>{if(pending)setTimeout(()=>{if(pending)
   document.addEventListener('input',marca);document.addEventListener('change',marca)}
 /* lista aberta na janela que se refaz com dado novo: fn redesenha (a mesma tela ou o conteúdo dela), na mesma rolagem.
    Com o campo de busca em uso, espera (não tira o texto nem o teclado) */
+/* v91: migração única das correções de produto salvas (Nota.migrarApelidos91). Grava apelidosV: 91 nos Ajustes para não rodar de novo;
+   sem internet ou sem poder gravar, tenta outra vez depois de 1 minuto */
+let migr91=0;
+function migrarApelidos91(){if(typeof Nota==='undefined'||!Nota.migrarApelidos91||S.readonly||S.naoMembro||S.mode!=='cloud'&&S.mode!=='local')return;
+  if(S.mode==='cloud'&&!S.cfgConfirmed)return;if((cfg().apelidosV||0)>=91||Date.now()-migr91<60000)return;migr91=Date.now();
+  saveConfig(f=>(f.apelidosV||0)>=91?null:Object.assign({},f,{apelidos:Nota.migrarApelidos91(f.apelidos||{}).apelidos,apelidosV:91}),{quieto:true}).then(ok=>{if(ok)render(true)},()=>{})}
 let telaRefaz=null;
 function refazAoMudar(fn){const d=$('#dlg');if(d.open&&d.firstChild)telaRefaz={el:d.firstChild,fn,ver:dadosVer}}
 function atualizaTelaRefaz(){const t=telaRefaz,d=$('#dlg');if(!t)return;if(!d.open||d.firstChild!==t.el){telaRefaz=null;return}if(t.ver===dadosVer)return;
