@@ -2231,11 +2231,6 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 .pc-cortes{display:block;min-width:0;font-size:13px;line-height:1.35;color:var(--muted2);margin:2px 0 4px;text-align:left;overflow-wrap:break-word}
 .pc-cortes small{font-size:12px;font-weight:700;color:var(--muted)}
 /* v92: busca com período, sugestões e atalhos */
-.an-busca{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin:2px 0 10px;padding:9px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer}
-.an-busca:hover{border-color:var(--accent)}
-.an-busca svg{flex:none;color:var(--accent)}
-.an-busca span{display:grid;min-width:0}
-.an-busca small{color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bq .bq-per{margin:10px 0 4px}
 .bq .bq-per .pill{min-height:40px}
 .bq-grupo{margin-top:6px}
@@ -2252,4 +2247,3 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 .bq-barras .hb{margin-bottom:4px}
 .bq-aviso{border-left:3px solid var(--accent);padding-left:8px}
 .bq-qq{margin-top:12px}
-@media print{.an-busca{display:none!important}}

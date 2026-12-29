@@ -981,9 +981,13 @@ Enquanto a remodelação não termina, `teste/` pode estar em uma versão mais n
 - Menu: Início, Lançamentos, Planejar (era Contas) e Análises (era Períodos). Os endereços internos continuam `#mes`, `#contas` e `#periodos`.
 - `analises.js`: painel no alto do Resumo (rosca das saídas, evolução de seis meses, previsão de caixa e compras; cada cartão leva à parte completa) e as partes de Planejar: Contas, Cartões, Metas e limites.
 
+## Versão 93: sem o campo de busca em Análises
+
+- O campo "Buscar" do topo de Análises saiu, a pedido. A busca continua na lupa do topo (em Análises e em Lançamentos) e no "…".
+
 ## Versão 92: busca com período, produtos e atalhos
 
-- Um botão "Buscar" no topo de Análises e a lupa do topo, agora também em Análises, abrem a busca numa janela com "‹ Voltar". A busca em Lançamentos e no "…" é a mesma.
+- A lupa do topo, agora também em Análises, abre a busca numa janela com "‹ Voltar". A busca em Lançamentos e no "…" é a mesma.
 - Botões de período: Este mês, 3 meses, 6 meses, 12 meses, Este ano (até o mês atual), Ano passado e Tudo.
 - Ao digitar, a busca sugere tipos de gasto, produtos das notas (seção inteira, como "Carnes e peixes", um produto ou um corte, como "Picanha"), marcadores e comércios da nota. Logo abaixo vem o resultado pelo texto em qualquer campo da descrição, como antes, agora no período escolhido.
 - O resultado mostra:
