@@ -56,7 +56,7 @@ async def main():
             await p.evaluate(FECHA)
             # fatura fechada: pagar
             await p.evaluate("verCartao('2026-11','Nubank');0"); await p.wait_for_timeout(300); t=await p.evaluate(T)
-            ok(f'{w}: fatura fechada mostra Total da fatura e o botão Pagar fatura','TOTAL DA FATURA' in t.upper() and await p.get_by_role('button',name='Pagar fatura').count()==1,t[:300])
+            ok(f'{w}: fatura fechada mostra Total da fatura e o botão Pagar fatura','TOTAL DA FATURA' in t.upper() and await p.locator('#dlg').get_by_role('button',name='Pagar fatura').count()==1,t[:300])
             await p.evaluate(FECHA)
             depois=await p.evaluate("JSON.stringify([calc('2026-12').gastos])")
             if w==390: 

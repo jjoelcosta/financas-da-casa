@@ -26,7 +26,7 @@ async def main():
             ok(f'{w}: mostra os itens que formam o valor, com quantidade e total',all(x in t for x in ('Itens da compra','3 itens · R$ 41,30','Banana','1,2 kg × R$ 7,00','R$ 8,40','Ovos c/30','R$ 23,00','Tomate','R$ 9,90')),t)
             ok(f'{w}: avisa quanto falta para fechar o valor','faltam R$ 42,70 para fechar o valor do gasto' in t,t[-400:])
             bt=await p.evaluate("[...document.querySelectorAll('#dlg .actions button')].map(b=>{const r=b.getBoundingClientRect();return [b.textContent,Math.round(r.left),Math.round(r.right),Math.round(r.height)]})")
-            ok(f'{w}: botões Editar itens, Lançar de novo, Criar regra e Editar gasto, dentro da tela e com 44 px',[b[0] for b in bt]==['Editar itens','Lançar de novo','Criar regra','Editar gasto'] and all(b[1]>=0 and b[2]<=w and b[3]>=44 for b in bt),bt)
+            ok(f'{w}: botões Editar itens, Lançar de novo, Criar regra e Editar gasto, dentro da tela e com 44 px',[b[0] for b in bt]==['Editar itens','Lançar de novo','Criar regra','Excluir','Editar gasto'] and all(b[1]>=0 and b[2]<=w and b[3]>=44 for b in bt),bt)
             ov=await p.evaluate("(()=>{const d=document.getElementById('dlg');return d.scrollWidth-d.clientWidth})()"); ok(f'{w}: tela de ver sem rolagem lateral',ov<=0,ov)
             if w==390: await p.wait_for_timeout(0)
             # 2 Editar gasto

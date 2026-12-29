@@ -32,7 +32,7 @@ async def abrir(pw,pasta,w=390):
     await p.route('**/config.js*',rc)
     async def ab(route): await route.abort()
     await p.route('https://**',ab)
-    errs=[]; p.on('pageerror',lambda e:errs.append(str(e)[:300])); p.on('console',lambda m:errs.append('console:'+m.text[:200]) if m.type=='error' and 'ERR_FAILED' not in m.text and 'net::' not in m.text else None)
+    errs=[]; p.on('pageerror',lambda e:errs.append(str(e)[:300])); p.on('console',lambda m:errs.append('console:'+m.text[:200]) if m.type=='error' and 'ERR_FAILED' not in m.text and 'net::' not in m.text and 'wasm' not in m.text and 'ArrayBuffer instantiation' not in m.text and 'zxing' not in m.text else None)
     await p.goto('file://'+pasta+'/index.html'); await p.wait_for_timeout(1500)
     await p.evaluate(SEED); await p.evaluate("S.ajSec='tudo'"); await p.wait_for_timeout(800)
     return br,p,errs

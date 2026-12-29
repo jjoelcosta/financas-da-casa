@@ -50,7 +50,10 @@ python3 testes/telas/ver_gasto_e_itens.py   # ou um só
 | `marcador_e_regra_anos.py` | filtro por marcador em todos os tipos e regra aplicada a todos os anos |
 | `dados_aleatorios.py` | 40 conjuntos de dados aleatórios: abre todas as telas e confere as contas |
 | `camera_direta_v79.py` | só "Ler QR code" abre a câmera (no mesmo toque); "Ler a nota fiscal" mostra os três jeitos de ler a nota; câmera negada mostra o aviso |
-
-O teste da câmera (QR code com câmera simulada) não está aqui: precisa de um vídeo de 40 MB.
+| `leitor_qr_v87.py` | lê QR codes fictícios por uma câmera simulada: nota comum, em contingência, desfocada, lente do iPhone, zoom e luz |
+| `mes_vazio_v87.py` | mês sem lançamentos abre em todos os visuais |
+| `inicio_v88.py` | tela inicial em painel: sobra, a vencer, anel, ocultar valores, busca e perfil |
+| `deslizar_v88.py` | deslizar as linhas com toque de verdade: abrir, voltar, rolar, excluir e desfazer, repetir, pagar; mouse e teclado |
+| `analises_v88.py` | menu novo, painel de Análises, partes de Planejar e o PDF completo |
 
 Quando uma regra do app mudar de propósito, atualize a verificação correspondente no mesmo envio, para os testes não ficarem velhos.
