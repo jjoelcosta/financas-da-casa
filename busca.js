@@ -290,7 +290,11 @@
         else {
           if (typeof Nota === 'undefined') carregarNota();
           const sg = sugestoes(termo);
-          out = (sg.length ? [h('div', { class: 'bq-sugs' }, sg)] : []).concat([h('h3', { class: 'sub bq-qq' }, 'Em qualquer campo da descrição')], resultadoLanc(P, { t: 'texto', v: termo, c: tipo.value }, antOk).slice(1));
+          /* o texto é o nome de um marcador: o total dele (o mesmo do detalhe, em todos os meses) vem em destaque, como na busca de antes (v57) */
+          const tM = typeof marcadores === 'function' && marcadores().some(x => norm(x.nome) === norm(termo)) ? totalDoMarcador(termo) : null;
+          const dest = tM ? h('div', { class: 'lan-marc-tot' }, totalMarcador(tM.c, plural(tM.n, 'lançamento', 'lançamentos') + ' com o marcador' + (tM.ini ? ' · ' + (tM.ini === tM.fim ? nomeMes(tM.ini) : 'de ' + mesAbr(tM.ini) + ' a ' + mesAbr(tM.fim)) : ''), S.mode === 'cloud' && !S.anosOk, tM.nome),
+            h('button', { type: 'button', class: 'btn small ghost', onclick: () => { abrirMarcadores(tM.nome); voltarDepois(() => abrir({ voltando: true })); } }, 'Ver o detalhe ›')) : null;
+          out = [dest].concat(sg.length ? [h('div', { class: 'bq-sugs' }, sg)] : [], [h('h3', { class: 'sub bq-qq' }, 'Em qualquer campo da descrição')], resultadoLanc(P, { t: 'texto', v: termo, c: tipo.value }, antOk).slice(1));
         }
       }
     } catch (e) { console.error(e); out = [h('p', { class: 'note' }, 'Não foi possível montar a busca. Feche e abra de novo.')]; }
