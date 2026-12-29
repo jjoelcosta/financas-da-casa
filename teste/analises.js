@@ -20,7 +20,7 @@ function rosca(P,D,o){const base=Object.entries(o.cats).map(([n,v])=>[n,v,{cor:'
   const r=38,c=2*Math.PI*r,g=sv('svg',{viewBox:'0 0 100 100',role:'img','aria-label':'Para onde foi o dinheiro: '+l.map(x=>x[0]+' '+pct(x[1],tot)).join(', ')});let ac=0;const vao=l.length>1?1.4:0;
   for(const x of l){const t=x[1]/tot*c;const e=sv('circle',{cx:50,cy:50,r,fill:'none','stroke-width':17,'stroke-dasharray':Math.max(.6,t-vao).toFixed(2)+' '+c.toFixed(2),'stroke-dashoffset':(-ac).toFixed(2),transform:'rotate(-90 50 50)'});e.style.stroke=x[2].resto?'var(--muted)':x[2].cor;if(x[2].resto)e.style.opacity='.45';g.append(e);ac+=t}
   return h('section',{class:'card an-rosca so-tela','data-titulo':'Para onde foi'},topo('Para onde foi o dinheiro',ir('categorias','Gastos por categoria'),'Ver todas as categorias'),
-    h('div',{class:'an-corpo'},h('div',{class:'an-graf'},g,h('span',{class:'an-meio'},h('small',null,'saiu'),h('b',{class:'num'},so(tot)))),
+    h('div',{class:'an-corpo'},h('div',{class:'an-graf'},g,h('span',{class:'an-meio'},h('small',null,'saiu'),h('b',{class:'num','data-din':''},so(tot)))),
       h('div',{class:'an-leg'},l.map(x=>h('button',{type:'button',class:'an-lin',onclick:x[2].resto?ir('categorias','Gastos por categoria'):x[2].abre,title:x[2].resto?'Ver todas as categorias':'Ver '+x[0]},
         h('i',{'aria-hidden':'true',style:x[2].resto?'background:var(--muted);opacity:.45':'background:'+x[2].cor}),h('span',{class:'an-n'},x[0]),h('small',{class:'num'},Math.round(x[1]/tot*100)+'%'),h('b',{class:'num'},sem(x[1])))))))}
 

@@ -42,15 +42,27 @@ function dica(m){if(m!==S.mesHoje||typeof alertasAvisos!=='function'||!temAvisos
     h('span',{class:'dm-t'},h('b',null,a.titulo),h('small',{class:'num'},a.texto)),n>1?h('span',{class:'dm-n num','aria-label':'mais '+(n-1)},'+'+(n-1)):svgIco('dir',16))}
 
 /* valores escondidos: todo número de dinheiro da tela fica borrado, e o leitor de tela não o lê. As folhas abertas por um toque mostram normalmente */
-const DIN=/R\$|\d,\d\d(?!\d)/;
-function esconder(raiz){const on=escondido();document.documentElement.classList.toggle('valores-ocultos',on);if(!on)return;
-  const w=document.createTreeWalker(raiz,NodeFilter.SHOW_TEXT),L=new Set();
-  while(w.nextNode()){const t=w.currentNode,e=t.parentElement;if(!e||!DIN.test(t.data)||/^(OPTION|SCRIPT|STYLE|TEXTAREA)$/.test(e.tagName))continue;
+const DIN=/R\$|\d,\d\d(?!\d)/,VAL=/-?\u2060?R\$\s?[\d.]+(?:,\d\d)?|(?<![\d,.])-?\d[\d.]*,\d\d(?!\d)/g;
+let vigia=null;
+/* v89: só o valor fica borrado (a frase e o botão em volta continuam legíveis); quando o texto do elemento é só o valor, a marca fica no elemento.
+   A tela que troca um texto depois de desenhada (filtro, busca) é borrada de novo */
+function borrar(raiz){const w=document.createTreeWalker(raiz,NodeFilter.SHOW_TEXT),T=[];
+  while(w.nextNode()){const t=w.currentNode,e=t.parentElement;if(!e||!DIN.test(t.data)||/^(OPTION|SCRIPT|STYLE|TEXTAREA)$/.test(e.tagName)||e.closest('.val-oculto'))continue;T.push(t)}
+  const marca=e=>{e.classList.add('val-oculto');e.setAttribute('aria-label','valor oculto')};
+  for(const t of T){const e=t.parentElement;if(!e||e.closest('.val-oculto'))continue;
     /* o número grande vem partido (R$, reais, centavos): esconde o conjunto */
-    L.add(e.closest('.ng-rs,.ng-c')?e.closest('.ng-rs,.ng-c').parentElement:e.closest('.hl-rs')?e.closest('.hl-rs').parentElement:e)}
-  for(const e of L){e.classList.add('val-oculto');e.setAttribute('aria-label','valor oculto')}
+    const p=e.closest('.ng-rs,.ng-c,.hl-rs');if(p){marca(p.parentElement);continue}
+    VAL.lastIndex=0;const s=t.data,ms=[...s.matchAll(VAL)];if(!ms.length)continue;
+    if(e.childNodes.length===1&&ms.length===1&&ms[0][0].length===s.trim().length){marca(e);continue}
+    const f=document.createDocumentFragment();let i=0;for(const m of ms){if(m.index>i)f.append(s.slice(i,m.index));const sp=document.createElement('span');sp.textContent=m[0];marca(sp);f.append(sp);i=m.index+m[0].length}
+    if(i<s.length)f.append(s.slice(i));t.replaceWith(f)}
+  for(const e of raiz.querySelectorAll('[data-din]'))marca(e);
   /* texto de barra e dica que dizem o valor em voz alta */
-  raiz.querySelectorAll('[aria-label],[title]').forEach(e=>{for(const k of['aria-label','title']){const v=e.getAttribute(k);if(v&&DIN.test(v))e.setAttribute(k,v.replace(/-?\u2060?R\$\s?[\d.]+,\d\d/g,'valor oculto'))}})}
+  raiz.querySelectorAll('[aria-label],[title]').forEach(e=>{for(const k of['aria-label','title']){const v=e.getAttribute(k);if(v&&DIN.test(v)){const n=v.replace(VAL,'valor oculto');if(n!==v)e.setAttribute(k,n)}}})}
+function esconder(raiz){const on=escondido();document.documentElement.classList.toggle('valores-ocultos',on);
+  if(vigia){vigia.disconnect();vigia=null}if(!on)return;borrar(raiz);
+  if(typeof MutationObserver==='function'){let t=0;vigia=new MutationObserver(()=>{clearTimeout(t);t=setTimeout(()=>{if(!vigia||!escondido())return;vigia.disconnect();try{borrar(raiz)}finally{if(vigia)vigia.observe(raiz,{subtree:true,childList:true,characterData:true})}},0)});
+    vigia.observe(raiz,{subtree:true,childList:true,characterData:true})}}
 function olho(){const on=escondido();return h('button',{type:'button',class:'hero-olho so-tela','aria-pressed':String(on),'aria-label':'Ocultar os valores',title:on?'Mostrar os valores':'Ocultar os valores',
   onclick(){guardar(!on);render(true);const b=document.querySelector('.hero-olho');if(b)try{b.focus({preventScroll:true})}catch(_){}}},svgIco(on?'olhoFechado':'olho',20))}
 const api={conta,sobra,anel,dica,olho,esconder,escondido,guardar};

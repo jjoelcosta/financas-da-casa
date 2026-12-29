@@ -939,7 +939,8 @@ function excluirRegistro(col,x){const at=rows(col).find(r=>r.id===x.id);if(!at){
   if(col==='reservas'){const msg=metaNegativa(at,null);if(msg){toast(msg);return}}
   const v=brl(Math.abs(col==='contas'?contaValor(at):cents(at.valor)));
   const msg=col==='gastos'?(at.grupo?'Parcela '+at.parcela+'/'+at.parcelas+' de '+v+' excluída.':'Gasto de '+v+' excluído.'):col==='entradas'?'Entrada de '+v+' excluída.':col==='contas'?'Conta '+at.nome+' de '+nomeMes(at.mes)+' excluída.':col==='reservas'?'Reserva de '+v+' excluída.':'Transferência de '+v+' excluída.';
-  return Promise.resolve(apagarComDesfazer(col,[at],msg)).catch(e=>{if(!(e&&e.shown))console.error(e)})}
+  /* v89: vai a versão que a pessoa estava vendo (x): se o outro celular mudou o lançamento depois, não exclui e avisa, como no formulário */
+  return apagarComDesfazer(col,[x],msg).then(()=>true,e=>{if(e&&e.field&&e.message)toast(e.message);else if(!(e&&e.shown))console.error(e);return false})}
 /* as ações de uma linha ao deslizar: Repetir (gasto e entrada), Pagar (conta em aberto), Editar e Excluir */
 function acoesDaLinha(col,x){const at=()=>rows(col).find(r=>r.id===x.id)||x;
   return[col==='gastos'?['Repetir','repetir','verde',()=>formGasto(null,at())]:col==='entradas'?['Repetir','repetir','verde',()=>formEntrada(null,at())]
@@ -1762,8 +1763,8 @@ function cardAtencao(c,m,s){
      Sem data (lançamento fora dos saldos) vai para o fim. "Ver todos" abre o resto */
   itens.sort((a,b)=>(a.cls==='vencida'?0:1)-(b.cls==='vencida'?0:1)||(a.q||'9999').localeCompare(b.q||'9999')||b.v-a.v);
   /* v88: os cartões correm de lado, com "Pagar" em cada um; "Ver todos" abre a lista inteira, um embaixo do outro. No PDF saem os três primeiros, em lista */
-  const MAX=3,todos=!!S.atencaoTodos&&itens.length>MAX,titAt=itens.every(o=>o.pagar)?'Próximos a vencer':'Precisa de atenção';
-  const btTodos=h('button',{type:'button',class:'at-todos','aria-expanded':String(todos),onclick(){S.atencaoTodos=!todos;render(true);const b=document.querySelector('.at-todos');if(b)b.focus({preventScroll:true})}},todos?'Mostrar menos':'Ver todos ('+itens.length+')');
+  const MAX=3,todos=!!S.atencaoTodos&&itens.length>MAX,titAt=!itens.every(o=>o.pagar)?'Precisa de atenção':itens.some(o=>o.cls==='vencida')?'Contas a pagar':'Próximos a vencer';
+  const btTodos=h('button',{type:'button',class:'at-todos so-tela','aria-expanded':String(todos),onclick(){S.atencaoTodos=!todos;render(true);const b=document.querySelector('.at-todos');if(b)b.focus({preventScroll:true})}},todos?'Mostrar menos':'Ver todos ('+itens.length+')');
   return h('section',{class:'card atencao'+(todos?'':' at-carro')+(itens.length===1?' at-um':''),'aria-label':titAt},h('div',{class:'at-top'},h('h2',null,titAt,h('span',{class:'at-n num'},itens.length)),
       itens.length>MAX?btTodos:h('a',{class:'lk',href:'#contas',onclick(){S.planIr='contas'}},'Ver contas')),
     h('div',{class:'at-lista'},itens.map((o,i)=>h('div',{class:'at-row'+(!todos&&i>=MAX?' at-extra':'')},/* os de fora aparecem só no PDF */
@@ -3242,7 +3243,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='88',MODULOS={};let versaoNova=false;
+const VERSAO='89',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));
@@ -3539,10 +3540,10 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
   d.addEventListener('touchend',e=>{if(y0==null)return;const dy=e.changedTouches[0].clientY-y0;solta();if(!(dy>80&&d.open))return;
     const f=d.querySelector('form.lr[data-fase="detalhes"]');if(f&&f.faseLancar)f.faseLancar('rapida');else d.close()},{passive:true})})();
 /* deslizar a tela troca o mês. v88: fora dos cartões que correm de lado e das linhas com ações (nelas o gesto é da linha) */
-(()=>{let x0=null,y0=0,t0=0;const app=$('#app');
-  app.addEventListener('touchstart',e=>{const t=e.target;if(e.touches.length!==1||t.closest('input,select,textarea,.scroll,.year-chart,dialog,.pills,.rapidos,.at-carro .at-lista,[data-dz],.dz-acoes')){x0=null;return}x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now()},{passive:true});
+(()=>{let x0=null,y0=0,t0=0,naLinha=false,linhaAberta=false;const app=$('#app');
+  app.addEventListener('touchstart',e=>{const t=e.target;if(e.touches.length!==1||t.closest('input,select,textarea,.scroll,.year-chart,dialog,.pills,.rapidos,.at-carro .at-lista,.dz-acoes')){x0=null;return}/* v89: numa linha com ações, deslizar para a direita ainda volta um mês (para a esquerda é da linha) */naLinha=!!t.closest('[data-dz]');linhaAberta=typeof Deslizar!=='undefined'&&Deslizar.aberto();x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now()},{passive:true});
   app.addEventListener('touchend',e=>{if(x0==null||$('#dlg').open||!(vistaMes()&&S.mesPronto||S.view==='periodos'))return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
-    if(!(Math.abs(dx)>80&&Math.abs(dy)<45&&Date.now()-t0<600))return;const n=dx<0?1:-1;
+    if(!(Math.abs(dx)>80&&Math.abs(dy)<45&&Date.now()-t0<600))return;if(naLinha&&(dx<0||linhaAberta))return;const n=dx<0?1:-1;
     if(vistaMes())go(addMes(S.mes,n));else{const P=periodoAtual();if(P.semana){S.semana=addDias(P.ini,7*n);render(true)}else go(addMes(S.mes,P.passo*n))}},{passive:true});
 })();
 /* aba do mês lembrada durante a sessão */
