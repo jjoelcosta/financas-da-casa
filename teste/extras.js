@@ -567,11 +567,21 @@ function quadrosEvolucao(P){
 /* =====================================================================================
    ITENS DA COMPRA: leitura de nota (texto colado e QR code) e comparativo de preços
    ===================================================================================== */
-const ajustesNota=()=>{const aj={apelidos:cfg().apelidos||{},padroes:cfg().padroes||{}};
+/* v91: as correções de produto com a migração da v91 já aplicada na leitura (só leitura, sem internet ou antes de gravar apelidosV: 91 nos Ajustes:
+   as telas já mostram igual depois da migração) */
+let apelMemo=null;
+const apelidosNota=()=>{const c=cfg(),a=c.apelidos||{};if((c.apelidosV||0)>=91||typeof Nota==='undefined'||!Nota.migrarApelidos91)return a;
+  if(!apelMemo||apelMemo.de!==a)apelMemo={de:a,para:Nota.migrarApelidos91(a).apelidos};return apelMemo.para};
+/* os ajustes são calculados uma vez por versão dos dados e dos Ajustes (várias telas pedem na mesma pintura) */
+let ajMemo=null;
+const ajustesNota=()=>{const c=cfg(),ap=apelidosNota(),pd=c.padroes||{};
+  if(ajMemo&&ajMemo.v===dadosVer&&ajMemo.ap===ap&&ajMemo.pd===pd)return Object.assign({},ajMemo.aj);
+  const aj={apelidos:ap,padroes:pd};
   /* tamanho habitual de cada produto, tirado de todas as compras com itens já carregadas (a mesma regra em todos os quadros) */
-  if(typeof Nota!=='undefined'&&Nota.habitos)aj.habitos=Nota.habitos(comprasDe(rows('gastos')),aj);
-  /* v91: a seção de cada produto desconhecido pelo tipo do gasto vem do histórico todo (a mesma em qualquer período) */
-  if(typeof Nota!=='undefined'&&Nota.secoesGasto)aj.secoes=Nota.secoesGasto(comprasDe(rows('gastos')),aj);return aj};
+  if(typeof Nota!=='undefined'&&Nota.habitos){const CC=comprasDe(rows('gastos'));aj.habitos=Nota.habitos(CC,aj);
+    /* v91: a seção de cada produto desconhecido pelo tipo do gasto vem do histórico todo (a mesma em qualquer período) */
+    if(Nota.secoesGasto)aj.secoes=Nota.secoesGasto(CC,aj)}
+  ajMemo={v:dadosVer,ap,pd,aj};return Object.assign({},aj)};
 const lojaDe=g=>nomeLimpo(g.nota&&g.nota.loja||g.descricao||g.categoria||'Sem nome');
 const comprasDe=(G,pago)=>G.map(g=>({g,itens:Array.isArray(g.itens)?g.itens.filter(x=>x&&typeof x==='object'):[]})).filter(o=>o.itens.length).map(({g,itens})=>{const ip=pago?itensPagos(g,itens):itens;
   const o={data:g.data||'',loja:lojaDe(g),itens:ip,ref:g};if(ip!==itens)o.descontado=true;return o});
@@ -614,7 +624,7 @@ function campoItens(val,api){
   const wrap=h('div',{class:'fld itens-fld'}),corpo=h('div',{class:'itens-corpo'}),msg=h('p',{class:'note','aria-live':'polite'});
   let carregado=typeof Nota!=='undefined';
   const carregar=async qr=>{if(!carregado){await modulo('nota');carregado=true}if(qr){await Promise.all([typeof jsQR==='undefined'?modulo('jsQR'):0,typeof LeitorQR==='undefined'?modulo('leitorqr'):0]);LeitorQR.preparar()}};
-  const apelidos=()=>Object.assign({},cfg().apelidos||{},st.apelidos);
+  const apelidos=()=>Object.assign({},apelidosNota(),st.apelidos);
   /* produto digitado com o nome de antes da versão 82 ("Frango", "Miúdos") aparece com o nome do grupo novo */
   const produtoDe=it=>it.produto?(carregado&&Nota.nomeAtual?Nota.nomeAtual(it.produto,Nota.normalizar(it.nome)):it.produto):(carregado?Nota.padronizar(it.nome,apelidos()).produto:'');
   const somaC=()=>sum(st.itens,x=>cents(x.total));
@@ -1059,6 +1069,7 @@ function quadrosProdutos(P){
     h('span',{class:'pc-top'},h('span',{class:'pc-tit'},h('b',{class:'pc-nome'},p.produto),medida(p)?h('small',{class:'pc-med'},medida(p)):null),h('b',{class:'pc-gasto num'},brl(cents(p.gasto)))),
     /* v91: nos grupos de cortes, o nome de cada corte, mesmo quando é um só ("Miúdos bovinos: Fígado") */
     p.cortes&&p.cortes.length?h('span',{class:'pc-cortes'},h('small',null,/^(Carne|Cordeiro)/.test(p.produto)||p.produto==='Frangos e aves'?(p.cortes.length>1?'Cortes: ':'Corte: '):(p.cortes.length>1?'Itens: ':'Item: ')),p.cortes.slice(0,4).map(x=>x.nome).join(', ')+(p.cortes.length>4?' e mais '+(p.cortes.length-4):'')):null,
+    p.achado?h('span',{class:'pc-cortes pc-achado num'},h('small',null,'Na busca: '),p.achado.map(x=>x.nome+' '+brl(cents(x.gasto))).join(' · ')):null,
     h('span',{class:'pc-dados'},
       p.semMedida?dado('Quantidade','sem peso ou tamanho'):dado('Quantidade',qt(p.qtd)+un(p.base)),
       emb(p)?dado(emb(p)===1?'Embalagem':'Embalagens',qt(emb(p))):null,
@@ -1073,7 +1084,7 @@ function quadrosProdutos(P){
   const cabSec=(x,vis,q)=>{const ext=q?[]:[vis.n<nSec[x]?vis.n+' de '+nSec[x]+' produtos à vista':null,Cant.length?(antS[x]!=null?(antS[x]===secTot[x]?'igual '+aoAnt:[dif(secTot[x],antS[x]),' que '+naAnt]):'não teve '+naAnt):null].filter(Boolean);
     return h('h3',{class:'pc-sec'},h('span',{class:'pc-sec-n'},x),h('b',{class:'pc-sec-tot num'},brl(q?vis.v:secTot[x]),q?h('small',null,' encontrados'):null),
       ext.length?h('span',{class:'pc-sec-v num'},ext.map((e,i)=>[i?' · ':'',e])):null)};
-  const comSecoes=(ver,q)=>{const o=[],vis={};ver.forEach(p=>{const x=secP(p),v=vis[x]||(vis[x]={n:0,v:0});v.n++;v.v+=cents(p.gasto)});let ult=null;
+  const comSecoes=(ver,q)=>{const o=[],vis={};ver.forEach(p=>{const x=secP(p),v=vis[x]||(vis[x]={n:0,v:0});v.n++;v.v+=cents(valorAchado(p))});let ult=null;
     ver.forEach(p=>{const x=secP(p);if(!secSel&&secs.length>1&&x!==ult){o.push(cabSec(x,vis[x],q));ult=x}o.push(cartao(p))});return o};
   const pills=(cls,rot,L,sel,clique)=>h('div',{class:cls+' so-tela',role:'group','aria-label':rot},L.map(([v,t])=>h('button',{type:'button',class:'pill','aria-pressed':String(sel===v),onclick(e){clique(v,e.currentTarget)}},t)));
   const chipsCat=cats.length>1?pills('prod-cats','Categoria do gasto',[['','Todas as categorias']].concat(cats.map(c=>[c,c])),catSel,v=>{S.prodCat=v;S.prodSec='';S.prodTodos=false;render(true)}):null;
@@ -1082,7 +1093,13 @@ function quadrosProdutos(P){
   const lista=h('div',{class:'prod-lista'}),conta=h('p',{class:'note prod-conta','aria-live':'polite'}),MAXP=40;
   const busca=h('input',{type:'search',class:'prod-busca',placeholder:'Buscar produto (ex.: ovos)',autocomplete:'off','aria-label':'Buscar produto',value:S.prodBusca||'',oninput(){S.prodBusca=busca.value;S.prodTodos=false;pintar()}});
   const ordem=h('select',{class:'prod-ordem','aria-label':'Ordenar produtos',onchange(){S.prodOrdem=ordem.value;pintar()}},ORD.map(([k,l])=>h('option',{value:k},l)));ordem.value=ORD.some(o=>o[0]===S.prodOrdem)?S.prodOrdem:'gasto';
-  const pintar=()=>{const q=norm((S.prodBusca||'').trim()),o=ORD.find(x=>x[0]===ordem.value)||ORD[0],L=rp.filter(p=>(!q||norm(p.produto).includes(q)||(p.cortes||[]).some(c=>norm(c.nome).includes(q))||(p.nomes||[]).some(n=>norm(n).includes(q)))&&(!secSel||secP(p)===secSel)).sort(o[2]),ver0=S.prodTodos||q?L:L.slice(0,MAXP),pos=new Map(ver0.map((p,i)=>[p,i]));
+  /* v91: a busca acha o produto, os cortes e itens dele ("picanha", "cravo") e, só nos produtos que o app não conhece, os nomes da nota.
+     Achado por um corte, o cartão mostra esse corte primeiro e soma só ele ("fraldinha" não soma a carne bovina toda) */
+  const achar=(p,q)=>{if(!q||norm(p.produto).includes(q))return p;const ct=(p.cortes||[]).filter(c=>norm(c.nome).includes(q));
+    if(ct.length)return Object.assign({},p,{cortes:ct.concat(p.cortes.filter(c=>ct.indexOf(c)<0)),achado:ct});
+    return Nota.secaoDe(p.produto)==='Outros'&&!(p.cortes&&p.cortes.length)&&(p.nomes||[]).some(n=>norm(n).includes(q))?p:null};
+  const valorAchado=p=>p.achado?sum(p.achado,c=>c.gasto):p.gasto;
+  const pintar=()=>{const q=norm((S.prodBusca||'').trim()),o=ORD.find(x=>x[0]===ordem.value)||ORD[0],L=rp.map(p=>achar(p,q)).filter(p=>p&&(!secSel||secP(p)===secSel)).sort(o[2]),ver0=S.prodTodos||q?L:L.slice(0,MAXP),pos=new Map(ver0.map((p,i)=>[p,i]));
     /* os 40 primeiros pela ordem escolhida (o que mais pesou não fica escondido atrás de uma seção grande), mostrados agrupados por seção */
     const ver=ver0.slice().sort((a,b)=>secIdx[secP(a)]-secIdx[secP(b)]||pos.get(a)-pos.get(b));
     lista.replaceChildren(h('div',{class:'prod-lista-in'},ver.length?comSecoes(ver,q):h('p',{class:'empty'},q?'Nenhum produto com "'+(S.prodBusca||'').trim()+'"'+(secSel?' em '+secSel:'')+' neste período.':'Nenhum produto'+(secSel?' em '+secSel:'')+' neste período.'),
@@ -1090,7 +1107,7 @@ function quadrosProdutos(P){
         /* a lista é trocada inteira (o botão some): o foco vai para o primeiro produto que apareceu (os novos ficam no meio das seções) */
         const novo=[...lista.querySelectorAll('.prod-card')].find(c=>!ja.has(c.dataset.chave));if(novo)novo.focus()}},'Ver todos ('+L.length+')'):null,
       L.length>ver.length?h('p',{class:'note so-print'},'Mostrando '+ver.length+' de '+L.length+' produtos (para imprimir todos, toque em "Ver todos" antes).'):null));
-    conta.textContent=q?L.length+(L.length===1?' produto encontrado':' produtos encontrados')+(secSel?' em '+secSel:'')+', '+brl(cents(sum(L,x=>x.gasto)))+' no período.':secSel?L.length+(L.length===1?' produto':' produtos')+' em '+secSel+', '+brl(cents(sum(L,x=>x.gasto)))+'.':''};
+    conta.textContent=q?L.length+(L.length===1?' produto encontrado':' produtos encontrados')+(secSel?' em '+secSel:'')+', '+brl(cents(sum(L,valorAchado)))+' no período.':secSel?L.length+(L.length===1?' produto':' produtos')+' em '+secSel+', '+brl(cents(sum(L,x=>x.gasto)))+'.':''};
   pintar();
   /* v83: de quando a quando são as compras, desde quando há notas com itens, quanto do gasto de compras tem itens e quais compras ainda não têm */
   const ds=C.map(c=>c.data).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)).sort(),dI=ds[0]||'',dF=ds[ds.length-1]||'';
