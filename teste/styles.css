@@ -2249,8 +2249,6 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 .bq-oque{margin:6px 0 2px;font-weight:700;color:var(--muted);font-size:13.5px;overflow-wrap:anywhere}
 .bq-acoes{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 2px}
 .bq-salva{color:var(--good)}
-.bq-cmp.mais{color:var(--bad,#c0392b)}
-.bq-cmp.menos{color:var(--good)}
 .bq-barras .hb{margin-bottom:4px}
 .bq-aviso{border-left:3px solid var(--accent);padding-left:8px}
 .bq-qq{margin-top:12px}

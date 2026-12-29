@@ -981,6 +981,26 @@ Enquanto a remodelação não termina, `teste/` pode estar em uma versão mais n
 - Menu: Início, Lançamentos, Planejar (era Contas) e Análises (era Períodos). Os endereços internos continuam `#mes`, `#contas` e `#periodos`.
 - `analises.js`: painel no alto do Resumo (rosca das saídas, evolução de seis meses, previsão de caixa e compras; cada cartão leva à parte completa) e as partes de Planejar: Contas, Cartões, Metas e limites.
 
+## Versão 92: busca com período, produtos e atalhos
+
+- Um botão "Buscar" no topo de Análises e a lupa do topo, agora também em Análises, abrem a busca numa janela com "‹ Voltar". A busca em Lançamentos e no "…" é a mesma.
+- Botões de período: Este mês, 3 meses, 6 meses, 12 meses, Este ano (até o mês atual), Ano passado e Tudo.
+- Ao digitar, a busca sugere tipos de gasto, produtos das notas (seção inteira, como "Carnes e peixes", um produto ou um corte, como "Picanha"), marcadores e comércios da nota. Logo abaixo vem o resultado pelo texto em qualquer campo da descrição, como antes, agora no período escolhido.
+- O resultado mostra:
+  - o total em destaque;
+  - a média por mês;
+  - a comparação com o período anterior do mesmo tamanho (ou o mesmo período do ano anterior);
+  - o mês a mês (no "Tudo", ano a ano);
+  - a lista de lançamentos ou de compras. Toque para abrir e volte para a busca.
+- Conta fixa ainda não paga aparece à parte, fora do total.
+- Os números seguem as mesmas regras das telas do app:
+  - compra no cartão conta no mês em que foi vista;
+  - conta fixa só conta quando saiu;
+  - entrada agendada só conta a partir da data.
+- Produto e corte contam só as compras lançadas com os itens da nota. A tela diz quanto foi lançado sem itens nos mesmos tipos de gasto.
+- Atalhos: sugestões tiradas dos dados (dízimo no ano, carnes em 6 meses, mercado no mês e os tipos de gasto que mais saíram) e "☆ Salvar esta busca nos atalhos". Os atalhos salvos ficam nos Ajustes (`buscas`, até 12), valem nos dois celulares e saem com "×" (com Desfazer).
+- Sem internet na primeira vez, sem o arquivo novo (`busca.js`), abre a busca de texto de antes.
+
 ## Versão 91: foto de qualquer tipo de nota
 
 - A leitura da foto deixou de depender de um único desenho de cupom. Além do formato de mercado, lê quantidade inteira sem "x" ("2 UN 8,49 16,98"), item em duas linhas (nome numa linha, quantidade e valores na seguinte), "=" antes do valor, "R$" antes dos valores, o código fiscal depois do valor ("T1", "F"), unidades como PC, CX, PCT, LT e DZ, e "VALOR A PAGAR" com a primeira letra borrada. Vale para farmácia, restaurante, padaria, posto e loja.
