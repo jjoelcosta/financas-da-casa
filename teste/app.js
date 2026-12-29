@@ -2964,7 +2964,7 @@ function listaLancamentos(c,m,metas,allR){
   function soMarcador(){const mk=!!f.marcador;for(const e of[busca,pillsEl,addEl,rapEl,peEl])if(e)e.hidden=mk;
     if(mk){if(filtrosG)filtrosG.hidden=true;if(accRes)accRes.hidden=true}info.hidden=mk;limpar.textContent=mk?'Ver todos os lançamentos':'Limpar filtros';
     for(const it of itens){for(const cm of it.el.querySelectorAll('.chip-marc'))cm.hidden=mk;for(const cp of it.el.querySelectorAll('.chip-parte'))cp.hidden=!mk}}
-  const peEl=h('div',{class:'card-pe'},h('button',{class:'btn small ghost',type:'button',onclick:()=>abrirBusca()},svgIco('busca',16),' Buscar em todos os meses'),marcadores().length?h('button',{class:'btn small ghost',type:'button',onclick:()=>abrirMarcadores()},svgIco('marcador',16),' Marcadores'):null,h('button',{class:'btn small ghost',type:'button',onclick:()=>abrirImportar()},svgIco('importar',16),' Importar extrato do banco ou do cartão'));
+  const peEl=h('div',{class:'card-pe'},h('button',{class:'btn small ghost',type:'button',onclick:()=>abrirBusca()},svgIco('busca',16),' Buscar'),marcadores().length?h('button',{class:'btn small ghost',type:'button',onclick:()=>abrirMarcadores()},svgIco('marcador',16),' Marcadores'):null,h('button',{class:'btn small ghost',type:'button',onclick:()=>abrirImportar()},svgIco('importar',16),' Importar extrato do banco ou do cartão'));
   const el=h('section',{class:'lancs','aria-label':'Lançamentos de '+nomeMes(m)},
     busca,pillsEl,filtrosG||filtroM?h('div',{class:'lan-filtros'},filtrosG,filtroM):null,totM,h('div',{class:'filtro-pe'},info,limpar),accRes,
     itens.length?h('div',{class:'lan-dias'},grupos.map((g,i)=>i===0&&typeof Deslizar!=='undefined'?[g.el,Deslizar.dica()]:g.el)):h('div',{class:'card'},h('p',{class:'empty'},'Nenhum lançamento em '+nomeMes(m)+'. Use o + para lançar gastos, entradas, contas e reservas.')),/* v74: "Lançar de novo" depois da lista (os mesmos atalhos também ficam no alto do formulário de gasto, em "Repetir") */rapEl,peEl);
@@ -3006,6 +3006,8 @@ function viewPeriodos(){
   out.push(h('div',{class:'seg seg-per',role:'group','aria-label':'Tipo de período'},[['semana','Semana'],['mes','Mês'],['trimestre','Trimestre'],['semestre','Semestre'],['ano','Ano']].map(([k,l])=>
     h('button',{type:'button','aria-pressed':String(S.per===k),onclick(){const era=S.per;S.per=k;if(k==='semana'&&era!=='semana')S.semana=segundaDe(hoje().slice(0,7)===S.mes?hoje():S.mes+'-01');render(true)}},l))));
   out.push(stepper(P.label,()=>mover(-1),()=>mover(1),h('button',{class:'btn small',type:'button',onclick:exportarPDF,'aria-label':'Exportar PDF'},h('span',{class:'so-largo'},'Exportar '),'PDF')));
+  /* v92: busca com período (quanto foi o dízimo no ano, a carne em 6 meses…) */
+  out.push(h('button',{type:'button',class:'an-busca so-tela','aria-haspopup':'dialog',onclick:()=>abrirBusca()},svgIco('busca',18),h('span',null,h('b',null,'Buscar'),h('small',null,'Ex.: dízimo no ano, carne em 6 meses, Uber, Natal'))));
   const anos=P.semana?anosSemana(P):[anoDe(P.meses[0]),anoDe(P.meses[0])+1];
   const falta=faltando([...new Set(anos)].flatMap(y=>YEARLY.map(col=>keyOf(col,y))).concat(['reservas']));
   if(falta.length){out.push(aguardando(falta,'os lançamentos de '+P.label.toLowerCase().replace(/^semana/,'a semana')));return out}
@@ -3250,7 +3252,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='91',MODULOS={};let versaoNova=false;
+const VERSAO='92',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));
@@ -3379,14 +3381,18 @@ function menuLancar(valor){
       mostraDlg(dlg)}])}
   if(locais().length)op.push(['antecipar','Antecipar fatura do cartão',()=>abrirAntecipar()]);
   op.push(['mes','Calendário de vencimentos',()=>abrirCalendario(S.mes)]);if(typeof abrirViagens==='function'&&typeof Viagem!=='undefined')op.push(['globo','Viagem ou passeio',()=>abrirViagens()]);if(marcadores().length)op.push(['marcador','Marcadores',()=>abrirMarcadores()]);
-  op.push(['importar','Importar extrato',()=>abrirImportar()],['busca','Buscar em todos os meses',()=>abrirBusca()]);
+  op.push(['importar','Importar extrato',()=>abrirImportar()],['busca','Buscar',()=>abrirBusca()]);
   dlg.replaceChildren(h('div',{class:'folha menu-lancar'},h('h2',{id:'dlg-title'},'Lançar em '+nomeMes(S.mes)),
     h('div',{class:'menu-ops menu-ops3'},op.map(([i,l,fn],n)=>h('button',{type:'button',class:'menu-op'+(n<3?' mo-dest':''),onclick:fechar(fn)},h('span',{class:'mi icq acc','aria-hidden':'true'},svgIco(i,20)),h('span',null,l)))),
     h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));
   mostraDlg(dlg);
 }
+/* v92: a busca (busca.js) tem período, tipo de gasto, produto das notas, corte, marcador, comércio e atalhos.
+   Sem o arquivo (sem internet na primeira vez), abre a busca de texto em todos os meses, a de antes */
+function abrirBusca(op){if(typeof Busca!=='undefined')return Busca.abrir(op);
+  modulo('busca').then(()=>Busca.abrir(op),()=>abrirBuscaTexto())}
 /* busca em todos os anos: quanto foi gasto com algo e quando */
-function abrirBusca(){
+function abrirBuscaTexto(){
   const dlg=$('#dlg'),q=h('input',{type:'search',id:'busca-q',placeholder:'Ex.: farmácia, Uber, Nubank',autocomplete:'off',value:S.busca||'','aria-label':'Buscar'});
   const tipo=h('select',{id:'busca-tipo','aria-label':'O que buscar'},[['gastos','Gastos'],['entradas','Entradas'],['contas','Contas fixas'],['tudo','Tudo']].map(([v,l])=>h('option',{value:v,selected:v===(S.buscaTipo||'gastos')},l)));
   const res=h('div',{class:'busca-res','aria-live':'polite'});let t=0;
@@ -3422,7 +3428,7 @@ function abrirBusca(){
     let mesAtual='';
     for(const a of achou.slice(0,LIM)){if(a.mes!==mesAtual){mesAtual=a.mes;out.push(h('h3',{class:'sub num'},nomeMes(a.mes)+(porMes[a.mes]?' · '+fmt(porMes[a.mes]):'')))}
       const x=a.x,tit=a.col==='contas'?x.nome:a.col==='entradas'?titEntrada(x):(x.descricao||x.categoria);
-      out.push(h('button',{type:'button',class:'fat-item',onclick:()=>{abrirRegistro(a.col,x);voltarDepois(abrirBusca)},title:'Abrir'},h('span',{class:'fd num'},a.data?diaMes(a.data):'—'),
+      out.push(h('button',{type:'button',class:'fat-item',onclick:()=>{abrirRegistro(a.col,x);voltarDepois(abrirBuscaTexto)},title:'Abrir'},h('span',{class:'fd num'},a.data?diaMes(a.data):'—'),
         h('span',{class:'ft'},tit,h('small',null,[a.col==='gastos'?x.categoria:a.col==='contas'?'Conta fixa'+(a.fora?' ('+a.fora+')':''):'Entrada',x.forma?x.forma+(x.cartao?' '+x.cartao:''):'',x.parcelas>1&&x.parcela?x.parcela+'/'+x.parcelas:'',x.quem].filter(Boolean).join(' · '))),
         h('b',{class:'num '+(a.v>0?'pos':'')+(a.fora?' muted':'')},brl(Math.abs(a.v)))))}
     if(achou.length>LIM)out.push(h('p',{class:'note'},'Mostrando os '+LIM+' mais recentes. O total acima conta todos.'));
@@ -3481,7 +3487,7 @@ function render(force){
     $('#top-mes').replaceChildren(vm?pilulaMes():'');$('#top-aj').hidden=!dentro||S.naoMembro;
     /* v88: a inicial de quem usa, com a engrenagem no canto, abre os Ajustes; a lupa busca em todos os meses */
     {const nm=euNome(),aj=$('#top-aj');aj.replaceChildren(nm?h('b',{'aria-hidden':'true'},nm.trim()[0].toUpperCase()):svgIco('pessoa',20),h('i',{'aria-hidden':'true'},svgIco('ajustes',12)));
-      const lp=$('#top-busca');if(lp){lp.hidden=S.view!=='mes'||!vm||!S.mesPronto;lp.onclick=()=>abrirBusca()}}
+      const lp=$('#top-busca');if(lp){lp.hidden=!(S.view==='mes'&&vm&&S.mesPronto||S.view==='periodos'&&dentro&&!S.naoMembro);lp.onclick=()=>abrirBusca()}}
     if(S.view==='ajustes')$('#top-aj').setAttribute('aria-current','page');else $('#top-aj').removeAttribute('aria-current')}
   window.scrollTo(0,y);
   if(kFoco&&!app.contains(document.activeElement))voltarFoco(kFoco);
