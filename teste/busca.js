@@ -84,10 +84,10 @@
     if (sel.t === 'sec') {
       /* a seção é a mesma da aba Compras no mesmo período (a de "Lanches" de um item desconhecido vem do tipo do gasto) */
       const ks = new Set(Nota.resumoProdutos(C, aj).filter(p => (typeof Nota.secaoDoResumo === 'function' ? Nota.secaoDoResumo(p) : Nota.secaoDe(p.produto)) === sel.v).map(p => Nota.chave(p.produto)));
-      ok = it => ks.has(Nota.chave(Nota.produtoDe(it, aj)));
-    } else if (sel.t === 'prod') { const k = Nota.chave(sel.v); ok = it => Nota.chave(Nota.produtoDe(it, aj)) === k; }
-    else { const p = String(sel.v).split(SEP), k = Nota.chave(p[0]), c = norm(p[1] || ''); ok = it => Nota.chave(Nota.produtoDe(it, aj)) === k && norm(Nota.nomeDoItem(it.nome)) === c; }
-    return C.map(c => { const its = c.itens.filter(it => it && it.nome && Number(it.total) > 0 && ok(it)); return its.length ? Object.assign({}, c, { itens: its }) : null; }).filter(Boolean);
+      ok = (it, c) => ks.has(Nota.chave(Nota.produtoDe(it, aj, c)));
+    } else if (sel.t === 'prod') { const k = Nota.chave(sel.v); ok = (it, c) => Nota.chave(Nota.produtoDe(it, aj, c)) === k; }
+    else { const p = String(sel.v).split(SEP), k = Nota.chave(p[0]), c = norm(p[1] || ''); ok = (it, cp) => Nota.chave(Nota.produtoDe(it, aj, cp)) === k && norm(Nota.nomeDoItem(it.nome)) === c; }
+    return C.map(c => { const its = c.itens.filter(it => it && it.nome && Number(it.total) > 0 && ok(it, c)); return its.length ? Object.assign({}, c, { itens: its }) : null; }).filter(Boolean);
   }
   /* compras do período lançadas sem os itens, nos tipos de gasto em que esse produto foi comprado com itens (para carne, o mercado) */
   function semItens(meses, C) {

@@ -1098,10 +1098,6 @@
   }
 
   var api = { lerItemRapido: lerItemRapido, lerItensRapidos: lerItensRapidos, numero: numero, lerChave: lerChave, lerQr: lerQr, enderecoFazenda: enderecoFazenda, eanValido: eanValido, lerNotaTexto: lerNotaTexto, lerNotaFoto: lerNotaFoto, acertarItem: acertarItem, cnpjValido: cnpjValido,
-<<<<<<< HEAD
-    normalizar: normalizar, chave: chave, padronizar: padronizar, conferir: conferir, tamanho: tamanho, habitos: habitos, comoMede: comoMede, resumoProdutos: resumoProdutos, consumoMensal: consumoMensal, comprasProduto: comprasProduto, nomeDoItem: nomeDoItem, nomeAtual: nomeAtual, secaoDe: secaoDe, produtoDe: function (it, ajustes) { return produtoDoItem(it, lerAjustes(ajustes).apelidos).produto; }, secaoDoResumo: secaoDoResumo, temCortes: function (pr) { return !!GRUPO_DE_ITENS[pr]; }, alertasPreco: alertasPreco, compararMercados: compararMercados };
-=======
     normalizar: normalizar, chave: chave, padronizar: padronizar, conferir: conferir, tamanho: tamanho, habitos: habitos, comoMede: comoMede, resumoProdutos: resumoProdutos, consumoMensal: consumoMensal, comprasProduto: comprasProduto, nomeDoItem: nomeDoItem, nomeAtual: nomeAtual, secaoDe: secaoDe, produtoDe: function (it, ajustes, c) { return produtoNoGasto(it, lerAjustes(ajustes).apelidos, c); }, secoesGasto: secoesGasto, migrarApelidos91: migrarApelidos91, secaoDoResumo: secaoDoResumo, temCortes: function (pr) { return !!GRUPO_DE_ITENS[pr]; }, alertasPreco: alertasPreco, compararMercados: compararMercados };
->>>>>>> v91
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Nota = api;
 })(typeof window !== 'undefined' ? window : this);
