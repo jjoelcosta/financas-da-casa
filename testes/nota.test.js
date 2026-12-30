@@ -569,6 +569,11 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
     eq('v91 migração: a regra de antes é a da v90 (DOG CHOW e mistura para bolo não eram reconhecidos)', N.migrarApelidos91({ 'MISTURA P BOLO': 'Mistura p bolo' }).apelidos, {});
     eq('v91: seção pelo nome só no começo (a camiseta laranja não é hortifrúti)', N.secaoDe('Camiseta cor laranja'), 'Outros');
     eq('v91 migração: sem nada para mudar', N.migrarApelidos91({ 'PILHA AA C 4': 'Pilha' }).mudou, 0); }
+  /* v95: frango é frango: a correção que era só o nome automático do filé de peito (ou do contra filé abreviado) sai; nome escolhido continua */
+  { const m = N.migrarApelidos95({ 'FILE DE PEITO SADIA 1KG': 'File de peito sadia', 'CFILE BOV KG': 'Cfile bov', 'FILE DE PEITO DE PERU': 'File de peito de peru', 'FILE PEITO GRELHADO': 'Almoço escola', 'PILHA AA C 4': 'Pilha' });
+    eq('v95 migração: filé de peito e contra filé abreviado com o nome automático vão para o produto da regra', m.apelidos, { 'FILE DE PEITO DE PERU': 'File de peito de peru', 'FILE PEITO GRELHADO': 'Almoço escola', 'PILHA AA C 4': 'Pilha' });
+    eq('v95 migração: depois dela o filé de peito é Frangos e aves', [P2('FILE DE PEITO SADIA 1KG', m.apelidos), P2('CFILE BOV KG', m.apelidos), P2('FILE PEITO GRELHADO', m.apelidos)], ['Frangos e aves', 'Carne bovina', 'Almoço escola']);
+    eq('v95 migração: sem nada para mudar', N.migrarApelidos95({ 'PILHA AA C 4': 'Pilha' }).mudou, 0); }
   eq('v91: correção do usuário continua valendo', [P2('TENDER MARCA KG', { 'TENDER MARCA KG': 'Carne suína' }), P2('LEITE INT 1L', { 'LEITE INT 1L': 'Leite integral' })], ['Carne suína', 'Leite integral']);
   function P2(n, ap) { return N.padronizar(n, ap).produto; }
   /* cortes com nome em cada grupo (mesmo com um só), e seção pelo tipo do gasto para o que o app não conhece */
@@ -606,6 +611,16 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
     /* 2ª revisão fria: filé de peito de outra espécie (em qualquer ponto do nome) e mais falsos positivos */
     eq('v95: filé de peito de cordeiro e de peixe', ['FILE DE PEITO DE CORDEIRO', 'FILE PEITO BACALHAU', 'FILE PEITO SALMAO', 'FILE PEITO MERLUZA', 'FILE DE PEITO DEFUMADO', 'FILE DE PEITO SADIA 1KG'].map(n => naTela(n)),
       ['Cordeiro e cabrito · Carnes e peixes', 'Peixes · Carnes e peixes', 'Peixes · Carnes e peixes', 'Peixes · Carnes e peixes', 'File de peito defumado · Outros', 'Frangos e aves · Carnes e peixes']);
+    /* revisões Fable: nomes originais na sobra, exceções nas regras, mais falsos positivos e nomes comuns */
+    eq('v95: sobra pelos nomes originais e exceções nas regras', ['SALSA MACO', 'COMIDA A QUILO', 'CHA GELADO LEAO 450ML', 'FEIJOADA LATA 430G', 'FEIJAO PRETO P FEIJOADA', 'ABACAXI EM CALDA', 'UVA PASSA 200G', 'DOCE DE BANANA', 'BANANA PRATA'].map(n => secTela(n)),
+      ['Hortifrúti', 'Pratos prontos', 'Bebidas', 'Pratos prontos', 'Mercearia', 'Mercearia', 'Mercearia', 'Doces e lanches', 'Hortifrúti']);
+    eq('v95: ferragem, chuveiro, sabão de roupa e carro', ['ROSCA INOX 1/2', 'ROSCA 1/2 PVC', 'ROSCA LAMPADA E27', 'ROSCA CASEIRA', 'CORONA 220V CHUVEIRO', 'SAB GLICERINA YPE BARRA 5UN', 'SAB ERVA DOCE BARRA ROUPA', 'SAB DOVE 90G', 'DESODORANTE CARRO', 'BARRINHA DE CABELO', 'SAB CARINHO PET', 'PUDIM ROYAL BAUNILHA 50G'].map(n => secTela(n)),
+      ['Outros', 'Outros', 'Outros', 'Padaria', 'Outros', 'Outros', 'Outros', 'Higiene', 'Outros', 'Outros', 'Pet', 'Outros']);
+    eq('v95: nomes comuns que ficavam em Outros', ['PANETONE BAUDUCCO 400G', 'AREIA P/ GATOS 4KG', 'BEB LACTEA', 'PROT SOLAR', 'CHOPP', 'RED BULL 250ML', 'BRIGADEIRO', 'EMPADINHA', 'ENXAGUANTE BUCAL', 'C/FILE KG', 'CTR FILE', 'FILEZINHO DE PEITO SADIA'].map(n => secTela(n)),
+      ['Padaria', 'Pet', 'Frios, laticínios e ovos', 'Higiene', 'Bebidas', 'Bebidas', 'Doces e lanches', 'Pratos prontos', 'Higiene', 'Carnes e peixes', 'Carnes e peixes', 'Carnes e peixes']);
+    {const pet = N.resumoProdutos([{ data: '2026-12-01', loja: 'L', ref: { categoria: 'Pet shop' }, itens: [{ nome: 'FILE DE PEITO DESIDRATADO 50G', qtd: 1, un: 'UN', unit: 5, total: 5 }, { nome: 'FILE DE PEITO SADIA 1KG', qtd: 1, un: 'UN', unit: 5, total: 5 }] }]).map(p => N.secaoDoResumo(p));
+      eq('v95: filé de peito comprado no pet shop é do pet', pet, ['Pet', 'Pet']);}
+    eq('v95: contra filé abreviado tem o nome do corte', ['CFILE BOV KG', 'C/FILE KG', 'CTR FILE', 'CONTRA FILE'].map(n => N.nomeDoItem(n)), ['Contra filé', 'Contra filé', 'Contra filé', 'Contra filé']);
     eq('v95: mais falsos positivos', ['SAB GLICERINADO YPE', 'DESODORANTE PISO', 'ALGODAO CRU', 'TAPETE SANITARIO BANHEIRO', 'PUDIM MIX', 'ACAI EM PO', 'BUFFET INFANTIL', 'TAPETE HIGIENICO PET 30UN'].map(n => secTela(n)),
       ['Outros', 'Limpeza e descartáveis', 'Outros', 'Outros', 'Outros', 'Outros', 'Outros', 'Pet']);
     eq('v95: falsos positivos da sobra', ['SONHO DE VALSA 20G', 'ALGODAO DOCE', 'ROSCA INTERNA', 'ROSCA PARA PIA', 'ROSCA PRESTIGIO', 'CORONA DUCHA 220V', 'CORONA LONG NECK 330ML', 'SAQUE PIX', 'SAQUE 24H'].map(n => secTela(n)),

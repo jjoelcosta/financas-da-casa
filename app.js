@@ -35,6 +35,8 @@ function segundaDe(ds){const d=new Date(ds+'T12:00:00');return addDias(ds,-((d.g
 /* v95: partes que só existem no PDF são montadas na hora (lista inteira de produtos com uma seção aberta) */
 function prepararImpressao(){for(const el of document.querySelectorAll('.prod-pdf')){if(el._encher){try{el._encher()}catch(_){}el._encher=null}}}
 if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('beforeprint',prepararImpressao);
+/* Safari antigo pode imprimir sem beforeprint: a mudança para impressão também prepara */
+if(typeof window!=='undefined'&&window.matchMedia){const mqP=window.matchMedia('print');if(mqP&&mqP.addListener)mqP.addListener(m=>{if(m.matches)prepararImpressao()})}
 function exportarPDF(){prepararImpressao();try{window.print()}catch(_){toast('Este navegador não abriu a impressão. Use o menu do navegador e escolha Imprimir.')}}
 const nomeMes=m=>MESES[Number(m.slice(5))-1]+' '+m.slice(0,4);
 const dataBR=d=>d&&/^\d{4}-\d\d-\d\d$/.test(d)?d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
@@ -3017,7 +3019,7 @@ function abrirPeriodo(){
   const prop=(val,l)=>h('button',{type:'button',class:'pill','data-per':String(val),'aria-pressed':String(usado(val)),onclick(){S.perCompras=val;S.prodTodos=false;if(typeof escolherAbaPer==='function')escolherAbaPer('produtos');dlg.close();render(true)}},l);
   const de=h('input',{type:'date',class:'per-de',value:f&&!f.ult?f.ini:addDias(hj,-29),'aria-label':'De'}),ate=h('input',{type:'date',class:'per-ate',value:f&&!f.ult?f.fim:hj,'aria-label':'Até'}),erro=h('p',{class:'note neg per-erro',role:'alert'});erro.hidden=true;
   const aplicar=()=>{const a=de.value,b=ate.value,ok=/^\d{4}-\d\d-\d\d$/;let msg='';
-    if(!ok.test(a)||!ok.test(b))msg='Escolha as duas datas.';else if(a>b)msg='A data "De" tem de ser antes da data "Até".';else if(Math.round((Date.parse(b)-Date.parse(a))/864e5)+1>366)msg='Escolha até 366 dias. Para mais tempo, use "Ano" ou "12 meses".';
+    if(!ok.test(a)||!ok.test(b))msg='Escolha as duas datas.';else if(a>b)msg='A data "De" não pode ser depois da data "Até".';else if(Math.round((Date.parse(b)-Date.parse(a))/864e5)+1>366)msg='Escolha até 366 dias. Para mais tempo, use "Ano" ou "12 meses".';
     /* o aviso aparece antes de receber o texto: assim o leitor de tela anuncia */
     if(msg){erro.hidden=false;erro.textContent=msg;return}
     S.perCompras='r:'+a+':'+b;S.prodTodos=false;if(typeof escolherAbaPer==='function')escolherAbaPer('produtos');dlg.close();render(true)};
@@ -3037,9 +3039,11 @@ function abrirPeriodo(){
 function moverPeriodo(n){const P=periodoAtual(),bar=document.querySelector('#app .bar-per'),naCompras=!!(bar&&bar.classList.contains('em-compras')),hj=hoje(),mh=hj.slice(0,7);
   if(naCompras&&typeof faixaCompras==='function'){const f=faixaCompras(),mc=f?null:mesesCompras(P);
     if(f){if(n>0&&f.fim>=hj){toast('O período já vai até hoje.');return}let fim=addDias(f.fim,f.n*n);if(fim>hj)fim=hj;
+      if(n<0&&addDias(fim,1-f.n)<limMes().min+'-01'){toast('Não dá para voltar mais.');return}
       S.perCompras=fim===hj?'d'+f.n:'r:'+addDias(fim,1-f.n)+':'+fim;S.prodTodos=false;render(true);return}
     if(mc){if(n>0&&mc.fim>=mh){toast('O período já vai até o mês de hoje.');return}let fim=addMes(mc.fim,mc.n*n);if(fim>mh)fim=mh;
-      S.perCompras='m'+mc.n+':'+fim;S.prodTodos=false;render(true);return}}
+      if(n<0&&addMes(fim,1-mc.n)<limMes().min){toast('Não dá para voltar mais.');return}
+      S.perCompras='m'+mc.n+':'+(fim===mh?'hoje':fim);S.prodTodos=false;render(true);return}}
   if(P.semana){S.semana=addDias(P.ini,7*n);render(true)}else go(addMes(S.mes,P.passo*n))}
 function viewPeriodos(){
   const P=periodoAtual(),D=dadosPeriodo(P),out=[];
@@ -3058,8 +3062,7 @@ function viewPeriodos(){
   if(Pc.proprio)anosDoPeriodo(Pc).forEach(ensureYear);
   const falta=faltando([...new Set(anosP)].flatMap(y=>YEARLY.map(col=>keyOf(col,y))).concat(['reservas']));
   if(falta.length){
-    /* na espera não há abas: a barra já mostra o título e anda o período da aba Compras, se ela é a guardada */
-    if(typeof abaPerGuardada==='function'&&abaPerGuardada()==='produtos')bar.classList.add('em-compras');
+    /* na espera não há abas: o título e as setas são do calendário, que é o que está carregando (as setas saem do mês que não chega) */
     out.push(aguardando(falta,'os lançamentos de '+P.label.toLowerCase().replace(/^semana/,'a semana')));return out}
   out.push(h('p',{class:'print-only'},'Finanças da casa · Resumo '+(P.semana?'da '+P.label.toLowerCase():'de '+P.label)+' · gerado em '+dataBR(hoje())));
   const tot=(cls,label,v)=>h('div',{class:'kpi '+cls},h('small',null,label),h('strong',{class:'num'},brl(v)));
@@ -3564,10 +3567,12 @@ document.addEventListener('focusout',()=>{if(pending)setTimeout(()=>{if(pending)
    Com o campo de busca em uso, espera (não tira o texto nem o teclado) */
 /* v91: migração única das correções de produto salvas (Nota.migrarApelidos91). Grava apelidosV: 91 nos Ajustes para não rodar de novo;
    sem internet ou sem poder gravar, tenta outra vez depois de 1 minuto */
+/* v95: depois da 91, a da 95 (filé de peito e contra filé abreviado com o próprio nome automático vão para o produto da regra) */
+function apelidosMigrados(a,v){let r=(v||0)>=91?a:Nota.migrarApelidos91(a).apelidos;if(Nota.migrarApelidos95)r=Nota.migrarApelidos95(r).apelidos;return r}
 let migr91=0;
 function migrarApelidos91(){if(typeof Nota==='undefined'||!Nota.migrarApelidos91||S.readonly||S.naoMembro||S.mode!=='cloud'&&S.mode!=='local')return;
-  if(S.mode==='cloud'&&!S.cfgConfirmed)return;if((cfg().apelidosV||0)>=91||Date.now()-migr91<60000)return;migr91=Date.now();
-  saveConfig(f=>(f.apelidosV||0)>=91?null:Object.assign({},f,{apelidos:Nota.migrarApelidos91(f.apelidos||{}).apelidos,apelidosV:91}),{quieto:true}).then(ok=>{if(ok)render(true)},()=>{})}
+  if(S.mode==='cloud'&&!S.cfgConfirmed)return;if((cfg().apelidosV||0)>=95||Date.now()-migr91<60000)return;migr91=Date.now();
+  saveConfig(f=>(f.apelidosV||0)>=95?null:Object.assign({},f,{apelidos:apelidosMigrados(f.apelidos||{},f.apelidosV||0),apelidosV:95}),{quieto:true}).then(ok=>{if(ok)render(true)},()=>{})}
 let telaRefaz=null;
 function refazAoMudar(fn){const d=$('#dlg');if(d.open&&d.firstChild)telaRefaz={el:d.firstChild,fn,ver:dadosVer}}
 function atualizaTelaRefaz(){const t=telaRefaz,d=$('#dlg');if(!t)return;if(!d.open||d.firstChild!==t.el){telaRefaz=null;return}if(t.ver===dadosVer)return;

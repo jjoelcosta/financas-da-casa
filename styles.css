@@ -2368,3 +2368,7 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 @media print{.com-box{display:none!important}}
 /* v95: busca e ordem com 16 px: abaixo disso o iPhone aproxima a tela ao tocar no campo */
 .prod-filtro .prod-busca,.prod-filtro .prod-ordem{font-size:16px}
+
+/* v95: a 320 px o título do período não quebra em 4 linhas, e "Detalhes · N sem itens" desce em vez de espremer a frase; contorno de foco inteiro */
+@media (max-width:345px){.bar-per .per-ico{display:none}.prod-linha-ant{flex-wrap:wrap}}
+.per-titulo:focus-visible{outline-offset:-2px}

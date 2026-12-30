@@ -298,7 +298,7 @@
     /* ingrediente e corte com nome de salgado ("MASSA PARA PASTEL", "FERMENTO P/ PIZZA", "COXINHA DA ASA") não são prato pronto:
        a palavra deles vem antes e ganha; salgadinho de pacote também não é prato */
     ['Fermento', /\bFERMENTO\b/], ['Mistura para bolo', /^(MIST(URA)?|PO|MASSA)\s+(P\s+|PARA\s+|PRA\s+|DE\s+)?BOLOS?\b/], ['Massa pronta', /\bMASSA\b.*\b(PASTEL|PIZZA|LASANHA|TORTA|EMPADA)\b|\bDISCO\s+(DE\s+)?PIZZA/],
-    ['Frangos e aves', /\bFRANGO|\bFRANGUINHO|\bFGO\b|\bFRGO\b|\bGALINHA\b(?!\s+PINTADINHA)|\bGALETO|\bSOBRECOXA|\bCOXA\b|\bCOXINHAS?\s+(DA\s+|DE\s+)?ASA|\bMEIO\s+DA\s+ASA|\bTULIPAS?\s+(DE\s+)?(FRANGO|FGO|KG|CONG\w*|RESF\w*|TEMPERAD\w*)|\bASAS?\s+(DE\s+)?(FRANGO|GALINHA|PERU|PATO)|\bASINHAS?\b|\bSASSAMI|\bCHESTER|\bPERU\b|\bFILE\s+(DE\s+)?PEITO\b(?!.*\b(PERU|SUIN\w*|PORCO|BOV\w*|BOI|VITELA|CORDEIRO|CARNEIRO|OVINO|CABRITO|AVESTRUZ|PATO|CHESTER|PEIXES?|TILAPIA|SALMAO|BACALHAU|PESCADA|MERLUZA|ATUM|SARDINHA|CACAO|DOURADO|ROBALO|TAMBAQUI|PINTADO|SURUBIM|PANGA|POLACA|HADOCK|LINGUADO|PARGO|CORVINA|TRUTA|DEFUMAD\w*|FATIAD\w*)\b)|\bCODORNAS?\b|\bMARRECO|\bMAGRET|\bPATO\s+(INTEIRO|CONG|RESF|KG|TEMPERADO)|\b(PEITO|COXA|SOBRECOXA)\s+(DE\s+)?PATO|\bDORSO\b|\bCARCACA/],
+    ['Frangos e aves', /\bFRANGO|\bFRANGUINHO|\bFGO\b|\bFRGO\b|\bGALINHA\b(?!\s+PINTADINHA)|\bGALETO|\bSOBRECOXA|\bCOXA\b|\bCOXINHAS?\s+(DA\s+|DE\s+)?ASA|\bMEIO\s+DA\s+ASA|\bTULIPAS?\s+(DE\s+)?(FRANGO|FGO|KG|CONG\w*|RESF\w*|TEMPERAD\w*)|\bASAS?\s+(DE\s+)?(FRANGO|GALINHA|PERU|PATO)|\bASINHAS?\b|\bSASSAMI|\bCHESTER|\bPERU\b|\bFILE(ZINHO)?\s+(DE\s+)?PEITO\b(?!.*\b(PERU|SUIN\w*|PORCO|BOV\w*|BOI|VITELA|CORDEIRO|CARNEIRO|OVINO|CABRITO|AVESTRUZ|PATO|CHESTER|PEIXES?|TILAPIA|SALMAO|BACALHAU|PESCADA|MERLUZA|ATUM|SARDINHA|CACAO|DOURADO|ROBALO|TAMBAQUI|PINTADO|SURUBIM|PANGA|POLACA|HADOCK|LINGUADO|PARGO|CORVINA|TRUTA|DEFUMAD\w*|FATIAD\w*|DESIDRATAD\w*|LIOFILIZAD\w*|PETS?|CAES|CAO|GATOS?|CACHORROS?|SACHES?|RACAO|PETISCOS?)\b)|\bCODORNAS?\b|\bMARRECO|\bMAGRET|\bPATO\s+(INTEIRO|CONG|RESF|KG|TEMPERADO)|\b(PEITO|COXA|SOBRECOXA)\s+(DE\s+)?PATO|\bDORSO\b|\bCARCACA/],
     ['Pratos prontos', /\bPARMEGIANA|\bMARMIT(AS?|EX)\b(?!.*\b(C\s*\d+|([2-9]|\d\d+)\s*(UN|UND|UNID)|\d+\s*(ML|L|LT)|(N|NO|NR)\s*\d+|ALUM\w*|DESC\w*|PLAST\w*|ISOPOR)\b|\s+\d+\s*$)|\bCASQUINHAS?\s+(DE\s+)?(SIRI|CARANGUEJO)|\bBOLINHOS?\s+(DE\s+)?(BACALHAU|CARNE|AIPIM|MANDIOCA|ARROZ|FEIJOADA|PEIXE|SIRI|CAMARAO)|\bREFEICAO|\bPRATO\s+FEITO|\bLASANHA|\bNUGGETS?\b|\bEMPANADO|\bSOPA\b|\bPIZZA|\bCOXINHA|\bPASTEL\b|\bESFIHA/],
     ['Hambúrguer', /\bHAMBURG/],
     ['Bacon', /\bBACON/], ['Carne suína', /\bCARNE\s+(DE\s+)?(SUIN|PORCO)|\bSUIN|\bPORCO\b|\bLEITAO|\bPERNIL|\bLOMBO\b(?!\s+(DE\s+)?(ATUM|BACALHAU|SALMAO|TILAPIA|PEIXE))|\bLOMBINHO|\bBISTECA|\bCOSTELINHA|\bPANCETA|\bBARRIGA\s+(DE\s+)?(PORCO|SUINA)|\bCOPA\s+(DE\s+)?LOMBO|\bJOELHO\s+(DE\s+)?PORCO|\bEISBEIN|\bTOUCINHO|\bSUAN?\b|\bCARRE\b(?!\s+(DE\s+)?(CORDEIRO|CARNEIRO))/],
@@ -306,7 +306,7 @@
     ['Cordeiro e cabrito', /\bCORDEIRO|\bCARNEIRO|\bOVINO|\bCABRITO|\bCAPRINO|\bBODE\b/],
     /* corte que também existe suíno ou de peixe ("PICANHA SUINA", "COSTELA DE TAMBAQUI") só é bovino sem essa palavra logo depois */
     /* cortes bovinos: chambaril, ossobuco, capa de filé, cupim, carne de sol e charque também */
-    ['Carne bovina', /\bCARNE\b|\bBOVIN|\bCFILE\b|\bBOI\b|\bVITELA|\bBIFES?\b(?!\s+(DE\s+)?(FIGADO|FRANGO|FGO|PEITO|PORCO|SUINO|LOMBO|PERU|SOJA|ATUM|SALMAO|PEIXE))|\bACEM\b|\bPATINHO|\bALCATRA|\bCONTRA\s*FILE|\bCOXAO|\bMUSCULO|\bFRALDINHA|\bFRALDAO|\bMAMINHA|\bCUPIM|\bLAGARTO|\bCHULETA|\bMIOLO\s+(DE\s+)?ALCATRA|\bCHAMBARIL|\bOSSO\s*BUCO|\bCAPA\s+(DE\s+)?FILE|\bABA\s+(DE\s+)?FILE|\bCHA\s+(DE\s+)?(DENTRO|FORA)|\bPONTA\s+(DE\s+)?AGULHA|\bPEIXINHO\b|\bENTRECOTE?\b|\bANCHO\b|\bPRIME\s+RIB|\bSHORT\s+RIB|\bT\s*BONE|\bTOMAHAWK|\bSIRLOIN|\bDENVER|\bFLAT\s+IRON|\bBABY\s+BEEF|\bBIFE\s+(DE\s+)?CHORIZO|\bMATAMBRE|\bENTRANHA|\bASSADO\s+(DE\s+)?TIRAS?|\bCHARQUE|\bJERKED|\bCARNE\s+(DE\s+)?SOL|\bCARNE\s+SECA|\b(PICANHA|COSTELA|PALETA|FILE\s+MIGNON|MIGNON)\b(?!\s+(DE\s+)?(SUIN|PORCO|TAMBAQUI|PEIXE|CORDEIRO|FRANGO))/],
+    ['Carne bovina', /\bCARNE\b|\bBOVIN|\bCFILE\b|\bCTR\s+FILE\b|\bC\s+FILE\b(?!\s+(DE\s+)?(PEITO|FRANGO|FGO|PEIXE|TILAPIA|MERLUZA|SALMAO|PESCADA|MIGNON|SUIN\w*|PORCO))|\bBOI\b|\bVITELA|\bBIFES?\b(?!\s+(DE\s+)?(FIGADO|FRANGO|FGO|PEITO|PORCO|SUINO|LOMBO|PERU|SOJA|ATUM|SALMAO|PEIXE))|\bACEM\b|\bPATINHO|\bALCATRA|\bCONTRA\s*FILE|\bCOXAO|\bMUSCULO|\bFRALDINHA|\bFRALDAO|\bMAMINHA|\bCUPIM|\bLAGARTO|\bCHULETA|\bMIOLO\s+(DE\s+)?ALCATRA|\bCHAMBARIL|\bOSSO\s*BUCO|\bCAPA\s+(DE\s+)?FILE|\bABA\s+(DE\s+)?FILE|\bCHA\s+(DE\s+)?(DENTRO|FORA)|\bPONTA\s+(DE\s+)?AGULHA|\bPEIXINHO\b|\bENTRECOTE?\b|\bANCHO\b|\bPRIME\s+RIB|\bSHORT\s+RIB|\bT\s*BONE|\bTOMAHAWK|\bSIRLOIN|\bDENVER|\bFLAT\s+IRON|\bBABY\s+BEEF|\bBIFE\s+(DE\s+)?CHORIZO|\bMATAMBRE|\bENTRANHA|\bASSADO\s+(DE\s+)?TIRAS?|\bCHARQUE|\bJERKED|\bCARNE\s+(DE\s+)?SOL|\bCARNE\s+SECA|\b(PICANHA|COSTELA|PALETA|FILE\s+MIGNON|MIGNON)\b(?!\s+(DE\s+)?(SUIN|PORCO|TAMBAQUI|PEIXE|CORDEIRO|FRANGO))/],
     ['Atum', /\bATUM/], ['Sardinha', /\bSARDINHAS?\b(?!\s+(FRESCA|INTEIRA|LIMPA|ESPALMADA|EVISCERADA))/],
     ['Frutos do mar', /\bCAMARAO|\bCAMAROES|\bLULAS?\b|\bPOLVO|\bMEXILHA|\bMARISCO|\bSURURU|\bOSTRAS?\b|\bSIRI\b|\bCARANGUEJO|\bLAGOSTA|\bLAGOSTIM|\bVIEIRAS?\b|\bFRUTOS?\s+DO\s+MAR/],
     ['Peixes', PEIXES],
@@ -453,10 +453,25 @@
     });
     return { apelidos: out, mudou: mudou };
   }
+  /* v95: frango é frango. Correção antiga que é só o próprio nome automático de um filé de peito ("É outro produto" quando o app não o
+     reconhecia) ou de um contra filé abreviado ("CFILE", "C/FILE", "CTR FILE"): as regras da 95 reconhecem o item, a correção sai e ele vai
+     para Frangos e aves (ou Carne bovina). Correção com outro nome (escolhido ou digitado) nunca muda */
+  var NOVO_V95 = /\bFILE(ZINHO)?\s+(DE\s+)?PEITO\b|\b(CFILE|CTR\s+FILE|C\s+FILE)\b/;
+  function migrarApelidos95(apelidos) {
+    var out = {}, mudou = 0;
+    Object.keys(apelidos || {}).forEach(function (n) {
+      var v = String(apelidos[n]), nr = semComida(n), novo = NOVO_V95.test(normalizar(n)) ? regraDe(nr).melhor : null;
+      if ((novo === 'Frangos e aves' || novo === 'Carne bovina') && normalizar(nomeProprio(n, null)) === normalizar(v)) { mudou++; return; }
+      out[n] = apelidos[n];
+    });
+    return { apelidos: out, mudou: mudou };
+  }
   /* seção de um produto do resumo: a que veio do tipo do gasto ou a do nome */
   function secaoDoResumo(p) { var s0 = (p && p.secaoNome) || secaoDe(p && p.produto); if (s0 !== 'Outros') return s0;
     /* o tipo do gasto vem primeiro (lanchonete, farmácia); v95: sem ele, o começo do nome (vinho, wafer, areia de gato) */
-    return (p && p.secao) || secaoSobra(p && p.produto) || 'Outros'; }
+    if (p && p.secao) return p.secao;
+    var r = secaoSobra(p && p.produto); if (!r && p && p.nomes) for (var i = 0; i < p.nomes.length && !r; i++) r = secaoSobra(p.nomes[i]);
+    return r || 'Outros'; }
   /* v91: seção de cada produto desconhecido pelo tipo do gasto, decidida pelo histórico todo (igual em qualquer período):
      todas as compras dele num mesmo tipo de gasto que diz o que ele é. O app passa em ajustes.secoes; sem isso, vale o período */
   function secoesGasto(compras, ajustes) {
@@ -472,15 +487,15 @@
   /* v95: produto que nenhuma regra reconhece (nome próprio, "Vinho tinto", "Wafer bauducco") ficava em Outros; pelo começo do nome ganha a seção.
      Usada só por secaoDoResumo: não muda secaoDe, a seção pelo tipo do gasto nem o que vira lanche */
   var SECAO_SOBRA = [
-    [/^(TAPETES?\s+(PET|HIGIENICOS?)|AREIA\s+(DE\s+)?(GATOS?|SANITARIA|HIGIENICA)|BIFINHOS?|OSSOS?\s+(PET|DE\s+COURO|NO|PARA\s+CAES?)|COLEIRAS?|PETISCOS?\s+(CAES?|CAO|GATOS?|PET|DOG)|ARRANHADOR\w*|COMEDOURO\w*|BEBEDOURO\s+PET|PATE\s+(GATOS?|CAES?|CAO|PET))\b/, 'Pet'],
-    [/^(VINHOS?|VODKA|CACHACAS?|WHISKY|WHISKEY|GIN|RUM|TEQUILA|LICOR|ESPUMANTES?|CHAMPAGNE|SAQUE(?!\s+(PIX|24\w*|BANCO\w*|DINHEIRO|CAIXA|CARTAO)\b)|ENERGETICOS?|ISOTONICOS?|CALDO\s+DE\s+CANA|REFRESCOS?|COCA(\s+COLA)?|GUARANA|HEINEKEN|BUDWEISER|STELLA|SKOL|BRAHMA|ANTARCTICA|ITAIPAVA|AMSTEL|SPATEN|CORONA(?!\s+(DUCHA|CHUVEIRO|RESIST\w*|TORNEIRA|AQUECEDOR))|RABO\s+DE\s+GALO|CERVEJAS?|REFRIGERANTES?|REFRI|AGUA\s+(DE\s+COCO|MINERAL|TONICA|COM\s+GAS|SEM\s+GAS|GASEIFICADA)|CHA\s+(GELADO|PRONTO)|KOMBUCHA|SUCOS?)\b/, 'Bebidas'],
-    [/^(NESTON\s+VITAMINA|BEBIDAS?\s+LACTEAS?)\b/, 'Frios, laticínios e ovos'],
-    [/^(SONHOS?\s+DE\s+VALSA|ALGODAO\s+DOCE|WAFERS?|BIS|BARRAS?\s+(DE\s+)?(PROTEINA|CEREAL|CEREAIS|CHOCOLATE)|BARRINHAS?|GOIABADA|BANANINHAS?|DOCE\s+DE\s+(LEITE|BANANA|ABOBORA|GOIABA|AMENDOIM)|PE\s+DE\s+MOLEQUE|COPO\s+PUDIM|PUDIM(?!\s+(MIX|EM\s+PO|PO)\b)|POTE\s+NUTELLA|NUTELLA|ACAI(?!\s+(EM\s+PO|PO)\b)|SORVETES?|PICOLES?|ML\s+PIPOCA|PIPOCAS?|COCADAS?|BOMBONS?|TRUFAS?|BALAS?|PIRULITOS?|CHICLETES?|JUJUBAS?|MARSHMALLOWS?|BROWNIES?(?!\s+(MIX|EM\s+PO|PO)\b)|COOKIES?|SALGADINHOS?)\b/, 'Doces e lanches'],
-    [/^(BISNAGUINHAS?|ROSCAS?(?!\s+(INTERNA|EXTERNA|PARA|P|DE\s+(PIA|VEDACAO|METAL|TORNEIRA|CANO)|SEM\s+FIM|SOBERBA)\b)|SONHOS?(?!\s+(DE\s+)?VALSA)|CROISSANTS?|BRIOCHES?|SOVADOS?|BAGUETES?|CIABATTAS?|TORRADAS?|CUCAS?|PANETTONES?|CHIPAS?|BROAS?)\b/, 'Padaria'],
-    [/^(SELF\s*SERVICE|BUFFET(?!\s+INFANTIL)|ALMOCOS?|JANTAR|MARMITEX|MARMITAS?|PRATO\s+FEITO|REFEICAO|COMIDA\s+A\s+QUILO|KIBES?|QUIBES?|ESFIRRAS?|ESFIHAS?|COXINHAS?|PASTEL|PASTEIS|EMPADAS?|EMPADAO|CANJA|SOPAS?|SOPAO|PAMONHAS?|LASANHAS?|YAKISOBA|STROGONOFF|FEIJOADA|ESCONDIDINHO)\b/, 'Pratos prontos'],
+    [/^(TAPETES?\s+(PET|HIGIENICOS?)|AREIA\s+((DE|P|PARA|PRA)\s+)?(GATOS?|SANITARIA|HIGIENICA)|(SAB|SABONETES?|SHAMPOOS?|SHAMP|CONDICIONADOR|LENCOS?|PERFUMES?|COLONIAS?)\b.*\b(PET|PETS|CAES|CAO|GATOS?|CACHORROS?)|BIFINHOS?|OSSOS?\s+(PET|DE\s+COURO|NO|PARA\s+CAES?)|COLEIRAS?|PETISCOS?\s+(CAES?|CAO|GATOS?|PET|DOG)|ARRANHADOR\w*|COMEDOURO\w*|BEBEDOURO\s+PET|PATE\s+(GATOS?|CAES?|CAO|PET))\b/, 'Pet'],
+    [/^(VINHOS?|CHOPPS?|CHOPES?|CONHAQUES?|CAMPARI|APEROL|SIDRAS?|PROSECCO|VERMUTE|VERMOUTH|MARTINI|CATUABA|RED\s+BULL|MONSTER(?!\s+HIGH)|SCHWEPPES|SUKITA|TUBAINA|FANTA|SPRITE|PEPSI|SMIRNOFF|ENERG|VODKA|CACHACAS?|WHISKY|WHISKEY|GIN|RUM|TEQUILA|LICOR|ESPUMANTES?|CHAMPAGNE|SAQUE(?!\s+(PIX|24\w*|BANCO\w*|DINHEIRO|CAIXA|CARTAO)\b)|ENERGETICOS?|ISOTONICOS?|CALDO\s+DE\s+CANA|REFRESCOS?|COCA(\s+COLA)?|GUARANA|HEINEKEN|BUDWEISER|STELLA|SKOL|BRAHMA|ANTARCTICA|ITAIPAVA|AMSTEL|SPATEN|CORONA(?!.*\b(DUCHA|CHUVEIRO|RESIST\w*|TORNEIRA|AQUECEDOR|ELETRIC\w*|\d+\s*(V|W))\b)|RABO\s+DE\s+GALO|CERVEJAS?|REFRIGERANTES?|REFRI|AGUA\s+(DE\s+COCO|MINERAL|TONICA|COM\s+GAS|SEM\s+GAS|GASEIFICADA)|CHA\s+(GELADO|PRONTO)|KOMBUCHA|SUCOS?)\b/, 'Bebidas'],
+    [/^(NESTON\s+VITAMINA|(BEBIDAS?|BEB)\s+LACTEAS?)\b/, 'Frios, laticínios e ovos'],
+    [/^(SONHOS?\s+DE\s+VALSA|BRIGADEIROS?|BEIJINHOS?|DOCINHOS?|ROSQUINHAS?|QUINDINS?|BANANADAS?|ALGODAO\s+DOCE|WAFERS?|BIS|BARRAS?\s+(DE\s+)?(PROTEINA|CEREAL|CEREAIS|CHOCOLATE)|BARRINHAS?(?!\s+(DE\s+)?(CABELO|STRASS|METAL\w*|PRESILHA))|GOIABADA|BANANINHAS?|DOCE\s+DE\s+(LEITE|BANANA|ABOBORA|GOIABA|AMENDOIM)|PE\s+DE\s+MOLEQUE|COPO\s+PUDIM|PUDIM(?!.*\b(MIX|PO|ROYAL|OETKER|APTI|FLEISCHMANN)\b)|POTE\s+NUTELLA|NUTELLA|ACAI(?!\s+(EM\s+PO|PO)\b)|SORVETES?|PICOLES?|ML\s+PIPOCA|PIPOCAS?|COCADAS?|BOMBONS?|TRUFAS?|BALAS?|PIRULITOS?|CHICLETES?|JUJUBAS?|MARSHMALLOWS?|BROWNIES?(?!\s+(MIX|EM\s+PO|PO)\b)|COOKIES?|SALGADINHOS?)\b/, 'Doces e lanches'],
+    [/^(BISNAGUINHAS?|ROSCAS?(?!\s+(INTERNA|EXTERNA|PARA|P|SEM\s+FIM|SOBERBA|\d+)\b)(?!.*\b(PVC|INOX|MACHO|FEMEA|LAMPADA|E27|E14|METAL\w*|FERRO|ACO|LATAO|GALV\w*|SOLDAVEL|TORNEIRA|CANO|VEDA\w*|PIA|TUBO|PARAFUSO|NIPLE|LUVA|CONEXAO|MANGUEIRA|CHUVEIRO|SIFAO)\b)|SONHOS?(?!\s+(DE\s+)?VALSA)|CROISSANTS?|BRIOCHES?|SOVADOS?|BAGUETES?|CIABATTAS?|TORRADAS?|CUCAS?|PANET+ONES?|CHOCOT+ONES?|CHIPAS?|BROAS?)\b/, 'Padaria'],
+    [/^(SELF\s*SERVICE|BUFFET(?!\s+INFANTIL)|ALMOCOS?|JANTAR|MARMITEX|MARMITAS?|PRATO\s+FEITO|REFEICAO|COMIDA\s+A\s+QUILO|KIBES?|QUIBES?|ESFIRRAS?|ESFIHAS?|EMPADINHAS?|MINI\s+SALGADOS?|SALGADOS?|COXINHAS?|PASTEL|PASTEIS|EMPADAS?|EMPADAO|CANJA|SOPAS?|SOPAO|PAMONHAS?|LASANHAS?|YAKISOBA|STROGONOFF|FEIJOADA|ESCONDIDINHO)\b/, 'Pratos prontos'],
     [/^(SELETA|FAROFAS?|AMEIXAS?\s+SECAS?|(PESSEGO|FIGO|ABACAXI|GOIABA)\s+EM\s+CALDA|COMPOTAS?|UVAS?\s+PASSAS?|DAMASCOS?|TAMARAS?|NESTON)\b/, 'Mercearia'],
     [/^(DESODORANTES?|ODORIZADOR\w*|AROMATIZADOR\w*)\s+(SANITARIOS?|DE\s+AMBIENTES?|AMBIENTES?|PARA\s+AMBIENTES?|DE\s+VASO|PISOS?)\b/, 'Limpeza e descartáveis'],
-    [/^(SAB\s+(LIQ\w*\s+)?(PROTEX|DOVE|LUX|PALMOLIVE|NIVEA|GRANADO|PHEBO|LIFEBUOY|FRANCIS|ALBANY|REXONA|JOHNSONS?|EVEN|NAPOLLO|DERMACYD|POSSEIDON|SENADOR|MONANGE|TRIEX|CARINHO|BABY|INFANTIL|ERVA\s+DOCE|GLICERINA|HIDRAT\w*|ESFOLIANTE|INTIMO)|SABONETES?|LENCOS?\s+UMEDECIDOS?|ALGODAO(?!\s+(DOCE|CRU))|COTONETES?|HASTES?\s+FLEXIVEIS|APARELHOS?\s+(DE\s+)?BARBEAR|LAMINAS?\s+(DE\s+)?BARBEAR|PROTETOR\s+SOLAR|BRONZEADOR|REPELENTES?|DESODORANTES?(?!\s+(PISO|PISOS|AMBIENTES?|SANITARIOS?|DE\s+AMBIENTES?|PARA|DE\s+VASO))|SHAMPOOS?|CONDICIONADOR|CREME\s+DENTAL|ESCOVA\s+DENTAL|FIO\s+DENTAL|ABSORVENTES?|FRALDAS?|HIDRATANTES?)\b/, 'Higiene'],
+    [/^(SAB\s+(LIQ\w*\s+)?(PROTEX|DOVE|LUX|PALMOLIVE|NIVEA|GRANADO|PHEBO|LIFEBUOY|FRANCIS|ALBANY|REXONA|JOHNSONS?|EVEN|NAPOLLO|DERMACYD|POSSEIDON|SENADOR|MONANGE|TRIEX|CARINHO|BABY|INFANTIL|HIDRAT\w*|ESFOLIANTE|INTIMO)(?!.*\b(ROUPAS?|YPE|TIXAN|MINUANO|ALVEJ\w*|LAVA\s+ROUPAS?|LAVAGEM|EM\s+PO)\b)|SABONETES?|LENCOS?\s+UMED\w*|TOALHAS?\s+UMEDECIDAS?|TOALHINHAS?\s+UMEDECIDAS?|ALGODAO(?!\s+(DOCE|CRU))|COTONETES?|HASTES?\s+FLEXIVEIS|APAR(ELHOS?)?\s+(DE\s+)?BARBEAR|(ESPUMA|CREME|GEL)\s+(DE\s+|P\s+|PARA\s+)?BARBEAR|ENXAGUANTES?|ANTISSEPTICOS?\s+BUCAL|LISTERINE|PASTA\s+(DE\s+)?DENTES?|PASTA\s+DENTAL|CREMES?\s+HIDRATANTES?|TALCOS?|LAMINAS?\s+(DE\s+)?BARBEAR|PROT(ETOR)?\s+SOLAR|BRONZEADOR|REPELENTES?|DESODORANTES?(?!\s+PARA\b)(?!.*\b(PISOS?|AMBIENTES?|SANITARIOS?|VASO|CARRO|AUTOMOTIV\w*|AUTO|VEICULAR|PEDRA)\b)|SHAMPOOS?|SHAMP|CONDICIONADOR|CREME\s+DENTAL|ESCOVA\s+DENTAL|FIO\s+DENTAL|ABSORVENTES?|FRALDAS?|HIDRATANTES?)\b/, 'Higiene'],
     [/^(SALSA\s+(MC|MACO|KG|UN)|CHEIRO\s+VERDE|SALSINHA|CEBOLINHA|COENTRO)\b/, 'Hortifrúti']
   ];
   /* produto fora da lista (nome escolhido pela pessoa: "Cachorro quente", "Amendoim japones", "Leite integral"): a seção da regra que reconhece o nome
@@ -540,6 +555,14 @@
     'Azeitona': /\b(CAMISA|CAMISETA|BLUSA|VESTIDO|CALCA|COR|ESMALTE|TINTA)\b/,
     'Lanches': /^(?:HOT\s+)?DOGS?\b.*\b(?:ADULTOS?|FILHOTES?|EXCELLENCE|MENU|SHOW|STAR|CLEAN|CARE|SHAMPOO|BIFINHO|SACHE|RACAO|RACA|PORTE|SENIOR|LIGHT|\d+(?:[.,]\d+)?\s*KG)\b|\b(P|PARA|PRA)\s+(LANCHES?|SALGADOS?|CACHORRO|HOT|DOG|ESPETINHOS?)\b|\b(BAMBU|MADEIRA|PALITOS?|CARVAO|CHOW|RACAO|LANCHEIRAS?|XICARAS?|TERMIC\w*|SHOP|PET|PETS|CAES|CAO|GATOS?|COLEIRA|BRINQUEDO|PETISCOS?)\b/,
     'Bolo': /\b(MISTURA|BOLEIRA|CONFEITOS?|CONFEITEIRO)\b/,
+    /* v95: feijoada pronta não é feijão; chá gelado é bebida; fruta em calda, uva passa e doce de fruta não são a fruta */
+    'Feijão': /^(?!.*\bFEIJAO\b).*\bFEIJOADA\b/,
+    'Chá': /\bCHA\s+(GELADO|PRONTO)\b/,
+    'Abacaxi': /\b(CALDA|DESIDRAT\w*|CRISTALIZ\w*)\b/,
+    'Goiaba': /\bCALDA\b|\bDOCE\s+(DE\s+)?GOIABA/,
+    'Uva': /\bUVAS?\s+PASSAS?\b|\bCALDA\b/,
+    'Banana': /\bDOCE\s+(DE\s+)?BANANA|\bBANANADA/,
+    'Abóbora': /\bDOCE\s+(DE\s+)?ABOBORA/,
     'Desodorante': /\b(AMB\w*|SANIT\w*|PEDRA|VASO|PISO|CARRO)\b/,
     'Absorvente': /\b(PET|PETS|TAPETE|PAPEL|TOALHA|PANO)\b/,
     'Manteiga': /\b(AMENDOIM|CACAU|KARITE)\b/,
@@ -673,7 +696,7 @@
     if (it.produto || x.pd.confirmado || !c) return x.produto;
     var sg = secaoDaCompra(c);
     if (sg === 'Lanches' && VIRA_LANCHE[secaoDe(x.produto)]) return 'Lanches';
-    if (sg === 'Pet' && x.produto === 'Lanches') return 'Ração e petiscos pet';
+    if (sg === 'Pet' && (x.produto === 'Lanches' || secaoDe(x.produto) === 'Carnes e peixes')) return 'Ração e petiscos pet';
     return x.produto;
   }
   function produtoNoGasto(it, apelidos, c) { return noGasto(produtoDoItem(it, apelidos), it, c); }
@@ -863,7 +886,7 @@
     return (memItem[k] = nomeDoItem0(k));
   }
   function nomeDoItem0(nome) {
-    var n = normalizar(nome).replace(/\b(BOVIN\w*|BOV|SUIN\w*|SUI|RESFRIAD\w*|RESFR|RESF|CONGELAD\w*|CONG|TEMPERAD\w*|TEMP|A\s+GRANEL|GRANEL|KG|KGS|PECAS?|PC|PEDACOS?|EM\s+PEDACOS?|BANDEJA|BDJ|AT|IN\s+NATURA|EMB|FLV|HORT|HORTI|HORTIFRUTI|HF|FRIBOI|SWIFT|SEARA|SADIA|PERDIGAO|AURORA|MAFRIPAR|MINERVA|MARFRIG|BASSI|COPACOL|FRIMESA|PAMPLONA|ALIBEM)\b/g, ' ').replace(/\s+/g, ' ').trim();
+    var n = normalizar(nome).replace(/\b(CFILE|CONTRAFILE|CTR\s+FILE)\b/g, 'CONTRA FILE').replace(/^C\s+FILE\b/, 'CONTRA FILE').replace(/\b(BOVIN\w*|BOV|SUIN\w*|SUI|RESFRIAD\w*|RESFR|RESF|CONGELAD\w*|CONG|TEMPERAD\w*|TEMP|A\s+GRANEL|GRANEL|KG|KGS|PECAS?|PC|PEDACOS?|EM\s+PEDACOS?|BANDEJA|BDJ|AT|IN\s+NATURA|EMB|FLV|HORT|HORTI|HORTIFRUTI|HF|FRIBOI|SWIFT|SEARA|SADIA|PERDIGAO|AURORA|MAFRIPAR|MINERVA|MARFRIG|BASSI|COPACOL|FRIMESA|PAMPLONA|ALIBEM)\b/g, ' ').replace(/\s+/g, ' ').trim();
     n = (n || normalizar(nome)).split(' ').map(function (w) { return ACENTO[w] || w; }).join(' ').replace(/\bCHÁ(\s+(DE\s+)?(DENTRO|FORA))\b/g, 'CHÃ$1');
     var r = limpaProprio(n).toLowerCase(); return r.charAt(0).toUpperCase() + r.slice(1);
   }
@@ -1153,6 +1176,6 @@
   function rotuloSecao(x) { return x === 'Carnes e peixes' ? 'Carnes, peixes e aves' : x; }
 
   var api = { lerItemRapido: lerItemRapido, lerItensRapidos: lerItensRapidos, numero: numero, lerChave: lerChave, lerQr: lerQr, enderecoFazenda: enderecoFazenda, eanValido: eanValido, lerNotaTexto: lerNotaTexto, lerNotaFoto: lerNotaFoto, acertarItem: acertarItem, cnpjValido: cnpjValido,
-    normalizar: normalizar, chave: chave, padronizar: padronizar, conferir: conferir, tamanho: tamanho, habitos: habitos, comoMede: comoMede, resumoProdutos: resumoProdutos, consumoMensal: consumoMensal, comprasProduto: comprasProduto, nomeDoItem: nomeDoItem, nomeAtual: nomeAtual, secaoDe: secaoDe, produtoDe: function (it, ajustes, c) { return produtoNoGasto(it, lerAjustes(ajustes).apelidos, c); }, secoesGasto: secoesGasto, migrarApelidos91: migrarApelidos91, secaoDoResumo: secaoDoResumo, rotuloSecao: rotuloSecao, temCortes: function (pr) { return !!GRUPO_DE_ITENS[pr]; }, alertasPreco: alertasPreco, compararMercados: compararMercados };
+    normalizar: normalizar, chave: chave, padronizar: padronizar, conferir: conferir, tamanho: tamanho, habitos: habitos, comoMede: comoMede, resumoProdutos: resumoProdutos, consumoMensal: consumoMensal, comprasProduto: comprasProduto, nomeDoItem: nomeDoItem, nomeAtual: nomeAtual, secaoDe: secaoDe, produtoDe: function (it, ajustes, c) { return produtoNoGasto(it, lerAjustes(ajustes).apelidos, c); }, secoesGasto: secoesGasto, migrarApelidos91: migrarApelidos91, migrarApelidos95: migrarApelidos95, secaoDoResumo: secaoDoResumo, rotuloSecao: rotuloSecao, temCortes: function (pr) { return !!GRUPO_DE_ITENS[pr]; }, alertasPreco: alertasPreco, compararMercados: compararMercados };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Nota = api;
 })(typeof window !== 'undefined' ? window : this);

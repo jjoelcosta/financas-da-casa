@@ -26,4 +26,7 @@ t('listas vazias',C.agrupar([]).lista.length===0&&C.agrupar(null).semNome===0&&C
 /* v53: marca antes do "*" não é prefixo de maquininha */
 {const r=['UBER *TRIP','UBER *EATS','Uber','PAG*PADARIA ZE'].map(C.chave);t('UBER *TRIP é Uber; PAG* continua prefixo',r.join('|')==='uber|uber|uber|padaria ze',r)}
 
+/* v95: o importador grava as parcelas seguintes como "LOJA Parcela 4 de 10": é a mesma loja; "7 de Setembro" no nome continua */
+{const r=['MAGAZINE LUIZA 03/10','MAGAZINE LUIZA Parcela 4 de 10','Magazine Luiza parc. 5 de 10','Loja 7 de Setembro'].map(C.chave);t('"Parcela N de M" sai da chave',r[0]==='magazine luiza'&&r[1]===r[0]&&r[2]===r[0]&&r[3]==='loja 7 setembro',r)}
+
 console.log(ok+' verificações passaram, '+falhou+' falharam');process.exit(falhou?1:0);
