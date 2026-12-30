@@ -469,7 +469,7 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
   eq('nome do item com acento', ['ACEM KG', 'COXAO MOLE KG', 'MUSCULO BOVINO', 'PAO FRANCES KG'].map(N.nomeDoItem), ['Acém', 'Coxão mole', 'Músculo', 'Pão francês']); }
 /* v82, segunda revisão: sabor no nome, comida em saco/pote/copo, marmitex, utensílios, pratos com carne, cortes; centavos */
 { const P = x => N.padronizar(x).produto, T = x => (p => p.tamanho ? p.tamanho.valor + ' ' + p.tamanho.base : '')(N.padronizar(x));
-  const cs = [['CR DENT COLGATE HORTELA', 'Creme dental'], ['FIO DENTAL HORTELA', 'Fio dental'], ['REFRESCO PESSEGO', 'Refresco pessego'], ['DESODORANTE KIWI', 'Desodorante'], ['BOLO DE AMEIXA', 'Bolo'],
+  const cs = [['CR DENT COLGATE HORTELA', 'Creme dental'], ['FIO DENTAL HORTELA', 'Fio dental'], ['REFRESCO PESSEGO', 'Refresco'], ['DESODORANTE KIWI', 'Desodorante'], ['BOLO DE AMEIXA', 'Bolo'],
     ['AMENDOIM PIMENTA', 'Amendoim'], ['FAROFA DOURADA', 'Farofa dourada'], ['DOURADA KG', 'Peixes'], ['ALCOOL COMUM', 'Alcool comum'], ['PIMENTA DEDO DE MOCA', 'Pimenta'], ['PESSEGO KG', 'Pêssego'],
     ['MARMITEX', 'Pratos prontos'], ['MARMITEX FRANGO', 'Pratos prontos'], ['MARMITEX N8 C/100', 'Embalagem descartável'], ['MARMITA DE ALUMINIO 750ML', 'Embalagem descartável'], ['COPO DESCARTAVEL CAFE 50ML C/100', 'Copo descartável'],
     ['JARRA SUCO 1,5L', 'Jarra suco'], ['COPO TULIPA', 'Copo tulipa'], ['GALINHA PINTADINHA COPO', 'Galinha pintadinha copo'], ['TULIPA FGO KG', 'Frangos e aves'], ['CASQUINHA DE SIRI', 'Pratos prontos'], ['MOLHO DE OSTRA', 'Molho de ostra'],
@@ -492,7 +492,7 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
     ['ALCOOL HIDRATADO COMUM', 'Alcool hidratado comum'], ['COOLER KEEP MORANGO 275ML', 'Cooler (bebida)'], ['X FRANGUINHO', 'Lanches']];
   eq('v83: cada nome no produto certo', cs.map(c => P(c[0])), cs.map(c => c[1]));
   eq('v83: "Milho" antigo vai para o milho do nome', ['MILHO VERDE 170G SACHE', 'MILHO VERDE ESPIGA'].map(n => N.nomeAtual('Milho', N.normalizar(n))), ['Milho em conserva', 'Milho verde']);
-  eq('v83: o mesmo corte abreviado é o mesmo item', ['PICANHA BOV KG', 'PICANHA BOVINA KG', 'ACEM BOV RESFR KG', 'FIGADO BOV', 'FLV ACELGA', 'PESCOCO DE FRANGO'].map(N.nomeDoItem), ['Picanha', 'Picanha', 'Acém', 'Fígado', 'Acelga', 'Pescoço de frango']);
+  eq('v83: o mesmo corte abreviado é o mesmo item', ['PICANHA BOV KG', 'PICANHA BOVINA KG', 'ACEM BOV RESFR KG', 'FIGADO BOV', 'FLV ACELGA', 'PESCOCO DE FRANGO'].map(N.nomeDoItem), ['Picanha', 'Picanha', 'Acém', 'Fígado', 'Acelga', 'Pescoço']);
   const C1 = [{ data: '2026-12-01', loja: 'A', itens: [{ nome: 'PICANHA BOVINA KG', qtd: 1, un: 'KG', total: 80 }] }, { data: '2026-12-02', loja: 'B', itens: [{ nome: 'PICANHA BOV KG', qtd: 1, un: 'KG', total: 70 }] }];
   eq('v83: picanha abreviada compara entre mercados', N.compararMercados(C1).map(x => [x.item, x.lojas.length]), [['Picanha', 2]]);
   const MV = [{ data: '2026-12-23', loja: 'A', itens: [{ nome: 'MILHO VERDE 5UN', qtd: 1, un: 'UN', total: 5.49 }] }, { data: '2026-12-27', loja: 'B', itens: [{ nome: 'MILHO VERDE BANDEJA EMB', qtd: 1, un: 'UN', total: 6.99 }, { nome: 'MILHO VERDE 170G SACHE F', qtd: 1, un: 'UN', total: 3.29 }] }];
@@ -592,7 +592,8 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
   /* revisão fria: palavra no meio do nome é sabor, cor ou perfume (fica com o tipo do gasto); colorau; bolo confeitado; folha de mostarda; DOG */
   const meio = ['LAVA LOUCAS ALECRIM', 'TINTURA LOURO CLARO', 'MEIA CANELA ALTA', 'CAPPUCCINO CANELA 200G', 'CREAM CHEESE ERVAS FINAS', 'CAMISA MOSTARDA M', 'CALCINHA FIO DENTAL',
     'CREME PENTEAR CASTANHA', 'SUPORTE BOLO', 'ESPETINHO BAMBU C/50', 'PALITO ESPETINHO', 'MOLHO CACHORRO QUENTE 340G', 'XICARA CAFEZINHO', 'PORTA GUARDANAPO INOX', 'TAPETE ABSORVENTE PET', 'DESOD SANIT PEDRA', 'XAROPE GUACO'];
-  eq('v91 revisão: no meio do nome não vira o produto novo', meio.map(n => N.secaoDe(P(n))), meio.map(() => 'Outros'));
+  /* v95: cream cheese ganhou produto (laticínio); as ervas finas continuam sem virar tempero */
+  eq('v91 revisão: no meio do nome não vira o produto novo', meio.map(n => N.secaoDe(P(n))), meio.map(n => /^CREAM CHEESE/.test(n) ? 'Frios, laticínios e ovos' : 'Outros'));
   /* v95: produto que nenhuma regra reconhece ganha a seção pelo começo do nome (antes ficava em Outros); o meio do nome continua sem decidir */
   { const sob = [['SAB PROTEX ERVA DOCE 85G', 'Higiene'], ['EMPADA DE PALMITO', 'Pratos prontos'], ['VINHO TINTO 750ML', 'Bebidas'], ['COCA LATA', 'Bebidas'], ['WAFER BAUDUCCO 140G', 'Doces e lanches'],
       ['AREIA GATO 4KG', 'Pet'], ['BIFINHO KELDOG 65G', 'Pet'], ['BISNAGUINHA 300G', 'Padaria'], ['SELF SERVICE KG', 'Pratos prontos'], ['LENCO UMEDECIDO 48UN', 'Higiene'], ['NESTON VITAMINA 280ML', 'Frios, laticínios e ovos'],
@@ -650,6 +651,18 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
     eq('v95 rev3: nomes dos itens', ['CAFE 3 CORACOES 500G', 'COMIDA A QUILO', 'COMIDA POR KG', 'PEITO FRG S OSSO', 'PEITO S/OSSO KG', 'PEITO FRANGO S/OSSO', 'FILE PEITO FRANGO', 'FL PEITO KG', 'FGO PASSARINHO', 'FRANGO KG', 'COSTELA BOV C/OSSO', 'VITAMINA A'].map(n => N.nomeDoItem(n)),
       ['Café 3 corações', 'Comida', 'Comida', 'Peito sem osso', 'Peito sem osso', 'Peito sem osso', 'Filé de peito', 'Filé de peito', 'Frango passarinho', 'Frango', 'Costela com osso', 'Vitamina a']);
     eq('v95 rev3: migração tira o nome automático da bebida láctea abreviada', Object.keys(N.migrarApelidos95({ 'BEB LACT MOR': 'Beb lact mor', 'BEB LACT MOR 2': 'Iogurte da casa' }).apelidos), ['BEB LACT MOR 2']);
+    /* 4ª revisão */
+    eq('v95 rev4: o sabor depois da marca não é a fruta', ['DANONINHO MORANGO', 'VIGOR MORANGO 170G', 'TANG UVA', 'REFR PO TANG LARANJA', 'SUKITA LARANJA 2L', 'H2OH LIMAO', 'KAPO UVA', 'MAGUARY MARACUJA', 'CHA GELADO LIMAO 1,5L', 'MATTE LEAO LIMAO', 'NESQUIK MORANGO'].map(P),
+      ['Iogurte', 'Iogurte', 'Refresco', 'Refresco', 'Refrigerante', 'Refrigerante', 'Suco', 'Suco', 'Chá gelado', 'Chá gelado', 'Achocolatado']);
+    eq('v95 rev4: a fruta que abre o nome continua fruta', ['MORANGO BDJ', 'FLV LIMAO TAHITI', 'BDJ MORANGO', 'BANANA PRATA KG', 'KG LARANJA PERA', 'COCO SECO UN', 'UVA THOMPSON'].map(P),
+      ['Morango', 'Limão', 'Morango', 'Banana', 'Laranja', 'Coco', 'Uva']);
+    eq('v95 rev4: laticínios, carnes e falsos positivos', ['NATA 300G', 'RICOTA KG', 'CREAM CHEESE PHILADELPHIA', 'PROVOLONE', 'APRES SADIA', 'APRESUNTADO DE PERU', 'MORT PERDIGAO KG', 'LT UHT INT 1L', 'CALABRESA KG', 'MUSC BOV KG', 'FRALDA BOV KG', 'BOMBOM ALCATRA KG', 'BOMBOM GAROTO 250G', 'FRALDA PAMPERS G', 'CARNE DE SOJA', 'AGUA OXIGENADA 10V', 'AGUA MINERAL 500ML', 'KIT FEIJOADA', 'ABACAXI CALDA'].map(P),
+      ['Nata', 'Ricota', 'Cream cheese', 'Queijo', 'Apresuntado', 'Apresuntado', 'Mortadela', 'Leite', 'Linguiça', 'Carne bovina', 'Carne bovina', 'Carne bovina', 'Chocolate', 'Fralda', 'Proteína de soja', 'Agua oxigenada 10v', 'Água mineral', 'Kit feijoada', 'Fruta em calda']);
+    eq('v95 rev4: batata frita do lanche continua batata (vira Lanches); congelada não é hortifrúti', [P('BATATA FRITA'), secTela('BATATA FRITA CONG MC CAIN'), secTela('TOMATE PELADO LATA'), secTela('POLPA MARACUJA')], ['Batata', 'Pratos prontos', 'Mercearia', 'Hortifrúti']);
+    eq('v95 rev4: o mesmo corte com o mesmo nome', ['COXA SOBRECOXA KG', 'COXA/SOBRECOXA FGO KG', 'COXA C/SOBRECOXA SEARA 1KG', 'FRG COXA SOBRECOXA KG', 'CORACAO FGO KG', 'CORACAO DE FRANGO', 'FILE TILAPIA', 'TILAPIA FILE KG', 'MOIDA BOV KG', 'LING TOSCANA KG', 'FRANGO INTEIRO', 'MANTEIGA S/SAL'].map(n => N.nomeDoItem(n)),
+      ['Coxa e sobrecoxa', 'Coxa e sobrecoxa', 'Coxa e sobrecoxa', 'Coxa e sobrecoxa', 'Coração', 'Coração', 'Filé de tilápia', 'Filé de tilápia', 'Carne moída', 'Linguiça toscana', 'Frango inteiro', 'Manteiga sem sal']);
+    { const it = N.itensDosProdutos([{ data: '2026-12-01', loja: 'L', itens: [{ nome: 'CAFE PILAO 500G', qtd: 2, un: 'UN', total: 40 }, { nome: 'CAFE MELITTA 500G', qtd: 1, un: 'UN', total: 30 }] }], {}).find(p => p.produto === 'Café');
+      eq('v95 rev4: itens de cada produto (café por marca)', it && it.itens.map(y => y.nome + ' ' + y.gasto).sort(), ['Café melitta 30', 'Café pilao 40']); }
     eq('v95: nome da seção na tela', [N.rotuloSecao('Carnes e peixes'), N.rotuloSecao('Padaria')], ['Carnes, peixes e aves', 'Padaria']); }
   const rev = [['COLORAU 100G', 'Temperos e especiarias'], ['TEMP COLORAU 80G', 'Temperos e especiarias'], ['BOLO CONFEITADO MORANGO KG', 'Bolo'], ['BOLO CENOURA BANDEJA 400G', 'Bolo'], ['MIST BOLO LARANJA', 'Mistura para bolo'],
     ['MOSTARDA MACO', 'Mostarda (folha)'], ['HORT MOSTARDA', 'Mostarda (folha)'], ['MOSTARDA MARCA Y 180G', 'Mostarda'], ['DESOD AMB BOM AR', 'Odorizador'], ['CANELA BOVINA KG', 'Carne bovina'], ['ERVA DOCE CHA 10G', 'Chá'],

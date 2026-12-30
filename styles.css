@@ -2407,3 +2407,9 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 .pr-item td .pr-var{display:block;margin-left:0}
 .pr-item td small{overflow-wrap:anywhere}
 @media (max-width:360px){.pr-item{padding:0 8px}.pr-item table{font-size:12.5px}.pr-item th:first-child,.pr-item td:first-child{padding-left:0}.pr-item th:last-child,.pr-item td:last-child{padding-right:0}}
+
+/* v95, 4ª revisão: aberto pelo quadro, o item fica com folga do topo; nome de loja sem espaço não quebra letra a letra */
+.pr-item{scroll-margin-top:56px}
+.pr-item>summary .pr-desde{display:inline-block;margin-left:6px;white-space:nowrap}
+.pr-item>summary .pr-desde .pr-var{margin-left:0}
+.pr-item td small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal}
