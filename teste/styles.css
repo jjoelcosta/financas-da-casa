@@ -242,8 +242,6 @@ input[type=file]{font-size:14px;max-width:100%;margin:4px 0 8px}
   .bar-top{gap:8px}
   .so-largo{display:none}
   .so-curto{display:inline}
-  .seg-per{display:grid;grid-template-columns:repeat(5,auto);width:100%;flex-wrap:nowrap}
-  .seg-per button{padding:8px 4px;font-size:13.5px}
 }
 /* celular: botões do formulário sempre visíveis (a posição do formulário é definida no fim deste arquivo) */
 @media (max-width:600px){
@@ -482,7 +480,6 @@ details.mais[open]>summary::after{content:'▴'}
 @media (pointer:coarse){
   .row label.chk{min-width:44px;min-height:44px}
   .stepper h1 .titulo{min-height:40px}
-  .seg-per button{min-width:44px}
   input[type=file]{min-height:44px}
 }
 /* iPhone em paisagem (viewport-fit=cover): nada fica sob o entalhe */
@@ -509,7 +506,6 @@ details.mais{min-width:0}
 .acoes-del .btn{max-width:100%;white-space:normal;text-align:left}
 .hero :focus-visible{outline-color:#fff}
 @media (max-width:360px){
-  .seg-per button{font-size:12px;padding:8px 2px;overflow-wrap:normal}
   .addline.orc{flex-wrap:wrap}
   .addline.orc select{flex:1 1 100%}
 }
@@ -1172,7 +1168,6 @@ h2[tabindex="-1"]:focus,h3[tabindex="-1"]:focus{outline:none}
 .item-lin.conf{background:var(--warn-bg);border-radius:8px;padding:6px}
 .item-lin input{font-size:16px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-width:0;background:var(--surface)}
 .item-sub{display:grid;grid-template-columns:minmax(0,1fr) 62px auto auto 96px 36px;gap:4px;align-items:center}
-.it-rs{font-size:13px;color:var(--muted)}
 .it-un{font-size:12px;color:var(--muted)}
 .it-del{border:0;background:none;font-size:20px;color:var(--muted);min-height:36px}
 .itens-duv,.itens-al{background:var(--warn-bg);border-radius:12px;padding:10px;display:grid;gap:6px}
@@ -1329,7 +1324,6 @@ table.rel-tab{min-width:0;width:100%;font-size:13px}
 /* largura toda: dentro da coluna de botões (.acoes-form) o navegador mediria a fileira estreita, com duas linhas, e esticaria os botões */
 .vg-sec{display:flex;flex-wrap:wrap;gap:8px;width:100%;align-content:flex-start}
 .vg-sec .btn{flex:1 1 120px;height:auto;min-height:46px;padding:4px 8px;line-height:1.2}
-.regra-inf{color:var(--accent);font-weight:600}
 @media (max-width:640px){.rel-tab{font-size:12px}}
 html.imprime-folha .impressao .ver-rel details>div{display:grid}
 .ver-rel>*,.ver-prev>*,.rel-sec,.rel-rol{min-width:0}
@@ -1798,7 +1792,6 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 
 /* ===== v75: aba Compras de Períodos (produtos e comércios) ===== */
 .compras-per{display:flex;flex-direction:column;gap:6px}
-.cp-rot{font:700 11.5px/1 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted2)}
 .cp-bts{display:flex;flex-wrap:wrap;gap:6px}
 .cp-bts .pill{min-height:40px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cp-bts .pill[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
@@ -1834,7 +1827,7 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 /* 16 px: com menos, o iPhone amplia a tela ao tocar na lista de ordem */
 .prod-filtro .prod-ordem{font-size:16px}
 /* no PDF: sem os botões de período; a nota "Mostrando os últimos N meses" continua (a barra inteira some quando não há período maior) */
-@media print{.compras-per .cp-rot,.compras-per .cp-bts,.compras-per .cp-outras,.compras-vazio{display:none!important}.compras-per.so-tela{display:none!important}}
+@media print{.compras-per .cp-bts,.compras-per .cp-outras,.compras-vazio{display:none!important}.compras-per.so-tela{display:none!important}}
 /* busca e ordem um embaixo do outro no celular: lado a lado, "Maior preço médio" e a dica da busca eram cortados */
 @media (max-width:440px){.prod-filtro{grid-template-columns:minmax(0,1fr)}.prod-ordem{max-width:none}}
 
@@ -1856,9 +1849,6 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 .cola-cab{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15.5px}
 .cola-x{width:40px;height:40px;margin:-6px -6px -6px 0;border:0;border-radius:50%;background:none;color:var(--muted);font-size:16px;cursor:pointer}
 .cola-area .cola-dica{margin:0}
-.cola-agora{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;width:100%;border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:700}
-.cola-agora .nb-i{display:flex}
-.cola-agora[hidden]{display:none}
 .cola-area .nota-txt{min-height:92px;border-style:dashed;border-radius:12px;padding:10px;background:var(--bg);color:var(--ink)}
 .cola-area .nota-txt:focus{border-style:solid;border-color:var(--accent);outline:0}
 .cola-conta{margin:0;font-weight:600;color:var(--good)}
@@ -1898,12 +1888,12 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 .pc-tit{min-width:0}
 .pc-med{display:block;color:var(--muted);font-size:12.5px;font-weight:600;margin-top:1px}
 /* v83: aba Compras: filtros de categoria e seção, cabeçalho de seção, comparação com o período anterior, compras sem itens */
-.prod-cats,.prod-secs{display:flex;flex-wrap:nowrap;gap:6px;margin:8px 0;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 1px}
-.prod-cats::-webkit-scrollbar,.prod-secs::-webkit-scrollbar{display:none}
-.prod-cats .pill,.prod-secs .pill{flex:0 0 auto}
-.prod-cats .pill,.prod-secs .pill{min-height:40px;padding:0 12px;font-size:13.5px;max-width:85%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.prod-cats .pill[aria-pressed="true"],.prod-secs .pill[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
-@media (pointer:coarse){.prod-cats .pill,.prod-secs .pill{min-height:44px}}
+.prod-cats{display:flex;flex-wrap:nowrap;gap:6px;margin:8px 0;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 1px}
+.prod-cats::-webkit-scrollbar{display:none}
+.prod-cats .pill{flex:0 0 auto}
+.prod-cats .pill{min-height:40px;padding:0 12px;font-size:13.5px;max-width:85%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prod-cats .pill[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+@media (pointer:coarse){.prod-cats .pill{min-height:44px}}
 .prod-notas{margin:8px 0 2px}.prod-notas .note{margin:4px 0}
 .pc-sec{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 10px;margin:14px 0 2px;font-size:15px}
 .pc-sec-n{min-width:0}
@@ -1925,7 +1915,7 @@ input.cats-busca{width:100%;min-height:44px;font-size:16px;border:1px solid var(
 .si-lin{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .si-lin .btn{grid-column:1/-1;justify-self:start}
 .si-n{display:flex;flex-direction:column;min-width:0;overflow-wrap:break-word}.si-n small{color:var(--muted)}
-@media print{.prod-cats,.prod-secs,.sem-itens{display:none!important}.pc-sec{break-after:avoid;page-break-after:avoid}.pc-sec-tot,.selo{box-shadow:none!important;background:none!important;color:#000!important;border-color:#000!important}}
+@media print{.prod-cats,.sem-itens{display:none!important}.pc-sec{break-after:avoid;page-break-after:avoid}.pc-sec-tot,.selo{box-shadow:none!important;background:none!important;color:#000!important;border-color:#000!important}}
 
 
 /* ===== v86: quadro do saldo mais limpo ===== */
@@ -2439,3 +2429,13 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 .btn.small.prod-det-bt{min-height:44px}
 @media (max-width:360px){.bar-per .stepper h1 .titulo .seta{display:inline;margin-left:3px}}
 .prod-cc td:first-child small.cc-item{white-space:normal;overflow:visible;text-overflow:clip;max-width:9.5em;overflow-wrap:break-word}
+
+/* v97: quadro "Pagamentos e serviços": filtro por forma de pagamento numa fileira que rola; os cartões são os dos comércios */
+.pag-formas{display:flex;flex-wrap:nowrap;gap:6px;margin:10px 0 12px;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 1px}
+.pag-formas::-webkit-scrollbar{display:none}
+.pag-formas .pill{flex:0 0 auto;min-height:44px;padding:0 14px;font-size:14px;white-space:nowrap}
+.pag-formas .pill[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.pag-nota b{font-weight:700;color:var(--ink)}
+
+/* v97: "Renomear" ao lado do orçamento, na tela do marcador */
+.orc-bts{display:flex;flex-wrap:wrap;gap:8px}.orc-bts .btn{min-height:44px}
