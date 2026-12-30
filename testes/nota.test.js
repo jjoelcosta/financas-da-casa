@@ -640,6 +640,16 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
     { const C = [{ data: '2026-11-01', loja: 'R', ref: { categoria: 'Restaurante' }, itens: [{ nome: 'COCA LATA', qtd: 1, un: 'UN', unit: 6, total: 6 }] }, { data: '2026-12-01', loja: 'M', ref: { categoria: 'Mercado' }, itens: [{ nome: 'COCA LATA', qtd: 1, un: 'UN', unit: 5, total: 5 }] }];
       const sb = N.sobrasGasto(C, {}), so = N.resumoProdutos([C[1]], { sobras: sb });
       eq('v95 Fable: seção da sobra não muda com o período', so.map(p => N.secaoDoResumo(p)), N.resumoProdutos(C, {}).map(p => N.secaoDoResumo(p))); }
+    /* 3ª revisão */
+    eq('v95 rev3: paleta de sorvete, pet, BOV no começo, bebida láctea abreviada', ['PALETA MEX. LIMAO', 'PALETA MORANGO', 'PALETA NINHO C/ NUTELLA', 'PALETA BOV KG', 'PALETA SUINA KG', 'BISCOITO P/ CAES CARNE', 'BISC DOG CARNE', 'SACHE PREMIER FRANGO', 'FRANGO DESFIADO PET', 'ORELHA BOV DESIDRATADA', 'BOV MOIDA 1KG', 'BEB LACT MOR', 'BEB LAC CHOC'].map(P),
+      ['Sorvete', 'Sorvete', 'Sorvete', 'Carne bovina', 'Carne suína', 'Ração e petiscos pet', 'Ração e petiscos pet', 'Ração e petiscos pet', 'Ração e petiscos pet', 'Ração e petiscos pet', 'Carne bovina', 'Bebida láctea', 'Bebida láctea']);
+    eq('v95 rev3: sem falso positivo', ['BISCOITO MAIZENA', 'AGUA MINERAL PET 1,5L', 'HOT DOG FRANGO', 'FIGADO BOVINO KG', 'PEIXINHO KG', 'LEITE INTEGRAL 1L', 'COCO SECO UN', 'BOV PE DE MOLEQUE'].map(P),
+      ['Biscoito', 'Água mineral', 'Lanches', 'Miúdos bovinos', 'Carne bovina', 'Leite', 'Coco', 'Bov pe de moleque']);
+    eq('v95 rev3: coco, rosca, nectarina, aquário', [secTela('DOCE DE COCO'), secTela('COCO RALADO 100G'), secTela('ROSCA DE LEITE'), secTela('NECTARINA KG'), P('PEIXINHO DOURADO AQUARIO') === 'Carne bovina' ? 'carne' : 'ok'],
+      ['Doces e lanches', 'Mercearia', 'Padaria', 'Hortifrúti', 'ok']);
+    eq('v95 rev3: nomes dos itens', ['CAFE 3 CORACOES 500G', 'COMIDA A QUILO', 'COMIDA POR KG', 'PEITO FRG S OSSO', 'PEITO S/OSSO KG', 'PEITO FRANGO S/OSSO', 'FILE PEITO FRANGO', 'FL PEITO KG', 'FGO PASSARINHO', 'FRANGO KG', 'COSTELA BOV C/OSSO', 'VITAMINA A'].map(n => N.nomeDoItem(n)),
+      ['Café 3 corações', 'Comida', 'Comida', 'Peito sem osso', 'Peito sem osso', 'Peito sem osso', 'Filé de peito', 'Filé de peito', 'Frango passarinho', 'Frango', 'Costela com osso', 'Vitamina a']);
+    eq('v95 rev3: migração tira o nome automático da bebida láctea abreviada', Object.keys(N.migrarApelidos95({ 'BEB LACT MOR': 'Beb lact mor', 'BEB LACT MOR 2': 'Iogurte da casa' }).apelidos), ['BEB LACT MOR 2']);
     eq('v95: nome da seção na tela', [N.rotuloSecao('Carnes e peixes'), N.rotuloSecao('Padaria')], ['Carnes, peixes e aves', 'Padaria']); }
   const rev = [['COLORAU 100G', 'Temperos e especiarias'], ['TEMP COLORAU 80G', 'Temperos e especiarias'], ['BOLO CONFEITADO MORANGO KG', 'Bolo'], ['BOLO CENOURA BANDEJA 400G', 'Bolo'], ['MIST BOLO LARANJA', 'Mistura para bolo'],
     ['MOSTARDA MACO', 'Mostarda (folha)'], ['HORT MOSTARDA', 'Mostarda (folha)'], ['MOSTARDA MARCA Y 180G', 'Mostarda'], ['DESOD AMB BOM AR', 'Odorizador'], ['CANELA BOVINA KG', 'Carne bovina'], ['ERVA DOCE CHA 10G', 'Chá'],

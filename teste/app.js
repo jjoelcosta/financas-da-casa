@@ -3568,7 +3568,7 @@ document.addEventListener('focusout',()=>{if(pending)setTimeout(()=>{if(pending)
 /* v91: migração única das correções de produto salvas (Nota.migrarApelidos91). Grava apelidosV: 91 nos Ajustes para não rodar de novo;
    sem internet ou sem poder gravar, tenta outra vez depois de 1 minuto */
 /* v95: depois da 91, a da 95 (filé de peito e contra filé abreviado com o próprio nome automático vão para o produto da regra) */
-function apelidosMigrados(a,v){let r=(v||0)>=91?a:Nota.migrarApelidos91(a).apelidos;if(Nota.migrarApelidos95)r=Nota.migrarApelidos95(r).apelidos;return r}
+function apelidosMigrados(a,v){let r=(v||0)>=91?a:Nota.migrarApelidos91(a).apelidos;if((v||0)<95&&Nota.migrarApelidos95)r=Nota.migrarApelidos95(r).apelidos;return r}
 let migr91=0,migrRecusas=0;
 function migrarApelidos91(){if(typeof Nota==='undefined'||!Nota.migrarApelidos91||S.readonly||S.naoMembro||S.mode!=='cloud'&&S.mode!=='local')return;
   if(S.mode==='cloud'&&!S.cfgConfirmed)return;if((cfg().apelidosV||0)>=95||migrRecusas>=3||Date.now()-migr91<60000)return;migr91=Date.now();

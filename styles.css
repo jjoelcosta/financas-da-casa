@@ -2399,3 +2399,11 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 .pm-lin .pm-n small{color:var(--muted)}
 .pm-lin .pm-v{flex:none;white-space:nowrap}
 @media print{.pr-item{break-inside:avoid}.pr-item>summary{min-height:0}}
+
+/* v95, 3ª revisão: a tabela de cada item cabe a 320 px (a seta desce para baixo do preço) */
+.pr-item{padding:0 10px}
+.pr-item table{font-size:13px}
+.pr-item th,.pr-item td{padding-left:4px;padding-right:4px}
+.pr-item td .pr-var{display:block;margin-left:0}
+.pr-item td small{overflow-wrap:anywhere}
+@media (max-width:360px){.pr-item{padding:0 8px}.pr-item table{font-size:12.5px}.pr-item th:first-child,.pr-item td:first-child{padding-left:0}.pr-item th:last-child,.pr-item td:last-child{padding-right:0}}
