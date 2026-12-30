@@ -651,6 +651,19 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
     eq('v95 rev3: nomes dos itens', ['CAFE 3 CORACOES 500G', 'COMIDA A QUILO', 'COMIDA POR KG', 'PEITO FRG S OSSO', 'PEITO S/OSSO KG', 'PEITO FRANGO S/OSSO', 'FILE PEITO FRANGO', 'FL PEITO KG', 'FGO PASSARINHO', 'FRANGO KG', 'COSTELA BOV C/OSSO', 'VITAMINA A'].map(n => N.nomeDoItem(n)),
       ['Café 3 corações', 'Comida', 'Comida', 'Peito sem osso', 'Peito sem osso', 'Peito sem osso', 'Filé de peito', 'Filé de peito', 'Frango passarinho', 'Frango', 'Costela com osso', 'Vitamina a']);
     eq('v95 rev3: migração tira o nome automático da bebida láctea abreviada', Object.keys(N.migrarApelidos95({ 'BEB LACT MOR': 'Beb lact mor', 'BEB LACT MOR 2': 'Iogurte da casa' }).apelidos), ['BEB LACT MOR 2']);
+    /* v96: achados dos revisores da v95 */
+    eq('v96: fruta com embalagem, peso ou marca antes continua fruta', ['PENCA DE BANANA', 'CACHO DE UVA', 'CAIXA DE MORANGO', 'SACO DE LARANJA 5KG', 'DUZIA DE LARANJA', 'MEIA MELANCIA', 'MEIO MAMAO', 'GRANEL BANANA PRATA KG', 'REDE LARANJA 3KG', 'FR MACA GALA KG', 'KG DE MACA', 'DUAS MANGAS', 'BENASSI LARANJA PERA KG'].map(P),
+      ['Banana', 'Uva', 'Morango', 'Laranja', 'Laranja', 'Melancia', 'Mamão', 'Banana', 'Laranja', 'Maçã', 'Maçã', 'Manga', 'Laranja']);
+    eq('v96: regras novas sem falso positivo', ['HEINEKEN LT ZERO 350ML', 'FRALDA PAMPERS M 6 A 10 KG', 'OSSINHO SUINO DEFUMADO KG', 'PAPINHA NESTLE FRUTAS SORTIDAS', 'NESTLE CHOC PRESTIGIO COCO', 'VIGOR QUEIJO PARMESAO NATURAL', 'SABAO LIQ PROTEX 250ML', 'ROSQUINHA DE NATA MABEL 400G', 'FARINHA DE ARROZ 1KG'].map(P).map(x => /^(Leite|Carne bovina|Ração|Iogurte|Sabão em barra|Nata|Arroz)$/.test(x) ? 'ERRADO ' + x : 'ok'),
+      ['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok']);
+    eq('v96: o que já era certo continua', ['DANONINHO MORANGO', 'LT UHT INT 1L', 'FRALDA BOV KG', 'NATA 300G', 'VIGOR MORANGO 170G', 'SAB LIQ OMO 3L'].map(P), ['Iogurte', 'Leite', 'Carne bovina', 'Nata', 'Iogurte', 'Sabão líquido']);
+    { const cp = (d, itens) => ({ data: d, loja: 'L', itens: itens });
+      const it = N.itensDosProdutos([cp('2026-12-01', [{ nome: 'SALSICHA SADIA 500G', qtd: 1, un: 'UN', unit: 12, total: 12 }, { nome: 'SALSICHA PERDIGAO 500G', qtd: 1, un: 'UN', unit: 8, total: 8 }, { nome: 'COCA COLA 2L', qtd: 1, un: 'UN', unit: 10, total: 10 }, { nome: 'COCA COLA LATA 350ML', qtd: 6, un: 'UN', unit: 3.5, total: 21 }])], {});
+      const sal = it.find(p => p.produto === 'Salsicha'), coca = it.filter(p => p.base === 'L').reduce((a, p) => a.concat(p.itens), []);
+      eq('v96: preço por item separa a marca (salsicha Sadia × Perdigão)', sal && sal.itens.map(y => y.marca).sort(), ['PERDIGAO', 'SADIA']);
+      eq('v96: preço por item separa o tamanho da embalagem (2 L × lata)', coca.map(y => y.tam).sort(), [0.35, 2]); }
+    { const r = N.comprasProduto([{ data: '2026-12-01', loja: 'L', itens: [{ nome: 'PATINHO KG', qtd: 0.565, un: 'KG', unit: 51.9, total: 29.32 }] }], {}, 'Carne bovina');
+      eq('v96: preço da compra é o da nota (R$ 51,90, não 51,89)', r[0] && r[0].compras[0].unit, 51.9); }
     /* 4ª revisão */
     eq('v95 rev4: o sabor depois da marca não é a fruta', ['DANONINHO MORANGO', 'VIGOR MORANGO 170G', 'TANG UVA', 'REFR PO TANG LARANJA', 'SUKITA LARANJA 2L', 'H2OH LIMAO', 'KAPO UVA', 'MAGUARY MARACUJA', 'CHA GELADO LIMAO 1,5L', 'MATTE LEAO LIMAO', 'NESQUIK MORANGO'].map(P),
       ['Iogurte', 'Iogurte', 'Refresco', 'Refresco', 'Refrigerante', 'Refrigerante', 'Suco', 'Suco', 'Chá gelado', 'Chá gelado', 'Achocolatado']);

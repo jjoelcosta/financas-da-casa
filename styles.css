@@ -2413,3 +2413,29 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 .pr-item>summary .pr-desde{display:inline-block;margin-left:6px;white-space:nowrap}
 .pr-item>summary .pr-desde .pr-var{margin-left:0}
 .pr-item td small{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal}
+
+/* v96: tabela de cada item cabe a 320 px: a 1ª coluna tem largura certa e o nome da loja sai numa linha com reticência (a regra antiga da
+   compra a compra quebrava em três linhas e alargava a coluna); cabeçalho não quebra letra a letra; setas na cor de subiu/baixou */
+.prod-cc .pr-item th:first-child,.prod-cc .pr-item td:first-child{width:30%;max-width:0}
+.prod-cc .pr-item td:first-child small{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;overflow-wrap:normal}
+.prod-cc .pr-item th{overflow-wrap:normal;word-break:normal}
+.prod-cc .pr-item td small.pr-var.neg{color:var(--bad)}
+.prod-cc .pr-item td small.pr-var.pos{color:var(--good)}
+.pr-cmp{margin:4px 0 8px}
+/* compra a compra: o nome da loja numa linha só (antes quebrava letra a letra e passava da tela a 320 px) */
+.prod-cc td:first-child small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:9.5em}
+@media (max-width:360px){.prod-cc td:first-child small{max-width:7.5em}}
+/* cabeçalho do comércio aberto: a média em dinheiro tem mais espaço e não quebra no meio do valor */
+.com-dados{grid-template-columns:minmax(0,.75fr) minmax(0,1.45fr) minmax(0,.8fr)}
+.com-dados .pc-dado{padding:8px}
+.com-dados .pc-dado b{overflow-wrap:normal;white-space:nowrap;font-size:13.5px}
+.com-dados .pc-dado small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:345px){.com-dados{grid-template-columns:minmax(0,.9fr) minmax(0,1.35fr) minmax(0,.8fr)}.com-dados .pc-dado{padding:7px 6px}.com-dados .pc-dado small{font-size:11px}.com-dados .pc-dado b{font-size:12.5px}}
+/* mês a mês da janela do produto: cabe na tela do celular (antes tinha 560 px e escondia o gasto e o preço) */
+.mes-tab{min-width:0;font-size:13px}
+.mes-tab th,.mes-tab td{white-space:normal;padding-left:5px;padding-right:5px}
+.mes-tab td small{display:block}
+/* botão "Detalhes" com 44 px de altura; seta do título do período também no celular estreito */
+.btn.small.prod-det-bt{min-height:44px}
+@media (max-width:360px){.bar-per .stepper h1 .titulo .seta{display:inline;margin-left:3px}}
+.prod-cc td:first-child small.cc-item{white-space:normal;overflow:visible;text-overflow:clip;max-width:9.5em;overflow-wrap:break-word}
