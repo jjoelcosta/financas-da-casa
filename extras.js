@@ -141,8 +141,39 @@ const objOrc=f=>Object.assign({},f&&f.orcMarc&&typeof f.orcMarc==='object'&&!Arr
 const orcDe=nome=>{const k=chaveMarc(nome),o=k?objOrc(cfg())[k]:null;return o&&typeof o==='object'?o:null};
 const orcTotal=nome=>{const o=orcDe(nome);return o&&numOk(o.t)&&o.t>0?cents(o.t):0};
 const orcParte=(nome,parte)=>{const o=orcDe(nome),p=o&&o.p&&typeof o.p==='object'?o.p[chaveMarc(parte)]:null;return numOk(p)&&p>0?cents(p):0};
+/* ---------- v97: renomear um marcador. Troca o nome em todos os lançamentos (gastos, contas fixas e entradas, de todos os anos) e leva
+   junto o orçamento e as partes. Nome que já existe: só com a caixa "Juntar" marcada (serve também para terminar uma troca que parou
+   no meio). Sem juntar, o aviso traz "Desfazer". Viagem com datas é renomeada pelo "Editar" dela, que faz a mesma troca ---------- */
+async function trocarMarcador(velho,novo,ids){const alvo=comMarcadorDe(velho).filter(a=>!ids||ids.has(a.col+':'+a.r.id)),feitos=[];
+  try{for(const a of alvo){await put(a.col,Object.assign({},a.r,{marcador:novo}));feitos.push(a.col+':'+a.r.id)}}
+  catch(e){throw{field:1,message:'Renomeei '+feitos.length+' de '+alvo.length+' lançamentos e parei. Tente de novo'+(ids?'':' (marcando "Juntar")')+' para terminar.'}}
+  const ka=chaveMarc(velho),kn=chaveMarc(novo);
+  if(ka!==kn&&!comMarcadorDe(velho).length){const ok=await saveConfig(f=>{const pm=objPartes(f),om=objOrc(f);if(!pm[ka]&&!om[ka])return f;const o=Object.assign({},f);
+      if(pm[ka]){pm[kn]=listaPartes(arrPartes(pm[kn]).concat(arrPartes(pm[ka])));delete pm[ka];o.partesMarc=Object.assign({},pm)}
+      if(om[ka]){if(!om[kn])om[kn]=om[ka];delete om[ka];o.orcMarc=om}return o},{quieto:true});
+    if(!ok)throw{field:1,message:'Os lançamentos mudaram de nome, mas o orçamento e as partes não. Tente de novo para terminar.'}}
+  if(S.filtro&&S.filtro.marcador&&norm(nomeLimpo(S.filtro.marcador))===norm(nomeLimpo(velho)))S.filtro.marcador=novo;
+  return new Set(feitos)}
+function formRenomearMarcador(velho){velho=nomeLimpo(velho);const n=()=>comMarcadorDe(velho).length,falta=()=>anosTodos().length>0;falta();
+  openForm({title:'Renomear marcador',salvarTexto:'Renomear',values:{nome:velho,juntar:false},
+    fields:[{name:'nome',label:'Novo nome',required:true,max:30},
+      {name:'qtd',type:'info',text:()=>n()+(n()===1?' lançamento passa':' lançamentos passam')+' para o nome novo, em todos os anos. O orçamento e as partes deste marcador vão junto.'+(falta()?' Ainda carregando os outros anos…':'')},
+      {name:'juntar',label:'Juntar com o marcador que já tem esse nome, se houver',type:'check'}],
+    async onSave(x){const novo=nomeLimpo(x.nome).slice(0,30);
+      if(!novo)throw{field:1,message:'Escreva o nome novo.'};if(novo===velho)return;
+      if(falta())throw{field:1,message:'Ainda carregando os lançamentos de todos os anos. Tente de novo em instantes.'};
+      const so=norm(novo)===norm(velho),outros=so?0:comMarcadorDe(novo).length,vg=!so&&typeof viagemDoNome==='function'?viagemDoNome(novo):null;
+      if((outros||vg)&&!x.juntar)throw{field:1,message:'Já existe '+(vg?'a viagem':'o marcador')+' "'+(vg?vg.nome:novo)+'"'+(outros?' em '+outros+(outros===1?' lançamento':' lançamentos'):'')+'. Escolha outro nome ou marque "Juntar" para somar os dois num só.'};
+      const para=vg?vg.nome:novo,ids=await trocarMarcador(velho,para),q=ids.size,junto=!!(outros||vg);
+      const msg='"'+velho+'" agora é "'+para+'": '+q+(q===1?' lançamento acertado.':' lançamentos acertados.');
+      if(junto)toast(msg+' Os dois marcadores viraram um só.');
+      else toastAcao(msg,[['Desfazer',()=>trocarMarcador(para,velho,ids).then(()=>{toast('Voltou para "'+velho+'".');render(true)},()=>toast('Não foi possível desfazer agora.'))]]);
+      render(true);setTimeout(()=>{if(!$('#dlg').open&&typeof abrirMarcadores==='function')abrirMarcadores(para)},0)}})}
+function btRenomearMarc(nome){const vg=typeof viagemDoNome==='function'?viagemDoNome(nome):null,comDatas=!!(vg&&vg.inicio);
+  return h('button',{type:'button',class:'btn small ghost so-tela marc-renomear',title:comDatas?'O nome da viagem muda no "Editar" dela':'Troca o nome em todos os lançamentos',onclick:()=>comDatas?formViagem(vg):formRenomearMarcador(nome)},'Renomear')}
 function blocoOrc(nome,volta){const lim=orcTotal(nome),tm=totalDoMarcador(nome),tot=tm&&numOk(tm.c)?tm.c:0;
-  const bt=h('button',{type:'button',class:'btn small ghost so-tela',onclick:()=>{formOrc(nome);voltarDepois(volta)}},lim||partesOrc(nome).some(p=>orcParte(nome,p))?'Editar orçamento':'Definir orçamento');
+  const bt0=h('button',{type:'button',class:'btn small ghost so-tela',onclick:()=>{formOrc(nome);voltarDepois(volta)}},lim||partesOrc(nome).some(p=>orcParte(nome,p))?'Editar orçamento':'Definir orçamento');
+  const bt=h('span',{class:'orc-bts'},bt0,btRenomearMarc(nome));
   if(!lim)return h('div',{class:'orc-marc'},bt);
   const sobra=lim-tot,pc=Math.max(0,Math.min(100,Math.round(tot/lim*100)));
   return h('div',{class:'orc-marc'},h('p',{class:'orc-txt num'},h('b',null,brl(tot)),' de '+brl(lim)+' planejados · '+(sobra>=0?'cabem mais '+brl(sobra):'passou '+brl(-sobra))),
@@ -556,17 +587,19 @@ function quadrosEvolucao(P){
   {const Pc=periodoCompras(P),faltaPc=Pc.proprio&&typeof anosDoPeriodo==='function'?faltando([...new Set(anosDoPeriodo(Pc))].flatMap(y=>YEARLY.map(c=>keyOf(c,y)))):[];
     /* v95: os anos do período das compras ainda chegando: a espera fica só na aba Compras (o resto de Análises segue) */
     if(faltaPc.length){const bc=barraCompras(P,Pc);if(bc)out.push(ab('produtos',bc));out.push(ab('produtos',aguardando(faltaPc,'as compras d'+Pc.label)))}
-    else{const pr=quadrosProdutos(Pc),qc=quadroComercios(Pc),qp=quadroPrecos(Pc);
+    else{const pr=quadrosProdutos(Pc),qc=quadroComercios(Pc),qp=quadroPrecos(Pc),qg=quadroPagamentos(Pc);
     /* a aba fica mesmo em período sem gasto: é nela que se escolhe olhar 3, 6 ou 12 meses */
     {const bc=barraCompras(P,Pc);if(bc)out.push(ab('produtos',bc));
       if(pr)out.push(...ab('produtos',pr.slice(0,1)));
       /* v95: logo depois de "Gasto por produto" */
       if(qp)out.push(ab('produtos',qp));
       if(qc)out.push(ab('produtos',qc));
+      /* v97: pagamentos e serviços, logo depois dos comércios */
+      if(qg)out.push(ab('produtos',qg));
       if(pr)out.push(...ab('produtos',pr.slice(1)));
       /* v94: terceira linha no fim da aba Compras: leva ao Relatório do ano, que continua no lugar dele (Evolução; na semana, Resumo) */
-      if((pr||qc)&&typeof Planilha!=='undefined')out.push(ab('produtos',h('section',{class:'card linha-atalho so-tela'},h('button',{type:'button',class:'la-bt',onclick:()=>irQuadroPer(abRel,'relatorio')},h('span',{class:'la-t'},h('b',null,'Relatório do ano'),h('small',null,'O ano inteiro, mês a mês, em PDF ou planilha')),svgIco('dir',18)))));
-      if(!pr&&!qc)out.push(ab('produtos',h('section',{class:'card compras-vazio'},h('p',{class:'empty'},(G=>!G.length?'Nenhum gasto '+noPeriodo(Pc)+'.':!G.some(g=>comercioDe(g)||g.itens&&g.itens.length)?'Os gastos '+noPeriodo(Pc)+' não têm descrição nem itens da nota: por isso não aparecem por comércio nem por produto.':'Nenhuma compra feita '+noPeriodo(Pc)+'. As parcelas de compras feitas antes contam no mês da compra.')(dadosPeriodo(Pc).G)),typeof abrirPeriodo==='function'?h('button',{type:'button',class:'btn small so-tela',onclick:abrirPeriodo},'Escolher outro período'):null)));
+      if((pr||qc||qg)&&typeof Planilha!=='undefined')out.push(ab('produtos',h('section',{class:'card linha-atalho so-tela'},h('button',{type:'button',class:'la-bt',onclick:()=>irQuadroPer(abRel,'relatorio')},h('span',{class:'la-t'},h('b',null,'Relatório do ano'),h('small',null,'O ano inteiro, mês a mês, em PDF ou planilha')),svgIco('dir',18)))));
+      if(!pr&&!qc&&!qg)out.push(ab('produtos',h('section',{class:'card compras-vazio'},h('p',{class:'empty'},(G=>!G.length?'Nenhum gasto '+noPeriodo(Pc)+'.':!G.some(g=>comercioDe(g)||g.itens&&g.itens.length)?'Os gastos '+noPeriodo(Pc)+' não têm descrição nem itens da nota: por isso não aparecem por comércio nem por produto.':'Nenhuma compra feita '+noPeriodo(Pc)+'. As parcelas de compras feitas antes contam no mês da compra.')(dadosPeriodo(Pc).G)),typeof abrirPeriodo==='function'?h('button',{type:'button',class:'btn small so-tela',onclick:abrirPeriodo},'Escolher outro período'):null)));
       else if(!pr)out.push(ab('produtos',h('section',{class:'card'},h('p',{class:'empty'},'Nenhuma compra com itens '+noPeriodo(Pc)+'. Os produtos aparecem quando o gasto é lançado com os itens (nota colada, QR code, foto ou digitados).'))))}}}
   {const rl=quadroRelatorio();if(rl)out.push(ab(abRel,rl))}
   return out}
@@ -642,7 +675,7 @@ function campoItens(val,api){
   /* v80: ícones dos três jeitos de ler a nota (entram na lista de ícones do app só se ainda não existem) */
   if(!temIc('qr'))Object.assign(IC,{qr:'R4,4,6,6,1.2|R14,4,6,6,1.2|R4,14,6,6,1.2|M14 14h2.5v2.5H14zM18.5 14H20M14 19.5h2M18.5 17.5V20H20',camera:'M4 8.5h3l1.6-2.3h6.8L17 8.5h3v10.5H4z|C12,13.5,3.2',colar:'R6,5,12,15,2|M9.5 5V3.8h5V5|M9.5 11h5M9.5 15h3.5'});
   const icoNota=k=>h('span',{class:'nb-i','aria-hidden':'true'},svgIco(k,22));let btColarT=null;
-  const txt=h('textarea',{class:'nota-txt','aria-label':'Texto da nota',oninput(){st.trocar=false;contarCola()},placeholder:'Ou toque e segure aqui e escolha Colar'});
+  const txt=h('textarea',{class:'nota-txt','aria-label':'Texto da nota',oninput(){st.trocar=false;contarCola()},placeholder:'Toque e segure aqui e escolha Colar'});
   /* doCopiado: o texto veio direto do que estava copiado no aparelho (botão "Colar nota"), sem a pessoa ver antes */
   let doCopiado=false,pedeCopia=0;
   const DICA_MAO='Toque e segure na caixa abaixo e escolha Colar: o app lê a nota sozinho.',dicaCola=h('p',{class:'note cola-dica','aria-live':'polite'},DICA_MAO);
@@ -671,7 +704,7 @@ function campoItens(val,api){
     st.nota={};if(ch)st.nota.chave=ch;if(r.cnpj)st.nota.cnpj=r.cnpj;if(r.loja)st.nota.loja=cortar(r.loja,80);if(!Object.keys(st.nota).length)st.nota=null;
     sugerir(r);const tc=catPelaNota(st.nota||{},lidos);areaColar.hidden=true;
     msg.textContent=lidos.length+(lidos.length===1?' item lido':' itens lidos')+(r.itens.length>MAX_ITENS?' (só os '+MAX_ITENS+' primeiros)':'')+'. Confira abaixo.'+tc;desenhar()}},'Ler itens');
-  /* v80: caixa de colar a nota. Título e fechar; um botão grande que cola o que foi copiado; a caixa de texto diz quantas linhas chegaram;
+  /* v80: caixa de colar a nota. Título e fechar; a caixa de texto (o botão grande de colar saiu na v97); diz quantas linhas chegaram;
      o passo a passo de como copiar na página da Fazenda fica recolhido embaixo */
   const colaConta=h('p',{class:'note cola-conta','aria-live':'polite',hidden:true}),fecharCola=()=>{const dentro=areaColar.contains(document.activeElement);poeCola('');pedeCopia++;areaColar.hidden=true;
     /* o botão tocado some com a caixa: o foco volta para o "Colar nota" (o leitor de tela não pula para o começo) */
@@ -679,16 +712,16 @@ function campoItens(val,api){
   const btLimpaCola=h('button',{type:'button',class:'btn ghost cola-limpar',hidden:true,onclick(){poeCola('');try{txt.focus({preventScroll:true})}catch(_){}}},'Limpar');
   function poeCola(v){txt.value=v;contarCola()}
   /* linhas com texto (linha em branco ou só com espaços não conta) */
-  function contarCola(){const n=txt.value.split('\n').filter(l=>l.trim()).length;colaConta.textContent=n?n+(n===1?' linha colada':' linhas coladas')+'. Toque em "Ler itens".':'';colaConta.hidden=!n;btLimpaCola.hidden=!n;btColaAgora.hidden=!!n}
-  const btColaAgora=h('button',{type:'button',class:'btn cola-agora',onclick(){if(btColar)btColar.click()}},icoNota('colar'),h('span',null,'Colar o texto copiado'));
+  function contarCola(){const n=txt.value.split('\n').filter(l=>l.trim()).length;colaConta.textContent=n?n+(n===1?' linha colada':' linhas coladas')+'. Toque em "Ler itens".':'';colaConta.hidden=!n;btLimpaCola.hidden=!n}
+  /* v97: o botão "Colar o texto copiado" saiu: desde a v90 ele só punha o cursor na caixa (o app não lê mais a área de transferência) e o nome prometia colar */
   const areaColar=h('div',{class:'itens-area cola-area',hidden:true},
     h('div',{class:'cola-cab'},h('b',null,'Colar a nota'),h('button',{type:'button',class:'cola-x','aria-label':'Fechar a caixa de colar',onclick:fecharCola},'✕')),
-    dicaCola,btColaAgora,txt,colaConta,
+    dicaCola,txt,colaConta,
     h('div',{class:'addline cola-bts'},btLer,btLimpaCola,h('button',{type:'button',class:'btn ghost',onclick:fecharCola},'Cancelar')),
     h('details',{class:'cola-como'},h('summary',null,'Como copiar a nota na página da Fazenda'),h('ol',null,
       h('li',null,'Aponte a câmera do celular para o QR code da nota: abre a página da Fazenda.'),
       h('li',null,'Na página, toque e segure num texto, escolha "Selecionar tudo" e depois "Copiar".'),
-      h('li',null,'Volte ao app e toque em "Colar o texto copiado".')),
+      h('li',null,'Volte ao app, toque e segure na caixa de texto e escolha "Colar".')),
       h('p',{class:'note'},'Também serve o texto de uma nota impressa copiado pela câmera, ou uma lista "produto valor", uma linha por item.')));
   /* área do QR code: câmera ou foto */
   const video=h('video',{playsinline:true,muted:true,autoplay:true,hidden:true,class:'qr-video'}),qrRes=h('div',{class:'note','aria-live':'polite'}),cv=document.createElement('canvas');let stream=null,laco=0,gen=0;
@@ -1551,11 +1584,40 @@ const comercioDe=g=>{const d=String(g.descricao||g.nota&&g.nota.loja||'');
 /* v95: soltas = parcelas de compra sem a 1ª parcela no app (importada da fatura a partir da 3/10): cada uma é uma linha, no mês dela
    (a data é o mesmo dia da compra nesse mês); as demais parcelas de um grupo viram uma compra só, como antes */
 const dataNoMes=(d,m)=>{if(!/^\d{4}-\d\d$/.test(m||''))return d||'';const fim=addDias(addMes(m,1)+'-01',-1),x=m+'-'+(/^\d{4}-\d\d-\d\d$/.test(d||'')?d.slice(8):'01');return x>fim?fim:x};
-const comprasComercio=(G,soltas)=>{const out=[],grp=new Map();
-  for(const g of G){const solta=!!(soltas&&soltas.has(g)),c={nome:comercioDe(g),valor:cents(g.valor),data:solta?dataNoMes(g.data,mesVisto(g)):g.data||'',mes:mesVisto(g),ref:g};
+/* v97: comércio é onde se compra. A regra vai pela categoria do gasto, sem depender do ajuste "categorias com itens" (que só decide se o
+   formulário mostra os itens):
+   - gasto com nota fiscal ou com itens é compra, em qualquer categoria;
+   - categoria de pagamento ou de serviço fica fora: dízimo e doação, mensalidade (escola, faculdade, curso), conta de consumo, aluguel,
+     imposto, tarifa, assinatura, transporte, saúde, veterinário, diarista, lazer e viagem (a descrição ali diz "para quem", "qual" ou
+     "o que foi", não onde se comprou);
+   - categoria de compra (mercado, farmácia, roupa, casa, presentes…), posto, restaurante, lanche, estacionamento e oficina entram;
+   - "Outros" e categoria criada pela pessoa (sem perfil) entram quando o gasto tem descrição: é o nome do comércio que ela escreveu ao
+     lançar. Ficam fora a linha trazida do extrato que não é do cartão (Pix e transferência), a que é tarifa (IOF, anuidade, juros…) e a
+     descrição que começa dizendo que é pagamento ("Pix para…", "Pagamento…", "Boleto…", "Empréstimo…").
+   O que fica fora aparece no quadro "Pagamentos e serviços" */
+const ROT_LUGAR=new Set(['Onde comprou','Posto','Onde foi','Oficina ou serviço']);
+const RE_MENSALIDADE=/escola|faculdade|curso|educa|mensalidade/,RE_TARIFA=/\b(iof|anuidade|juros|encargos?|tarifas?|multa|seguro|estorno|saque|rotativo)\b/,
+  /* descrição que já diz que é pagamento, não o nome de um comércio */
+  RE_DESC_PAGTO=/^(pix|ted|doc|transf\w*|pagamento|pagto|pgto|boleto|mensalidade|emprestimo|fatura|deposito|parcela)\b/;
+/* 'lugar' (a descrição é onde se comprou), 'pagamento' (para quem, qual, o que foi) ou 'livre' (sem perfil: Outros e categoria própria) */
+const tipoCategoria=cat=>{const n=norm(cat||'');if(RE_MENSALIDADE.test(n))return'pagamento';if(RE_COM_ITENS.test(n))return'lugar';
+  const p=PERFIS_DESC.find(x=>x[0].test(n));return!p?'livre':ROT_LUGAR.has(p[1])?'lugar':'pagamento'};
+const compraEmComercio=g=>{if(g.nota&&(g.nota.loja||g.nota.cnpj||g.nota.chave)||g.notaPend||Array.isArray(g.itens)&&g.itens.length)return true;
+  const tp=tipoCategoria(g.categoria);if(tp!=='livre')return tp==='lugar';
+  const d=nomeLimpo(String(g.descricao||''));const nd=norm(d);return!!d&&!(g.importado&&!isCredito(g.forma))&&!RE_TARIFA.test(nd)&&!RE_DESC_PAGTO.test(nd)};
+const listaCompras=(G,soltas,nomeDe)=>{const out=[],grp=new Map();
+  for(const g of G){const solta=!!(soltas&&soltas.has(g)),c={nome:nomeDe(g),valor:cents(g.valor),data:solta?dataNoMes(g.data,mesVisto(g)):g.data||'',mes:mesVisto(g),ref:g};
     if(!solta&&g.grupo&&(Number(g.parcelas)||0)>1){const o=grp.get(g.grupo);if(o){o.valor+=c.valor;if((g.parcela||0)<(o.ref.parcela||0)){o.ref=g;o.mes=c.mes;o.data=c.data;o.nome=c.nome}continue}grp.set(g.grupo,c)}
     out.push(c)}
   return out};
+const comprasComercio=(G,soltas)=>{const dentro=[],fora=[];for(const g of G)(compraEmComercio(g)?dentro:fora).push(g);
+  /* fora.n conta compras (a parcelada uma vez só), como os cartões do quadro de pagamentos */
+  const out=listaCompras(dentro,soltas,comercioDe);out.fora={n:listaCompras(fora,soltas,nomePagamento).length,total:sum(fora,g=>cents(g.valor))};return out};
+/* v97: o que não é compra em comércio aparece no quadro "Pagamentos e serviços", agrupado pelo que a pessoa escreveu no gasto ("Igreja",
+   "Faculdade", "Netflix"); sem descrição, pela categoria. Nada fica de fora: comércios + pagamentos = as compras do período */
+const nomePagamento=g=>{const d=comercioDe(g);return d&&Comercio.chave(d)?d:(nomeLimpo(String(g.categoria||''))||'Sem categoria')};
+const comprasPagamento=(G,soltas)=>listaCompras(G.filter(g=>!compraEmComercio(g)),soltas,nomePagamento);
+const formaDe=g=>String(g.forma||'').trim()||'Sem forma';
 /* v95: compra parcelada conta inteira, pela data da compra (a 1ª parcela no período), como em "Gasto por produto": entram todas as parcelas
    dela; parcela de compra feita antes do período fica fora. Parcela ainda não carregada: o ano dela é pedido e a tela se refaz */
 /* importado antigo, sem grupo, com a parcela só na descrição ("LOJA 03/10"): também é uma parcela solta */
@@ -1595,11 +1657,11 @@ const cfgComercios=()=>{const c=cfg().comercios||{};return{apelidos:c.apelidos&&
 const salvarComercios=fn=>saveConfig(f=>{const c=f.comercios||{},novo=fn({apelidos:Object.assign({},c.apelidos||{}),diferentes:(c.diferentes||[]).slice()});return Object.assign({},f,{comercios:novo})});
 function juntarComercios(de,para){return salvarComercios(c=>{/* quem apontava para "de" passa a apontar para "para" */for(const k in c.apelidos)if(c.apelidos[k]===de)c.apelidos[k]=para;c.apelidos[de]=para;delete c.apelidos[para];return c})}
 function quadroComercios(P){if(typeof Comercio==='undefined')return null;const D=dadosPeriodo(P);
-  const GI=comprasDoPeriodo(P,D.G);if(!GI.length)return GI.carregando?linhaQuadro(cardDobra('comercios',false,'Gasto por comércio',null,null,h('p',{class:'empty'},'Ainda chegando compras de outros anos.')),'Ainda chegando compras de outros anos'):null;const parcelada=GI.some(g=>g.grupo&&(Number(g.parcelas)||0)>1&&!GI.soltas.has(g));
-  const cc=cfgComercios(),r=Comercio.agrupar(comprasComercio(GI,GI.soltas),cc.apelidos),L=r.lista;if(!L.length)return null;
+  const GI=comprasDoPeriodo(P,D.G);if(!GI.length)return GI.carregando?linhaQuadro(cardDobra('comercios',false,'Gasto por comércio',null,null,h('p',{class:'empty'},'Ainda chegando compras de outros anos.')),'Ainda chegando compras de outros anos'):null;const parcelada=GI.some(g=>g.grupo&&(Number(g.parcelas)||0)>1&&!GI.soltas.has(g)&&compraEmComercio(g));
+  const cc=cfgComercios(),CC=comprasComercio(GI,GI.soltas),r=Comercio.agrupar(CC,cc.apelidos),L=r.lista;if(!L.length)return null;
   const tot=sum(L,x=>x.total),sug=Comercio.sugestoes(L,cc.diferentes),todos=!!S.comTodos,MAX=15;
   return linhaQuadro(cardDobra('comercios',false,'Gasto por comércio',brl(tot),null,
-    h('p',{class:'note'},L.length+(L.length===1?' comércio':' comércios')+' no período, pelo nome que você deu ao gasto ou, sem ele, pela loja da nota.',h('span',{class:'so-tela'},' Toque num deles para ver as compras do período; lá dentro, "Mês a mês e produtos".'),''+(r.semNome?' '+r.semNome+(r.semNome===1?' gasto sem descrição ficou':' gastos sem descrição ficaram')+' de fora ('+brl(r.semNomeTotal)+').':'')+(parcelada?' Compra parcelada conta inteira na data da compra, como em Gasto por produto.':'')+(GI.carregando?' Ainda chegando compras de outros anos: o total pode mudar.':'')),
+    h('p',{class:'note'},L.length+(L.length===1?' comércio':' comércios')+' no período, pelo nome que você deu ao gasto ou, sem ele, pela loja da nota.',h('span',{class:'so-tela'},' Toque num deles para ver as compras do período; lá dentro, "Mês a mês e produtos".'),''+(r.semNome?' '+r.semNome+(r.semNome===1?' gasto sem descrição ficou':' gastos sem descrição ficaram')+' de fora ('+brl(r.semNomeTotal)+').':'')+(CC.fora.n?' Pagamentos e serviços (dízimo, mensalidade, conta, assinatura, transporte, lazer…) não são comércio: ficam no quadro "Pagamentos e serviços", logo abaixo ('+CC.fora.n+(CC.fora.n===1?' gasto, ':' gastos, ')+brl(CC.fora.total)+').':'')+(parcelada?' Compra parcelada conta inteira na data da compra, como em Gasto por produto.':'')+(GI.carregando?' Ainda chegando compras de outros anos: o total pode mudar.':'')),
     sug.map(s=>h('div',{class:'banner aviso com-sug so-tela',role:'status'},h('span',null,'"'+s.nomeA+'" e "'+s.nomeB+'" são o mesmo lugar?'),
       h('span',{class:'com-sug-bts'},h('button',{type:'button',class:'btn small',onclick:()=>juntarComercios(s.b,s.a).then(ok=>{if(ok)toast('Juntei "'+s.nomeB+'" com "'+s.nomeA+'".')})},'Sim, juntar'),
         h('button',{type:'button',class:'btn small ghost',onclick:()=>salvarComercios(c=>{if(!c.diferentes.includes(s.par))c.diferentes.push(s.par);c.diferentes=c.diferentes.slice(-500);return c})},'Não, são diferentes')))),
@@ -1619,37 +1681,59 @@ function hifenar(t){const V=/[AEIOUÁÉÍÓÚÂÊÔÃÕÀaeiouáéíóúâêôã
       if(V.test(a)&&C.test(b)&&V.test(c))q.push(i);
       else if(C.test(a)&&C.test(b)&&V.test(c)&&i>=3&&V.test(w[i-2]))q.push(/[LRHlrh]/.test(b)?i-1:i)}
     const ps=[...new Set(q)].filter(i=>i>=3&&w.length-i>=3).sort((x,y)=>x-y);let o='',k=0;for(const i of ps){o+=w.slice(k,i)+'\u00AD';k=i}return o+w.slice(k)}).join(' ')}
-function caixaComercios(L,tot,MAX){const box=h('div',{class:'com-box so-tela'}),bola=()=>h('span',{class:'icq ct ct-ciano','aria-hidden':'true'},svgIco('carrinho',20));
+function caixaComercios(L,tot,MAX,o){/* v97: o = textos e estado do quadro "Pagamentos e serviços"; sem ele, é o de comércios */
+  const pg=!!o,KS=pg?'pagSel':'comSel',KT=pg?'pagTodos':'comTodos',um=pg?'pagamento':'compra',varios=pg?'pagamentos':'compras',
+    box=h('div',{class:'com-box so-tela'+(pg?' pag-box':'')}),bola=()=>h('span',{class:'icq ct '+(pg?'ct-verde':'ct-ciano'),'aria-hidden':'true'},svgIco(pg?'recibo':'carrinho',20));
   const dado=(r,v)=>h('span',{class:'pc-dado'},h('small',null,r),h('b',{class:'num'},v)),plural=(n,a,b)=>n+(n===1?' '+a:' '+b);
-  const det=x=>[x.n>1?'média '+brl(x.medio):null,x.ultima?'última '+diaMes(x.ultima):null,x.chaves.length>1?x.chaves.length+' nomes juntos':null].filter(Boolean).join(' · ');
+  const det=x=>[x.n>1?'média '+brl(x.medio):null,x.ultima?(pg?'último ':'última ')+diaMes(x.ultima):null,x.chaves.length>1?x.chaves.length+' nomes juntos':null].filter(Boolean).join(' · ');
   const foco=el=>{if(el){try{el.focus({preventScroll:true})}catch(_){}}};
-  const abrir=k=>{S.comSel=k;pintar();foco(box.querySelector('.com-voltar'));const s=box.closest('section');if(s&&s.getBoundingClientRect().top<0)box.scrollIntoView({block:'start'})};
-  const voltar=()=>{const de=S.comSel;S.comSel='';pintar();const c=[...box.querySelectorAll('.com-card')].find(e=>e.dataset.com===de);if(c){foco(c);c.scrollIntoView({block:'nearest'})}};
+  const abrir=k=>{S[KS]=k;pintar();foco(box.querySelector('.com-voltar'));const s=box.closest('section');if(s&&s.getBoundingClientRect().top<0)box.scrollIntoView({block:'start'})};
+  const voltar=()=>{const de=S[KS];S[KS]='';pintar();const c=[...box.querySelectorAll('.com-card')].find(e=>e.dataset.com===de);if(c){foco(c);c.scrollIntoView({block:'nearest'})}};
   /* uma compra: data, descrição (quando difere do comércio), tipo, forma, parcelas e itens; a parcelada aparece inteira, numa linha só */
   const linha=(c,x)=>{const g=c.ref,np=Number(g.parcelas)||0,ni=Array.isArray(g.itens)?g.itens.filter(i=>i&&typeof i==='object').length:0,desc=nomeLimpo(g.descricao||'');
     /* parcelada: inteira (com a 1ª parcela), ainda carregando as outras, ou só a parcela (compra sem a 1ª, importada da fatura) */
     const noApp=np>1&&Number(g.parcela)===1&&totalCompra(g)==null?rows('gastos').filter(z=>z.grupo===g.grupo).length:0,
       anosP=noApp&&/^\d{4}-\d\d$/.test(g.mes||'')?[...new Set(Array.from({length:np},(_,i)=>anoDe(addMes(g.mes,i))))]:[],carregando=anosP.length&&faltando(anosP.flatMap(y=>YEARLY.map(c=>keyOf(c,y)))).length;
     const parc=np>1?(Number(g.parcela)===1?(noApp?(carregando?np+'x (carregando as parcelas)':np+'x ('+noApp+' de '+np+' parcelas no app)'):np+'x (compra inteira)'):'parcela '+(Number(g.parcela)||'?')+' de '+np):null;
-    return h('button',{type:'button',class:'com-compra',onclick:()=>verGasto(g),title:'Ver esta compra'},
+    return h('button',{type:'button',class:'com-compra',onclick:()=>verGasto(g),title:pg?'Ver este pagamento':'Ver esta compra'},
       h('span',{class:'cc-n'},h('b',{class:'num'},c.data?dataBR(c.data):'Sem data'),
         h('small',null,[desc&&desc!==x.nome?desc:null,g.categoria||null,g.forma||null,parc,ni?plural(ni,'item','itens'):null].filter(Boolean).join(' · '))),
       h('b',{class:'num cc-v'},brl(c.valor)))};
-  const pintar=()=>{const x=S.comSel?L.find(z=>z.chave===S.comSel):null;
+  const pintar=()=>{const x=S[KS]?L.find(z=>z.chave===S[KS]):null;
     if(x){const cs=x.compras.slice().sort((a,b)=>(b.data||'').localeCompare(a.data||''));
-      box.replaceChildren(h('div',{class:'sec-aberta com-aberta'},h('button',{type:'button',class:'btn small ghost sec-voltar com-voltar',onclick:voltar},svgIco('esq',16),' Todos os comércios'),
+      box.replaceChildren(h('div',{class:'sec-aberta com-aberta'},h('button',{type:'button',class:'btn small ghost sec-voltar com-voltar',onclick:voltar},svgIco('esq',16),pg?' Todos os pagamentos':' Todos os comércios'),
         h('div',{class:'sa-quadro'},h('div',{class:'sa-top'},bola(),h('span',{class:'sa-t'},h('small',null,hifenar(x.nome)),h('b',{class:'num'},brl(x.total)))),
-          h('div',{class:'sa-dados num com-dados'},dado('Compras',String(x.n)),dado('Média',brl(x.medio)),dado('Do total',pct(x.total,tot))))),
-        h('div',{class:'com-compras',role:'list','aria-label':'Compras em '+x.nome},cs.map(c=>h('div',{role:'listitem'},linha(c,x)))),
-        h('button',{type:'button',class:'btn small ghost com-mes',onclick:()=>dlgComercio(x.chave)},'Mês a mês e produtos ›'));return}
-    const todos=!!S.comTodos;
-    box.replaceChildren(h('div',{class:'sec-grade com-grade',role:'group','aria-label':'Comércios'},L.map((x,i)=>h('button',{type:'button',class:'sec-card com-card'+(!todos&&i>=MAX?' com-mais':''),'data-com':x.chave,onclick:()=>abrir(x.chave),title:'Ver as compras em '+x.nome,
-        'aria-label':x.nome+', '+brl(x.total)+', '+pct(x.total,tot)+' do total, '+plural(x.n,'compra','compras')+(det(x)?', '+det(x):'')},
+          h('div',{class:'sa-dados num com-dados'},dado(pg?'Vezes':'Compras',String(x.n)),dado('Média',brl(x.medio)),dado('Do total',pct(x.total,tot))))),
+        h('div',{class:'com-compras',role:'list','aria-label':(pg?'Pagamentos de ':'Compras em ')+x.nome},cs.map(c=>h('div',{role:'listitem'},linha(c,x)))),
+        pg?'':h('button',{type:'button',class:'btn small ghost com-mes',onclick:()=>dlgComercio(x.chave)},'Mês a mês e produtos ›'));return}
+    const todos=!!S[KT];
+    box.replaceChildren(h('div',{class:'sec-grade com-grade',role:'group','aria-label':pg?'Pagamentos e serviços':'Comércios'},L.map((x,i)=>h('button',{type:'button',class:'sec-card com-card'+(pg?' pag-card':'')+(!todos&&i>=MAX?' com-mais':''),'data-com':x.chave,onclick:()=>abrir(x.chave),title:(pg?'Ver os pagamentos de ':'Ver as compras em ')+x.nome,
+        'aria-label':x.nome+', '+brl(x.total)+', '+pct(x.total,tot)+' do total, '+plural(x.n,um,varios)+(det(x)?', '+det(x):'')},
         h('span',{class:'sc-top'},bola(),h('small',{class:'num'},pct(x.total,tot))),h('span',{class:'sc-nome'},hifenar(x.nome)),h('b',{class:'sc-tot num'},brl(x.total)),
-        h('span',{class:'sc-qtd num'},plural(x.n,'compra','compras')),det(x)?h('small',{class:'sc-det num'},det(x)):null))),
+        h('span',{class:'sc-qtd num'},plural(x.n,um,varios)),det(x)?h('small',{class:'sc-det num'},det(x)):null))),
       /* v95: replaceChildren escreve "null" na tela: só o que existe */
-      L.length>MAX?h('button',{type:'button',class:'btn small ghost com-todos',onclick(){const era=todos;S.comTodos=!era;pintar();if(!era)foco(box.querySelectorAll('.com-card')[MAX]);else{const t=box.querySelector('.com-todos');foco(t);if(t)t.scrollIntoView({block:'nearest'})}}},todos?'Mostrar menos':'Ver todos ('+L.length+')'):'')};
+      L.length>MAX?h('button',{type:'button',class:'btn small ghost com-todos',onclick(){const era=todos;S[KT]=!era;pintar();if(!era)foco(box.querySelectorAll('.com-card')[MAX]);else{const t=box.querySelector('.com-todos');foco(t);if(t)t.scrollIntoView({block:'nearest'})}}},todos?'Mostrar menos':'Ver todos ('+L.length+')'):'')};
   pintar();return box}
+/* v97: quadro "Pagamentos e serviços" (aba Compras, logo depois de "Gasto por comércio"): tudo o que não é compra em comércio, em cartões
+   como os dos comércios. No alto, a forma de pagamento filtra (Todos, Pix, Crédito, Débito…): "Pix" mostra só os Pix feitos.
+   S.pagForma, S.pagSel e S.pagTodos valem durante a sessão. Não mexe em lançamento nem em categoria: é só uma visão */
+function quadroPagamentos(P){if(typeof Comercio==='undefined')return null;const D=dadosPeriodo(P),GI=comprasDoPeriodo(P,D.G),F=GI.filter(g=>!compraEmComercio(g));if(!F.length)return null;
+  const porForma={};for(const g of F){const k=formaDe(g);porForma[k]=(porForma[k]||0)+cents(g.valor)}
+  const formas=Object.keys(porForma).sort((a,b)=>porForma[b]-porForma[a]||a.localeCompare(b,'pt-BR')),totTodos=sum(F,g=>cents(g.valor)),MAX=15;
+  if(S.pagForma&&!formas.includes(S.pagForma)){S.pagForma='';S.pagSel=''}
+  const nota=h('p',{class:'note pag-nota'}),pills=h('div',{class:'pills pag-formas so-tela',role:'group','aria-label':'Forma de pagamento'}),corpo=h('div',{class:'pag-corpo'}),imp=h('div',{class:'evo-lista so-print'});
+  const sec=cardDobra('pagamentos',false,'Pagamentos e serviços',brl(totTodos),null,nota,formas.length>1?pills:null,corpo,imp);
+  const pintar=()=>{const f=S.pagForma||'',Ff=f?F.filter(g=>formaDe(g)===f):F,L=Comercio.agrupar(listaCompras(Ff,GI.soltas,nomePagamento),{}).lista,tot=sum(L,x=>x.total);
+    if(S.pagSel&&!L.some(x=>x.chave===S.pagSel))S.pagSel='';
+    const tt=sec.querySelector('header .tot');if(tt)tt.textContent=brl(tot);
+    nota.replaceChildren(L.length+(L.length===1?' destino':' destinos')+' '+noPeriodo(P)+': dízimo, mensalidade, conta, assinatura, transporte, lazer e outros gastos que não são compra em comércio, pelo que você escreveu no gasto ou, sem isso, pela categoria.',
+      f?h('b',{class:'num'},' Mostrando só '+f+': '+brl(tot)+' de '+brl(totTodos)+'.'):'',h('span',{class:'so-tela'},' Toque num deles para ver cada pagamento.'),Ff.some(g=>g.grupo&&(Number(g.parcelas)||0)>1&&!GI.soltas.has(g))?' Pagamento parcelado conta inteiro na data em que foi feito, como nos comércios.':'',GI.carregando?' Ainda chegando compras de outros anos: o total pode mudar.':'');
+    pills.replaceChildren(...[['','Todos',totTodos]].concat(formas.map(k=>[k,k,porForma[k]])).map(([v,l,q])=>h('button',{type:'button',class:'pill','data-forma':v,'aria-pressed':String(f===v),title:l+': '+brl(q),
+      onclick(){S.pagForma=v;S.pagSel='';S.pagTodos=false;pintar();const b=pills.querySelector('[aria-pressed="true"]');if(b){try{b.focus({preventScroll:true})}catch(_){}}}},l)));
+    corpo.replaceChildren(caixaComercios(L,tot,MAX,{pag:true}));
+    imp.replaceChildren(...L.map(x=>h('div',{class:'evo-lin com-lin'},h('span',{class:'evo-n'},h('b',null,x.nome),h('small',{class:'num'},x.n+(x.n===1?' pagamento':' pagamentos')+(x.n>1?' · média '+brl(x.medio):'')+(x.ultima?' · último '+diaMes(x.ultima):''))),
+      h('span',{class:'evo-v num'},h('b',null,brl(x.total)),h('small',null,pct(x.total,tot))))))};
+  pintar();return linhaQuadro(sec,'Dízimo, mensalidades, contas, assinaturas e transporte')}
 /* um comércio em todos os meses: totais, mês a mês, produtos comprados lá e as compras; juntar com outro nome ou separar */
 function dlgComercio(k){const hj=hoje(),G1=rows('gastos').filter(g=>!saiDepois(g)),SG=parcelasSoltas(G1),
     /* v95: parcela de compra sem a 1ª no app conta no mês dela; as que ainda vão chegar ficam fora (soltaFutura, a mesma regra do quadro) */

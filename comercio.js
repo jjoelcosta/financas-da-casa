@@ -19,7 +19,8 @@ function agrupar(compras,apelidos){const ap=apelidos||{},g={};let semNome=0,semN
     const k=destino(k0),o=g[k]||(g[k]={chave:k,nomes:{},total:0,n:0,primeira:'',ultima:'',compras:[],chaves:new Set()});
     o.chaves.add(k0);o.nomes[nome]=(o.nomes[nome]||0)+1;o.total+=Math.round(c.valor||0);o.n++;o.compras.push(c);
     if(c.data){if(!o.primeira||c.data<o.primeira)o.primeira=c.data;if(c.data>o.ultima)o.ultima=c.data}}
-  const lista=Object.values(g).map(o=>{const nomes=Object.keys(o.nomes).sort((a,b)=>o.nomes[b]-o.nomes[a]||a.length-b.length||a.localeCompare(b,'pt-BR'));
+  const lista=Object.values(g).map(o=>{/* v97: no empate de vezes, o nome escrito com maiúscula no começo vem antes ("Igreja", não "igreja") */
+    const mai=s=>/^[A-ZÀ-Ý]/.test(s)?1:0,nomes=Object.keys(o.nomes).sort((a,b)=>o.nomes[b]-o.nomes[a]||mai(b)-mai(a)||a.length-b.length||a.localeCompare(b,'pt-BR'));
     return{chave:o.chave,nome:nomes[0],nomes,chaves:[...o.chaves].sort(),total:o.total,n:o.n,medio:o.n?Math.round(o.total/o.n):0,primeira:o.primeira,ultima:o.ultima,compras:o.compras}});
   lista.sort((a,b)=>b.total-a.total||a.nome.localeCompare(b.nome,'pt-BR'));
   return{lista,semNome,semNomeTotal}}
