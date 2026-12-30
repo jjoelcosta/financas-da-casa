@@ -1556,7 +1556,7 @@ dialog::backdrop{touch-action:none}
 .arq-bt:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .arq-nome{min-width:0;overflow-wrap:anywhere}
 /* comércios além dos 15 primeiros: só com "Ver todos" na tela; no PDF vão todos */
-@media screen{.com-lin.com-mais{display:none}}
+@media screen{.com-lin.com-mais,.com-card.com-mais{display:none}}
 /* aviso que só faz sentido em tela estreita (tabela que rola de lado) */
 @media (min-width:500px){.so-estreito{display:none}}
 /* PDF: a seta dos quadros não aparece (a regra de tamanho da seta vinha depois e vencia) */
@@ -2274,7 +2274,7 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 /* quadro fechado numa linha: a frase do que tem dentro aparece embaixo do título */
 @media screen{.card.linha-quadro.fechado::after{content:attr(data-frase);display:block;font-size:12.5px;color:var(--muted);margin-top:-2px}}
 @media print{.prod-det-corpo.recolhido{display:flex}.sec-grade,.sec-aberta{display:none!important}}
-@media (max-width:345px){.sec-card{padding:10px}.sc-tot{font-size:17px}.sa-dados{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:345px){.sec-card{padding:10px}.sc-tot{font-size:15px}.sa-dados{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media screen{.prod-lista-in.so-print,.pc-ant.so-print{display:none!important}}
 @media print{.prod-lista-in.so-print{display:grid!important}}
 .card.linha-atalho{padding:0}.la-bt{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:56px;padding:10px 16px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
@@ -2306,7 +2306,7 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 @media screen{
 .prod-resumo .pc-dado{justify-content:flex-end}
 .prod-filtro:not(:has(.prod-ordem[hidden])){grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
-.prod-filtro .prod-ordem{background:var(--bg);border-color:transparent;font-size:15px}
+.prod-filtro .prod-ordem{background:var(--bg);border-color:transparent;font-size:16px}
 }
 @media screen and (max-width:345px){.prod-filtro:not(:has(.prod-ordem[hidden])){grid-template-columns:minmax(0,1fr)}}
 @media screen{.prod-resumo .pc-dado b{white-space:nowrap;overflow-wrap:normal}}
@@ -2316,8 +2316,8 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 .stepper h1 .per-titulo{border:1px solid var(--line);background:var(--surface);border-radius:12px;min-height:44px;padding:2px 10px;box-sizing:border-box;justify-content:center;max-width:100%;font-size:17px}
 .bar-per .stepper h1{min-width:0;flex:1;display:flex;justify-content:center}
 .tit-comp{display:none;flex-direction:column;align-items:center;line-height:1.15}.tit-comp small{font-size:11.5px;font-weight:600;color:var(--muted)}
-.bar-per:has(+ .abas-per [data-aba-bt="produtos"][aria-pressed="true"]) .tit-cal{display:none}
-.bar-per:has(+ .abas-per [data-aba-bt="produtos"][aria-pressed="true"]) .tit-comp{display:inline-flex}
+.bar-per.em-compras .tit-cal{display:none}
+.bar-per.em-compras .tit-comp{display:inline-flex}
 @media screen{
 .abas-per.pills{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:4px 18px;border-bottom:1px solid var(--line);padding:0 2px;scrollbar-width:none}
 .abas-per.pills::-webkit-scrollbar{display:none}
@@ -2333,7 +2333,8 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 .per-folha{gap:16px}.per-grupo{display:flex;flex-direction:column;gap:8px}
 .per-rot{font:700 11.5px/1 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted2)}
 .per-ops{display:flex;flex-wrap:wrap;gap:8px}.per-ops .pill{min-height:44px}
-.per-ops .pill[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.per-ops .pill[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+.per-ops .pill.per-outras{border-color:var(--accent);border-style:dashed}.per-ops .pill.per-outras small{font-size:11.5px;color:var(--muted);font-weight:600}
 .per-datas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .per-datas label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;color:var(--muted);min-width:0}
 .per-datas input{min-height:44px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:16px;padding:0 10px;min-width:0;width:100%;box-sizing:border-box}
@@ -2349,3 +2350,21 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 .card.linha-quadro.fechado{cursor:pointer}
 @media print{.bar-per .tit-cal{display:inline!important}.bar-per .tit-comp{display:none!important}}
 @media screen{.abas-per.pills{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);padding-right:24px}}
+/* v95: ícone de calendário no título do período (a seta some nas telas estreitas); linha das outras abas na aba Compras */
+.per-titulo .per-ico{display:inline-flex;align-items:center;color:var(--muted);margin-right:5px;flex:none}
+.per-titulo .per-ico svg{width:16px;height:16px}
+.cp-outras-tela{font-size:12.5px}
+.prod-todas-sec{margin-top:8px}
+/* v95: Gasto por comércio em cartões; o comércio aberto lista as compras do período */
+.com-box{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.com-grade .sc-nome{overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto}
+@media screen{.evo-lista.so-print{display:none!important}}
+@media print{.evo-lista.so-print{display:grid!important}}
+.com-todos,.com-mes{align-self:flex-start}
+.com-compras{display:flex;flex-direction:column;gap:6px;align-self:stretch}
+.com-compra{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:52px;text-align:left;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:8px 12px;cursor:pointer}
+.com-compra .cc-n{display:flex;flex-direction:column;gap:2px;min-width:0}.com-compra .cc-n small{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.com-compra .cc-v{white-space:nowrap;flex:none}
+@media print{.com-box{display:none!important}}
+/* v95: busca e ordem com 16 px: abaixo disso o iPhone aproxima a tela ao tocar no campo */
+.prod-filtro .prod-busca,.prod-filtro .prod-ordem{font-size:16px}

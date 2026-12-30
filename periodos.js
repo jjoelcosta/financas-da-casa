@@ -49,7 +49,9 @@ function abasPeriodo(out){
   const nav=h('nav',{class:'abas-per pills so-tela','aria-label':'Partes de Análises'},botoes,fala);
   /* caixas sem aba própria (a grade dos quadros) somem quando nada dentro delas é da aba: sem buraco no topo */
   const caixas=out.filter(el=>el&&el.nodeType===1&&!el.hasAttribute('data-aba')&&el.querySelector('[data-aba]'));
-  const aplicar=k=>{for(const el of marcados)el.classList.toggle('fora-aba',el.getAttribute('data-aba')!==k);
+  /* v95: a barra do período sabe se a aba Compras está à vista (título e setas das compras); antes dependia de :has(), que o iOS antigo não tem */
+  const barPer=out.find(el=>el&&el.nodeType===1&&el.classList.contains('bar-per'));
+  const aplicar=k=>{for(const el of marcados)el.classList.toggle('fora-aba',el.getAttribute('data-aba')!==k);if(barPer)barPer.classList.toggle('em-compras',k==='produtos');
     for(const c of caixas)c.classList.toggle('fora-aba',!c.querySelector('[data-aba="'+k+'"]'));
     for(const b of botoes){const sim=b.getAttribute('data-aba-bt')===k;b.setAttribute('aria-pressed',String(sim));
       /* a aba escolhida fica à vista na faixa (no celular nem todas cabem) */

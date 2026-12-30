@@ -3001,14 +3001,20 @@ function dadosPeriodo(P){
 }
 /* v94: escolha do período de Análises, numa janela só. Calendário vale para todas as abas; dias, meses seguidos e datas valem para a aba Compras */
 function abrirPeriodo(){
-  const dlg=$('#dlg'),v=S.perCompras||0,f=typeof faixaCompras==='function'?faixaCompras():null,hj=hoje();
-  const cal=(k,l)=>h('button',{type:'button',class:'pill','data-per':k,'aria-pressed':String(!v&&S.per===k),onclick(){const era=S.per;S.per=k;S.perCompras=0;S.prodTodos=false;
-    if(k==='semana'&&era!=='semana')S.semana=segundaDe(hj.slice(0,7)===S.mes?hj:S.mes+'-01');dlg.close();render(true)}},l);
-  const prop=(val,l)=>h('button',{type:'button',class:'pill','data-per':String(val),'aria-pressed':String(v===val),onclick(){S.perCompras=val;S.prodTodos=false;if(typeof escolherAbaPer==='function')escolherAbaPer('produtos');dlg.close();render(true)}},l);
+  const dlg=$('#dlg'),v=S.perCompras||0,f=typeof faixaCompras==='function'?faixaCompras():null,hj=hoje(),mc=typeof mesesCompras==='function'?mesesCompras(periodoAtual()):null;
+  /* v95: depois de escolher (ou fechar), o foco volta ao título do período, que a tela nova refez */
+  dlg.addEventListener('close',()=>setTimeout(()=>{const t=document.querySelector('#app .per-titulo');if(t){try{t.focus({preventScroll:true})}catch(_){}}},80),{once:true});
+  /* v95: com período próprio das compras, o calendário que vale para as outras abas fica marcado à parte */
+  const cal=(k,l)=>h('button',{type:'button',class:'pill'+(v&&S.per===k?' per-outras':''),'data-per':k,'aria-pressed':String(!v&&S.per===k),onclick(){const era=S.per;S.per=k;S.perCompras=0;S.prodTodos=false;
+    if(k==='semana'&&era!=='semana')S.semana=segundaDe(hj.slice(0,7)===S.mes?hj:S.mes+'-01');dlg.close();render(true)}},l,v&&S.per===k?h('small',null,' · outras abas'):null);
+  /* em uso: os últimos N dias até hoje ou os últimos N meses até o mês de hoje (depois das setas, nenhuma destas) */
+  const usado=val=>typeof val==='number'?!!(mc&&mc.ult&&mc.n===val):!!(f&&f.ult&&'d'+f.n===val);
+  const prop=(val,l)=>h('button',{type:'button',class:'pill','data-per':String(val),'aria-pressed':String(usado(val)),onclick(){S.perCompras=val;S.prodTodos=false;if(typeof escolherAbaPer==='function')escolherAbaPer('produtos');dlg.close();render(true)}},l);
   const de=h('input',{type:'date',class:'per-de',value:f&&!f.ult?f.ini:addDias(hj,-29),'aria-label':'De'}),ate=h('input',{type:'date',class:'per-ate',value:f&&!f.ult?f.fim:hj,'aria-label':'Até'}),erro=h('p',{class:'note neg per-erro',role:'alert'});erro.hidden=true;
   const aplicar=()=>{const a=de.value,b=ate.value,ok=/^\d{4}-\d\d-\d\d$/;let msg='';
     if(!ok.test(a)||!ok.test(b))msg='Escolha as duas datas.';else if(a>b)msg='A data "De" tem de ser antes da data "Até".';else if(Math.round((Date.parse(b)-Date.parse(a))/864e5)+1>366)msg='Escolha até 366 dias. Para mais tempo, use "Ano" ou "12 meses".';
-    if(msg){erro.textContent=msg;erro.hidden=false;return}
+    /* o aviso aparece antes de receber o texto: assim o leitor de tela anuncia */
+    if(msg){erro.hidden=false;erro.textContent=msg;return}
     S.perCompras='r:'+a+':'+b;S.prodTodos=false;if(typeof escolherAbaPer==='function')escolherAbaPer('produtos');dlg.close();render(true)};
   const grupo=(t,...x)=>h('div',{class:'per-grupo',role:'group','aria-label':t},h('span',{class:'per-rot'},t),h('div',{class:'per-ops'},x));
   dlg.replaceChildren(h('div',{class:'folha per-folha'},
@@ -3022,8 +3028,13 @@ function abrirPeriodo(){
     h('p',{class:'note'},'O calendário vale para todas as abas. Últimos dias, últimos meses e datas escolhidas valem para a aba Compras (produtos e comércios); as outras abas continuam no calendário.')));
   mostraDlg(dlg)}
 /* v94: andar o período de Análises (setas e gesto de deslizar fazem o mesmo). Na aba Compras à vista, com dias ou datas escolhidas, anda esse mesmo número de dias */
-function moverPeriodo(n){const P=periodoAtual(),naCompras=!!document.querySelector('#app .abas-per [data-aba-bt="produtos"][aria-pressed="true"]'),f=naCompras&&typeof faixaCompras==='function'?faixaCompras():null;
-  if(f){S.perCompras='r:'+addDias(f.ini,f.n*n)+':'+addDias(f.fim,f.n*n);S.prodTodos=false;render(true);return}
+/* v95: com meses seguidos também (antes andava o calendário escondido); nunca passa de hoje, e chegando a hoje volta a ser "Últimos …" */
+function moverPeriodo(n){const P=periodoAtual(),bar=document.querySelector('#app .bar-per'),naCompras=!!(bar&&bar.classList.contains('em-compras')),hj=hoje(),mh=hj.slice(0,7);
+  if(naCompras&&typeof faixaCompras==='function'){const f=faixaCompras(),mc=f?null:mesesCompras(P);
+    if(f){if(n>0&&f.fim>=hj){toast('O período já vai até hoje.');return}let fim=addDias(f.fim,f.n*n);if(fim>hj)fim=hj;
+      S.perCompras=fim===hj?'d'+f.n:'r:'+addDias(fim,1-f.n)+':'+fim;S.prodTodos=false;render(true);return}
+    if(mc){if(n>0&&mc.fim>=mh){toast('O período já vai até o mês de hoje.');return}let fim=addMes(mc.fim,mc.n*n);if(fim>mh)fim=mh;
+      S.perCompras='m'+mc.n+':'+fim;S.prodTodos=false;render(true);return}}
   if(P.semana){S.semana=addDias(P.ini,7*n);render(true)}else go(addMes(S.mes,P.passo*n))}
 function viewPeriodos(){
   const P=periodoAtual(),D=dadosPeriodo(P),out=[];
@@ -3034,11 +3045,13 @@ function viewPeriodos(){
   const Pc=typeof periodoCompras==='function'?periodoCompras(P):P;
   const rotTit=P.semana?h('span',{class:'tit-sem'},h('span',null,'Semana'),h('small',{class:'num'},dataBR(P.ini).slice(0,5)+' a '+dataBR(P.fim))):P.label;
   const bar=stepper(Pc.proprio?[h('span',{class:'tit-cal'},rotTit),h('span',{class:'tit-comp'},h('span',null,Pc.titulo),h('small',{class:'num'},Pc.sub))]:rotTit,()=>mover(-1),()=>mover(1),h('button',{class:'btn small',type:'button',onclick:exportarPDF,'aria-label':'Exportar PDF'},h('span',{class:'so-largo'},'Exportar '),'PDF'),abrirPeriodo);
-  bar.classList.add('bar-per');{const tb=bar.querySelector('.titulo');if(tb){tb.title='Escolher o período';tb.classList.add('per-titulo');tb.setAttribute('aria-haspopup','dialog')}}
+  bar.classList.add('bar-per');{const tb=bar.querySelector('.titulo');if(tb){tb.title='Escolher o período';tb.classList.add('per-titulo');tb.setAttribute('aria-haspopup','dialog');tb.prepend(h('span',{class:'per-ico','aria-hidden':'true'},svgIco('mes',16)))}}
   out.push(bar);
-  const anos=(P.semana?anosSemana(P):[anoDe(P.meses[0]),anoDe(P.meses[0])+1]).concat(Pc.proprio?(Pc.semana?anosSemana(Pc):Pc.meses.map(anoDe)):[]);
-  const falta=faltando([...new Set(anos)].flatMap(y=>YEARLY.map(col=>keyOf(col,y))).concat(['reservas']));
-  if(falta.length){out.push(aguardando(falta,'os lançamentos de '+P.label.toLowerCase().replace(/^semana/,'a semana')));return out}
+  /* v95: os anos do período das compras são pedidos antes de conferir; a espera diz qual período falta */
+  const anosP=P.semana?anosSemana(P):[anoDe(P.meses[0]),anoDe(P.meses[0])+1],anosPc=Pc.proprio?(Pc.semana?anosSemana(Pc):Pc.meses.map(anoDe)):[];
+  anosPc.forEach(ensureYear);
+  const chaves=L=>[...new Set(L)].flatMap(y=>YEARLY.map(col=>keyOf(col,y))),faltaP=faltando(chaves(anosP).concat(['reservas'])),falta=faltaP.length?faltaP:faltando(chaves(anosPc));
+  if(falta.length){out.push(aguardando(falta,faltaP.length?'os lançamentos de '+P.label.toLowerCase().replace(/^semana/,'a semana'):'as compras d'+Pc.label));return out}
   out.push(h('p',{class:'print-only'},'Finanças da casa · Resumo '+(P.semana?'da '+P.label.toLowerCase():'de '+P.label)+' · gerado em '+dataBR(hoje())));
   const tot=(cls,label,v)=>h('div',{class:'kpi '+cls},h('small',null,label),h('strong',{class:'num'},brl(v)));
   /* abas de Períodos (periodos.js): cada quadro diz a que aba pertence; sem o arquivo, a tela fica como antes, tudo junto */
@@ -3280,7 +3293,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='94',MODULOS={};let versaoNova=false;
+const VERSAO='95',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));

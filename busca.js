@@ -42,10 +42,13 @@
   const dadosDe = meses => dadosPeriodo({ meses, passo: meses.length, label: '' });
 
   /* ---------- o que foi escolhido ---------- */
+  /* v95: "Carnes, peixes e aves" na tela, como na aba Compras (o valor guardado não muda) */
+  const rotSec = v => typeof Nota !== 'undefined' && typeof Nota.rotuloSecao === 'function' ? Nota.rotuloSecao(v) : v;
   function rotSel(sel) {
     if (!sel) return '';
     if (sel.t === 'corte') { const p = String(sel.v).split(SEP); return p[1] + ' (' + p[0] + ')'; }
     if (sel.t === 'texto') return '"' + sel.v + '"';
+    if (sel.t === 'sec') return rotSec(sel.v);
     return sel.t === 'cat' && typeof catAtual === 'function' ? catAtual(sel.v) : sel.v;
   }
   const mesmaSel = (a, b) => !!a && !!b && a.t === b.t && norm(String(a.v)) === norm(String(b.v)) && (a.c || '') === (b.c || '');
@@ -241,7 +244,7 @@
     const t = norm(termo), M = 4;
     const cats = [...new Set(cfg().categorias.concat(rows('gastos').map(x => x.categoria), rows('contas').map(x => x.categoria)).filter(Boolean))].filter(c => norm(c).includes(t)).slice(0, M);
     const ix = indiceProdutos();
-    const prods = ix ? [].concat(ix.secs.filter(s => norm(s.nome).includes(t)).slice(0, 2).map(s => ({ t: 'sec', v: s.nome, r: s.nome + ' (todos)' })),
+    const prods = ix ? [].concat(ix.secs.filter(s => norm(s.nome).includes(t) || norm(rotSec(s.nome)).includes(t)).slice(0, 2).map(s => ({ t: 'sec', v: s.nome, r: rotSec(s.nome) + ' (todos)' })),
       ix.prods.filter(p => norm(p.nome).includes(t)).slice(0, 5).map(p => ({ t: 'prod', v: p.nome, r: p.nome })),
       ix.cortes.filter(c => norm(c.c).includes(t)).slice(0, 4).map(c => ({ t: 'corte', v: c.p + SEP + c.c, r: c.c + ' (' + c.p + ')' }))) : [];
     const marcs = (typeof marcadores === 'function' ? marcadores() : []).filter(m => norm(m.nome).includes(t)).slice(0, 3);

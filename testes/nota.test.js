@@ -585,9 +585,17 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
   eq('v91: só no lanche, vai para Lanches', N.secaoDoResumo(N.resumoProdutos(C2.slice(0, 1)).find(p => p.produto === 'Molho duplo')), 'Lanches');
   eq('v91: compra sem tipo de gasto não quebra', N.secaoDoResumo(N.resumoProdutos([{ data: '2026-12-01', itens: [{ nome: 'PRODUTO XPTO', qtd: 1, total: 3 }] }])[0]), 'Outros'); }
   /* revisão fria: palavra no meio do nome é sabor, cor ou perfume (fica com o tipo do gasto); colorau; bolo confeitado; folha de mostarda; DOG */
-  const meio = ['SAB PROTEX ERVA DOCE 85G', 'LAVA LOUCAS ALECRIM', 'TINTURA LOURO CLARO', 'MEIA CANELA ALTA', 'CAPPUCCINO CANELA 200G', 'CREAM CHEESE ERVAS FINAS', 'CAMISA MOSTARDA M', 'CALCINHA FIO DENTAL',
-    'CREME PENTEAR CASTANHA', 'SUPORTE BOLO', 'ESPETINHO BAMBU C/50', 'PALITO ESPETINHO', 'MOLHO CACHORRO QUENTE 340G', 'XICARA CAFEZINHO', 'PORTA GUARDANAPO INOX', 'TAPETE ABSORVENTE PET', 'EMPADA DE PALMITO', 'DESOD SANIT PEDRA', 'XAROPE GUACO'];
+  const meio = ['LAVA LOUCAS ALECRIM', 'TINTURA LOURO CLARO', 'MEIA CANELA ALTA', 'CAPPUCCINO CANELA 200G', 'CREAM CHEESE ERVAS FINAS', 'CAMISA MOSTARDA M', 'CALCINHA FIO DENTAL',
+    'CREME PENTEAR CASTANHA', 'SUPORTE BOLO', 'ESPETINHO BAMBU C/50', 'PALITO ESPETINHO', 'MOLHO CACHORRO QUENTE 340G', 'XICARA CAFEZINHO', 'PORTA GUARDANAPO INOX', 'TAPETE ABSORVENTE PET', 'DESOD SANIT PEDRA', 'XAROPE GUACO'];
   eq('v91 revisão: no meio do nome não vira o produto novo', meio.map(n => N.secaoDe(P(n))), meio.map(() => 'Outros'));
+  /* v95: produto que nenhuma regra reconhece ganha a seção pelo começo do nome (antes ficava em Outros); o meio do nome continua sem decidir */
+  { const sob = [['SAB PROTEX ERVA DOCE 85G', 'Higiene'], ['EMPADA DE PALMITO', 'Pratos prontos'], ['VINHO TINTO 750ML', 'Bebidas'], ['COCA LATA', 'Bebidas'], ['WAFER BAUDUCCO 140G', 'Doces e lanches'],
+      ['AREIA GATO 4KG', 'Pet'], ['BIFINHO KELDOG 65G', 'Pet'], ['BISNAGUINHA 300G', 'Padaria'], ['SELF SERVICE KG', 'Pratos prontos'], ['LENCO UMEDECIDO 48UN', 'Higiene'], ['NESTON VITAMINA 280ML', 'Frios, laticínios e ovos'],
+      ['SALSA MC', 'Hortifrúti'], ['FAROFA DOURADA', 'Mercearia'], ['DESODORANTE SANITARIO', 'Limpeza e descartáveis'], ['AREIA MEDIA M3', 'Outros'], ['GARRAFA PET 2L', 'Outros'], ['PATE GOURMET 85G', 'Outros'],
+      ['BOV PE DE MOLEQUE', 'Outros'], ['CAMISA MOSTARDA M', 'Outros']];
+    eq('v95: seção pelo começo do nome', sob.map(x => N.secaoDe(P(x[0]))), sob.map(x => x[1]));
+    eq('v95: filé de peito e contra filé abreviado', ['FILE DE PEITO SADIA 1KG', 'CFILE BOV KG'].map(P), ['Frangos e aves', 'Carne bovina']);
+    eq('v95: nome da seção na tela', [N.rotuloSecao('Carnes e peixes'), N.rotuloSecao('Padaria')], ['Carnes, peixes e aves', 'Padaria']); }
   const rev = [['COLORAU 100G', 'Temperos e especiarias'], ['TEMP COLORAU 80G', 'Temperos e especiarias'], ['BOLO CONFEITADO MORANGO KG', 'Bolo'], ['BOLO CENOURA BANDEJA 400G', 'Bolo'], ['MIST BOLO LARANJA', 'Mistura para bolo'],
     ['MOSTARDA MACO', 'Mostarda (folha)'], ['HORT MOSTARDA', 'Mostarda (folha)'], ['MOSTARDA MARCA Y 180G', 'Mostarda'], ['DESOD AMB BOM AR', 'Odorizador'], ['CANELA BOVINA KG', 'Carne bovina'], ['ERVA DOCE CHA 10G', 'Chá'],
     ['DOG', 'Lanches'], ['DOG CALABRESA', 'Lanches'], ['DOGAO COMPLETO', 'Lanches'], ['CACH QUENTE', 'Lanches'], ['DOG FRANGO', 'Lanches'], ['X PICANHA', 'Lanches'], ['DOG ESPECIAL RACAO 10KG', 'Ração e petiscos pet'], ['DOG SHOP PET', 'Dog shop pet'],

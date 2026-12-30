@@ -981,6 +981,23 @@ Enquanto a remodelação não termina, `teste/` pode estar em uma versão mais n
 - Menu: Início, Lançamentos, Planejar (era Contas) e Análises (era Períodos). Os endereços internos continuam `#mes`, `#contas` e `#periodos`.
 - `analises.js`: painel no alto do Resumo (rosca das saídas, evolução de seis meses, previsão de caixa e compras; cada cartão leva à parte completa) e as partes de Planejar: Contas, Cartões, Metas e limites.
 
+## Versão 95: correções da 94, comércios em cartões e classificação
+
+- Análises não fica mais em "Carregando…" quando o período das compras pega um ano que ainda não tinha sido baixado: os anos dele são pedidos antes de conferir, e a espera diz qual período falta.
+- Setas na aba Compras andam o período que está à vista: com dias, o mesmo número de dias; com meses seguidos, o mesmo número de meses (`S.perCompras = 'mN:AAAA-MM'`). Nunca passam de hoje; chegando a hoje, voltam a ser "Últimos …". "Últimos N meses" só aparece quando os meses chegam ao mês de hoje; senão o título é "N meses".
+- A barra do período sabe quando a aba Compras está à vista por uma classe (`em-compras`), sem `:has()`, que o iOS anterior ao 15.4 não tem.
+- Janela "Período": a opção em uso fica marcada também depois das setas; com período próprio das compras, o calendário das outras abas aparece marcado à parte ("outras abas"); letra da opção marcada com o contraste do tema; o aviso de datas é anunciado; o foco volta ao título. Ícone de calendário no título do período.
+- Aba Compras: uma linha diz em que período estão as outras abas; "Voltar para dezembro 2026" com minúscula.
+- Busca de produto: o atalho do Resumo procura em todas as seções; sem resultado na seção aberta, aparece "Buscar em todas as seções (N)".
+- Cartões: a diferença curta diz contra o quê ("▲ R$ 3,50 vs. mês ant."). Preço médio da seção dividido só pelo gasto da mesma medida. "Detalhes" diz quantas compras estão sem itens.
+- PDF de "Gasto por produto": sempre a lista inteira por seção (com busca, todos os encontrados), mesmo com uma seção aberta ou só os 40 primeiros na tela.
+- Quadros que começam fechados abrem ao tocar em qualquer ponto da linha; a frase deles também chega ao leitor de tela.
+- Nome da seção igual em todo o app: "Carnes, peixes e aves" também na busca (`Nota.rotuloSecao`); buscar "aves" acha a seção.
+- "Gasto por comércio" em cartões (como as seções de produtos): total, parte do total, compras, média e última. Tocar abre as compras feitas lá no período (data, descrição, tipo, forma, parcelas e itens; cada uma abre o gasto) e "Mês a mês e produtos" leva à janela do comércio. O PDF continua com a lista.
+- Compra parcelada no comércio conta inteira, na data da compra (a 1ª parcela no período), como em "Gasto por produto" e na janela do comércio; parcela de compra feita antes do período fica fora. O quadro avisa quando há compra parcelada. O mesmo vale para os comércios do painel do Resumo.
+- Classificação: produto que nenhuma regra reconhece ganha a seção pelo começo do nome em vez de Outros (bebidas como vinho, cachaça, energético e refrigerante; pet como areia de gato, bifinho, coleira e tapete; doces como wafer, goiabada e bananinha; padaria como bisnaguinha, rosca e sonho; pratos prontos como self service, buffet, kibe, empada e canja; higiene como sabonete, lenço umedecido, algodão e protetor solar; e outros). Só vale quando antes ficaria em Outros. "Filé de peito" sem a palavra frango é Frangos e aves, e "CFILE BOV" é Carne bovina. Comparado com a versão 94 em 1.883 nomes, mudaram 62, todos saindo de Outros.
+- `S.prodLista` ("Ver todos os produtos em lista") continua valendo ao trocar de período, de propósito: dá para andar os meses vendo a lista.
+
 ## Versão 94: aba Compras por seção
 
 - O quadro "Gasto por produto" abre em cartões de seção (Carnes, peixes e aves; Frios; Hortifrúti…): total, parte do total, quantidade por medida (sem somar quilo com litro ou unidade), número de produtos, preço médio quando a seção inteira é da mesma medida e a diferença para o período anterior. Tocar abre só aquela seção, com os produtos como sempre foram; "Todas as seções" volta. O filtro "Todas as seções · Carnes…" saiu, porque os cartões fazem o papel dele.
