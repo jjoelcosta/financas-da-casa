@@ -14,7 +14,7 @@ python3 testes/telas/ver_gasto_e_itens.py   # ou um só
 - `CHROME=/caminho/do/chrome` se o Chrome não estiver em `/usr/bin/google-chrome`.
 - `APP=/outra/pasta` para testar outra cópia do app (padrão: a raiz do repositório).
 - `BASE=/pasta/da/versao/anterior python3 testes/telas/numeros_do_mes.py` compara os números do mês entre duas cópias: use antes de publicar uma mudança de tela, para ver que nenhuma conta mudou.
-- Os testes usam a data de hoje e dados de novembro e dezembro de 2026; alguns valores esperados dependem disso (`comum.py`, `SEED`).
+- Os dados são de novembro e dezembro de 2026 e o "hoje" do teste fica parado em 27/12/2026 (`comum.py`, `SEED` e `HOJE`); os valores esperados valem para esse dia. `HOJE=AAAA-MM-DD` existe para investigar um caso em outra data; com outro dia, vários testes acusam diferença só por causa da data.
 
 ## O que cada arquivo cobre
 
@@ -57,5 +57,18 @@ python3 testes/telas/ver_gasto_e_itens.py   # ou um só
 | `analises_v88.py` | menu novo, painel de Análises, partes de Planejar e o PDF completo |
 | `correcoes_v89.py` | excluir com o lançamento alterado no outro celular, ocultar valores, título do que vence, troca de tipo, PDF e deslizar para a direita |
 | `compras_v94.py` | aba Compras por seção: cartões, seção aberta, busca, Detalhes, comparação curta, linhas de comércios, mercados e relatório, e o PDF |
+| `compras_v96.py` | quadro "Preços que mudaram", evolução do preço por item na janela do produto, comércios em cartões e setas com "Últimos N meses" |
+| `pagamentos_v97.py` | "Gasto por comércio" só com compras e o quadro "Pagamentos e serviços": cartões por destino, filtro pela forma de pagamento (Pix, crédito…), totais que fecham, PDF |
+| `marcador_renomear_v97.py` | renomear um marcador: gastos, contas e entradas de todos os anos, orçamento e partes, Desfazer, e juntar com outro só com a caixa marcada |
 
 Quando uma regra do app mudar de propósito, atualize a verificação correspondente no mesmo envio, para os testes não ficarem velhos.
+
+
+## Revisão dos testes na versão 96 (30/12/2026)
+
+Os testes de tela tinham ficado para trás: as telas mudaram da versão 47 à 96 e 21 arquivos acusavam falha sem que o app estivesse errado. Todos foram conferidos, um por um, contra o app e as regras do README, e atualizados. Nenhum escondia erro do app.
+
+- **Relógio parado.** `comum.py` fixa o "hoje" do teste em 27/12/2026 (os valores esperados valem para esse dia). Os dados de exemplo são de novembro e dezembro de 2026; sem isso, o resultado mudava com o dia em que o teste rodava e tudo quebraria em janeiro.
+- **Categorias atuais.** Os dados de exemplo usam os nomes de hoje (Padaria, Restaurante, Dízimos e ofertas), não os de antes da versão 54.
+- **Ajudas novas em `comum.py`:** `aba(p,'produtos')` vai para uma aba de Análises, abre os quadros recolhidos e, na de Compras, mostra a lista inteira de produtos; `abrir_quadros(p)` abre os quadros recolhidos da tela; `COLAR_NOTA` imita colar o texto da nota na caixa (desde a versão 90 o app não lê mais a área de transferência).
+- **O que mudou de regra e os testes passaram a conferir:** salário da previsão pessoa por pessoa; entrada com data futura fica "a receber" e só entra no total do mês no dia; gasto fora do crédito com data futura fica programado; "Livre depois de pagar tudo" conta o que há a receber; com um marcador escolhido, Lançamentos mostra só ele; comércios em cartões; abas de Análises no lugar dos atalhos.

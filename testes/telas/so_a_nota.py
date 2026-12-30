@@ -1,7 +1,7 @@
 """v43: ler só a nota fiscal (sem detalhar itens) em qualquer gasto."""
 import asyncio
 from playwright.async_api import async_playwright
-from comum import abrir,APP
+from comum import abrir,APP,COLAR_NOTA
 F=[]
 def ok(n,c,d=''):
     print(('OK   ' if c else 'FALHA'),n,'' if c else str(d)[:700])
@@ -28,14 +28,14 @@ async def main():
             br,p,errs=await abrir(pw,APP,w); errs.clear()
             await p.evaluate("modulo('nota');0"); await p.wait_for_timeout(400)
             # 1. categoria sem itens: dois caminhos
-            await p.evaluate("formGasto();0"); await p.wait_for_timeout(500); await cat(p,'Restaurante e delivery')
+            await p.evaluate("formGasto();0"); await p.wait_for_timeout(500); await cat(p,'Restaurante')
             ok(f'{w}: categoria sem itens oferece "Ler a nota fiscal" e "Detalhar os itens"',await p.evaluate(VIS,'.pedir-nota') and await p.evaluate(VIS,'.pedir-itens') and not await p.evaluate(VIS,'.it-rapido'))
             b=await p.evaluate("[...document.querySelectorAll('#dlg .pedir-itens-fld .btn')].map(e=>{const r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.right),Math.round(r.height)]})")
             ok(f'{w}: os dois botões cabem na tela e têm altura de toque',all(x[0]>=0 and x[1]<=w and x[2]>=40 for x in b),b)
             await p.locator('#dlg .pedir-nota').click(); await p.wait_for_timeout(400); t=await p.evaluate(T)
             ok(f'{w}: "Ler a nota fiscal" abre a câmera e a foto, sem o campo de itens',await p.evaluate(VIS,'.qr-video')==False and 'Foto da nota' in t and 'Nota fiscal' in t and not await p.evaluate(VIS,'.it-rapido') and await p.evaluate(VIS,'.nota-detalhar') and 'Fica guardada só a nota' in t,t[-600:])
             # 2. colar a nota: só a nota fica, valor e loja preenchidos
-            await p.evaluate("(t)=>{const b=[...document.querySelectorAll('#dlg .btn')].find(e=>/^Colar/.test(e.textContent));navigator.clipboard.readText=async()=>t;b.click()}",NOTA); await p.wait_for_timeout(1500); t=await p.evaluate(T)
+            await p.evaluate(COLAR_NOTA,NOTA); await p.wait_for_timeout(1500); t=await p.evaluate(T)
             v=await p.evaluate("[document.querySelector('#f-valor').value,document.querySelector('#f-descricao').value]")
             ok(f'{w}: nota colada preenche o valor e mostra o que ficou guardado','45,90' in v[0] and 'Nota guardada neste gasto' in t and 'LANCHONETE TESTE' in t.upper() and 'Guardar também os 2 itens' in t and not await p.evaluate(VIS,'.it-rapido'),[v,t[-500:]])
             ok(f'{w}: nada escrito como "null" ou "undefined" na tela','null' not in t and 'undefined' not in t,t[-300:])
@@ -54,8 +54,8 @@ async def main():
             await p.locator('#dlg button[type=submit]').last.click(); await p.wait_for_timeout(900)
             ok(f'{w}: salvar sem mexer mantém a nota',await p.evaluate("(id)=>{const g=rows('gastos').find(x=>x.id===id);return !!g.nota&&g.nota.chave==='"+CH+"'&&!('itens' in g)}",gid))
             # 5. nota repetida avisa
-            await p.evaluate("formGasto();0"); await p.wait_for_timeout(500); await cat(p,'Restaurante e delivery'); await p.locator('#dlg .pedir-nota').click(); await p.wait_for_timeout(300)
-            await p.evaluate("(t)=>{const b=[...document.querySelectorAll('#dlg .btn')].find(e=>/^Colar/.test(e.textContent));navigator.clipboard.readText=async()=>t;b.click()}",NOTA); await p.wait_for_timeout(1500)
+            await p.evaluate("formGasto();0"); await p.wait_for_timeout(500); await cat(p,'Restaurante'); await p.locator('#dlg .pedir-nota').click(); await p.wait_for_timeout(300)
+            await p.evaluate(COLAR_NOTA,NOTA); await p.wait_for_timeout(1500)
             await p.evaluate("(()=>{const d=document.querySelector('#f-descricao');if(!d.value){d.value='Lanchonete';d.dispatchEvent(new Event('input'))}})()")
             await p.locator('#dlg button[type=submit]').last.click(); await p.wait_for_timeout(700); t=await p.evaluate(T)
             ok(f'{w}: a mesma nota lançada de novo avisa antes de salvar','Esta nota já foi lançada' in t,t[-400:])

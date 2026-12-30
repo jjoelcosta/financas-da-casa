@@ -25,72 +25,54 @@ async def abre(pw,w,perm=True,semApi=False):
     await p.goto('file://'+APP+'/index.html'); await p.wait_for_timeout(1500)
     await p.evaluate(SEED); await p.wait_for_timeout(600)
     return br,p,errs
-async def copia(p,t): await p.evaluate("t=>navigator.clipboard.writeText(t)",t)
-itens="(()=>[...document.querySelectorAll('#dlg .itens-fld input.it-nome, #dlg .itens-fld .it-nome input')].map(e=>e.value))()"
+# v90: "Colar nota" não pede mais o que está copiado ao aparelho (não funcionava no iPhone instalado). Abre a caixa com o cursor nela;
+# a pessoa toca e segura, escolhe Colar, e o app lê sozinho. O teste imita esse colar: põe o texto na caixa e dispara o evento "paste".
+COLA="t=>{const x=document.querySelector('#dlg .nota-txt');x.value=t;x.dispatchEvent(new Event('input',{bubbles:true}));x.dispatchEvent(new Event('paste',{bubbles:true}))}"
 async def main():
     async with async_playwright() as pw:
         for w in (320,390):
-            br,p,errs=await abre(pw,w)
-            # 1. nota copiada: um toque lê os itens
-            await p.evaluate("formGasto()"); await p.wait_for_timeout(400); await copia(p,NOTA)
-            await p.locator('#dlg button',has_text=re.compile('Colar (outra )?nota')).first.click(); await p.wait_for_timeout(1200)
+            br,p,errs=await abre(pw,w,perm=False); bt=p.locator('#dlg button',has_text=re.compile('Colar (outra )?nota')).first; cx=p.locator('#dlg .itens-fld textarea')
+            lido=await p.evaluate("(()=>{window.__lido=0;try{navigator.clipboard.readText=()=>{window.__lido++;return Promise.reject(new Error('x'))}}catch(e){}return 1})()")
+            # 1. o toque abre a caixa, com o cursor nela e a instrução; colar ali já lê a nota
+            await p.evaluate("formGasto()"); await p.wait_for_timeout(400); await bt.click(); await p.wait_for_timeout(300)
+            ok(f'{w}: "Colar nota" abre a caixa no primeiro toque, com o cursor nela e a instrução',await cx.is_visible() and await p.evaluate("document.activeElement.classList.contains('nota-txt')") and 'Toque e segure' in await p.locator('#dlg .cola-dica').inner_text())
+            ok(f'{w}: o app não pede ao aparelho o que está copiado',await p.evaluate("window.__lido")==0)
+            g=await p.evaluate("(()=>{const a=document.querySelector('#dlg .cola-area').getBoundingClientRect();return a.left>=0&&a.right<=innerWidth+.5})()"); ok(f'{w}: a caixa cabe na tela',g)
+            for _ in range(3): await bt.click(); await p.wait_for_timeout(150)
+            ok(f'{w}: tocar várias vezes não fecha a caixa',await cx.is_visible())
+            await p.evaluate(COLA,NOTA); await p.wait_for_timeout(900)
             t=(await p.locator('#dlg .itens-fld').inner_text()).replace('\xa0',' ')
             nomes=await p.evaluate("[...document.querySelectorAll('#dlg .itens-fld .item-cmp .ic-n>span')].map(e=>e.textContent).filter(v=>/ARROZ|LEITE/.test(v))")
-            ok(f'{w}: nota copiada: um toque em "Colar nota" já traz os itens','2 itens lidos' in t and len(nomes)>=2, t[:300])
-            ok(f'{w}: valor sugerido e caixa de texto fechada','20,26' in (await p.evaluate("document.getElementById('f-valor').value")) and not await p.locator('#dlg .itens-fld textarea').is_visible())
+            ok(f'{w}: colar na caixa já traz os itens, sem tocar em "Ler itens"','2 itens lidos' in t and len(nomes)>=2, t[:300])
+            ok(f'{w}: valor sugerido, caixa fechada e sem o texto colado guardado','20,26' in (await p.evaluate("document.getElementById('f-valor').value")) and not await cx.is_visible() and await p.evaluate("document.querySelector('#dlg .nota-txt').value")=='')
             # 2. com itens na lista, colar outra pede confirmação antes de trocar
-            await copia(p,NOTA.replace('12,90 12,90','13,90 13,90').replace('20,26','21,26'))
-            await p.locator('#dlg button',has_text=re.compile('Colar (outra )?nota')).first.click(); await p.wait_for_timeout(900)
+            await bt.click(); await p.wait_for_timeout(300); await p.evaluate(COLA,NOTA.replace('12,90 12,90','13,90 13,90').replace('20,26','21,26')); await p.wait_for_timeout(900)
             t=(await p.locator('#dlg .itens-fld').inner_text()).replace('\xa0',' ')
             ok(f'{w}: com itens na lista, pede o segundo toque antes de trocar','Isso troca os 2 itens' in t, t[-300:])
             await p.locator('#dlg button:has-text("Ler itens")').click(); await p.wait_for_timeout(700)
             v=(await p.locator('#dlg .itens-lista').inner_text()).replace('\xa0',' ')
             ok(f'{w}: segundo toque troca os itens','R$ 13,90' in v, v[:200])
             await p.evaluate("document.getElementById('dlg').close()")
-            # 3. copiado que não é nota: não aparece na tela
-            await p.evaluate("formGasto()"); await p.wait_for_timeout(400); await copia(p,'minha-senha-secreta-123 não é nota')
-            await p.locator('#dlg button',has_text=re.compile('Colar (outra )?nota')).first.click(); await p.wait_for_timeout(1000)
-            t=await p.locator('#dlg .itens-fld').inner_text(); tv=await p.locator('#dlg .itens-fld textarea').input_value()
-            ok(f'{w}: texto copiado que não é nota não fica na tela','não parece o texto de uma nota' in t and tv=='' and 'senha' not in t and await p.locator('#dlg .itens-fld textarea').is_visible(), [t[-200:],tv])
-            # dali a pessoa cola à mão e lê normalmente
-            await p.locator('#dlg .itens-fld textarea').fill(NOTA); await p.locator('#dlg button:has-text("Ler itens")').click(); await p.wait_for_timeout(700)
-            ok(f'{w}: colar à mão continua funcionando','2 itens lidos' in await p.locator('#dlg .itens-fld').inner_text())
+            # 3. colado que não é nota: avisa, não cria item, e o texto fica na caixa para a pessoa conferir ou limpar
+            await p.evaluate("formGasto()"); await p.wait_for_timeout(400); await bt.click(); await p.wait_for_timeout(300); await p.evaluate(COLA,'um texto qualquer que não é nota'); await p.wait_for_timeout(800)
+            t=await p.locator('#dlg .itens-fld').inner_text()
+            ok(f'{w}: texto que não é nota avisa e não cria item','Não reconheci itens' in t and await p.locator('#dlg .itens-fld .item-cmp').count()==0 and await cx.is_visible(), t[-200:])
+            await p.locator('#dlg .cola-limpar').click(); await p.wait_for_timeout(200); ok(f'{w}: "Limpar" esvazia a caixa',await cx.input_value()=='')
+            # dali a pessoa digita ou cola e toca em "Ler itens"
+            await cx.fill(NOTA); ok(f'{w}: a caixa diz quantas linhas chegaram','linhas coladas' in await p.locator('#dlg .cola-conta').inner_text())
+            await p.locator('#dlg button:has-text("Ler itens")').click(); await p.wait_for_timeout(700)
+            ok(f'{w}: "Ler itens" continua funcionando','2 itens lidos' in await p.locator('#dlg .itens-fld').inner_text())
             await p.evaluate("document.getElementById('dlg').close()")
-            # 4. nada copiado: abre a caixa
-            await p.evaluate("formGasto()"); await p.wait_for_timeout(400); await copia(p,'')
-            await p.locator('#dlg button',has_text=re.compile('Colar (outra )?nota')).first.click(); await p.wait_for_timeout(700)
-            ok(f'{w}: nada copiado: abre a caixa para colar',await p.locator('#dlg .itens-fld textarea').is_visible())
+            # 4. Cancelar e ✕ fecham a caixa, esvaziam, e o foco volta ao botão
+            for nome,sel in (('Cancelar','#dlg .itens-area button:has-text("Cancelar")'),('✕','#dlg .cola-x')):
+                await p.evaluate("formGasto()"); await p.wait_for_timeout(400); await bt.click(); await p.wait_for_timeout(250); await cx.fill('abc'); await p.locator(sel).click(); await p.wait_for_timeout(250)
+                ok(f'{w}: {nome} fecha a caixa, esvazia e devolve o foco ao botão',not await cx.is_visible() and await p.evaluate("document.querySelector('#dlg .nota-txt').value")=='' and await p.evaluate("/Colar (outra )?nota/.test(document.activeElement.textContent)"))
+                await p.evaluate("document.getElementById('dlg').close()")
+            # 5. navegador sem a função de colar: nada muda
             ok(f'{w}: sem erro de script',errs==[],errs[:3]); await br.close()
-            # 5. permissão negada e navegador sem a função: abre a caixa, como antes
-            for nome,kw in (('permissão negada',dict(perm=False)),('navegador sem a função de colar',dict(semApi=True))):
-                br,p,errs=await abre(pw,w,**kw)
-                await p.evaluate("formGasto()"); await p.wait_for_timeout(400)
-                await p.locator('#dlg button',has_text=re.compile('Colar (outra )?nota')).first.click(); await p.wait_for_timeout(900)
-                vis=await p.locator('#dlg .itens-fld textarea').is_visible()
-                await p.locator('#dlg .itens-fld textarea').fill(NOTA); await p.locator('#dlg button:has-text("Ler itens")').click(); await p.wait_for_timeout(700)
-                ok(f'{w}: {nome}: abre a caixa e lê o que for colado à mão',vis and '2 itens lidos' in await p.locator('#dlg .itens-fld').inner_text() and errs==[],errs[:2])
-                await br.close()
-            # 6. iPhone: a resposta só vem quando a pessoa toca no balão "Colar"; a caixa tem de abrir no primeiro toque e não fechar nos seguintes
-            br,p,errs=await abre(pw,w); bt=p.locator('#dlg button',has_text=re.compile('Colar (outra )?nota')).first; cx=p.locator('#dlg .itens-fld textarea')
-            await p.evaluate("window.__p=[];navigator.clipboard.readText=()=>new Promise((ok,no)=>__p.push({ok,no}));formGasto();0"); await p.wait_for_timeout(700)
-            await bt.click(); vis=await p.evaluate("!document.querySelector('#dlg .nota-txt').closest('.itens-area').hidden")
-            ok(f'{w}: a caixa abre no primeiro toque, sem esperar a resposta do aparelho',vis and 'toque nele' in await p.locator('#dlg .cola-dica').inner_text())
-            for _ in range(3): await bt.click(); await p.wait_for_timeout(200)
-            ok(f'{w}: tocar várias vezes não fecha a caixa',await cx.is_visible())
-            await p.evaluate("t=>{__p.slice(0,-1).forEach(x=>x.no(new Error('x')));__p[__p.length-1].ok(t)}",NOTA); await p.wait_for_timeout(700)
-            ok(f'{w}: quando o aparelho responde, os itens entram uma vez só','2 itens lidos' in await p.locator('#dlg .itens-fld').inner_text() and not await cx.is_visible())
-            await p.evaluate("document.getElementById('dlg').close();__p.length=0;formGasto();0"); await p.wait_for_timeout(600)
-            await bt.click(); await p.wait_for_timeout(250); await p.evaluate("__p[0].no(new Error('negado'))"); await p.wait_for_timeout(300)
-            ok(f'{w}: sem permissão, a caixa fica aberta e ensina a colar',await cx.is_visible() and 'Toque e segure' in await p.locator('#dlg .cola-dica').inner_text())
-            await p.evaluate("t=>{const x=document.querySelector('#dlg .nota-txt');x.value=t;x.dispatchEvent(new Event('paste'))}",NOTA); await p.wait_for_timeout(700)
-            ok(f'{w}: colar à mão já lê a nota, sem tocar em "Ler itens"','2 itens lidos' in await p.locator('#dlg .itens-fld').inner_text())
-            await p.evaluate("document.getElementById('dlg').close();__p.length=0;formGasto();0"); await p.wait_for_timeout(600)
-            await bt.click(); await p.wait_for_timeout(250); await p.locator('#dlg .itens-area button:has-text("Cancelar")').click(); await p.evaluate("t=>__p[0].ok(t)",NOTA); await p.wait_for_timeout(500)
-            ok(f'{w}: depois de Cancelar, uma resposta atrasada não entra','itens lidos' not in await p.locator('#dlg .itens-fld').inner_text() and not await cx.is_visible())
-            # 7. o pedido do iPhone trava a tela: a caixa tem de estar desenhada ANTES do pedido
-            await p.evaluate("document.getElementById('dlg').close();window.__f=0;window.__q=null;navigator.clipboard.readText=()=>{window.__q=window.__f;return new Promise((ok,no)=>setTimeout(()=>no(new Error('x')),50))};formGasto();0"); await p.wait_for_timeout(600)
-            await p.evaluate("(()=>{const b=[...document.querySelectorAll('#dlg button')].find(e=>/^Colar (outra )?nota/.test(e.textContent));b.click();const v=()=>{const a=document.querySelector('#dlg .nota-txt');if(a&&a.getClientRects().length)window.__f++;if(window.__f<40)requestAnimationFrame(v)};requestAnimationFrame(v)})()"); await p.wait_for_timeout(700)
-            q=await p.evaluate("window.__q"); ok(f'{w}: a caixa é desenhada antes de pedir o que foi copiado',q is not None and q>=1,q)
+            br,p,errs=await abre(pw,w,semApi=True); bt=p.locator('#dlg button',has_text=re.compile('Colar (outra )?nota')).first
+            await p.evaluate("formGasto()"); await p.wait_for_timeout(400); await bt.click(); await p.wait_for_timeout(300); await p.evaluate(COLA,NOTA); await p.wait_for_timeout(900)
+            ok(f'{w}: navegador sem a função de colar: abre a caixa e lê o que for colado','2 itens lidos' in await p.locator('#dlg .itens-fld').inner_text() and errs==[],errs[:2])
             ov=await p.evaluate("(()=>{const d=document.getElementById('dlg');return d.scrollWidth-d.clientWidth})()"); ok(f'{w}: sem rolagem lateral nem erro',ov<=0 and errs==[],[ov,errs[:2]]); await br.close()
     print('FALHAS:',F)
 if __name__=="__main__": asyncio.run(main())

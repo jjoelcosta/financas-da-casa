@@ -1,7 +1,7 @@
 """v44: avisos no Início e em Períodos: assinaturas, ritmo, resumo, alertas e o campo Pergunte (dados fictícios)."""
 import asyncio,os,re
 from playwright.async_api import async_playwright
-from comum import abrir,APP
+from comum import abrir,APP,abrir_quadros
 F=[];FOTOS=os.environ.get('FOTOS') or ''
 def ok(n,c,d=''):
     print(('OK   ' if c else 'FALHA'),n,'' if c else str(d)[:700])
@@ -61,9 +61,12 @@ async def main():
             await p.evaluate("go(S.mesHoje);0"); await p.wait_for_timeout(400)
             # vai para Períodos
             await p.locator('.av-assin').click(); await p.wait_for_timeout(900)
-            y=await p.evaluate("Math.round(document.querySelector('.av-tit').getBoundingClientRect().top)"); ok(f'{w}: a linha das assinaturas leva aos quadros de Períodos',await p.evaluate("S.view")=='periodos' and -5<=y<=200,y)
-            await p.evaluate("window.scrollTo(0,0)"); await p.locator('.atalhos .chip-btn',has_text='Avisos').click(); await p.wait_for_timeout(900)
-            y=await p.evaluate("Math.round(document.querySelector('.av-tit').getBoundingClientRect().top)"); ok(f'{w}: atalho Avisos em Períodos',-5<=y<=200,y)
+            # desde a v88 os quadros de avisos ficam na aba Avisos de Análises: a linha leva a ela, com o quadro das assinaturas aberto e à vista
+            NA_ABA="(()=>{const s=document.querySelector('[data-dobra=av-assinaturas]'),r=s?s.getBoundingClientRect():null;return [S.view,document.querySelector('.abas-per [aria-pressed=true]')?.dataset.abaBt,!!s&&!s.classList.contains('fechado'),r?Math.round(r.top):null,innerHeight]})()"
+            y=await p.evaluate(NA_ABA); ok(f'{w}: a linha das assinaturas leva à aba Avisos de Análises, com o quadro aberto e à vista',y[0]=='periodos' and y[1]=='avisos' and y[2] and -5<=y[3]<y[4],y)
+            await p.evaluate("window.scrollTo(0,0)"); await p.locator('[data-aba-bt="resumo"]').click(); await p.wait_for_timeout(300); await p.locator('[data-aba-bt="avisos"]').click(); await p.wait_for_timeout(900)
+            y=await p.evaluate("[document.querySelector('.abas-per [aria-pressed=true]')?.dataset.abaBt,[...document.querySelectorAll('.av-tit')].filter(e=>e.getClientRects().length).length]"); ok(f'{w}: a aba Avisos de Análises mostra os quadros',y[0]=='avisos' and y[1]>=1,y)
+            await abrir_quadros(p)
             t=await p.evaluate(CARD('Assinaturas e cobranças repetidas'))
             ok(f'{w}: assinaturas com valor, total por mês e em 12 meses',t and all(x in t for x in ('Filmes Já','Música Boa','R$ 44,90','R$ 21,90',brl(6680),brl(6680*12))),t)
             ok(f'{w}: destaca a que aumentou e a que não veio','Aumentou R$ 5,00 (era R$ 39,90)' in t and 'Não veio este mês (esperada por volta de 08/' in t,t)

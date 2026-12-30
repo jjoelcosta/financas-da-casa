@@ -29,14 +29,14 @@ async def main():
             await p.locator('#dlg button[type=submit]').last.click(); await p.wait_for_timeout(900)
             ok(f'{w}: salvou',await p.evaluate("!!rows('gastos').find(x=>x.descricao==='Mercearia do bairro')"))
             await p.evaluate("S.mes='2026-12';location.hash='periodos'"); await p.wait_for_timeout(1000)
-            for tit in ('Preço entre mercados',):
-                await p.locator(f'main h2:has-text("{tit}")').first.click(); await p.wait_for_timeout(500)
-            tx=(await p.inner_text('main')).replace('\xa0',' ')
-            i=tx.find('Gasto por produto'); bl=tx[i:i+1700]
-            ok(f'{w}: ovos somam 60 unidades em 2 embalagens, com o presumido indicado','60 un · 2 embalagens' in bl and 'tamanho presumido em 1 compra' in bl,bl[:700])
-            ok(f'{w}: banana sem peso fica numa linha à parte, fora da comparação','sem peso ou tamanho: fora da comparação de preço' in bl,bl[:900])
-            j=tx.find('Preço entre mercados'); bm=tx[j:j+900]
-            ok(f'{w}: entre mercados: ovos a R$ 0,70 e R$ 0,77 a unidade, sem número absurdo','Mercado Grande: R$ 0,70 a unidade' in bm and 'Mercearia do bairro: R$ 0,77 a unidade' in bm and 'R$ 23,00' not in bm,bm[:600])
+            await aba(p,'produtos')  # v94: aba Compras, quadros abertos e a lista inteira de produtos
+            import re
+            tx=re.sub(r'\s+',' ',(await p.inner_text('main')).replace('\xa0',' ').replace('\u00ad',''))  # v74: produtos e mercados em cartões; o texto vem em linhas soltas
+            i=tx.find('Gasto por produto'); bl=tx[i:tx.find('Gasto por comércio')]
+            ok(f'{w}: ovos somam 60 unidades em 2 embalagens, com o presumido indicado','Quantidade 60 un Embalagens 2' in bl and 'tamanho presumido em 1 compra' in bl,bl[:700])
+            ok(f'{w}: banana sem peso fica numa linha à parte, fora da comparação','Banana sem peso ou tamanho' in bl and 'fica fora da comparação de preço' in bl,bl[:900])
+            j=tx.find('Preço entre mercados'); bm=tx[j:j+1500]
+            ok(f'{w}: entre mercados: ovos a R$ 0,70 e R$ 0,77 a unidade, sem número absurdo',re.search(r'Ovos Mercado Grande( mais barato)? R\$ 0,70 a unidade Mercearia do bairro R\$ 0,77 a unidade',bm) and 'R$ 23,00' not in bm,bm[:600])
             ok(f'{w}: entre mercados: leite por litro, banana por quilo, arroz por quilo','R$ 4,50 o litro' in bm and 'R$ 7,00 o quilo' in bm and 'R$ 5,20 o quilo' in bm,bm[:700])
             o=await p.evaluate("document.documentElement.scrollWidth-document.documentElement.clientWidth"); ok(f'{w}: sem rolagem lateral',o<=0,o)
             ok(f'{w}: sem erro de script',[x for x in errs if 'fonts' not in x]==[],errs[:3])

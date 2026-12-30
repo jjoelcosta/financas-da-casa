@@ -13,7 +13,7 @@ FARM=nota('DROGARIA TESTE LTDA','11.111.111/0001-11',[('DIPIRONA 500MG',8.5),('S
 CESTA=nota('COMERCIAL XYZ LTDA','22.222.222/0001-22',[('ARROZ T1 5KG',25),('DETERGENTE',3),('BANANA PRATA',6),('PICANHA',60)])
 POUCO=nota('ZZZ LTDA','33.333.333/0001-33',[('ARROZ',5),('QWERTY',50),('ASDFG',40)])
 T="(document.querySelector('#dlg').innerText||'').replace(/\\u00a0/g,' ')"
-COLA="(t)=>{navigator.clipboard.readText=async()=>t;[...document.querySelectorAll('#dlg .btn')].find(e=>/^Colar (outra )?nota/.test(e.textContent)).click()}"
+from comum import COLAR_NOTA as COLA  # v90: a nota é colada na caixa, não lida da área de transferência
 cat=lambda p:p.evaluate("document.getElementById('f-categoria').value")
 async def novo(p,t,antes=None):
     await p.evaluate("document.querySelector('#dlg').open&&document.querySelector('#dlg').close();formGasto();0"); await p.wait_for_timeout(500)
@@ -38,7 +38,7 @@ async def main():
             # categorias novas entram na lista antiga, uma vez; tirar em Ajustes vale
             await p.evaluate("document.querySelector('#dlg').close();S.config=Object.assign({},S.config,{categorias:['Mercado','Farmácia','Minha','Outros']});delete S.config.catsV;0")
             r=await p.evaluate("(async()=>{const a=cfg().categorias;await saveConfig(f=>Object.assign({},f,{categorias:f.categorias.filter(x=>x!=='Ótica')}));const b=cfg().categorias;return [a.length,a.includes('Ótica'),a[a.length-1],b.includes('Ótica'),b.includes('Minha'),b.includes('Feira e hortifruti'),S.config.catsV]})()")
-            ok(f'{w}: lista antiga ganha as novas e o que for tirado não volta',r==[22,True,'Outros',False,True,True,46],r)
+            ok(f'{w}: lista antiga ganha as novas e o que for tirado não volta',r[0]>4 and r[1:6]==[True,'Outros',False,True,True] and isinstance(r[6],int) and r[6]>=46,r)  # o número de categorias novas e a versão da lista crescem com o app
             await p.evaluate("formGasto();0"); await p.wait_for_timeout(400)
             g=await p.evaluate("(()=>{const s=document.getElementById('f-categoria');return [[...s.querySelectorAll('optgroup')].map(x=>x.label),s.options.length,cfg().categorias.length]})()"); ok(f'{w}: lista completa em grupos, sem perder nenhuma','Alimentação' in g[0] and 'Outras' in g[0] and g[1]==g[2],g)
             await p.evaluate("document.querySelector('#dlg').close();0"); ok(f'{w}: sem erro de script',[x for x in errs if 'fonts' not in x]==[],errs[:3]); 

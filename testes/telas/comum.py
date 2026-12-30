@@ -3,8 +3,10 @@ import asyncio,json,os,sys
 APP=os.environ.get('APP') or os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..'))
 # cópia de uma versão anterior para comparar os números do mês (opcional): variável BASE
 BASE=os.environ.get('BASE') or ''
+HOJE=os.environ.get('HOJE') or '2026-12-27'
 CHROME=os.environ.get('CHROME') or '/usr/bin/google-chrome'
 from playwright.async_api import async_playwright
+# categorias com os nomes atuais do app (desde a v54: Padaria, Restaurante, Dízimos e ofertas)
 SEED="""()=>{const m='2026-12',pm='2026-11';let n=0;const id=()=>'x'+(n++);
 const cfg=Object.assign({},S.config||{});cfg.pessoas=['Ana','Bruno'];cfg.cartoes=['Nubank','Itaú'];
 cfg.locais=[{id:'A',nome:'Conta Itaú',tipo:'conta',dono:'Ana',inicial:1800,desde:pm},{id:'B',nome:'Vale alimentação',tipo:'outro',dono:'Bruno',inicial:300,desde:pm},{id:'C',nome:'Dinheiro',tipo:'dinheiro',dono:'',inicial:120,desde:pm}];
@@ -14,9 +16,9 @@ add('entradas',{descricao:'Salário Ana',tipo:'Salário',valor:6200*f,mes:mm,dat
 add('entradas',{descricao:'Salário Bruno',tipo:'Salário',valor:4100,mes:mm,data:mm+'-05',local:'A',quem:'Bruno'});
 add('entradas',{descricao:'Auxílio',tipo:'Auxílio-alimentação',valor:900,mes:mm,data:mm+'-01',local:'B',quem:'Bruno'});
 const g=(d,c,v,fo,dia,q,l,ct,ex)=>add('gastos',Object.assign({descricao:d,categoria:c,valor:Math.round(v*f*100)/100,forma:fo,data:mm+'-'+dia,mes:mm,quem:q,parcelas:1},l?{local:l}:{},ct?{cartao:ct}:{},ex||{}));
-g('Supermercado','Mercado',612.4,'Débito','03','Ana','A');g('Feira','Mercado',84,'Dinheiro','06','Bruno','C');g('Padaria','Padaria e lanches',37.5,'Vale','08','Bruno','B');
+g('Supermercado','Mercado',612.4,'Débito','03','Ana','A');g('Feira','Mercado',84,'Dinheiro','06','Bruno','C');g('Padaria','Padaria',37.5,'Vale','08','Bruno','B');
 g('Farmácia','Farmácia',129.9,'Crédito','09','Ana','','Nubank');g('Uber','Uber e apps de transporte',46.3,'Crédito','10','Bruno','','Nubank');g('Cinema','Lazer',88,'Crédito','12','Ana','','Itaú',{marcador:'Passeio'});
-g('Gasolina','Combustível',240,'Débito','13','Bruno','A');g('Restaurante','Restaurante e delivery',176,'Crédito','14','Ana','','Nubank');g('Curso','Cursos',199,'Pix','15','Bruno','A');g('Dízimo','Doações e dízimo',1000,'Pix','06','Ana','A');
+g('Gasolina','Combustível',240,'Débito','13','Bruno','A');g('Restaurante','Restaurante',176,'Crédito','14','Ana','','Nubank');g('Curso','Cursos',199,'Pix','15','Bruno','A');g('Dízimo','Dízimos e ofertas',1000,'Pix','06','Ana','A');
 const c=(nome,v,dia,pago)=>add('contas',Object.assign({nome,planejado:Math.round(v*f*100)/100,dia,mes:mm,pago},pago?{dataPago:mm+'-'+String(dia).padStart(2,'0'),local:'A',quem:'Ana'}:{}));
 c('Aluguel',2200,5,true);c('Internet',119.9,10,true);c('Energia',238,15,mm===pm);c('Condomínio',480,20,mm===pm);c('Faculdade',890,25,false);
 add('reservas',{descricao:'Reserva',valor:500,mes:mm,data:mm+'-06',mov:'aporte',local:'A',quem:'Ana'});}
@@ -27,6 +29,8 @@ async def abrir(pw,pasta,w=390):
     ctx=await br.new_context(viewport={'width':w,'height':844},service_workers='block',is_mobile=True,has_touch=True)
     # os testes antigos usam o formulário inteiro de uma vez (Aparência > Jeito de lançar > Completo); a tela rápida tem teste próprio (lancar_v87.py)
     await ctx.add_init_script("try{if(!localStorage.getItem('fin.lancar'))localStorage.setItem('fin.lancar','completo')}catch(e){}")
+    # o relógio do teste fica parado num dia fixo (variável HOJE, AAAA-MM-DD; padrão 27/12/2026: depois das datas dos dados de exemplo e com dias de sobra até o fim do mês), para o resultado não mudar com o dia em que o teste roda
+    await ctx.add_init_script("(()=>{const R=Date,d=new R('%sT12:00:00').getTime()-R.now();class D extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+d)}static now(){return R.now()+d}}window.Date=D})()"%HOJE)
     p=await ctx.new_page()
     async def rc(route): await route.fulfill(body='window.FINANCAS_CONFIG={}',content_type='application/javascript')
     await p.route('**/config.js*',rc)
@@ -36,3 +40,21 @@ async def abrir(pw,pasta,w=390):
     await p.goto('file://'+pasta+'/index.html'); await p.wait_for_timeout(1500)
     await p.evaluate(SEED); await p.evaluate("S.ajSec='tudo'"); await p.wait_for_timeout(800)
     return br,p,errs
+
+# desde a v88 muitos quadros começam recolhidos (o texto de dentro não entra no innerText e os botões não recebem clique): abre todos os que estiverem fechados na tela
+ABRIR_QUADROS="(()=>{let n=0;for(let i=0;i<3;i++)document.querySelectorAll('section.card.dobra.fechado').forEach(s=>{const b=s.querySelector('.dobra-bt');if(b){b.click();n++}});return n})()"
+async def abrir_quadros(p):
+    n=await p.evaluate(ABRIR_QUADROS); await p.wait_for_timeout(300); return n
+
+# v90: "Colar nota" abre a caixa e a pessoa cola nela (o app lê sozinho). Imita isso: toca no botão, põe o texto na caixa e dispara o "paste"
+COLAR_NOTA="(t)=>{const b=[...document.querySelectorAll('#dlg .btn')].find(e=>/^Colar (outra )?nota/.test(e.textContent.trim()));b.click();const x=document.querySelector('#dlg .nota-txt');x.value=t;x.dispatchEvent(new Event('input',{bubbles:true}));x.dispatchEvent(new Event('paste',{bubbles:true}))}"
+
+# v88/v94: Análises tem abas (resumo, produtos, categorias, evolucao, previsao, avisos); a aba Compras abre em cartões de seção.
+# Vai para a aba, abre os quadros recolhidos e, na de Compras, mostra a lista inteira de produtos (como os testes antigos esperam)
+async def aba(p,k,lista=True):
+    b=p.locator('.abas-per [data-aba-bt="%s"]'%k)
+    if await b.count(): await b.first.click(); await p.wait_for_timeout(400)
+    await abrir_quadros(p)
+    if lista and k=='produtos':
+        t=p.locator('.sec-todos')
+        if await t.count() and await t.first.is_visible(): await t.first.click(); await p.wait_for_timeout(300)

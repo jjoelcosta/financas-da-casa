@@ -26,7 +26,7 @@ async def main():
             ok(f'{w}: "Compras" é a segunda aba e as outras continuam',abas[:2]==['Resumo','Compras'] and set(abas)>={'Categorias','Evolução','Previsão','Avisos'},abas)
             await p.locator('[data-aba-bt="produtos"]').click(); await p.wait_for_timeout(400)
             tit=await p.evaluate("[...document.querySelectorAll('#app .card:not(.fora-aba)')].filter(e=>e.getClientRects().length).map(e=>[(e.querySelector('.dobra-bt')||e).innerText.trim().split('\\n')[0],e.classList.contains('fechado')])")
-            ok(f'{w}: a aba junta produtos, comércios, preço entre mercados e o atalho do relatório',[x[0] for x in tit]==['Gasto por produto','Gasto por comércio','Preço entre mercados','Relatório do ano'] and [x[1] for x in tit]==[False,True,True,False],tit)
+            ok(f'{w}: a aba junta produtos, comércios, pagamentos, preço entre mercados e o atalho do relatório',[x[0] for x in tit]==['Gasto por produto','Gasto por comércio','Pagamentos e serviços','Preço entre mercados','Relatório do ano'] and [x[1] for x in tit]==[False,True,True,True,False],tit)
             # v94: a aba abre em cartões de seção, e os dois quadros de baixo começam fechados; a lista inteira e os quadros abrem com um toque
             await p.locator('.sec-todos').click(); await p.locator('[data-dobra=comercios] .dobra-bt').click(); await p.locator('[data-dobra=mercados] .dobra-bt').click(); await p.wait_for_timeout(300)
             c=await p.evaluate(CARDS); ovos=next((x for x in c if x.startswith('Ovos')),'')
@@ -46,7 +46,7 @@ async def main():
             await p.locator('.per-titulo').click(); await p.wait_for_timeout(300); await p.locator('#dlg [data-per="3"]').click(); await p.wait_for_timeout(700)
             c3=await p.evaluate(CARDS); ovos3=next((x for x in c3 if x.startswith('Ovos')),'')
             ok(f'{w}: em 3 meses os ovos somam 120 un, 4 embalagens, R$ 68,00, 3 compras',all(t in ovos3 for t in ('120 un','Embalagens | 4','R$ 68,00','3 compras')),ovos3)
-            ok(f'{w}: o período próprio avisa que as outras abas não mudaram','out/26 a dez/26' in await p.locator('.tit-comp').inner_text() and 'Voltar para Dezembro 2026' in await p.locator('.compras-per').inner_text() and await p.evaluate("S.per")=='mes')
+            ok(f'{w}: o período próprio avisa que as outras abas não mudaram','out/26 a dez/26' in await p.locator('.tit-comp').inner_text() and 'voltar para dezembro 2026' in (await p.locator('.compras-per').inner_text()).lower() and await p.evaluate("S.per")=='mes')
             await p.locator('[data-aba-bt="resumo"]').click(); await p.wait_for_timeout(300)
             ok(f'{w}: o Resumo continua no mês (Saídas do mês, não dos 3 meses)','Dezembro 2026' in await p.evaluate("document.querySelector('#app').innerText"))
             await p.locator('[data-aba-bt="produtos"]').click(); await p.wait_for_timeout(300)
@@ -57,7 +57,9 @@ async def main():
             await p.locator('.prod-card').first.click(); await p.wait_for_timeout(500)
             ok(f'{w}: tocar no produto continua abrindo o mês a mês e o consumo',await p.evaluate("document.querySelector('#dlg').open") and 'Mês a mês' in await p.evaluate("document.querySelector('#dlg').innerText"))
             await p.evaluate("document.querySelector('#dlg').close()")
-            await p.locator('.com-lin').first.click(); await p.wait_for_timeout(500)
+            # v95: o comércio é um cartão; tocar mostra as compras do período e "Mês a mês e produtos" abre os detalhes dele
+            await p.locator('[data-dobra=comercios] .com-card').first.click(); await p.wait_for_timeout(500)
+            await p.locator('[data-dobra=comercios] button',has_text='Mês a mês e produtos').click(); await p.wait_for_timeout(600)
             ok(f'{w}: tocar no comércio continua abrindo os detalhes dele',await p.evaluate("document.querySelector('#dlg').open")); await p.evaluate("document.querySelector('#dlg').close()")
             # Lançamentos: o nome volta a aparecer inteiro (até duas linhas)
             await p.evaluate("S.store['gastos:2026'].push({id:'nomao',criado:1800000000999,descricao:'Supermercado Atacadista do Bairro Novo Horizonte',categoria:'Mercado',forma:'Pix',local:'A',data:'2026-12-22',mes:'2026-12',ano:2026,valor:10,quem:'Ana'});S.view='lancamentos';render(true)"); await p.wait_for_timeout(400)

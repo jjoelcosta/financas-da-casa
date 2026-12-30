@@ -37,7 +37,7 @@ async def main():
             await E("location.hash='mes'");await p.wait_for_timeout(400);await p.locator('.hero-olho').click();await p.wait_for_timeout(200)
             ok(f'{w}: mostrar de novo devolve tudo',await E("!document.querySelector('.val-oculto')&&!localStorage.getItem('fin.oculto')"))
             if w>360:
-                await p.locator('#top-busca').click();await p.wait_for_timeout(300);ok(f'{w}: a lupa abre a busca em todos os meses',await E("document.querySelector('#dlg-title').textContent==='Buscar em todos os meses'"));await E("document.querySelector('#dlg').close()")
+                await p.locator('#top-busca').click();await p.wait_for_timeout(300);ok(f'{w}: a lupa abre a busca, com a escolha do período (este mês até tudo)',await E("document.querySelector('#dlg').open&&document.querySelector('#dlg-title').textContent==='Buscar'&&/Este mês/.test(document.querySelector('#dlg').innerText)&&/Tudo/.test(document.querySelector('#dlg').innerText)"));await E("document.querySelector('#dlg').close()")
             await p.locator('#top-aj').click();await p.wait_for_timeout(400);ok(f'{w}: o perfil abre os Ajustes',await E("S.view==='ajustes'"));await E("location.hash='mes'");await p.wait_for_timeout(400)
             for cor in ('azul','grafite-claro','azul-profundo'):
                 await E("c=>{document.documentElement.setAttribute('data-cor',c)}",cor);await p.wait_for_timeout(80)

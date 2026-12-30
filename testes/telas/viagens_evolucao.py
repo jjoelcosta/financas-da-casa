@@ -78,12 +78,10 @@ async def main():
             await p.evaluate("document.querySelectorAll('dialog[open]').forEach(d=>d.close())")
             # ---- evolução: o mês de hoje aparece como em andamento
             await p.evaluate("S.mes=S.mesHoje;location.hash='periodos'"); await p.wait_for_timeout(900)
-            b=p.locator('main button:has-text("Ano")')
-            if await b.count(): await b.first.click(); await p.wait_for_timeout(900)
+            await p.evaluate("S.per='ano';render(true);0"); await p.wait_for_timeout(900)  # v94: o tipo de período (Ano) é escolhido na janela "Período"
             await p.evaluate("document.querySelectorAll('main .card.fechado header button, main .card.fechado header').forEach(e=>0)")
             # abre o quadro de contas e o de dízimo
-            for tit in ('Contas do dia a dia','Dízimos e ofertas'):
-                await p.locator(f'main h2:has-text("{tit}")').first.click(); await p.wait_for_timeout(500)
+            await aba(p,'evolucao')  # v88: os quadros de evolução ficam na aba Evolução, recolhidos
             t=(await p.inner_text('main')).replace('\xa0',' ')
             i=t.find('Contas do dia a dia'); bloco=t[i:i+900]
             ok(f'{w}: contas mostram o mês de hoje como em andamento','mês em andamento' in bloco and 'até agora' in bloco, bloco[:500])

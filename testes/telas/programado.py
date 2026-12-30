@@ -24,9 +24,9 @@ async def main():
             ok(f'{w}: o formulário avisa que a data é futura','Data futura: o valor só entra no saldo em '+dm in t,t[-400:])
             await p.locator('#dlg button[type=submit]').last.click(); await p.wait_for_timeout(900)
             b=await p.evaluate(SAL)
-            ok(f'{w}: a entrada programada não soma no local nem no total dos locais',b['A'][0]==a['A'][0] and b['A'][1]==a['A'][1] and b['tot']==a['tot'] and b['livre']==a['livre'],[a,b])
+            ok(f'{w}: a entrada programada não soma no local nem no total dos locais',b['A'][0]==a['A'][0] and b['A'][1]==a['A'][1] and b['tot']==a['tot'] and b['livre']==a['livre']+162100,[a,b])  # v47: "Livre depois de pagar tudo" conta o que há a receber no mês; o saldo de hoje, não
             ok(f'{w}: fica à parte, como a receber naquele local',b['A'][3]==162100 and b['prev']==[162100,0,1],b)
-            ok(f'{w}: o total de entradas do mês conta com ela (é o mês inteiro)',b['ent']==a['ent']+162100,[a['ent'],b['ent']])
+            ok(f'{w}: o total de entradas do mês só conta com ela no dia marcado (até lá é "a receber")',b['ent']==a['ent'],[a['ent'],b['ent']])
             ini=(await p.inner_text('main')).replace('\xa0',' ')
             ok(f'{w}: o Início mostra o que há a receber','a receber r$ 1.621,00 entra no saldo na data' in ' '.join(ini.lower().split()),ini[:500])  # v86: virou um quadrinho (nome, valor, explicação)
             await p.evaluate("(()=>{const o=JSON.parse(localStorage.getItem(DOBRAS)||'{}');o.locais=true;localStorage.setItem(DOBRAS,JSON.stringify(o));render(true)})();0"); await p.wait_for_timeout(400)
@@ -54,7 +54,7 @@ async def main():
             d=await p.evaluate(SAL)
             ok(f'{w}: gasto no Pix, reserva e transferência com data futura não saem do local ainda',d['A'][0]==a['A'][0] and d['C'][0]==a['C'][0] and d['tot']==a['tot'],[a,d])
             ok(f'{w}: ficam como programado para sair (a transferência não conta duas vezes no total)',d['A'][4]==20000+30000+5000 and d['C'][3]==5000 and d['prev'][0]==162100 and d['prev'][1]==50000 and d['prev'][2]==4,d)
-            ok(f'{w}: o gasto no crédito segue a regra da fatura, sem mexer em local',d['gas']==a['gas']+27000)
+            ok(f'{w}: o gasto no crédito segue a regra da fatura, sem mexer em local',d['gas']==a['gas']+7000,[a['gas'],d['gas']])  # o gasto no crédito (70) conta pela fatura; o do Pix com data futura (200) fica programado até o dia
             await p.evaluate("render(true);0"); await p.wait_for_timeout(500)
             v=[(await r.inner_text()).replace('\xa0',' ') for r in await p.locator('.lan-row',has_text='rogramado').all()]
             ok(f'{w}: Pix e reserva programados têm a etiqueta; o crédito não',any('Pix programado' in x and 'programado para '+dm in x for x in v) and any('Aporte programado' in x and 'programado para '+dm in x for x in v) and 'programado para' not in (await p.locator('.lan-row',has_text='Crédito futuro').first.inner_text()),v)

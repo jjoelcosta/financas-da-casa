@@ -40,7 +40,8 @@ async def main():
                 ok(f'{r}: o detalhe ocupa uma linha e o texto inteiro continua no lançamento (local e pessoa)',len(dt)>=10 and max(x[2] for x in dt)<=20 and any('Conta Itaú' in x[0] for x in dt) and any('Bruno' in x[0] for x in dt),dt[:4])
                 # v69: sem "undefined" no detalhe do marcador nem na busca em todos os meses (gasto à vista com parcelas:1)
                 await p.evaluate("abrirMarcadores('Passeio');0"); await p.wait_for_timeout(600); tm=await p.evaluate(T)
-                await p.evaluate("(()=>{document.querySelector('#dlg').close();abrirBusca();const q=document.getElementById('busca-q');q.value='Cinema';q.dispatchEvent(new Event('input'))})()"); await p.wait_for_timeout(900); tb=await p.evaluate(T)
+                await p.evaluate("(()=>{document.querySelector('#dlg').close();abrirBusca()})()"); await p.wait_for_timeout(700)  # a busca é um módulo carregado na hora
+                await p.evaluate("(()=>{const q=document.getElementById('busca-q');q.value='Cinema';q.dispatchEvent(new Event('input'))})()"); await p.wait_for_timeout(900); tb=await p.evaluate(T)
                 ok(f'{r}: marcador e busca em todos os meses sem "undefined"','Cinema' in tm and 'Cinema' in tb and 'undefined' not in tm+tb,[tm[-200:],tb[-200:]])
                 await p.evaluate("document.querySelector('#dlg').close()")
                 # --- 3. menu +: uma linha de fatura que abre a escolha; todas as funções do menu continuam

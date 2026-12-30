@@ -83,7 +83,7 @@ async def main():
             # aviso de viagem em curso no mês (hoje = 21/12 no relógio do teste?)
             # ---- Períodos: quadros novos
             await p.evaluate("location.hash='periodos'"); await p.wait_for_timeout(1200)
-            tp=(await p.inner_text('main')).replace('\xa0',' ')
+            tp=(await p.evaluate("document.querySelector('main').textContent")).replace('\xa0',' ')  # v88: os quadros ficam em abas e recolhidos; o texto de todos continua na página
             achou=[k for k in ('Contas do dia a dia','Comparar dois meses','Cartão de crédito','Salários','Dízimos e ofertas','Viagens e passeios','Gasto por produto') if k.lower() in tp.lower()]
             ok(f'{w}: quadros novos em Períodos',len(achou)>=6,achou)
             print('   títulos de quadro:',await p.evaluate("[...document.querySelectorAll('main h2')].map(e=>e.textContent.trim()).join(' | ')"))

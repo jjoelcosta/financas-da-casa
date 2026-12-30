@@ -40,8 +40,10 @@ async def main():
             u=await p.evaluate(ULT); ok(f'{w}: valor, categoria e Salvar gravam o gasto completo',await p.evaluate("rows('gastos').length")==n0+1 and u['v']==86.3 and u['c']=='Farmácia' and u['d']==hj and u['q']=='Ana' and u['l']=='A' and not await p.evaluate("document.querySelector('#dlg').open"),u)
             # 4. sugestão pelo valor; escolha à mão vence
             await mais(); await tecla('24000'); await W(600); ok(f'{w}: R$ 240,00 sugere Combustível pelo histórico',await p.evaluate("document.getElementById('f-categoria').value")=='Combustível' and await p.locator('.lr-sug').is_visible(),await p.evaluate("document.getElementById('f-categoria').value"))
-            await p.locator('.cat-btn[data-k="Lazer"]').tap(); await tecla('0'); await W(600)
-            ok(f'{w}: depois de escolher à mão, o valor não troca mais a categoria',await p.evaluate("document.getElementById('f-categoria').value")=='Lazer' and not await p.locator('.lr-sug').is_visible())
+            # a categoria tocada é uma das que estão à vista (os atalhos seguem as mais usadas), diferente da sugerida
+            km=await p.evaluate("[...document.querySelectorAll('.cat-btn[data-k]')].filter(b=>b.getClientRects().length&&b.dataset.k!=='Combustível'&&!/Outra/.test(b.textContent)).map(b=>b.dataset.k)[0]")
+            await p.locator(f'.cat-btn[data-k="{km}"]').tap(); await tecla('0'); await W(600)
+            ok(f'{w}: depois de escolher à mão, o valor não troca mais a categoria',await p.evaluate("document.getElementById('f-categoria').value")==km and not await p.locator('.lr-sug').is_visible(),km)
             # 5. detalhes
             await p.locator('.lr-abre').tap(); await W()
             t=await p.evaluate("document.querySelector('.lr-det').innerText")
@@ -53,7 +55,7 @@ async def main():
             if not await p.evaluate("document.querySelector('#dlg').open"): await mais(); await tecla('240000'); await p.locator('.lr-abre').tap(); await W()
             await p.evaluate("(()=>{const e=document.getElementById('f-data');e.value='';e.dispatchEvent(new Event('change'))})()"); await p.locator('.lr-volta').tap(); await W(200)
             ok(f'{w}: voltar leva ao valor',await p.evaluate(FASE)=='rapida'); await p.locator('.btn.salvar').tap(); await W()
-            ok(f'{w}: erro num campo dos detalhes abre os detalhes nele',await p.evaluate(FASE)=='detalhes' and 'Data' in await p.evaluate("document.querySelector('#form-err').textContent") and await p.locator('#f-data').is_visible())
+            ok(f'{w}: erro num campo dos detalhes abre os detalhes nele',await p.evaluate(FASE)=='detalhes' and 'Quando' in await p.evaluate("document.querySelector('#form-err').textContent") and await p.locator('#f-data').is_visible())
             # 6. crédito parcelado
             await p.locator('.lr-chip:text-is("Hoje")').tap(); await p.locator('.seg-op:text-is("Crédito")').tap(); await W(200)
             ok(f'{w}: no crédito aparecem cartão e parcelas, e some "De onde saiu"',await p.locator('.lr-chip:text-is("Nubank")').is_visible() and await p.locator('#f-parcelas').is_visible() and not await p.locator('.lr-contas').is_visible())
@@ -61,7 +63,7 @@ async def main():
             ok(f'{w}: o selo resume cartão e parcelas','Nubank' in await p.locator('.lr-selo').inner_text() and '3x' in await p.locator('.lr-selo').inner_text(),await p.locator('.lr-selo').inner_text())
             n0=await p.evaluate("rows('gastos').length"); await p.locator('.btn.salvar').tap(); await W(500); ok(f'{w}: salva as 3 parcelas',await p.evaluate("rows('gastos').length")==n0+3)
             # 7. QR code: um toque, com e sem itens
-            for k in ('Mercado','Restaurante e delivery'):
+            for k in ('Mercado','Restaurante'):
                 await p.evaluate("window.__cam=0"); await mais(); await cat(k); await p.locator('.lr-atalho',has_text='QR').tap(); await W(700)
                 ok(f'{w}: Ler QR code abre a câmera no mesmo toque ({k}); negada, o aviso fica à vista',await p.evaluate("window.__cam")==1 and 'Não consegui abrir a câmera' in await p.evaluate("document.querySelector('.lr-det').innerText"),await p.evaluate("window.__cam"))
                 ok(f'{w}: Foto e Colar continuam nos detalhes ({k})',await p.locator('#dlg .it-foto').is_visible() and await p.locator('#dlg .it-colar').is_visible()); await p.evaluate("document.querySelector('#dlg').close()")
@@ -73,7 +75,7 @@ async def main():
             await mais(); await tecla('9900'); await p.locator('.lr-tipos [data-tipo=conta]').tap(); await W()
             ok(f'{w}: trocar para Conta abre a conta fixa com o valor e a troca no alto',await p.evaluate("document.getElementById('f-valorC').value.replace(/\\u00a0/g,' ')")=='R$ 99,00' and await p.locator('.lr-tipos').is_visible() and await p.locator('#f-nome').is_visible())
             await p.locator('.lr-tipos .lr-outros').tap(); await W(); t=await p.evaluate("document.querySelector('#dlg').innerText")
-            ok(f'{w}: "…" abre o menu com todas as outras opções',all(x in t for x in ('Gasto','Entrada','Conta fixa','Reserva ou investimento','Transferir','fatura','Calendário','Viagem ou passeio','Marcadores','Importar extrato','Buscar em todos')),t); await p.evaluate("document.querySelector('#dlg').close()")
+            ok(f'{w}: "…" abre o menu com todas as outras opções',all(x in t for x in ('Gasto','Entrada','Conta fixa','Reserva ou investimento','Transferir','fatura','Calendário','Viagem ou passeio','Marcadores','Importar extrato','Buscar')),t); await p.evaluate("document.querySelector('#dlg').close()")
             # 9. itens digitados não se perdem ao voltar nem ao trocar de tipo
             await mais(); await cat('Mercado'); await p.locator('.lr-abre').tap(); await W(); await p.locator('.it-rapido').fill('arroz 27,90'); await p.keyboard.press('Enter'); await W(400); await p.locator('.lr-volta').tap(); await W(200)
             ok(f'{w}: a soma dos itens vai para o valor grande',await val()=='R$ 27,90' and '27,90' in await p.evaluate("document.querySelector('.lr-valor').textContent"),await val())

@@ -65,7 +65,7 @@ async def main():
                 await novo(p); await p.locator('#dlg input.foto-arq').set_input_files(os.path.join(FOTOS,'nao_e_nota.jpg')); t=await espera(p)
                 ok(f'{w}: foto que não é nota: avisa, dá as dicas e não inventa item','Não consegui ler os itens' in t and 'nota esticada' in t and await p.evaluate("document.getElementById('f-valor').value")=='' and 'itens lidos' not in await p.evaluate(T),t[:200])
                 # 4. categoria que não pede itens ("só a nota"): a foto guarda a nota e o valor
-                await novo(p,'Restaurante e delivery'); await p.locator('#dlg .pedir-nota').click(); await p.wait_for_timeout(300)
+                await novo(p,'Restaurante'); await p.locator('#dlg .pedir-nota').click(); await p.wait_for_timeout(300)
                 await p.locator('#dlg input.foto-arq').set_input_files(os.path.join(FOTOS,'cupom_ficticio.jpg')); await espera(p); tx=await p.evaluate(T)
                 ok(f'{w}: no modo "só a nota", a foto guarda a nota e preenche o valor','Nota guardada neste gasto' in tx and '174,18' in await p.evaluate("document.getElementById('f-valor').value"),tx[-300:])
                 await p.evaluate("document.querySelector('#dlg').close()")

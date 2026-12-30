@@ -28,7 +28,7 @@ async def main():
             ok(f'{w}: deslizar um gasto mostra Repetir, Editar e Excluir',await E(ACS)==['Repetir','Editar','Excluir'],await E(ACS))
             g=await E("[...document.querySelectorAll('.dz-acoes button')].map(b=>{const r=b.getBoundingClientRect(),c=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return[r.width>=44&&r.height>=44&&r.right<=innerWidth,b.contains(c)]})")
             ok(f'{w}: os botões têm tamanho de toque e ficam à vista',all(a and b for a,b in g),g)
-            ok(f'{w}: o gesto não abriu a folha, e a dica sumiu',not await E("document.querySelector('#dlg').open||!!document.querySelector('.dz-dica')"))
+            ok(f'{w}: o gesto não abriu a folha, e a dica sumiu',not await E("document.querySelector('#dlg').open||[...document.querySelectorAll('.dz-dica')].some(d=>getComputedStyle(d).visibility!=='hidden')"))  # v90: pelo gesto a dica fica invisível no lugar (a lista não pula) e some no desenho seguinte
             if os.environ.get('FOTO') and w==390: await p.screenshot(path=os.environ['FOTO'])
             await p.touchscreen.tap(60,y);await p.wait_for_timeout(350)
             ok(f'{w}: tocar na linha aberta só fecha',await E("!document.querySelector('.dz-acoes')&&!document.querySelector('#dlg').open"))

@@ -1,6 +1,6 @@
 import asyncio,json
 from playwright.async_api import async_playwright
-from comum import abrir,APP,BASE,CHROME
+from comum import abrir,APP,BASE,CHROME,abrir_quadros
 P=APP
 F=[]
 def ok(n,c,d=''):
@@ -52,21 +52,23 @@ async def main():
             await p.locator('.filtro-bt',has_text='Cartões').click(); await p.locator('.filtro-ops:not([hidden]) .chip-btn',has_text='Todos').click(); await p.wait_for_timeout(200)
             await p.locator('.filtro-bt',has_text='Marcadores').click(); await p.wait_for_timeout(200)
             await p.locator('.filtro-ops:not([hidden]) .chip-btn',has_text='Festa').click(); await p.wait_for_timeout(300)
-            vis=await p.evaluate("[...document.querySelectorAll('.lan-row')].filter(r=>!r.hidden).length"); inf=(await p.inner_text('.filtro-info')).replace('\xa0',' ')
+            vis=await p.evaluate("[...document.querySelectorAll('.lan-row')].filter(r=>!r.hidden).length"); inf=(await p.inner_text('.lan-marc-tot')).replace('\xa0',' ')
             ok(f'{w}: filtrar por marcador mostra só os marcados',vis==2 and '2 lançamentos' in inf,[vis,inf])
-            await p.get_by_role('button',name='Limpar filtros').click(); await p.wait_for_timeout(400)
+            await p.get_by_role('button',name='Ver todos os lançamentos').click(); await p.wait_for_timeout(400)  # com marcador escolhido, o botão de limpar tem este nome
             ok(f'{w}: Limpar filtros volta tudo',await p.evaluate("[...document.querySelectorAll('.lan-row')].filter(r=>!r.hidden).length")>10 and await p.evaluate("S.filtro.cartao+S.filtro.marcador")=='')
             ov=await p.evaluate("document.documentElement.scrollWidth-document.documentElement.clientWidth"); ok(f'{w}: Lançamentos sem rolagem lateral',ov<=0,ov)
             # 3 e 5 Períodos
             await p.evaluate("location.hash='#periodos';0"); await p.wait_for_timeout(900)
-            at=await p.evaluate("[...document.querySelectorAll('.atalhos .chip-btn')].map(b=>{const r=b.getBoundingClientRect();return [b.textContent,Math.round(r.left),Math.round(r.right),Math.round(r.height)]})")
-            ok(f'{w}: Períodos tem atalhos para as partes, dentro da tela','Previsão' in [a[0] for a in at] and 'Relatório' in [a[0] for a in at] and len(at)>=3 and all(a[1]>=0 and a[2]<=w and a[3]>=40 for a in at),at)
-            await p.locator('.atalhos .chip-btn',has_text='Relatório').click(); await p.wait_for_timeout(2000)
+            # v88/v94: os atalhos viraram as abas de Análises (uma fileira que rola); o Relatório do ano tem uma linha de atalho na aba Compras
+            at=await p.evaluate("[...document.querySelectorAll('.abas-per .pill')].map(b=>{b.scrollIntoView({inline:'nearest',block:'nearest'});const r=b.getBoundingClientRect();return [b.textContent,Math.round(r.left),Math.round(r.right),Math.round(r.height)]})")
+            ok(f'{w}: Análises tem abas para as partes, cada uma alcançável dentro da tela','Previsão' in [a[0] for a in at] and 'Compras' in [a[0] for a in at] and len(at)>=3 and all(a[1]>=0 and a[2]<=w and a[3]>=40 for a in at),at)
+            await p.locator('.abas-per [data-aba-bt="produtos"]').click(); await p.wait_for_timeout(500); await p.locator('.la-bt').click(); await p.wait_for_timeout(2000)
             y=await p.evaluate("(()=>{const c=[...document.querySelectorAll('.card')].find(x=>/Relatório do ano/.test(x.querySelector('h2')?.textContent||''));return Math.round(c.getBoundingClientRect().top)})()")
             ok(f'{w}: o atalho leva até o Relatório do ano (fica à vista)',0<=y<700,y)
             await p.evaluate("(()=>{const o=JSON.parse(localStorage.getItem(DOBRAS)||'{}');o.previsao=false;localStorage.setItem(DOBRAS,JSON.stringify(o));render(true)})();0"); await p.wait_for_timeout(500)
-            await p.locator('.atalhos .chip-btn',has_text='Previsão').click(); await p.wait_for_timeout(900)
-            ok(f'{w}: o atalho abre o quadro se estiver recolhido',(await p.evaluate(CARD('Previsão de caixa')))[1]==False)
+            await p.locator('.abas-per [data-aba-bt="previsao"]').click(); await p.wait_for_timeout(600)
+            fe=(await p.evaluate(CARD('Previsão de caixa')))[1]; await abrir_quadros(p)
+            ok(f'{w}: na aba Previsão, o quadro recolhido abre com um toque',fe==True and (await p.evaluate(CARD('Previsão de caixa')))[1]==False,fe)
             g=await p.evaluate("(()=>{const g=document.querySelector('.prev-graf');if(!g)return null;const r=g.getBoundingClientRect();return [g.getAttribute('aria-label').replace(/\\u00a0/g,' '),g.querySelectorAll('circle').length,Math.round(r.left),Math.round(r.right),Math.round(r.height),g.querySelector('.pg-eixo').innerText]})()")
             ok(f'{w}: previsão tem gráfico com um ponto por mês e descrição para leitor de tela',g and g[1]==8 and 'Saldo previsto de hoje a jun/27' in g[0] and 'o menor é' in g[0] and g[2]>=0 and g[3]<=w and g[4]>=100 and 'hoje' in g[5] and 'jun/27' in g[5],g)
             await p.locator('.prev-seg button',has_text='12 meses').click(); await p.wait_for_timeout(400)
@@ -74,7 +76,7 @@ async def main():
             ov=await p.evaluate("document.documentElement.scrollWidth-document.documentElement.clientWidth"); ok(f'{w}: Períodos sem rolagem lateral',ov<=0,ov)
             # 6 aparência
             await p.evaluate("location.hash='#ajustes';0"); await p.wait_for_timeout(900)
-            ok(f'{w}: Ajustes tem Aparência com tema e cor',await p.locator('.ap-tema button').count()==3 and await p.locator('.ap-cor').count()==5)
+            ok(f'{w}: Ajustes tem Aparência com tema e cor',await p.locator('.ap-tema button').count()==3 and await p.locator('.ap-cor').count()==7)  # v72: Grafite claro e Azul profundo
             cl=await p.evaluate("[getComputedStyle(document.body).backgroundColor,getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()]")
             await p.locator('.ap-tema button',has_text='Escuro').click(); await p.wait_for_timeout(400)
             es=await p.evaluate("[getComputedStyle(document.body).backgroundColor,getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),document.documentElement.getAttribute('data-theme'),localStorage.getItem('fin.tema'),getComputedStyle(document.querySelector('.card')).backgroundColor,getComputedStyle(document.querySelector('.card')).color]")

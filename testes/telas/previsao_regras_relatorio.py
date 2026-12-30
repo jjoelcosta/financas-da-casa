@@ -1,6 +1,6 @@
 import asyncio,sys,json
 from playwright.async_api import async_playwright
-from comum import abrir,APP,BASE,CHROME
+from comum import abrir,APP,BASE,CHROME,aba,abrir_quadros
 P=APP
 F=[]
 def ok(n,c,d=''):
@@ -14,7 +14,7 @@ async def main():
         for w in (320,390):
             br,p,errs=await abrir(pw,P,w); errs.clear()
             # ---------- previsão ----------
-            await p.evaluate("location.hash='#periodos';0"); await p.wait_for_timeout(900)
+            await p.evaluate("location.hash='#periodos';0"); await p.wait_for_timeout(900); await aba(p,'previsao')  # v88: a previsão fica na aba Previsão de Análises
             t=await p.evaluate(CARD('Previsão de caixa'))
             d=await p.evaluate("(()=>{const d=dadosPrevisao(6),pr=Previsao.projetar(d.saldo,d.linhas);return {saldo:d.saldo,fim:saldosLocais('2026-12').total.fim,ms:d.mediaSal,mv:d.mediaVar,L:pr.linhas.map(l=>[l.mes,l.entradas,l.contas,l.faturas,l.variavel,l.saldo,l.saldoMedia,!!l.entEst,!!l.contasEst])}})()")
             L=d['L']
@@ -26,7 +26,7 @@ async def main():
             import re
             def brl(c): 
                 s=f"{abs(c)/100:,.2f}".replace(',','X').replace('.',',').replace('X','.'); return ('-' if c<0 else '')+'R$ '+s
-            ok(f'{w}: a tela mostra o saldo previsto de janeiro e marca média e contas repetidas',brl(L[1][5]).replace('-','') in t and '(média)' in t and '(contas repetidas)' in t and 'resto do mês' in t,[brl(L[1][5]),t])
+            ok(f'{w}: a tela mostra o saldo previsto de janeiro e marca média e contas repetidas',brl(L[1][5]).replace('-','') in t and ' média' in t and ' repetidas' in t and 'resto do mês' in t,[brl(L[1][5]),t])
             await p.locator('.prev-seg button',has_text='Com a média do dia a dia').click(); await p.wait_for_timeout(400); t=await p.evaluate(CARD('Previsão de caixa'))
             ok(f'{w}: cenário com a média muda os saldos',brl(L[2][6]).replace('-','') in t and await p.locator('.prev-seg button[aria-pressed=true]',has_text='Com a média').count()==1,[brl(L[2][6]),t])
             await p.locator('.prev-seg button',has_text='12 meses').click(); await p.wait_for_timeout(500)
@@ -44,9 +44,10 @@ async def main():
             await p.evaluate("""(()=>{(S.store['contas:2027']=S.store['contas:2027']||[]).push({id:'f1',criado:1,nome:'Aluguel',planejado:2300,dia:5,mes:'2027-01',ano:2027});
               (S.store['entradas:2027']=S.store['entradas:2027']||[]).push({id:'f2',criado:1,descricao:'13º',tipo:'Salário',valor:12000,mes:'2027-01',data:'2027-01-05',local:'A',quem:'Ana',ano:2027});memoSaldos=null})();0""")
             l1=await p.evaluate("(()=>{const l=dadosPrevisao(6).linhas[1];return [l.entradas,!!l.entEst,l.contas,!!l.contasEst]})()")
-            ok(f'{w}: com entrada e conta lançadas em janeiro, usa as lançadas',l1==[1200000,False,230000,False],l1)
+            ok(f'{w}: com entrada e conta lançadas em janeiro, usa as lançadas e estima só o que falta',l1==[1610000,True,402790,True],l1)  # salário pessoa por pessoa: o da Ana lançado (12.000) + a média do Bruno (4.100); o Aluguel lançado (2.300) + as outras contas repetidas (1.727,90)
             await p.evaluate("(()=>{S.store['contas:2027']=[];S.store['entradas:2027']=[];memoSaldos=null})();0")
             # ---------- relatório do ano ----------
+            await aba(p,'evolucao')  # v88: o Relatório do ano fica na aba Evolução
             t=await p.evaluate(CARD('Relatório do ano'))
             ok(f'{w}: Períodos tem o quadro Relatório do ano',t is not None and await p.locator('#rel-ano').count()==1)
             await p.locator('.rel-abrir button').click(); await p.wait_for_timeout(600); t=await p.evaluate(T)
@@ -105,7 +106,7 @@ async def main():
             bt=await p.evaluate("[...document.querySelectorAll('#dlg .actions button')].map(b=>{const r=b.getBoundingClientRect();return [b.textContent,Math.round(r.left),Math.round(r.right),Math.round(r.height)]})")
             ok(f'{w}: tela do gasto tem Criar regra, com os botões dentro da tela','Criar regra' in [b[0] for b in bt] and all(b[1]>=0 and b[2]<=w and b[3]>=44 for b in bt),bt)
             await p.get_by_role('button',name='Criar regra').click(); await p.wait_for_timeout(500); t=await p.evaluate(T)
-            ok(f'{w}: Criar regra abre com o texto e a categoria do gasto e conta os já lançados',await p.input_value('#f-t')=='Padaria' and await p.evaluate("document.getElementById('f-c').value")=='Padaria e lanches' and '2 gastos já lançados têm esse texto, todos nessa categoria' in t,t)
+            ok(f'{w}: Criar regra abre com o texto e a categoria do gasto e conta os já lançados',await p.input_value('#f-t')=='Padaria' and await p.evaluate("document.getElementById('f-c').value")=='Padaria' and '2 gastos já lançados têm esse texto, todos nessa categoria' in t,t)
             await p.select_option('#f-c','Mercado'); await p.wait_for_timeout(300)
             await p.locator('#f-todos').check(); await p.locator('#dlg button[type=submit]').last.click(); await p.wait_for_timeout(900)
             r2=await p.evaluate("[cfg().regrasCat.find(r=>r.t==='Padaria'),rows('gastos').filter(g=>g.descricao==='Padaria').map(g=>g.categoria)]")

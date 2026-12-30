@@ -28,7 +28,7 @@ async def main():
         await p.evaluate("document.querySelector('#dlg').close();0")
         await p.evaluate("(()=>{S.store['entradas:2027'].push({id:'e10',criado:2,descricao:'Sal',tipo:'Salário',valor:7000,mes:'2027-01',data:'2027-01-05',local:'A',quem:'Ana',ano:2027});memoSaldos=null})();0")
         l=await p.evaluate("(()=>{const l=dadosPrevisao(6).linhas[1];return [l.entradas,l.entEst]})()")
-        ok('com o salário lançado, usa só o que está lançado',l==[750000,False],l)
+        ok('com o salário de uma pessoa lançado, usa o dela e estima só o da outra',l==[1160000,True],l)  # salário pessoa por pessoa: o da Ana lançado (7.000 + 500) e a média do Bruno (4.100), que ainda não lançou
         # troca de tela com folha aberta
         await p.evaluate("window.scrollTo(0,500);0"); await p.wait_for_timeout(200)
         await p.evaluate("formGasto();0"); await p.wait_for_timeout(300)

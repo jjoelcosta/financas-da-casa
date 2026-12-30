@@ -17,9 +17,9 @@ async def main():
             br,p,errs=await abrir(pw,APP,w); errs.clear()
             # ---- gasto novo: a parte de itens depende da categoria
             await p.evaluate("formGasto();0"); await p.wait_for_timeout(500)
-            casos=[('Mercado',True,'Onde comprou (opcional)'),('Farmácia',True,'Onde comprou (opcional)'),('Padaria e lanches',True,'Onde comprou (opcional)'),('Pets',True,'Onde comprou (opcional)'),
-                   ('Uber e apps de transporte',False,'Trajeto ou motivo (opcional)'),('Combustível',False,'Posto (opcional)'),('Restaurante e delivery',False,'Onde foi (opcional)'),
-                   ('Plano de saúde',False,'Médico, clínica ou plano (opcional)'),('Assinaturas e streaming',False,'Qual serviço (opcional)'),('Dízimo',False,'Para quem (opcional)'),
+            casos=[('Mercado',True,'Onde comprou (opcional)'),('Farmácia',True,'Onde comprou (opcional)'),('Padaria',True,'Onde comprou (opcional)'),('Pets',True,'Onde comprou (opcional)'),
+                   ('Uber e apps de transporte',False,'Trajeto ou motivo (opcional)'),('Combustível',False,'Posto (opcional)'),('Restaurante',False,'Onde foi (opcional)'),
+                   ('Plano de saúde',False,'Médico, clínica ou plano (opcional)'),('Assinaturas e streaming',False,'Qual serviço (opcional)'),('Dízimos e ofertas',False,'Para quem (opcional)'),
                    ('Impostos e taxas',False,'Qual (opcional)'),('Lazer',False,'O que foi (opcional)'),('Outros',False,'Descrição (opcional)')]
             for k,itens,rot in casos:
                 await cat(p,k); e=await p.evaluate(EST)
@@ -38,15 +38,15 @@ async def main():
             ok(f'{w}: com item já lançado, trocar para Uber não esconde os itens',e['itens'] and not e['pedir'],e)
             await p.evaluate(FECHA)
             # botão "Detalhar os itens" numa categoria que não pede
-            await p.evaluate("formGasto();0"); await p.wait_for_timeout(400); await cat(p,'Restaurante e delivery')
+            await p.evaluate("formGasto();0"); await p.wait_for_timeout(400); await cat(p,'Restaurante')
             bt=p.locator('#dlg .pedir-itens'); g=await bt.bounding_box()
             ok(f'{w}: o botão de detalhar itens está na tela e tem 44 px',g and g['x']>=0 and g['x']+g['width']<=w and g['height']>=44,g)
             await bt.click(); await p.wait_for_timeout(400); e=await p.evaluate(EST)
-            ok(f'{w}: Detalhar os itens abre a parte de itens com o cursor no campo, sem mudar a categoria',e['itens'] and not e['pedir'] and e['cat']=='Restaurante e delivery' and await p.evaluate("document.activeElement.classList.contains('it-rapido')"),e)
+            ok(f'{w}: Detalhar os itens abre a parte de itens com o cursor no campo, sem mudar a categoria',e['itens'] and not e['pedir'] and e['cat']=='Restaurante' and await p.evaluate("document.activeElement.classList.contains('it-rapido')"),e)
             await r.fill('pizza 60; refri 9'); await r.press('Enter'); await p.wait_for_timeout(300)
             await p.fill('#f-descricao','Pizzaria Teste'); await p.locator('#dlg button[type=submit]').last.click(); await p.wait_for_timeout(900)
             g=await p.evaluate("(()=>{const g=rows('gastos').find(x=>x.descricao==='Pizzaria Teste');return g?[g.valor,g.categoria,(g.itens||[]).length,'pedirItens' in g,'itens' in g&&!Array.isArray(g.itens)]:null})()")
-            ok(f'{w}: salva o gasto com os itens e sem campo estranho no registro',g==[69,'Restaurante e delivery',2,False,False],g)
+            ok(f'{w}: salva o gasto com os itens e sem campo estranho no registro',g==[69,'Restaurante',2,False,False],g)
             # gasto de serviço: salva limpo
             await p.evaluate("formGasto();0"); await p.wait_for_timeout(400); await cat(p,'Uber e apps de transporte')
             await p.evaluate("(()=>{const v=document.getElementById('f-valor');v.value='2350';v.dispatchEvent(new Event('input',{bubbles:true}));v.dispatchEvent(new Event('change',{bubbles:true}))})();0")
