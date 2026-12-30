@@ -56,5 +56,6 @@ python3 testes/telas/ver_gasto_e_itens.py   # ou um só
 | `deslizar_v88.py` | deslizar as linhas com toque de verdade: abrir, voltar, rolar, excluir e desfazer, repetir, pagar; mouse e teclado |
 | `analises_v88.py` | menu novo, painel de Análises, partes de Planejar e o PDF completo |
 | `correcoes_v89.py` | excluir com o lançamento alterado no outro celular, ocultar valores, título do que vence, troca de tipo, PDF e deslizar para a direita |
+| `compras_v94.py` | aba Compras por seção: cartões, seção aberta, busca, Detalhes, comparação curta, linhas de comércios, mercados e relatório, e o PDF |
 
 Quando uma regra do app mudar de propósito, atualize a verificação correspondente no mesmo envio, para os testes não ficarem velhos.

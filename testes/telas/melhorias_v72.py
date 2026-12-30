@@ -66,8 +66,9 @@ async def main():
             c=await p.evaluate("[document.querySelectorAll('.cartao-grupo').length,document.querySelectorAll('.cartao-grupo .cartao-lin').length,[...document.querySelectorAll('.cg-cab b')].map(e=>e.innerText)]")
             ok(f'{w}: cada cartão aparece uma vez, com as faturas dele embaixo',c[0]==len(set(c[2])) and c[1]>c[0],c)
             await p.evaluate("S.view='periodos';render(true)"); await p.wait_for_timeout(500)
-            a=await p.evaluate("(()=>{const n=document.querySelector('.abas-per');return [...n.querySelectorAll('button')].every(b=>{const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})})()")
-            ok(f'{w}: todas as abas de Períodos à vista, sem rolar para o lado',a)
+            a=await p.evaluate("(()=>{const n=document.querySelector('.abas-per');const bs=[...n.querySelectorAll('button')],tops=new Set(bs.map(b=>Math.round(b.getBoundingClientRect().top)));return tops.size===1&&getComputedStyle(n).overflowX==='auto'&&bs.every(b=>{b.scrollIntoView({inline:'nearest',block:'nearest'});const r=b.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+.5})&&document.documentElement.scrollWidth<=innerWidth})()")
+            # v94: as abas ficam numa fileira só, que rola de lado (a página não); todas se alcançam
+            ok(f'{w}: todas as abas de Períodos numa fileira que rola, cada uma alcançável',a)
             nm=await p.evaluate("(()=>{S.ajSec='cartoes';S.view='ajustes';render(true);const b=document.querySelector('.nota-mais');if(!b)return null;const p=b.previousElementSibling,a=p.getBoundingClientRect().height;b.click();return [a,p.getBoundingClientRect().height,b.innerText]})()")
             ok(f'{w}: explicação comprida abre com "saiba mais"',bool(nm) and nm[1]>nm[0] and nm[2]=='mostrar menos',nm)
             ok(f'{w}: sem erro de script',not [e for e in errs if 'fonts' not in e],errs[:3])

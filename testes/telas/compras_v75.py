@@ -26,7 +26,9 @@ async def main():
             ok(f'{w}: "Compras" é a segunda aba e as outras continuam',abas[:2]==['Resumo','Compras'] and set(abas)>={'Categorias','Evolução','Previsão','Avisos'},abas)
             await p.locator('[data-aba-bt="produtos"]').click(); await p.wait_for_timeout(400)
             tit=await p.evaluate("[...document.querySelectorAll('#app .card:not(.fora-aba)')].filter(e=>e.getClientRects().length).map(e=>[(e.querySelector('.dobra-bt')||e).innerText.trim().split('\\n')[0],e.classList.contains('fechado')])")
-            ok(f'{w}: a aba junta produtos, comércios e preço entre mercados, já abertos',[x[0] for x in tit]==['Gasto por produto','Gasto por comércio','Preço entre mercados'] and not any(x[1] for x in tit),tit)
+            ok(f'{w}: a aba junta produtos, comércios, preço entre mercados e o atalho do relatório',[x[0] for x in tit]==['Gasto por produto','Gasto por comércio','Preço entre mercados','Relatório do ano'] and [x[1] for x in tit]==[False,True,True,False],tit)
+            # v94: a aba abre em cartões de seção, e os dois quadros de baixo começam fechados; a lista inteira e os quadros abrem com um toque
+            await p.locator('.sec-todos').click(); await p.locator('[data-dobra=comercios] .dobra-bt').click(); await p.locator('[data-dobra=mercados] .dobra-bt').click(); await p.wait_for_timeout(300)
             c=await p.evaluate(CARDS); ovos=next((x for x in c if x.startswith('Ovos')),'')
             # dezembro: 3 cartelas = 90 ovos; 18 + 33 = R$ 51,00; R$ 0,57 a unidade; R$ 17,00 por cartela; 2 compras
             ok(f'{w}: ovos do mês: 90 un, 3 embalagens, R$ 51,00, R$ 0,57 a unidade, R$ 17,00 por embalagem, 2 compras',all(t in ovos for t in ('90 un','Embalagens | 3','R$ 51,00','R$ 0,57 a unidade','R$ 17,00','2 compras')),ovos)
@@ -41,14 +43,14 @@ async def main():
             nomes=[x.split(' | ')[0] for x in await p.evaluate(CARDS)]; ok(f'{w}: ordenar por nome',nomes==sorted(nomes) and len(nomes)==3,nomes)
             await p.locator('.prod-ordem').select_option('gasto'); await p.wait_for_timeout(200)
             # período próprio: 3 meses (out a dez) inclui a compra de outubro
-            await p.locator('.cp-bts .pill',has_text='3 meses').click(); await p.wait_for_timeout(600)
+            await p.locator('.per-titulo').click(); await p.wait_for_timeout(300); await p.locator('#dlg [data-per="3"]').click(); await p.wait_for_timeout(700)
             c3=await p.evaluate(CARDS); ovos3=next((x for x in c3 if x.startswith('Ovos')),'')
             ok(f'{w}: em 3 meses os ovos somam 120 un, 4 embalagens, R$ 68,00, 3 compras',all(t in ovos3 for t in ('120 un','Embalagens | 4','R$ 68,00','3 compras')),ovos3)
-            ok(f'{w}: o período próprio avisa que as outras abas não mudaram','out/26 a dez/26' in await p.locator('.compras-per').inner_text() and await p.evaluate("S.per")=='mes')
+            ok(f'{w}: o período próprio avisa que as outras abas não mudaram','out/26 a dez/26' in await p.locator('.tit-comp').inner_text() and 'Voltar para Dezembro 2026' in await p.locator('.compras-per').inner_text() and await p.evaluate("S.per")=='mes')
             await p.locator('[data-aba-bt="resumo"]').click(); await p.wait_for_timeout(300)
             ok(f'{w}: o Resumo continua no mês (Saídas do mês, não dos 3 meses)','Dezembro 2026' in await p.evaluate("document.querySelector('#app').innerText"))
             await p.locator('[data-aba-bt="produtos"]').click(); await p.wait_for_timeout(300)
-            await p.locator('.cp-bts .pill').first.click(); await p.wait_for_timeout(500)
+            await p.locator('.cp-voltar').click(); await p.wait_for_timeout(500)
             ok(f'{w}: voltar ao período do alto',next((x for x in await p.evaluate(CARDS) if x.startswith('Ovos')),'').count('90 un')==1)
             m=await p.evaluate("[...document.querySelectorAll('.merc-card')].filter(e=>e.getClientRects().length).map(e=>e.innerText.replace(/\\u00a0/g,' ').replace(/\\n+/g,' | '))")
             ok(f'{w}: preço entre mercados em cartões, com o mais barato marcado e a diferença',len(m)==3 and all('mais barato' in x and 'Diferença' in x for x in m),m)
