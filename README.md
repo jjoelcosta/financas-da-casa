@@ -981,6 +981,21 @@ Enquanto a remodelação não termina, `teste/` pode estar em uma versão mais n
 - Menu: Início, Lançamentos, Planejar (era Contas) e Análises (era Períodos). Os endereços internos continuam `#mes`, `#contas` e `#periodos`.
 - `analises.js`: painel no alto do Resumo (rosca das saídas, evolução de seis meses, previsão de caixa e compras; cada cartão leva à parte completa) e as partes de Planejar: Contas, Cartões, Metas e limites.
 
+## Versão 94: aba Compras por seção
+
+- O quadro "Gasto por produto" abre em cartões de seção (Carnes, peixes e aves; Frios; Hortifrúti…): total, parte do total, quantidade por medida (sem somar quilo com litro ou unidade), número de produtos, preço médio quando a seção inteira é da mesma medida e a diferença para o período anterior. Tocar abre só aquela seção, com os produtos como sempre foram; "Todas as seções" volta. O filtro "Todas as seções · Carnes…" saiu, porque os cartões fazem o papel dele.
+- A busca de produto continua: digitando, os produtos aparecem direto, de todas as seções (ou só da seção aberta). A ordem vale dentro da seção e na busca. Com uma seção só, a lista aparece direto, como antes.
+- O nome guardado da seção não mudou ("Carnes e peixes"); na tela aparece "Carnes, peixes e aves".
+- As frases de explicação do quadro ficam atrás do botão "Detalhes". O filtro em uso continua à vista.
+- Cartão do produto: na tela, só a diferença para o período anterior, na linha do "ver compras"; a frase inteira aparece ao abrir o produto.
+- "Gasto por comércio" e "Preço entre mercados" começam fechados, numa linha com uma frase do que têm dentro; tocar abre o quadro inteiro (quem já tinha aberto ou fechado fica como deixou). Uma terceira linha leva ao Relatório do ano, que continua em Evolução.
+- PDF: sai como antes, com a lista inteira por seção, as frases e a comparação por extenso.
+- "Ver todos os produtos em lista" (abaixo dos cartões) mostra a lista inteira, com a ordem escolhida, como era antes.
+- Período num lugar só: as duas fileiras (Semana/Mês/Trimestre/Semestre/Ano e "Compras de") saíram do alto. Ficou uma linha com as setas, o título do período e o PDF; tocar no título abre a janela "Período", com o calendário (vale para todas as abas), os últimos 7, 15, 30, 45, 60 ou 90 dias, os últimos 2, 3, 6 ou 12 meses e "Escolher as datas" (até 366 dias). Dias, meses seguidos e datas valem para a aba Compras (produtos e comércios); nas outras abas o título continua no calendário. Em dias ou datas, as compras entram pela data de cada uma (como na semana: da compra parcelada entra só a primeira parcela), a comparação é com o mesmo número de dias logo antes, e as setas andam esse mesmo número de dias. "Voltar para …" desfaz.
+- `S.perCompras`: `0` (calendário), número (últimos N meses), `'dN'` (últimos N dias até hoje) ou `'r:AAAA-MM-DD:AAAA-MM-DD'` (datas). Funções: `faixaCompras()`, `periodoCompras(P)`, `abrirPeriodo()`.
+- As abas de Análises ficam numa fileira só, que rola de lado, com a aba em uso sublinhada.
+- No quadro "Gasto por produto" ficam à vista o total, a diferença para o período anterior, a busca e os cartões. Os três números do resumo, o valor do período anterior, as frases e as compras sem itens abrem em "Detalhes".
+
 ## Versão 93: sem o campo de busca em Análises
 
 - O campo "Buscar" do topo de Análises saiu, a pedido. A busca continua na lupa do topo (em Análises e em Lançamentos) e no "…".

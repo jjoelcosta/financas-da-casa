@@ -106,7 +106,7 @@ const IC={mes:'R4,5,16,15,3|M4 10h16M9 3v4M15 3v4',lista:'M9 6h11M9 12h11M9 18h1
   marcador:'M4 4h7l9 9-7 7-9-9z|M8 8h.01',pergunta:'C12,12,8.5|M9.5 9.5a2.5 2.5 0 015 0c0 1.7-2.5 2-2.5 4M12 17h.01',pessoa:'C12,8,3.5|M5 20c1-4 4-6 7-6s6 2 7 6',
   combustivel:'M5 20V5a1 1 0 011-1h7a1 1 0 011 1v15M4 20h11M14 9h2l2 2v6a1.5 1.5 0 003 0V8l-3-3M7 8h5',tesoura:'C6,7,2.5|C6,17,2.5|M8 8.5L20 17M8 15.5L20 7',
   sofa:'M4 12V9a2 2 0 012-2h12a2 2 0 012 2v3M3 12h18v5H3zM5 17v2M19 17v2',porquinho:'M5 11a6 5 0 0112 0v3l2 1v3h-3l-1 2h-2v-2H9v2H7l-1-2a5 5 0 01-1-7z|M15 10h.01',
-  generico:'C12,12,8.5|C12,12,3',editar:'M4 20h4L19 9l-4-4L4 16z',pontos:'C6,12,1.2|C12,12,1.2|C18,12,1.2',lixo:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',repetir:'M20 11a8 8 0 1 0-2 6M20 5v6h-6',subir:'M12 19V5M6 11l6-6 6 6',descer:'M12 5v14M6 13l6 6 6-6',lupa:'C11,11,6.5|M16 16l4 4',olho:'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z|C12,12,2.8',olhoFechado:'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z|C12,12,2.8|M4.5 19.5l15-15',dica:'M9 17a5.5 5.5 0 1 1 6 0v2H9z|M10 21.5h4',apagar:'M9 6h11v12H9l-5-6z|M12.5 10l4 4M16.5 10l-4 4',
+  generico:'C12,12,8.5|C12,12,3',editar:'M4 20h4L19 9l-4-4L4 16z',pontos:'C6,12,1.2|C12,12,1.2|C18,12,1.2',ovo:'M12 3c3.5 0 6 5.5 6 10a6 6 0 0 1-12 0c0-4.5 2.5-10 6-10z',spray:'M9 9h6v11H9z|M10 9V5h4l2 2M10 5H7',lixo:'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',repetir:'M20 11a8 8 0 1 0-2 6M20 5v6h-6',subir:'M12 19V5M6 11l6-6 6 6',descer:'M12 5v14M6 13l6 6 6-6',lupa:'C11,11,6.5|M16 16l4 4',olho:'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z|C12,12,2.8',olhoFechado:'M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z|C12,12,2.8|M4.5 19.5l15-15',dica:'M9 17a5.5 5.5 0 1 1 6 0v2H9z|M10 21.5h4',apagar:'M9 6h11v12H9l-5-6z|M12.5 10l4 4M16.5 10l-4 4',
   qr:'R4,4,6,6,1.2|R14,4,6,6,1.2|R4,14,6,6,1.2|M14 14h2.5v2.5H14zM18.5 14H20M14 19.5h2M18.5 17.5V20H20',camera:'M4 8.5h3l1.6-2.3h6.8L17 8.5h3v10.5H4z|C12,13.5,3.2',colar:'R6,5,12,15,2|M9.5 5V3.8h5V5|M9.5 11h5M9.5 15h3.5'};
 const temIc=k=>Object.prototype.hasOwnProperty.call(IC,k);
 /* ícone montado uma vez por nome e tamanho; cada uso leva uma cópia (a tela do mês desenha centenas) */
@@ -2999,14 +2999,44 @@ function dadosPeriodo(P){
   const entradas=sum(E,x=>cents(x.valor)),gastos=sum(G,x=>cents(x.valor)),contas=sum(C,contaValor),reservas=sum(R,x=>cents(x.valor));
   return{E,G,C,R,entradas,gastos,contas,reservas,saidas:gastos+contas+reservas,saldo:entradas-gastos-contas-reservas};
 }
+/* v94: escolha do período de Análises, numa janela só. Calendário vale para todas as abas; dias, meses seguidos e datas valem para a aba Compras */
+function abrirPeriodo(){
+  const dlg=$('#dlg'),v=S.perCompras||0,f=typeof faixaCompras==='function'?faixaCompras():null,hj=hoje();
+  const cal=(k,l)=>h('button',{type:'button',class:'pill','data-per':k,'aria-pressed':String(!v&&S.per===k),onclick(){const era=S.per;S.per=k;S.perCompras=0;S.prodTodos=false;
+    if(k==='semana'&&era!=='semana')S.semana=segundaDe(hj.slice(0,7)===S.mes?hj:S.mes+'-01');dlg.close();render(true)}},l);
+  const prop=(val,l)=>h('button',{type:'button',class:'pill','data-per':String(val),'aria-pressed':String(v===val),onclick(){S.perCompras=val;S.prodTodos=false;if(typeof escolherAbaPer==='function')escolherAbaPer('produtos');dlg.close();render(true)}},l);
+  const de=h('input',{type:'date',class:'per-de',value:f&&!f.ult?f.ini:addDias(hj,-29),'aria-label':'De'}),ate=h('input',{type:'date',class:'per-ate',value:f&&!f.ult?f.fim:hj,'aria-label':'Até'}),erro=h('p',{class:'note neg per-erro',role:'alert'});erro.hidden=true;
+  const aplicar=()=>{const a=de.value,b=ate.value,ok=/^\d{4}-\d\d-\d\d$/;let msg='';
+    if(!ok.test(a)||!ok.test(b))msg='Escolha as duas datas.';else if(a>b)msg='A data "De" tem de ser antes da data "Até".';else if(Math.round((Date.parse(b)-Date.parse(a))/864e5)+1>366)msg='Escolha até 366 dias. Para mais tempo, use "Ano" ou "12 meses".';
+    if(msg){erro.textContent=msg;erro.hidden=false;return}
+    S.perCompras='r:'+a+':'+b;S.prodTodos=false;if(typeof escolherAbaPer==='function')escolherAbaPer('produtos');dlg.close();render(true)};
+  const grupo=(t,...x)=>h('div',{class:'per-grupo',role:'group','aria-label':t},h('span',{class:'per-rot'},t),h('div',{class:'per-ops'},x));
+  dlg.replaceChildren(h('div',{class:'folha per-folha'},
+    h('div',{class:'form-top'},h('span',{class:'alca','aria-hidden':'true'}),h('h2',{id:'dlg-title'},'Período'),h('button',{type:'button',class:'fechar','aria-label':'Fechar',onclick:()=>dlg.close()},svgIco('fechar',20))),
+    grupo('Pelo calendário',cal('semana','Semana'),cal('mes','Mês'),cal('trimestre','Trimestre'),cal('semestre','Semestre'),cal('ano','Ano')),
+    grupo('Últimos dias',[7,15,30,45,60,90].map(n=>prop('d'+n,n+' dias'))),
+    grupo('Últimos meses',[2,3,6,12].map(n=>prop(n,n+' meses'))),
+    h('div',{class:'per-grupo',role:'group','aria-label':'Escolher as datas'},h('span',{class:'per-rot'},'Escolher as datas'),
+      h('div',{class:'per-datas'},h('label',null,h('span',null,'De'),de),h('label',null,h('span',null,'Até'),ate)),erro,
+      h('button',{type:'button',class:'btn primary per-aplicar',onclick:aplicar},'Ver este período')),
+    h('p',{class:'note'},'O calendário vale para todas as abas. Últimos dias, últimos meses e datas escolhidas valem para a aba Compras (produtos e comércios); as outras abas continuam no calendário.')));
+  mostraDlg(dlg)}
+/* v94: andar o período de Análises (setas e gesto de deslizar fazem o mesmo). Na aba Compras à vista, com dias ou datas escolhidas, anda esse mesmo número de dias */
+function moverPeriodo(n){const P=periodoAtual(),naCompras=!!document.querySelector('#app .abas-per [data-aba-bt="produtos"][aria-pressed="true"]'),f=naCompras&&typeof faixaCompras==='function'?faixaCompras():null;
+  if(f){S.perCompras='r:'+addDias(f.ini,f.n*n)+':'+addDias(f.fim,f.n*n);S.prodTodos=false;render(true);return}
+  if(P.semana){S.semana=addDias(P.ini,7*n);render(true)}else go(addMes(S.mes,P.passo*n))}
 function viewPeriodos(){
   const P=periodoAtual(),D=dadosPeriodo(P),out=[];
-  const mover=n=>{if(P.semana){S.semana=addDias(P.ini,7*n);render(true)}else go(addMes(S.mes,P.passo*n))};
+  /* na aba Compras com dias ou datas escolhidas, as setas andam esse mesmo número de dias */
+  const mover=moverPeriodo;
   const abrirMes=m=>{S.view='mes';location.hash='mes';go(m)};
-  out.push(h('div',{class:'seg seg-per',role:'group','aria-label':'Tipo de período'},[['semana','Semana'],['mes','Mês'],['trimestre','Trimestre'],['semestre','Semestre'],['ano','Ano']].map(([k,l])=>
-    h('button',{type:'button','aria-pressed':String(S.per===k),onclick(){const era=S.per;S.per=k;if(k==='semana'&&era!=='semana')S.semana=segundaDe(hoje().slice(0,7)===S.mes?hoje():S.mes+'-01');render(true)}},l))));
-  out.push(stepper(P.label,()=>mover(-1),()=>mover(1),h('button',{class:'btn small',type:'button',onclick:exportarPDF,'aria-label':'Exportar PDF'},h('span',{class:'so-largo'},'Exportar '),'PDF')));
-  const anos=P.semana?anosSemana(P):[anoDe(P.meses[0]),anoDe(P.meses[0])+1];
+  /* v94: um período só, numa linha. O título abre a escolha (calendário, últimos dias, últimos meses ou datas); com período próprio das compras, a aba Compras mostra o dele */
+  const Pc=typeof periodoCompras==='function'?periodoCompras(P):P;
+  const rotTit=P.semana?h('span',{class:'tit-sem'},h('span',null,'Semana'),h('small',{class:'num'},dataBR(P.ini).slice(0,5)+' a '+dataBR(P.fim))):P.label;
+  const bar=stepper(Pc.proprio?[h('span',{class:'tit-cal'},rotTit),h('span',{class:'tit-comp'},h('span',null,Pc.titulo),h('small',{class:'num'},Pc.sub))]:rotTit,()=>mover(-1),()=>mover(1),h('button',{class:'btn small',type:'button',onclick:exportarPDF,'aria-label':'Exportar PDF'},h('span',{class:'so-largo'},'Exportar '),'PDF'),abrirPeriodo);
+  bar.classList.add('bar-per');{const tb=bar.querySelector('.titulo');if(tb){tb.title='Escolher o período';tb.classList.add('per-titulo');tb.setAttribute('aria-haspopup','dialog')}}
+  out.push(bar);
+  const anos=(P.semana?anosSemana(P):[anoDe(P.meses[0]),anoDe(P.meses[0])+1]).concat(Pc.proprio?(Pc.semana?anosSemana(Pc):Pc.meses.map(anoDe)):[]);
   const falta=faltando([...new Set(anos)].flatMap(y=>YEARLY.map(col=>keyOf(col,y))).concat(['reservas']));
   if(falta.length){out.push(aguardando(falta,'os lançamentos de '+P.label.toLowerCase().replace(/^semana/,'a semana')));return out}
   out.push(h('p',{class:'print-only'},'Finanças da casa · Resumo '+(P.semana?'da '+P.label.toLowerCase():'de '+P.label)+' · gerado em '+dataBR(hoje())));
@@ -3250,7 +3280,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='93',MODULOS={};let versaoNova=false;
+const VERSAO='94',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));
@@ -3564,7 +3594,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
   app.addEventListener('touchstart',e=>{const t=e.target;if(e.touches.length!==1||t.closest('input,select,textarea,.scroll,.year-chart,dialog,.pills,.rapidos,.at-carro .at-lista,.dz-acoes')){x0=null;return}/* v89: numa linha com ações, deslizar para a direita ainda volta um mês (para a esquerda é da linha) */naLinha=!!t.closest('[data-dz]');linhaAberta=typeof Deslizar!=='undefined'&&Deslizar.aberto();x0=e.touches[0].clientX;y0=e.touches[0].clientY;t0=Date.now()},{passive:true});
   app.addEventListener('touchend',e=>{if(x0==null||$('#dlg').open||!(vistaMes()&&S.mesPronto||S.view==='periodos'))return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;
     if(!(Math.abs(dx)>80&&Math.abs(dy)<45&&Date.now()-t0<600))return;if(naLinha&&dx<0||linhaAberta)return;const n=dx<0?1:-1;
-    if(vistaMes())go(addMes(S.mes,n));else{const P=periodoAtual();if(P.semana){S.semana=addDias(P.ini,7*n);render(true)}else go(addMes(S.mes,P.passo*n))}},{passive:true});
+    if(vistaMes())go(addMes(S.mes,n));else moverPeriodo(n)},{passive:true});
 })();
 /* aba do mês lembrada durante a sessão */
 /* "+" do rodapé: abre o menu de lançar (Gasto é a primeira opção) */
