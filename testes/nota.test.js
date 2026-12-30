@@ -593,7 +593,18 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
       ['AREIA GATO 4KG', 'Pet'], ['BIFINHO KELDOG 65G', 'Pet'], ['BISNAGUINHA 300G', 'Padaria'], ['SELF SERVICE KG', 'Pratos prontos'], ['LENCO UMEDECIDO 48UN', 'Higiene'], ['NESTON VITAMINA 280ML', 'Frios, laticínios e ovos'],
       ['SALSA MC', 'Hortifrúti'], ['FAROFA DOURADA', 'Mercearia'], ['DESODORANTE SANITARIO', 'Limpeza e descartáveis'], ['AREIA MEDIA M3', 'Outros'], ['GARRAFA PET 2L', 'Outros'], ['PATE GOURMET 85G', 'Outros'],
       ['BOV PE DE MOLEQUE', 'Outros'], ['CAMISA MOSTARDA M', 'Outros']];
-    eq('v95: seção pelo começo do nome', sob.map(x => N.secaoDe(P(x[0]))), sob.map(x => x[1]));
+    /* a seção na tela (secaoDoResumo), num gasto de Mercado; secaoDe continua igual (alimenta a seção pelo tipo do gasto e o que vira lanche) */
+    const naTela = (n, cat) => { const rp = N.resumoProdutos([{ data: '2026-12-01', loja: 'L', ref: { categoria: cat || 'Mercado' }, itens: [{ nome: n, qtd: 1, un: 'UN', unit: 5, total: 5 }] }]); return rp.map(p => p.produto + ' · ' + N.secaoDoResumo(p)).join(', '); };
+    const secTela = (n, cat) => naTela(n, cat).split(' · ').pop();
+    eq('v95: seção pelo começo do nome', sob.map(x => secTela(x[0])), sob.map(x => x[1]));
+    eq('v95: secaoDe não muda com a sobra', ['VINHO TINTO 750ML', 'SAB PROTEX ERVA DOCE 85G', 'AREIA GATO 4KG'].map(n => N.secaoDe(P(n))), ['Outros', 'Outros', 'Outros']);
+    /* revisão fria: o tipo do gasto vem antes da sobra (restaurante e farmácia ficam como eram) */
+    eq('v95: tipo do gasto antes da sobra', [naTela('SELF SERVICE KG', 'Restaurante'), naTela('COCA LATA', 'Restaurante'), naTela('SONHO UN', 'Restaurante'), naTela('PROTETOR SOLAR 200ML', 'Farmácia')],
+      ['Self service · Lanches', 'Coca lata · Lanches', 'Sonho · Lanches', 'Protetor solar · Farmácia']);
+    eq('v95: sabão de roupa não é sabonete', ['SAB EM BARRA YPE 5X180G', 'SAB TIXAN 1KG', 'SAB ROUPA', 'SAB MINUANO', 'SAB NEUTRO 1KG', 'SAB DOVE 90G', 'SAB LUX 85G'].map(n => secTela(n)), ['Outros', 'Outros', 'Outros', 'Outros', 'Outros', 'Higiene', 'Higiene']);
+    eq('v95: filé de peito de outra espécie fica como era', ['FILE DE PEITO DE PERU SADIA', 'FILE PEITO PERU DEF', 'FILE DE PEITO SUINO'].map(P), ['Peito de peru', 'Peito de peru', 'Carne suína']);
+    eq('v95: falsos positivos da sobra', ['SONHO DE VALSA 20G', 'ALGODAO DOCE', 'ROSCA INTERNA', 'ROSCA PARA PIA', 'ROSCA PRESTIGIO', 'CORONA DUCHA 220V', 'CORONA LONG NECK 330ML', 'SAQUE PIX', 'SAQUE 24H'].map(n => secTela(n)),
+      ['Doces e lanches', 'Doces e lanches', 'Outros', 'Outros', 'Padaria', 'Outros', 'Bebidas', 'Outros', 'Outros']);
     eq('v95: filé de peito e contra filé abreviado', ['FILE DE PEITO SADIA 1KG', 'CFILE BOV KG'].map(P), ['Frangos e aves', 'Carne bovina']);
     eq('v95: nome da seção na tela', [N.rotuloSecao('Carnes e peixes'), N.rotuloSecao('Padaria')], ['Carnes, peixes e aves', 'Padaria']); }
   const rev = [['COLORAU 100G', 'Temperos e especiarias'], ['TEMP COLORAU 80G', 'Temperos e especiarias'], ['BOLO CONFEITADO MORANGO KG', 'Bolo'], ['BOLO CENOURA BANDEJA 400G', 'Bolo'], ['MIST BOLO LARANJA', 'Mistura para bolo'],

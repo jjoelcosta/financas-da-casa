@@ -553,7 +553,10 @@ function quadrosEvolucao(P){
     out.push(quadroComparar())}
   ab('evolucao',out.slice(n0));
   /* v75: aba Compras = período próprio (opcional), produtos, comércios e preço entre mercados */
-  {const Pc=periodoCompras(P),pr=quadrosProdutos(Pc),qc=quadroComercios(Pc);
+  {const Pc=periodoCompras(P),faltaPc=Pc.proprio&&typeof anosDoPeriodo==='function'?faltando([...new Set(anosDoPeriodo(Pc))].flatMap(y=>YEARLY.map(c=>keyOf(c,y)))):[];
+    /* v95: os anos do período das compras ainda chegando: a espera fica só na aba Compras (o resto de Análises segue) */
+    if(faltaPc.length){const bc=barraCompras(P,Pc);if(bc)out.push(ab('produtos',bc));out.push(ab('produtos',aguardando(faltaPc,'as compras d'+Pc.label)))}
+    else{const pr=quadrosProdutos(Pc),qc=quadroComercios(Pc);
     /* a aba fica mesmo em período sem gasto: é nela que se escolhe olhar 3, 6 ou 12 meses */
     {const bc=barraCompras(P,Pc);if(bc)out.push(ab('produtos',bc));
       if(pr)out.push(...ab('produtos',pr.slice(0,1)));
@@ -562,7 +565,7 @@ function quadrosEvolucao(P){
       /* v94: terceira linha no fim da aba Compras: leva ao Relatório do ano, que continua no lugar dele (Evolução; na semana, Resumo) */
       if((pr||qc)&&typeof Planilha!=='undefined')out.push(ab('produtos',h('section',{class:'card linha-atalho so-tela'},h('button',{type:'button',class:'la-bt',onclick:()=>irQuadroPer(abRel,'relatorio')},h('span',{class:'la-t'},h('b',null,'Relatório do ano'),h('small',null,'O ano inteiro, mês a mês, em PDF ou planilha')),svgIco('dir',18)))));
       if(!pr&&!qc)out.push(ab('produtos',h('section',{class:'card compras-vazio'},h('p',{class:'empty'},'Nenhum gasto '+noPeriodo(Pc)+'.'),typeof abrirPeriodo==='function'?h('button',{type:'button',class:'btn small so-tela',onclick:abrirPeriodo},'Escolher outro período'):null)));
-      else if(!pr)out.push(ab('produtos',h('section',{class:'card'},h('p',{class:'empty'},'Nenhuma compra com itens '+noPeriodo(Pc)+'. Os produtos aparecem quando o gasto é lançado com os itens (nota colada, QR code, foto ou digitados).'))))}}
+      else if(!pr)out.push(ab('produtos',h('section',{class:'card'},h('p',{class:'empty'},'Nenhuma compra com itens '+noPeriodo(Pc)+'. Os produtos aparecem quando o gasto é lançado com os itens (nota colada, QR code, foto ou digitados).'))))}}}
   {const rl=quadroRelatorio();if(rl)out.push(ab(abRel,rl))}
   return out}
 
@@ -1077,7 +1080,7 @@ function quadrosProdutos(P){
   const dif=(a,b)=>{const d=a-b;return d>0?h('span',{class:'neg'},'▲ '+brl(d)+' a mais'):d<0?h('span',{class:'pos'},'▼ '+brl(-d)+' a menos'):h('span',null,'igual')};
   /* v95: nos cartões, a diferença curta diz contra o quê ("▲ R$ 3,50 vs. mês ant.") */
   const refC=P.faixa?'período ant.':P.semana?'semana ant.':(P.meses||[]).length===1?'mês ant.':'período ant.';
-  const difC=(a,b)=>{const d=a-b;return d>0?[h('span',{class:'neg'},'▲ '+brl(d)),' vs. '+refC]:d<0?[h('span',{class:'pos'},'▼ '+brl(-d)),' vs. '+refC]:'igual ao '+refC};
+  const difC=(a,b)=>{const d=a-b;return d>0?[h('span',{class:'neg'},'▲ '+brl(d)),' vs. '+refC]:d<0?[h('span',{class:'pos'},'▼ '+brl(-d)),' vs. '+refC]:(P.semana&&!P.faixa?'igual à ':'igual ao ')+refC};
   /* v83: seções (carnes, hortifrúti, limpeza…): a de maior gasto primeiro, Outros (o que o app não reconhece) no fim */
   const secTot={};rp.forEach(p=>{const sc=secP(p);secTot[sc]=(secTot[sc]||0)+cents(p.gasto)});
   const secs=Object.keys(secTot).sort((a,b)=>(a==='Outros')-(b==='Outros')||secTot[b]-secTot[a]),secIdx={};secs.forEach((x,i)=>{secIdx[x]=i});
@@ -1147,7 +1150,7 @@ function quadrosProdutos(P){
         h('div',{class:'sa-dados num'},dado('Quantidade',q||'sem peso ou tamanho'),pm?dado('Preço médio',pm):null,dado('Produtos',String(o.n))),
         Cant.length?h('small',{class:'sa-ant num'},antS[x]!=null?(antS[x]===secTot[x]?'Igual '+aoAnt:[dif(secTot[x],antS[x]),' que '+naAnt]):'Não teve '+naAnt):null))};
   const ORD=[['gasto','Maior gasto',(a,b)=>b.gasto-a.gasto],['qtd','Maior quantidade',(a,b)=>(b.semMedida?-1:b.qtd)-(a.semMedida?-1:a.qtd)],['vezes','Mais comprados',(a,b)=>b.vezes-a.vezes||b.gasto-a.gasto],['caro','Maior preço médio',(a,b)=>(b.semMedida?-1:b.unitMedio)-(a.semMedida?-1:a.unitMedio)],['nome','Nome (A a Z)',(a,b)=>a.produto.localeCompare(b.produto,'pt-BR')]];
-  const lista=h('div',{class:'prod-lista'}),conta=h('p',{class:'note prod-conta','aria-live':'polite'}),MAXP=40;
+  const lista=h('div',{class:'prod-lista'}),conta=h('p',{class:'note prod-conta','aria-live':'polite'}),contaPdf=h('div',{class:'prod-conta-pdf'}),MAXP=40;
   const busca=h('input',{type:'search',class:'prod-busca',placeholder:'Buscar produto',autocomplete:'off','aria-label':'Buscar produto',value:S.prodBusca||'',oninput(){S.prodBusca=busca.value;S.prodTodos=false;pintar()}});
   const ordem=h('select',{class:'prod-ordem','aria-label':'Ordenar produtos',onchange(){S.prodOrdem=ordem.value;pintar()}},ORD.map(([k,l])=>h('option',{value:k},l)));ordem.value=ORD.some(o=>o[0]===S.prodOrdem)?S.prodOrdem:'gasto';
   /* v91: a busca acha o produto, os cortes e itens dele ("picanha", "cravo") e, só nos produtos que o app não conhece, os nomes da nota.
@@ -1172,9 +1175,11 @@ function quadrosProdutos(P){
       L.length>ver.length?h('button',{type:'button',class:'btn small ghost so-tela prod-todos',onclick(){const ja=new Set(ver.map(p=>p.chave));S.prodTodos=true;pintar();
         /* a lista é trocada inteira (o botão some): o foco vai para o primeiro produto que apareceu (os novos ficam no meio das seções) */
         const novo=[...lista.querySelectorAll('.prod-lista-in:not(.so-print) .prod-card')].find(c=>!ja.has(c.dataset.chave));if(novo)novo.focus()}},'Ver todos ('+L.length+')'):null),
-      Lp?h('div',{class:'prod-lista-in so-print'},Lp.length?comSecoes(Lp,q,true):h('p',{class:'empty'},vazio)):null].filter(Boolean));
+      Lp?h('div',{class:'prod-lista-in so-print'},Lp.length?comSecoes(Lp,q,true):h('p',{class:'empty'},q?'Nenhum produto com "'+(S.prodBusca||'').trim()+'" neste período.':'Nenhum produto neste período.')):null].filter(Boolean));
     /* com a seção aberta e sem busca, o quadro da seção já diz isto na tela: a frase fica para o leitor de tela e o PDF */
     conta.classList.toggle('so-leitor-tela',!q&&!!secSel);
+    /* v95: com a lista do PDF à parte (todas as seções), a frase da tela fica só na tela e o PDF tem a dele */
+    conta.classList.toggle('so-tela',!!Lp);contaPdf.replaceChildren(Lp&&q?h('p',{class:'note so-print'},Lt.length+(Lt.length===1?' produto encontrado':' produtos encontrados')+', '+brl(cents(sum(Lt,valorAchado)))+' no período.'):'');
     conta.textContent=q?L.length+(L.length===1?' produto encontrado':' produtos encontrados')+(secSel?' em '+rotSec(secSel):'')+', '+brl(cents(sum(L,valorAchado)))+' no período.':secSel?L.length+(L.length===1?' produto':' produtos')+' em '+rotSec(secSel)+', '+brl(cents(sum(L,x=>x.gasto)))+'.':''};
   pintar();
   /* v83: de quando a quando são as compras, desde quando há notas com itens, quanto do gasto de compras tem itens e quais compras ainda não têm */
@@ -1207,7 +1212,7 @@ function quadrosProdutos(P){
   const out=[seloTot(cardDobra('produtos',true,'Gasto por produto',brl(cents(sum(rp,x=>x.gasto))),null,
     chipsCat,
     h('div',{class:'prod-linha-ant'},Cant.length?(t=>{const a=sum(Object.keys(antS),k=>antS[k]);detCorpo.prepend(h('p',{class:'note num prod-antval'},rotAnt.charAt(0).toUpperCase()+rotAnt.slice(1)+': '+brl(a)+'.'));return h('p',{class:'note num prod-totant'},a===t?'Igual '+aoAnt:[dif(t,a),' que '+naAnt])})(cents(sum(rp,x=>x.gasto))):h('span',null),btDet),
-    notasPer,h('div',{class:'prod-filtro so-tela'},h('label',{class:'prod-busca-cx'},svgIco('lupa',18),busca),ordem),conta,lista))];
+    notasPer,h('div',{class:'prod-filtro so-tela'},h('label',{class:'prod-busca-cx'},svgIco('lupa',18),busca),ordem),conta,contaPdf,lista))];
   detCorpo.prepend(h('div',{class:'prod-resumo num'},dado('Produtos',String(rp.length)),dado(C.length===1?'Compra com itens':'Compras com itens',String(C.length)),dado('Gasto com itens',brl(cents(sum(rp,x=>x.gasto))))));if(semBloco)detCorpo.append(semBloco);
   detCorpo.append(...[
     h('p',{class:'note'},'Preço levado ao quilo, ao litro ou à unidade, para comparar embalagens diferentes. Toque num produto para ver cada compra, o mês a mês e o consumo médio.'+(C.some(c=>c.ref.grupo)?' Compra parcelada conta inteira no mês da compra, por isso este total pode passar do que o mês mostra em gastos.':'')+(C.some(c=>c.descontado)?' Nota com desconto: o desconto foi dividido entre os itens, para o gasto ser o que foi pago.':'')),
@@ -1470,9 +1475,15 @@ const comprasComercio=G=>{const out=[],grp=new Map();
   return out};
 /* v95: compra parcelada conta inteira, pela data da compra (a 1ª parcela no período), como em "Gasto por produto": entram todas as parcelas
    dela; parcela de compra feita antes do período fica fora. Parcela ainda não carregada: o ano dela é pedido e a tela se refaz */
-function comprasInteiras(G){const out=[],no=new Set(G),vistos=new Set();
-  for(const g of G){const n=Number(g.parcelas)||0;if(!(g.grupo&&n>1)){out.push(g);continue}if(vistos.has(g.grupo))continue;vistos.add(g.grupo);
-    const L=rows('gastos').filter(x=>x.grupo===g.grupo),p1=L.find(x=>Number(x.parcela)===1);if(!p1||!no.has(p1))continue;
+function comprasInteiras(G){const out=[],no=new Set(G),vistos=new Set(),par=g=>!!(g.grupo&&(Number(g.parcelas)||0)>1);
+  if(!G.some(par))return G.slice();
+  /* as parcelas de cada compra, juntadas uma vez só (não a cada compra) */
+  const grp=new Map();for(const x of rows('gastos'))if(par(x)){const l=grp.get(x.grupo);if(l)l.push(x);else grp.set(x.grupo,[x])}
+  for(const g of G){if(!par(g)){out.push(g);continue}if(vistos.has(g.grupo))continue;vistos.add(g.grupo);
+    const n=Number(g.parcelas)||0,L=grp.get(g.grupo)||[g],p1=L.find(x=>Number(x.parcela)===1);
+    /* sem a 1ª parcela (importada da fatura a partir da 3/10, por exemplo): como antes, só as parcelas que caem no período */
+    if(!p1){for(const x of L)if(no.has(x))out.push(x);continue}
+    if(!no.has(p1))continue;
     if(L.length<n&&/^\d{4}-\d\d$/.test(p1.mes||''))for(let y=anoDe(p1.mes);y<=anoDe(addMes(p1.mes,n-1));y++)ensureYear(y);
     for(const x of L)out.push(x)}
   return out}
@@ -1484,7 +1495,7 @@ function quadroComercios(P){if(typeof Comercio==='undefined')return null;const D
   const cc=cfgComercios(),r=Comercio.agrupar(comprasComercio(GI),cc.apelidos),L=r.lista;if(!L.length)return null;
   const tot=sum(L,x=>x.total),sug=Comercio.sugestoes(L,cc.diferentes),todos=!!S.comTodos,MAX=15;
   return linhaQuadro(cardDobra('comercios',false,'Gasto por comércio',brl(tot),null,
-    h('p',{class:'note'},L.length+(L.length===1?' comércio':' comércios')+' no período, pelo nome que você deu ao gasto ou, sem ele, pela loja da nota. Toque num deles para ver mês a mês, as compras e os produtos.'+(r.semNome?' '+r.semNome+(r.semNome===1?' gasto sem descrição ficou':' gastos sem descrição ficaram')+' de fora ('+brl(r.semNomeTotal)+').':'')+(parcelada?' Compra parcelada conta inteira na data da compra, como em Gasto por produto.':'')),
+    h('p',{class:'note'},L.length+(L.length===1?' comércio':' comércios')+' no período, pelo nome que você deu ao gasto ou, sem ele, pela loja da nota. Toque num deles para ver as compras do período; lá dentro, "Mês a mês e produtos".'+(r.semNome?' '+r.semNome+(r.semNome===1?' gasto sem descrição ficou':' gastos sem descrição ficaram')+' de fora ('+brl(r.semNomeTotal)+').':'')+(parcelada?' Compra parcelada conta inteira na data da compra, como em Gasto por produto.':'')),
     sug.map(s=>h('div',{class:'banner aviso com-sug',role:'status'},h('span',null,'"'+s.nomeA+'" e "'+s.nomeB+'" são o mesmo lugar?'),
       h('span',{class:'com-sug-bts'},h('button',{type:'button',class:'btn small',onclick:()=>juntarComercios(s.b,s.a).then(ok=>{if(ok)toast('Juntei "'+s.nomeB+'" com "'+s.nomeA+'".')})},'Sim, juntar'),
         h('button',{type:'button',class:'btn small ghost',onclick:()=>salvarComercios(c=>{if(!c.diferentes.includes(s.par))c.diferentes.push(s.par);c.diferentes=c.diferentes.slice(-500);return c})},'Não, são diferentes')))),
@@ -1503,9 +1514,11 @@ function caixaComercios(L,tot,MAX){const box=h('div',{class:'com-box so-tela'}),
   const voltar=()=>{const de=S.comSel;S.comSel='';pintar();const c=[...box.querySelectorAll('.com-card')].find(e=>e.dataset.com===de);if(c){foco(c);c.scrollIntoView({block:'nearest'})}};
   /* uma compra: data, descrição (quando difere do comércio), tipo, forma, parcelas e itens; a parcelada aparece inteira, numa linha só */
   const linha=(c,x)=>{const g=c.ref,np=Number(g.parcelas)||0,ni=Array.isArray(g.itens)?g.itens.filter(i=>i&&typeof i==='object').length:0,desc=nomeLimpo(g.descricao||'');
-    return h('button',{type:'button',class:'com-compra',onclick:()=>formGasto(g),title:'Abrir este gasto'},
+    /* parcelada: inteira (com a 1ª parcela), ainda carregando as outras, ou só a parcela (compra sem a 1ª, importada da fatura) */
+    const parc=np>1?(Number(g.parcela)===1?(totalCompra(g)==null?np+'x (carregando as parcelas)':np+'x (compra inteira)'):'parcela '+(Number(g.parcela)||'?')+' de '+np):null;
+    return h('button',{type:'button',class:'com-compra',onclick:()=>verGasto(g),title:'Ver esta compra'},
       h('span',{class:'cc-n'},h('b',{class:'num'},c.data?dataBR(c.data):'Sem data'),
-        h('small',null,[desc&&desc!==x.nome?desc:null,g.categoria||null,g.forma||null,np>1?np+'x (compra inteira)':null,ni?plural(ni,'item','itens'):null].filter(Boolean).join(' · '))),
+        h('small',null,[desc&&desc!==x.nome?desc:null,g.categoria||null,g.forma||null,parc,ni?plural(ni,'item','itens'):null].filter(Boolean).join(' · '))),
       h('b',{class:'num cc-v'},brl(c.valor)))};
   const pintar=()=>{const x=S.comSel?L.find(z=>z.chave===S.comSel):null;
     if(x){const cs=x.compras.slice().sort((a,b)=>(b.data||'').localeCompare(a.data||''));

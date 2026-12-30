@@ -2980,6 +2980,8 @@ function periodoAtual(){
 }
 /* anos que a semana precisa: o anterior (conta de dezembro paga em janeiro) e o seguinte
    (compra de dezembro com 1ª parcela na fatura de janeiro fica guardada no ano seguinte) */
+/* v95: os anos de que um período precisa: na semana (e em dias ou datas) os da semana; em meses, os de cada mês e o seguinte ao último (compra de dezembro na fatura de janeiro) */
+function anosDoPeriodo(P){if(P.semana)return anosSemana(P);const L=(P.meses||[]).map(anoDe);return L.length?[...new Set(L.concat([Math.max.apply(null,L)+1]))]:[]}
 function anosSemana(P){const a=new Set([anoDe(P.ini)-1,anoDe(P.ini),anoDe(P.fim),anoDe(addMes(P.fim.slice(0,7),2))]);return[...a]}
 function dadosPeriodo(P){
   let E,G,C,R;
@@ -3007,8 +3009,8 @@ function abrirPeriodo(){
   /* v95: com período próprio das compras, o calendário que vale para as outras abas fica marcado à parte */
   const cal=(k,l)=>h('button',{type:'button',class:'pill'+(v&&S.per===k?' per-outras':''),'data-per':k,'aria-pressed':String(!v&&S.per===k),onclick(){const era=S.per;S.per=k;S.perCompras=0;S.prodTodos=false;
     if(k==='semana'&&era!=='semana')S.semana=segundaDe(hj.slice(0,7)===S.mes?hj:S.mes+'-01');dlg.close();render(true)}},l,v&&S.per===k?h('small',null,' · outras abas'):null);
-  /* em uso: os últimos N dias até hoje ou os últimos N meses até o mês de hoje (depois das setas, nenhuma destas) */
-  const usado=val=>typeof val==='number'?!!(mc&&mc.ult&&mc.n===val):!!(f&&f.ult&&'d'+f.n===val);
+  /* em uso: a opção escolhida, os últimos N dias até hoje ou os N meses que chegam ao mês de hoje */
+  const usado=val=>typeof val==='number'?S.perCompras===val||!!(mc&&mc.ult&&mc.n===val):!!(f&&f.ult&&'d'+f.n===val);
   const prop=(val,l)=>h('button',{type:'button',class:'pill','data-per':String(val),'aria-pressed':String(usado(val)),onclick(){S.perCompras=val;S.prodTodos=false;if(typeof escolherAbaPer==='function')escolherAbaPer('produtos');dlg.close();render(true)}},l);
   const de=h('input',{type:'date',class:'per-de',value:f&&!f.ult?f.ini:addDias(hj,-29),'aria-label':'De'}),ate=h('input',{type:'date',class:'per-ate',value:f&&!f.ult?f.fim:hj,'aria-label':'Até'}),erro=h('p',{class:'note neg per-erro',role:'alert'});erro.hidden=true;
   const aplicar=()=>{const a=de.value,b=ate.value,ok=/^\d{4}-\d\d-\d\d$/;let msg='';
@@ -3048,10 +3050,14 @@ function viewPeriodos(){
   bar.classList.add('bar-per');{const tb=bar.querySelector('.titulo');if(tb){tb.title='Escolher o período';tb.classList.add('per-titulo');tb.setAttribute('aria-haspopup','dialog');tb.prepend(h('span',{class:'per-ico','aria-hidden':'true'},svgIco('mes',16)))}}
   out.push(bar);
   /* v95: os anos do período das compras são pedidos antes de conferir; a espera diz qual período falta */
-  const anosP=P.semana?anosSemana(P):[anoDe(P.meses[0]),anoDe(P.meses[0])+1],anosPc=Pc.proprio?(Pc.semana?anosSemana(Pc):Pc.meses.map(anoDe)):[];
-  anosPc.forEach(ensureYear);
-  const chaves=L=>[...new Set(L)].flatMap(y=>YEARLY.map(col=>keyOf(col,y))),faltaP=faltando(chaves(anosP).concat(['reservas'])),falta=faltaP.length?faltaP:faltando(chaves(anosPc));
-  if(falta.length){out.push(aguardando(falta,faltaP.length?'os lançamentos de '+P.label.toLowerCase().replace(/^semana/,'a semana'):'as compras d'+Pc.label));return out}
+  /* v95: os anos do período das compras são pedidos aqui; enquanto chegam, só a aba Compras espera (extras.js) */
+  const anosP=P.semana?anosSemana(P):[anoDe(P.meses[0]),anoDe(P.meses[0])+1];
+  if(Pc.proprio)anosDoPeriodo(Pc).forEach(ensureYear);
+  const falta=faltando([...new Set(anosP)].flatMap(y=>YEARLY.map(col=>keyOf(col,y))).concat(['reservas']));
+  if(falta.length){
+    /* na espera não há abas: a barra já mostra o título e anda o período da aba Compras, se ela é a guardada */
+    if(typeof abaPerGuardada==='function'&&abaPerGuardada()==='produtos')bar.classList.add('em-compras');
+    out.push(aguardando(falta,'os lançamentos de '+P.label.toLowerCase().replace(/^semana/,'a semana')));return out}
   out.push(h('p',{class:'print-only'},'Finanças da casa · Resumo '+(P.semana?'da '+P.label.toLowerCase():'de '+P.label)+' · gerado em '+dataBR(hoje())));
   const tot=(cls,label,v)=>h('div',{class:'kpi '+cls},h('small',null,label),h('strong',{class:'num'},brl(v)));
   /* abas de Períodos (periodos.js): cada quadro diz a que aba pertence; sem o arquivo, a tela fica como antes, tudo junto */
