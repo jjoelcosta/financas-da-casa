@@ -72,3 +72,7 @@ Os testes de tela tinham ficado para trás: as telas mudaram da versão 47 à 96
 - **Categorias atuais.** Os dados de exemplo usam os nomes de hoje (Padaria, Restaurante, Dízimos e ofertas), não os de antes da versão 54.
 - **Ajudas novas em `comum.py`:** `aba(p,'produtos')` vai para uma aba de Análises, abre os quadros recolhidos e, na de Compras, mostra a lista inteira de produtos; `abrir_quadros(p)` abre os quadros recolhidos da tela; `COLAR_NOTA` imita colar o texto da nota na caixa (desde a versão 90 o app não lê mais a área de transferência).
 - **O que mudou de regra e os testes passaram a conferir:** salário da previsão pessoa por pessoa; entrada com data futura fica "a receber" e só entra no total do mês no dia; gasto fora do crédito com data futura fica programado; "Livre depois de pagar tudo" conta o que há a receber; com um marcador escolhido, Lançamentos mostra só ele; comércios em cartões; abas de Análises no lugar dos atalhos.
+
+## Ao publicar
+
+Cada envio ao repositório dispara uma publicação do GitHub Pages. Publique cada versão em um envio só (ou dois, no máximo): vários envios seguidos cancelam as publicações anteriores e, em 30/12/2026, a última ficou presa na fila do GitHub sem começar.
