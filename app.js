@@ -537,14 +537,14 @@ async function saveConfig(fn,opts){
        nesse meio-tempo, lê de novo e refaz a mudança por cima da versão dele (antes, a mudança dele se perdia) */
     let base=S.config,next;
     for(let tent=0;;tent++){
-      if(S.mode==='cloud'){const{data,error}=await sb.from('registros').select('dados').eq('id','geral').maybeSingle();if(error){writeErr(error);return false}base=data?data.dados:null}
+      if(S.mode==='cloud'){const{data,error}=await sb.from('registros').select('dados').eq('id','geral').maybeSingle();if(error){if(quieto)marcado(error);else writeErr(error);return false}base=data?data.dados:null}
       const b0=Object.assign({},DEF,comCatsNovas(base)||{});next=fn(b0);if(!next)return false;next=anotarCfg(b0,next);
       if(S.mode!=='cloud')break;
       const v0=base&&base.cfgV!=null?Number(base.cfgV):null;next=Object.assign({},next,{cfgV:(v0||0)+1});
       S.wseq++;let gravou=false;
-      if(!base){const{error}=await sb.from('registros').upsert({id:'geral',col:'config',ano:null,dados:next});if(error){writeErr(error);return false}gravou=true}
+      if(!base){const{error}=await sb.from('registros').upsert({id:'geral',col:'config',ano:null,dados:next});if(error){if(quieto)marcado(error);else writeErr(error);return false}gravou=true}
       else{let q=sb.from('registros').update({dados:next}).eq('id','geral');q=v0!=null?q.eq('dados->>cfgV',String(base.cfgV)):q.is('dados->cfgV',null);
-        const{data,error}=await q.select('id');if(error){writeErr(error);return false}gravou=!!(data&&data.length)}
+        const{data,error}=await q.select('id');if(error){if(quieto)marcado(error);else writeErr(error);return false}gravou=!!(data&&data.length)}
       S.wseq++;if(gravou)break;
       if(tent>=2){avisa('Os ajustes estão sendo mudados no outro celular agora. Tente de novo em instantes.');return false}}
     if(env)for(const[e,v]of env)if(e.value===v)delete e.dataset.sujo;
@@ -3054,7 +3054,7 @@ function viewPeriodos(){
   const Pc=typeof periodoCompras==='function'?periodoCompras(P):P;
   const rotTit=P.semana?h('span',{class:'tit-sem'},h('span',null,'Semana'),h('small',{class:'num'},dataBR(P.ini).slice(0,5)+' a '+dataBR(P.fim))):P.label;
   const bar=stepper(Pc.proprio?[h('span',{class:'tit-cal'},rotTit),h('span',{class:'tit-comp'},h('span',null,Pc.titulo),h('small',{class:'num'},Pc.sub))]:rotTit,()=>mover(-1),()=>mover(1),h('button',{class:'btn small',type:'button',onclick:exportarPDF,'aria-label':'Exportar PDF'},h('span',{class:'so-largo'},'Exportar '),'PDF'),abrirPeriodo);
-  bar.classList.add('bar-per');{const tb=bar.querySelector('.titulo');if(tb){tb.title='Escolher o período';tb.classList.add('per-titulo');tb.setAttribute('aria-haspopup','dialog');tb.prepend(h('span',{class:'per-ico','aria-hidden':'true'},svgIco('mes',16)))}}
+  bar.classList.add('bar-per');{const bs=bar.querySelectorAll('button[aria-label="Anterior"],button[aria-label="Próximo"]');if(bs[0])bs[0].setAttribute('aria-label','Período anterior');if(bs[1])bs[1].setAttribute('aria-label','Próximo período')}{const tb=bar.querySelector('.titulo');if(tb){tb.title='Escolher o período';tb.classList.add('per-titulo');tb.setAttribute('aria-haspopup','dialog');tb.prepend(h('span',{class:'per-ico','aria-hidden':'true'},svgIco('mes',16)))}}
   out.push(bar);
   /* v95: os anos do período das compras são pedidos antes de conferir; a espera diz qual período falta */
   /* v95: os anos do período das compras são pedidos aqui; enquanto chegam, só a aba Compras espera (extras.js) */
@@ -3569,10 +3569,10 @@ document.addEventListener('focusout',()=>{if(pending)setTimeout(()=>{if(pending)
    sem internet ou sem poder gravar, tenta outra vez depois de 1 minuto */
 /* v95: depois da 91, a da 95 (filé de peito e contra filé abreviado com o próprio nome automático vão para o produto da regra) */
 function apelidosMigrados(a,v){let r=(v||0)>=91?a:Nota.migrarApelidos91(a).apelidos;if(Nota.migrarApelidos95)r=Nota.migrarApelidos95(r).apelidos;return r}
-let migr91=0;
+let migr91=0,migrRecusas=0;
 function migrarApelidos91(){if(typeof Nota==='undefined'||!Nota.migrarApelidos91||S.readonly||S.naoMembro||S.mode!=='cloud'&&S.mode!=='local')return;
-  if(S.mode==='cloud'&&!S.cfgConfirmed)return;if((cfg().apelidosV||0)>=95||Date.now()-migr91<60000)return;migr91=Date.now();
-  saveConfig(f=>(f.apelidosV||0)>=95?null:Object.assign({},f,{apelidos:apelidosMigrados(f.apelidos||{},f.apelidosV||0),apelidosV:95}),{quieto:true}).then(ok=>{if(ok)render(true)},()=>{})}
+  if(S.mode==='cloud'&&!S.cfgConfirmed)return;if((cfg().apelidosV||0)>=95||migrRecusas>=3||Date.now()-migr91<60000)return;migr91=Date.now();
+  saveConfig(f=>(f.apelidosV||0)>=95?null:Object.assign({},f,{apelidos:apelidosMigrados(f.apelidos||{},f.apelidosV||0),apelidosV:95}),{quieto:true}).then(ok=>{if(ok){migrRecusas=0;render(true)}else migrRecusas++},()=>{migrRecusas++})}
 let telaRefaz=null;
 function refazAoMudar(fn){const d=$('#dlg');if(d.open&&d.firstChild)telaRefaz={el:d.firstChild,fn,ver:dadosVer}}
 function atualizaTelaRefaz(){const t=telaRefaz,d=$('#dlg');if(!t)return;if(!d.open||d.firstChild!==t.el){telaRefaz=null;return}if(t.ver===dadosVer)return;

@@ -605,7 +605,7 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
     eq('v95: secaoDe não muda com a sobra', ['VINHO TINTO 750ML', 'SAB PROTEX ERVA DOCE 85G', 'AREIA GATO 4KG'].map(n => N.secaoDe(P(n))), ['Outros', 'Outros', 'Outros']);
     /* revisão fria: o tipo do gasto vem antes da sobra (restaurante e farmácia ficam como eram) */
     eq('v95: tipo do gasto antes da sobra', [naTela('SELF SERVICE KG', 'Restaurante'), naTela('COCA LATA', 'Restaurante'), naTela('SONHO UN', 'Restaurante'), naTela('PROTETOR SOLAR 200ML', 'Farmácia')],
-      ['Self service · Lanches', 'Coca lata · Lanches', 'Sonho · Lanches', 'Protetor solar · Farmácia']);
+      ['Self service · Lanches', 'Coca lata · Bebidas', 'Sonho · Lanches', 'Protetor solar · Farmácia']);
     eq('v95: sabão de roupa não é sabonete', ['SAB EM BARRA YPE 5X180G', 'SAB TIXAN 1KG', 'SAB ROUPA', 'SAB MINUANO', 'SAB NEUTRO 1KG', 'SAB DOVE 90G', 'SAB LUX 85G'].map(n => secTela(n)), ['Outros', 'Outros', 'Outros', 'Outros', 'Outros', 'Higiene', 'Higiene']);
     eq('v95: filé de peito de outra espécie fica como era', ['FILE DE PEITO DE PERU SADIA', 'FILE PEITO PERU DEF', 'FILE DE PEITO SUINO'].map(P), ['Peito de peru', 'Peito de peru', 'Carne suína']);
     /* 2ª revisão fria: filé de peito de outra espécie (em qualquer ponto do nome) e mais falsos positivos */
@@ -626,6 +626,20 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
     eq('v95: falsos positivos da sobra', ['SONHO DE VALSA 20G', 'ALGODAO DOCE', 'ROSCA INTERNA', 'ROSCA PARA PIA', 'ROSCA PRESTIGIO', 'CORONA DUCHA 220V', 'CORONA LONG NECK 330ML', 'SAQUE PIX', 'SAQUE 24H'].map(n => secTela(n)),
       ['Doces e lanches', 'Doces e lanches', 'Outros', 'Outros', 'Padaria', 'Outros', 'Bebidas', 'Outros', 'Outros']);
     eq('v95: filé de peito e contra filé abreviado', ['FILE DE PEITO SADIA 1KG', 'CFILE BOV KG'].map(P), ['Frangos e aves', 'Carne bovina']);
+    /* revisões Fable do app inteiro */
+    eq('v95 Fable: BOV, frango abreviado e pet', ['BISTECA BOV KG', 'FILE BOV KG', 'PEITO S/OSSO KG', 'ASA KG', 'DRUMETE KG', 'FRG INTEIRO', 'FILE PTO KG', 'FRANGO SOPA', 'KELDOG FILE DE PEITO 60G', 'BIFINHO FRANGO 500G', 'GOLDEN GATOS FRANGO 3KG', 'CHESTER KG'].map(P),
+      ['Carne bovina', 'Carne bovina', 'Frangos e aves', 'Frangos e aves', 'Frangos e aves', 'Frangos e aves', 'Frangos e aves', 'Frangos e aves', 'Ração e petiscos pet', 'Ração e petiscos pet', 'Ração e petiscos pet', 'Frangos e aves']);
+    eq('v95 Fable: falsos positivos', ['CAPPUCCINO 3 CORACOES 200G', 'CIGARRO CHESTERFIELD', 'SOPA DE FRANGO', 'CUP NOODLES FRANGO', 'MATA CUPIM 900ML', 'PATINHO DE BORRACHA', 'NECTARINA KG', 'PARAFUSO 6MM', 'LUVA SOLDAVEL 25MM', 'PEITO DE PERU S OSSO', 'BOV PE DE MOLEQUE'].map(P).map(x => /Frangos|Carne bovina|Miúdos|Suco|Macarrão|^Luva$/.test(x) ? 'errado: ' + x : 'ok'),
+      ['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok']);
+    eq('v95 Fable: produtos certos', ['BEB LACTEA BATAVO MORANGO 900G', 'NECTAR DEL VALLE', 'MACARRAO PARAFUSO 500G', 'LUVA LATEX M', 'PALETA MEXICANA MORANGO', 'CUPIM KG', 'PATINHO MOIDO'].map(P),
+      ['Bebida láctea', 'Suco', 'Macarrão', 'Luva', 'Sorvete', 'Carne bovina', 'Carne bovina']);
+    eq('v95 Fable: bebida no restaurante é Bebidas', [secTela('VINHO TINTO', 'Restaurante'), secTela('HEINEKEN LONG NECK', 'Restaurante'), secTela('BEB LACTEA BATAVO', 'Mercado')], ['Bebidas', 'Bebidas', 'Frios, laticínios e ovos']);
+    eq('v95 Fable: contra filé abreviado não vira filé mignon', ['C/FILE MIGNON', 'C/FILE KG'].map(n => N.nomeDoItem(n)), ['Filé mignon', 'Contra filé']);
+    { const m = N.migrarApelidos95({ 'ASA KG': 'Asa', 'FILE BOV KG': 'File bov', 'C FILE MIGNON': 'C file mignon', 'BISTECA BOV KG': 'Minha bisteca' }).apelidos;
+      eq('v95 Fable: migração só tira o nome automático antigo', Object.keys(m).sort(), ['BISTECA BOV KG', 'C FILE MIGNON']); }
+    { const C = [{ data: '2026-11-01', loja: 'R', ref: { categoria: 'Restaurante' }, itens: [{ nome: 'COCA LATA', qtd: 1, un: 'UN', unit: 6, total: 6 }] }, { data: '2026-12-01', loja: 'M', ref: { categoria: 'Mercado' }, itens: [{ nome: 'COCA LATA', qtd: 1, un: 'UN', unit: 5, total: 5 }] }];
+      const sb = N.sobrasGasto(C, {}), so = N.resumoProdutos([C[1]], { sobras: sb });
+      eq('v95 Fable: seção da sobra não muda com o período', so.map(p => N.secaoDoResumo(p)), N.resumoProdutos(C, {}).map(p => N.secaoDoResumo(p))); }
     eq('v95: nome da seção na tela', [N.rotuloSecao('Carnes e peixes'), N.rotuloSecao('Padaria')], ['Carnes, peixes e aves', 'Padaria']); }
   const rev = [['COLORAU 100G', 'Temperos e especiarias'], ['TEMP COLORAU 80G', 'Temperos e especiarias'], ['BOLO CONFEITADO MORANGO KG', 'Bolo'], ['BOLO CENOURA BANDEJA 400G', 'Bolo'], ['MIST BOLO LARANJA', 'Mistura para bolo'],
     ['MOSTARDA MACO', 'Mostarda (folha)'], ['HORT MOSTARDA', 'Mostarda (folha)'], ['MOSTARDA MARCA Y 180G', 'Mostarda'], ['DESOD AMB BOM AR', 'Odorizador'], ['CANELA BOVINA KG', 'Carne bovina'], ['ERVA DOCE CHA 10G', 'Chá'],

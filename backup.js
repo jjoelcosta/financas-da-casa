@@ -124,6 +124,9 @@ async function restaurarBackup(lido,trazerApagados){
       let cfgOk=true;
       if(lido.config){const b=lido.config,txt=a=>Array.isArray(a)?a.filter(x=>typeof x==='string'&&x.trim()):[];
         const obj=(o,ok)=>{const r={};if(o&&typeof o==='object'&&!Array.isArray(o))for(const[k,v]of Object.entries(o))if(ok(v))r[k]=v;return r};
+        /* v95: as correções de produto da cópia passam pela migração (91 e 95) antes de juntar: aqui ela já foi feita e não roda de novo */
+        if(b.apelidos&&typeof Nota==='undefined'&&typeof modulo==='function'){try{await modulo('nota')}catch(_){}}
+        const apB=b.apelidos&&typeof b.apelidos==='object'&&typeof Nota!=='undefined'&&typeof apelidosMigrados==='function'?apelidosMigrados(b.apelidos,Number(b.apelidosV)||0):b.apelidos;
         cfgOk=await saveConfig(f=>{const o=Object.assign({},f),apF=f.apagados&&typeof f.apagados==='object'?f.apagados:{},fora=k=>!trazerApagados&&Number(apF[k])>(lido.exportado||0);
           const semFora=(m,pre)=>{const r={};for(const[k,v]of Object.entries(m))if(!fora(pre+norm(k)))r[k]=v;return r};
           for(const k of Object.keys(CFG_LABELS)){const l=txt(b[k]).filter(x=>(k!=='cartoes'||norm(x)!=='credito')&&!fora('l:'+k+':'+norm(x)));
@@ -160,7 +163,7 @@ async function restaurarBackup(lido,trazerApagados){
               .map(x=>({id:x.id,nome:cortar(x.nome.trim(),40),tipo:TIPOS_LOCAL.some(t=>t[0]===x.tipo)?x.tipo:'outro',dono:typeof x.dono==='string'?cortar(x.dono,40):'',inicial:x.inicial||0,desde:x.desde}));
             if(novos.length)o.locais=(f.locais||[]).concat(novos)}
           /* produtos lembrados, tamanho padrão e viagens: entram os que ainda não existem aqui */
-          o.apelidos=Object.assign({},obj(b.apelidos,v=>typeof v==='string'&&v.trim()&&v.length<=60),f.apelidos||{});
+          o.apelidos=Object.assign({},obj(apB,v=>typeof v==='string'&&v.trim()&&v.length<=60),f.apelidos||{});
           o.padroes=Object.assign({},obj(b.padroes,v=>v&&typeof v==='object'&&numOk(v.valor)&&v.valor>0&&['un','kg','L'].includes(v.base)),f.padroes||{});
           {const atuais=Array.isArray(f.viagens)?f.viagens:[],aceitas=atuais.slice();
             for(const x of Array.isArray(b.viagens)?b.viagens:[]){if(!x||typeof x!=='object'||typeof x.id!=='string'||!x.id||x.id.length>64||aceitas.some(z=>z&&z.id===x.id)||fora('viagem:'+x.id))continue;

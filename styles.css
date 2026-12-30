@@ -2370,5 +2370,32 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 .prod-filtro .prod-busca,.prod-filtro .prod-ordem{font-size:16px}
 
 /* v95: a 320 px o título do período não quebra em 4 linhas, e "Detalhes · N sem itens" desce em vez de espremer a frase; contorno de foco inteiro */
-@media (max-width:345px){.bar-per .per-ico{display:none}.prod-linha-ant{flex-wrap:wrap}}
+@media (max-width:345px){.bar-per .per-ico{display:none}.prod-linha-ant{flex-wrap:wrap}.prod-linha-ant .prod-totant{flex-basis:100%}}
+/* total de seis dígitos cabe no cartão até 360 px */
+@media (max-width:360px){.sec-card .sc-tot{font-size:15px}}
+/* PDF sem prepararImpressao (Safari que não avisa a impressão): a lista da tela imprime no lugar da lista à parte */
+@media print{.prod-lista:not(.pdf-pronto) .prod-lista-in.pdf-reserva{display:grid!important}.prod-lista:not(.pdf-pronto) .prod-pdf{display:none!important}}
 .per-titulo:focus-visible{outline-offset:-2px}
+
+/* v95: evolução do preço (janela do produto) e "Preços que mudaram" */
+.pr-evo{margin:14px 0 6px}
+.pr-linha{display:block;width:100%;height:auto;max-height:72px;margin:6px 0 10px;color:var(--accent)}
+.pr-linha .pr-l{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.pr-linha .pr-p{fill:currentColor}
+.pr-linha .pr-max{fill:var(--bad)}
+.pr-linha .pr-min{fill:var(--good)}
+.pr-item{border:1px solid var(--line);border-radius:12px;padding:0 12px;margin:8px 0}
+.pr-item>summary{min-height:44px;cursor:pointer;padding:10px 0;box-sizing:border-box}
+.pr-item>summary .pr-nome{font-weight:600}
+.pr-item>summary small.num{display:block;margin-top:2px;color:var(--muted)}
+.pr-item[open]>summary{border-bottom:1px solid var(--line);margin-bottom:8px}
+.pr-var{display:inline-block;margin-left:6px;font-weight:600;white-space:nowrap}
+.pr-juntos{margin:0 0 4px;font-weight:600}
+.pm-grupo{margin-top:8px}
+.pm-lista{display:grid;gap:6px}
+.pm-lin{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.pm-lin .pm-n{display:flex;flex-direction:column;min-width:0}
+.pm-lin .pm-n b{overflow-wrap:anywhere}
+.pm-lin .pm-n small{color:var(--muted)}
+.pm-lin .pm-v{flex:none;white-space:nowrap}
+@media print{.pr-item{break-inside:avoid}.pr-item>summary{min-height:0}}
