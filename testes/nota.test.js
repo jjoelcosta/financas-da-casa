@@ -603,6 +603,11 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
       ['Self service · Lanches', 'Coca lata · Lanches', 'Sonho · Lanches', 'Protetor solar · Farmácia']);
     eq('v95: sabão de roupa não é sabonete', ['SAB EM BARRA YPE 5X180G', 'SAB TIXAN 1KG', 'SAB ROUPA', 'SAB MINUANO', 'SAB NEUTRO 1KG', 'SAB DOVE 90G', 'SAB LUX 85G'].map(n => secTela(n)), ['Outros', 'Outros', 'Outros', 'Outros', 'Outros', 'Higiene', 'Higiene']);
     eq('v95: filé de peito de outra espécie fica como era', ['FILE DE PEITO DE PERU SADIA', 'FILE PEITO PERU DEF', 'FILE DE PEITO SUINO'].map(P), ['Peito de peru', 'Peito de peru', 'Carne suína']);
+    /* 2ª revisão fria: filé de peito de outra espécie (em qualquer ponto do nome) e mais falsos positivos */
+    eq('v95: filé de peito de cordeiro e de peixe', ['FILE DE PEITO DE CORDEIRO', 'FILE PEITO BACALHAU', 'FILE PEITO SALMAO', 'FILE PEITO MERLUZA', 'FILE DE PEITO DEFUMADO', 'FILE DE PEITO SADIA 1KG'].map(n => naTela(n)),
+      ['Cordeiro e cabrito · Carnes e peixes', 'Peixes · Carnes e peixes', 'Peixes · Carnes e peixes', 'Peixes · Carnes e peixes', 'File de peito defumado · Outros', 'Frangos e aves · Carnes e peixes']);
+    eq('v95: mais falsos positivos', ['SAB GLICERINADO YPE', 'DESODORANTE PISO', 'ALGODAO CRU', 'TAPETE SANITARIO BANHEIRO', 'PUDIM MIX', 'ACAI EM PO', 'BUFFET INFANTIL', 'TAPETE HIGIENICO PET 30UN'].map(n => secTela(n)),
+      ['Outros', 'Limpeza e descartáveis', 'Outros', 'Outros', 'Outros', 'Outros', 'Outros', 'Pet']);
     eq('v95: falsos positivos da sobra', ['SONHO DE VALSA 20G', 'ALGODAO DOCE', 'ROSCA INTERNA', 'ROSCA PARA PIA', 'ROSCA PRESTIGIO', 'CORONA DUCHA 220V', 'CORONA LONG NECK 330ML', 'SAQUE PIX', 'SAQUE 24H'].map(n => secTela(n)),
       ['Doces e lanches', 'Doces e lanches', 'Outros', 'Outros', 'Padaria', 'Outros', 'Bebidas', 'Outros', 'Outros']);
     eq('v95: filé de peito e contra filé abreviado', ['FILE DE PEITO SADIA 1KG', 'CFILE BOV KG'].map(P), ['Frangos e aves', 'Carne bovina']);

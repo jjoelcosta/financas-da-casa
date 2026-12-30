@@ -32,7 +32,10 @@ const isoD=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 const mesesEntre=(a,b)=>{const[y1,m1]=a.split('-').map(Number),[y2,m2]=b.split('-').map(Number);return(y2-y1)*12+m2-m1};
 function addDias(ds,n){const d=new Date(ds+'T12:00:00');d.setDate(d.getDate()+n);return isoD(d)}
 function segundaDe(ds){const d=new Date(ds+'T12:00:00');return addDias(ds,-((d.getDay()+6)%7))}
-function exportarPDF(){try{window.print()}catch(_){toast('Este navegador não abriu a impressão. Use o menu do navegador e escolha Imprimir.')}}
+/* v95: partes que só existem no PDF são montadas na hora (lista inteira de produtos com uma seção aberta) */
+function prepararImpressao(){for(const el of document.querySelectorAll('.prod-pdf')){if(el._encher){try{el._encher()}catch(_){}el._encher=null}}}
+if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('beforeprint',prepararImpressao);
+function exportarPDF(){prepararImpressao();try{window.print()}catch(_){toast('Este navegador não abriu a impressão. Use o menu do navegador e escolha Imprimir.')}}
 const nomeMes=m=>MESES[Number(m.slice(5))-1]+' '+m.slice(0,4);
 const dataBR=d=>d&&/^\d{4}-\d\d-\d\d$/.test(d)?d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
 function parseMoney(s){
