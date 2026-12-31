@@ -213,7 +213,7 @@
     const out = [h('p', { class: 'bq-oque' }, TIPOS[sel.t] + ' · ' + rotSel(sel)), totalMarcador(tot, plural(C.length, 'compra', 'compras') + ' com itens · ' + P.rot, false)];
     const rp = C.length ? Nota.resumoProdutos(C, aj) : [];
     if (sel.t !== 'sec') for (const p of rp) if (!p.semMedida && p.qtd > 0) {
-      const un = p.base === 'un' ? ' un' : p.base === 'kg' ? ' kg' : ' L', base = p.base === 'un' ? ' a unidade' : p.base === 'kg' ? ' o quilo' : ' o litro';
+      const un = p.base === 'un' ? ' un' : p.base === 'kg' ? ' kg' : p.base === 'm' ? ' m' : ' L', base = p.base === 'un' ? ' a unidade' : p.base === 'kg' ? ' o quilo' : p.base === 'm' ? ' o metro' : ' o litro';
       out.push(h('p', { class: 'note num' }, 'Quantidade: ' + NF_QTD.format(p.qtd) + un + ' · preço médio ' + brl(Math.round(p.unitMedio * 100)) + base + '.')); }
     out.push(media(P, tot), comparar(P, tot, tAnt), barras(P, porMes), h('div', { class: 'bq-acoes' }, botaoSalvar(sel, P.k)));
     if (si.n) out.push(h('p', { class: 'note bq-aviso' }, 'Conta só as compras lançadas com os itens da nota. Em ' + P.rot + ', ' + plural(si.n, 'compra', 'compras') + ' de ' + si.cats.join(', ') + ' somando ' + brl(si.v) + (si.n === 1 ? ' foi lançada' : ' foram lançadas') + ' sem os itens e não ' + (si.n === 1 ? 'entra' : 'entram') + ' aqui.'));
@@ -230,7 +230,7 @@
     const L = C.slice().sort((a, b) => String(b.data).localeCompare(String(a.data)));
     for (const c of L.slice(0, LIM)) {
       const m = String(c.data).slice(0, 7); if (m !== mes) { mes = m; out.push(h('h3', { class: 'sub num' }, nomeMes(m))); }
-      const v = c.itens.reduce((t, it) => t + cents(it.total), 0), its = c.itens.map(it => { const un = String(it.un || '').toLowerCase(), peso = /^(kg|g|l|ml|lt)$/.test(un);
+      const v = c.itens.reduce((t, it) => t + cents(it.total), 0), its = c.itens.map(it => { const un = Nota.rotuloUn(it.un), peso = /^(kg|g|L|ml|m)$/.test(un);
         return Nota.nomeDoItem(it.nome) + (it.qtd > 0 && (it.qtd !== 1 || peso) ? ' ' + NF_QTD.format(it.qtd) + (un ? ' ' + un : '') : ''); }).join(', ');
       out.push(h('button', { type: 'button', class: 'fat-item', onclick: () => { if (c.ref) abrirLanc('gastos', c.ref); }, title: 'Abrir' }, h('span', { class: 'fd num' }, c.data ? diaMes(c.data) : '—'),
         h('span', { class: 'ft' }, c.loja || (c.ref && c.ref.categoria) || 'Compra', h('small', null, its)), h('b', { class: 'num' }, brl(v))));

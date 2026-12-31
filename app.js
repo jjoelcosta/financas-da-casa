@@ -1033,8 +1033,8 @@ async function renomearCat(velho,novo){let jaFeito=false;
     const o=Object.assign({},f.orcamentos||{});if(velho in o){o[novo]=o[velho];delete o[velho]}
     /* "pede itens da compra" continua como estava: a escolha da pessoa vai para o nome novo, e a de fábrica (que vem do nome)
        fica gravada quando o nome novo daria outra resposta ("Mercado" -> "Compras do mês") */
-    const ci=Object.assign({},f.catItens||{}),meu=Object.prototype.hasOwnProperty.call(ci,velho),era=meu?!!ci[velho]:RE_COM_ITENS.test(norm(velho));delete ci[velho];
-    if(meu||RE_COM_ITENS.test(norm(novo))!==era)ci[novo]=era;else delete ci[novo];
+    const ci=Object.assign({},f.catItens||{}),meu=Object.prototype.hasOwnProperty.call(ci,velho),era=meu?!!ci[velho]:padraoItens(norm(velho));delete ci[velho];
+    if(meu||padraoItens(norm(novo))!==era)ci[novo]=era;else delete ci[novo];
     /* renomes: o gasto salvo depois com o nome antigo (formulário aberto antes, aqui ou no outro celular) vai para o nome novo */
     const rn=Object.assign({},f.renomes&&typeof f.renomes==='object'?f.renomes:{});rn[norm(velho)]=novo;delete rn[norm(novo)];
     {const ks=Object.keys(rn);if(ks.length>100)for(const k of ks.slice(0,ks.length-100))delete rn[k]}
@@ -1149,7 +1149,9 @@ const perfilEntrada=tipo=>{const n=norm(tipo||'');return /salario|adiantamento|1
    Compra de produtos (mercado, farmácia, roupas…) pede os itens e a nota; serviço (Uber, restaurante, plano de saúde…) não mostra essa parte.
    A pessoa pode trocar categoria por categoria em Ajustes (config.catItens); o que ela não mexeu segue esta lista pelo nome. */
 const RE_COM_ITENS=/mercado|supermerc|atacad|mercearia|padaria|farmac|drogar|feira|hortifruti|acougue|vestuario|calcado|roupa|casa e manut|moveis|eletrodom|eletronic|compras online|\bpets?\b|presente|material|papelaria|beleza|cuidados pessoais|filhos|bebe\b|construc|ferrament|limpeza|higiene|bebidas|suplement|\botica|brinquedo|livros|cama, mesa|utensilio|joias|artigos esport|pecas e acess|festas/;
-const pedeItens=cat=>{const o=cfg().catItens||{};return Object.prototype.hasOwnProperty.call(o,cat)?!!o[cat]:RE_COM_ITENS.test(norm(cat||''))};
+/* v98: combustível também pede itens por padrão (litros e preço por litro); a regra de comércio continua só pela lista acima */
+const padraoItens=n=>RE_COM_ITENS.test(n)||/combust/.test(n);
+const pedeItens=cat=>{const o=cfg().catItens||{};return Object.prototype.hasOwnProperty.call(o,cat)?!!o[cat]:padraoItens(norm(cat||''))};
 /* o que escrever na descrição, conforme a categoria: [quando, rótulo, exemplo] */
 const PERFIS_DESC=[[/uber|taxi|apps? de transporte/,'Trajeto ou motivo','Ex.: casa ao trabalho'],[/transporte publico|onibus|metro\b|passagem/,'Trajeto ou motivo','Ex.: recarga do cartão'],
   [/combust|gasolina|etanol|\bposto\b/,'Posto','Ex.: Posto da esquina'],[/estacionamento|pedagio/,'Onde foi','Ex.: shopping'],[/manutencao do carro|oficina|mecanic/,'Oficina ou serviço','Ex.: troca de óleo'],
@@ -1160,7 +1162,7 @@ const PERFIS_DESC=[[/uber|taxi|apps? de transporte/,'Trajeto ou motivo','Ex.: ca
   [/ipva|licenciamento|multa|documento|cartorio|seguro do carro/,'Qual','Ex.: IPVA 2027, multa, reconhecer firma'],[/passeio|parque|jogos/,'O que foi','Ex.: parque, jogo novo'],[/saude|medic|consulta|exame|dentista|plano/,'Médico, clínica ou plano','Ex.: consulta com dentista'],
   [/faculdade|curso|escola|educa/,'Curso ou escola','Ex.: mensalidade'],[/assinatura|streaming|academia|\besporte|\bseguro/,'Qual serviço','Ex.: Netflix'],[/doac|dizimo|oferta/,'Para quem','Ex.: igreja'],
   [/imposto|taxa|tarifa|divida|emprestimo|juros/,'Qual','Ex.: IPVA, parcela do empréstimo'],[/viage|ferias|lazer/,'O que foi','Ex.: cinema, hotel, passagem']];
-const perfilDesc=cat=>{const n=norm(cat||'');if(pedeItens(cat))return['Onde comprou','Ex.: nome do mercado ou da loja'];const p=PERFIS_DESC.find(x=>x[0].test(n));return p?[p[1],p[2]]:['Descrição','']};
+const perfilDesc=cat=>{const n=norm(cat||'');if(pedeItens(cat)&&!/combust/.test(n))return['Onde comprou','Ex.: nome do mercado ou da loja'];const p=PERFIS_DESC.find(x=>x[0].test(n));return p?[p[1],p[2]]:['Descrição','']};
 
 /* tocar num gasto abre primeiro a compra para ver: valor, dados e os itens que formam esse valor. Editar é um botão aqui dentro */
 function verGasto(x){
@@ -1171,7 +1173,10 @@ function verGasto(x){
   if(!dlg.open){const k=chaveFoco(document.activeElement);if(k)dlg.addEventListener('close',()=>setTimeout(()=>voltarFoco(k),80),{once:true})}
   const fq=n=>Number(n).toLocaleString('pt-BR',{maximumFractionDigits:3,useGrouping:false});
   const lin=(r,v)=>v?h('div',{class:'vg-lin'},h('span',null,r),h('b',null,v)):null;
-  const qtd=i=>fq(i.qtd||1)+' '+String(i.un||'UN').toLowerCase()+((i.qtd||1)!==1&&i.unit?' × '+brl(cents(i.unit)):'');
+  /* v98: a medida pelo rótulo curto ("KGS" e "QUILO" aparecem como kg), mesmo antes de o nota.js carregar; grama e mililitro mostram o preço do quilo e do litro */
+  const rotUn=u=>{if(typeof Nota!=='undefined'&&Nota.rotuloUn)return Nota.rotuloUn(u);const t=norm(String(u||'UN')).replace(/[^a-z0-9]/g,'');return/^(kg|kgs|k|kilos?|quilos?)$/.test(t)?'kg':/^(g|gr|grs|gramas?)$/.test(t)?'g':/^(l|lt|lts|litros?)$/.test(t)?'L':/^(m|mt|mts|metros?)$/.test(t)?'m':/^(un|und|unid|unidades?|u)$/.test(t)?'un':t||'un'};
+  const qtd=i=>{const r=rotUn(i.un);if((r==='g'||r==='ml')&&(i.qtd||1)!==1&&i.total>0)return fq(i.qtd)+' '+r+' × '+brl(cents(i.total/i.qtd*1000))+(r==='g'?' o kg':' o L');return qtd0(i)};
+  const qtd0=i=>fq(i.qtd||1)+' '+rotUn(i.un)+(i.porEmb>1?' com '+i.porEmb:'')+((i.qtd||1)!==1&&i.unit?' × '+brl(cents(i.unit)):'');
   const editar=(alvo,foco)=>()=>formGasto(alvo,null,foco?{foco:'itens'}:null);
   const por=x.lancadoPor?nomeDe(x.lancadoPor):'';
   dlg.replaceChildren(h('div',{class:'folha ver-gasto'},
@@ -3280,7 +3285,7 @@ function cardCatItens(c){const o=c.catItens||{};
   return cardDobra('catItens',false,'Categorias com itens da compra',null,null,
     h('p',{class:'note',style:'margin-bottom:8px'},'Nas categorias marcadas, o gasto mostra a parte de itens e nota fiscal (mercado, farmácia). Nas outras ela fica guardada atrás do botão "Detalhar os itens desta compra". Toque para marcar ou desmarcar.'),
     h('div',{class:'cat-itens',role:'group','aria-label':'Categorias com itens'},c.categorias.map(k=>h('button',{type:'button',class:'chip-btn','aria-pressed':String(pedeItens(k)),
-      onclick:()=>saveConfig(f=>{const n=Object.assign({},f.catItens||{}),novo=!pedeItens(k);if(novo===RE_COM_ITENS.test(norm(k)))delete n[k];else n[k]=novo;return Object.assign({},f,{catItens:n})})},k))),
+      onclick:()=>saveConfig(f=>{const n=Object.assign({},f.catItens||{}),novo=!pedeItens(k);if(novo===padraoItens(norm(k)))delete n[k];else n[k]=novo;return Object.assign({},f,{catItens:n})})},k))),
     Object.keys(o).length?h('button',{type:'button',class:'btn small ghost',style:'margin-top:8px',onclick:()=>saveConfig(f=>Object.assign({},f,{catItens:{}}))},'Voltar ao padrão'):null)}
 /* regras automáticas: "descrição que contém X → categoria Y" e, se quiser, o pagamento; valem no gasto novo e na importação do extrato e da fatura */
 function cardRegras(c){
@@ -3305,7 +3310,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='97',MODULOS={};let versaoNova=false;
+const VERSAO='98',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));

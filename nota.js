@@ -103,6 +103,30 @@
   /* no cupom, depois da linha do total não há mais item */
   var FIM_ITENS = /^\s*(?:(?:sub)?\s*total\b|valor\s+(?:a\s+pagar|total)\b|qtde?\.?\s*(?:total|de\s+itens)|total\s+de\s+itens)/i;
 
+  /* v98: uma tabela só para a unidade de medida, usada na nota colada, no QR code, na foto, na digitação e nas contas.
+     A loja escreve de muitos jeitos ("KGS", "QUILO", "LTS", "GRAMAS", "MT", "DUZIA"): tudo vira uma destas grafias.
+     Embalagem (pacote, caixa, fardo, garrafa, lata...) conta como unidade; o que não está na tabela fica como veio. */
+  var UN_CANON = { KG: 'KG', KGS: 'KG', K: 'KG', KGR: 'KG', KILO: 'KG', KILOS: 'KG', QUILO: 'KG', QUILOS: 'KG', QUILOGRAMA: 'KG', QUILOGRAMAS: 'KG',
+    G: 'G', GR: 'G', GRS: 'G', GRAMA: 'G', GRAMAS: 'G',
+    L: 'L', LT: 'L', LTS: 'L', LTR: 'L', LITRO: 'L', LITROS: 'L',
+    ML: 'ML', MLS: 'ML', MILILITRO: 'ML', MILILITROS: 'ML',
+    M: 'M', MT: 'M', MTS: 'M', METRO: 'M', METROS: 'M',
+    DZ: 'DZ', DUZIA: 'DZ', DUZIAS: 'DZ',
+    UN: 'UN', UND: 'UN', UNS: 'UN', UNI: 'UN', UNID: 'UN', UNIDADE: 'UN', UNIDADES: 'UN', U: 'UN',
+    PCT: 'PCT', PCTE: 'PCT', PACOTE: 'PCT', PACOTES: 'PCT', CX: 'CX', CXA: 'CX', CAIXA: 'CX', CAIXAS: 'CX', FD: 'FD', FARDO: 'FD', FARDOS: 'FD',
+    GARRAFA: 'GF', GARRAFAS: 'GF', LATA: 'LA', LATAS: 'LA', POTE: 'PT', POTES: 'PT', SACO: 'SC', SACOS: 'SC', ROLO: 'RL', ROLOS: 'RL', FRASCO: 'FR', FRASCOS: 'FR', PECA: 'PC', PECAS: 'PC' };
+  /* outras embalagens que aparecem em nota (galão, barra, tubo, cartela, vidro, ampola, blister, frasco...) e área/volume (m2, m3): contam como unidade, sem aviso */
+  var UN_OUTRAS = /^(GL|BR|TB|CT|VC|CP|JG|AMP|CPR|BL|FL|M2|M3)$/;
+  var UN_ROTULO = { UN: 'un', KG: 'kg', G: 'g', L: 'L', ML: 'ml', M: 'm', DZ: 'dz', PCT: 'pct', CX: 'cx', FD: 'fd' };
+  function unidade(u) {
+    var t = String(u == null ? '' : u).replace(/\u00b2/g, '2').replace(/\u00b3/g, '3').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!t) return 'UN';
+    return Object.prototype.hasOwnProperty.call(UN_CANON, t) ? UN_CANON[t] : t.slice(0, 6);
+  }
+  /* a unidade é uma das que o app sabe contar (medida ou embalagem)? A que não é aparece para conferir */
+  function unidadeConhecida(u) { var c = unidade(u); return Object.prototype.hasOwnProperty.call(UN_ROTULO, c) || UN_OUTRAS.test(c) || new RegExp('^(' + UNIDADES + ')$').test(c); }
+  function rotuloUn(u) { var c = unidade(u); return UN_ROTULO[c] || c.toLowerCase(); }
+
   function limparNome(s) {
     /* também vírgula e ponto e vírgula soltos nas pontas ("Manteiga, 25" deixava "Manteiga,") */
     return String(s || '').replace(/\s+/g, ' ').replace(/^[\s\-*.:,;]+|[\s\-*.:,;]+$/g, '').trim();
@@ -113,7 +137,7 @@
     if (!isFinite(total) && isFinite(unit)) total = Math.round(unit * qtd * 100) / 100;
     if (!isFinite(unit) && isFinite(total)) unit = Math.round(total / qtd * 100) / 100;
     cod = String(cod || '').trim();
-    var o = { nome: limparNome(nome), qtd: qtd, un: String(un || 'UN').toUpperCase(), unit: unit, total: total };
+    var o = { nome: limparNome(nome), qtd: qtd, un: unidade(un), unit: unit, total: total };
     if (cod) o.cod = cod;
     if (eanValido(cod)) o.ean = cod;
     return o;
@@ -383,7 +407,7 @@
   /* tamanho da embalagem tirado do nome: "5KG", "1L", "500 G", "12X200ML", "C/12" */
   function tamanho(nomeOriginal) {
     var t = String(nomeOriginal || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase(), m;
-    var fator = { KG: ['kg', 1], G: ['kg', 0.001], GR: ['kg', 0.001], L: ['L', 1], LT: ['L', 1], LTS: ['L', 1], ML: ['L', 0.001] };
+    var fator = { KG: ['kg', 1], KILO: ['kg', 1], KILOS: ['kg', 1], QUILO: ['kg', 1], QUILOS: ['kg', 1], G: ['kg', 0.001], GR: ['kg', 0.001], GRS: ['kg', 0.001], GRAMA: ['kg', 0.001], GRAMAS: ['kg', 0.001], L: ['L', 1], LT: ['L', 1], LTS: ['L', 1], LITRO: ['L', 1], LITROS: ['L', 1], ML: ['L', 0.001] };
     /* quantas embalagens vêm juntas: "C/12", "12UN", "CX 12", "FD 6", "PCT C/12" (fardo de latas, caixa de leite) */
     /* peso (G, KG) com "C/6", "6UN" ou bandeja ("IOG BANDEJA 540G 6UN", "IOG 480G C/6") é o peso da bandeja inteira: não multiplica.
        Só caixa, fardo e pacote ("CX 12 395G", "PACK C/3 85G") e os líquidos ("350ML C/12", lata por lata) multiplicam */
@@ -392,14 +416,15 @@
         (peso ? null : /\bC\s*\/\s*(\d{1,3})\b(?!\s*(?:KG|G|GR|ML|L|LT|LTS)\b)/.exec(s) || /\b(\d{1,3})\s*(?:UN|UND|UNID|UNIDADES)\b/.exec(s));
       return x && Number(x[1]) > 1 ? Number(x[1]) : 1;
     }
-    if ((m = /(?:(\d{1,3})\s*X\s*)?(\d+(?:[.,]\d+)?)\s*(KG|GR|G|LTS|LT|L|ML)\b/.exec(t))) {
+    if ((m = /(?:(\d{1,3})\s*X\s*)?(\d+(?:[.,]\d+)?)\s*(KG|KILOS?|QUILOS?|GRAMAS?|GRS?|G|LITROS?|LTS|LT|L|ML)\b/.exec(t))) {
       var num = m[2];
       /* "1.000G" e "1.500ML" são mil e mil e quinhentos, não 1,0 */
-      var n = /^\d{1,3}\.\d{3}$/.test(num) && /^(G|GR|ML)$/.test(m[3]) ? Number(num.replace('.', '')) : Number(num.replace(',', '.'));
+      var n = /^\d{1,3}\.\d{3}$/.test(num) && /^(G|GR|GRS|GRAMAS?|ML)$/.test(m[3]) ? Number(num.replace('.', '')) : Number(num.replace(',', '.'));
       var vezes = m[1] ? Number(m[1]) : multiplo(t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length), fator[m[3]][0] === 'kg');
       var v = n * fator[m[3]][1] * vezes;
       if (v > 0) return { valor: Math.round(v * 10000) / 10000, base: fator[m[3]][0] };
     }
+    if (/\bMEIA\s+(DUZIA|DZ)\b/.test(t)) return { valor: 6, base: 'un' };
     if ((m = /\b(\d{1,2})\s*(?:DUZIAS?|DZ)\b/.exec(t))) { if (Number(m[1]) > 0) return { valor: 12 * Number(m[1]), base: 'un' }; }
     if ((m = /\b(?:CARTELA|CART|BANDEJA|BDJ|PENTE|CX|PCT)\s*(?:C\s*\/?\s*|COM\s+)?(\d{1,3})\b(?!\s*(?:KG|G|ML|L)\b)/.exec(t)) || (m = /\b(\d{1,3})\s*OVOS\b/.exec(t)) ||
         (m = /\bC\s*\/\s*(\d{1,3})\b/.exec(t)) || (m = /\b(\d{1,3})\s*(?:UN|UND|UNID|UNIDADES|ROLOS?|RL)\b/.exec(t))) { if (Number(m[1]) > 1) return { valor: Number(m[1]), base: 'un' }; }
@@ -737,15 +762,34 @@
      5. nada disso: conta por unidade. Se o produto costuma ser medido em quilo ou litro, o item fica "sem medida":
         entra no gasto, mas fora das comparações de preço. */
   function medidaDe(it, pd, padroes, produto) {
-    var qtd = it.qtd > 0 ? it.qtd : 1, un = String(it.un || 'UN').toUpperCase();
+    var qtd = it.qtd > 0 ? it.qtd : 1, un = unidade(it.un), porEmb = Number(it.porEmb) > 1 ? Number(it.porEmb) : 0;
     if (un === 'KG') return { base: 'kg', emBase: qtd, emb: 0, origem: 'peso' };
-    if (un === 'G' || un === 'GR') return { base: 'kg', emBase: qtd / 1000, emb: 0, origem: 'peso' };
-    if (un === 'L' || un === 'LT') return { base: 'L', emBase: qtd, emb: 0, origem: 'peso' };
+    if (un === 'G') return { base: 'kg', emBase: qtd / 1000, emb: 0, origem: 'peso' };
+    /* "LT" também é lata: com o tamanho no nome ("CERVEJA 350ML", 12 LT) e quantidade inteira, vale o tamanho do nome, como embalagem */
+    var lata = un === 'L' && /^LT$/i.test(String(it.un || '').trim()) && pd.tamanho && Math.abs(qtd - Math.round(qtd)) < 1e-9;
+    if (un === 'L' && !lata) return { base: 'L', emBase: qtd, emb: 0, origem: 'peso' };
     if (un === 'ML') return { base: 'L', emBase: qtd / 1000, emb: 0, origem: 'peso' };
+    /* v98: metro (tecido, fio, mangueira) é medida própria; dúzia são 12 unidades; pacote, caixa ou fardo com "quantas vêm dentro"
+       (dito pela pessoa no item) multiplica, pelo tamanho do nome quando ele é de peso ou volume ("CERVEJA 350ML", fardo com 12).
+       origem 'emb': conta com medida, mas não ensina tamanho habitual ao produto */
+    /* no hortifrúti "M" é maço ou molho (couve, cheiro-verde), não metro: conta como unidade */
+    if (un === 'M' && secaoDe(produto) !== 'Hortifrúti') return { base: 'm', emBase: qtd, emb: 0, origem: 'peso' };
+    if (un === 'M2' || un === 'M3') return { base: 'un', emBase: qtd, emb: qtd, origem: 'emb' };
+    /* combustível marcado como unidade com mais de 1 (nota que escreveu "UN", ou "gasolina 30 x 5,89"): a quantidade são os litros.
+       Com quantidade 1 ("gasolina 200", só o valor) não há litros: segue a regra geral. Tamanho no nome ("GASOLINA 30L", "ETANOL 70% 500ML",
+       aditivo, álcool em gel) também segue a regra geral */
+    if (un === 'UN' && qtd !== 1 && !pd.tamanho && /^(GASOLINA|ETANOL|DIESEL|GNV)\b(?!.*(\d\s*%|\bADITIV|\bGEL\b|\bEDT\b|\bPERFUME))/.test(normalizar(it.nome))) return { base: 'L', emBase: qtd, emb: 0, origem: 'peso' };
+    /* dúzia: 12 unidades, a não ser que o nome já diga quantas vêm ("OVOS C/30", "OVOS 2 DUZIAS") */
+    if (un === 'DZ' && !(pd.tamanho && pd.tamanho.base === 'un')) return { base: 'un', emBase: qtd * 12, emb: qtd, origem: 'emb' };
+    /* "quantas vêm em cada": se o nome já traz a quantidade de embalagens com peso ou volume ("LEITE 1L C/12", "12X1L"), vale o nome (não multiplica de novo);
+       se o nome traz unidades ("PAPEL C/12", fardo com 4), multiplica as duas */
+    if (porEmb && pd.tamanho && pd.tamanho.base === 'un') return { base: 'un', emBase: qtd * porEmb * pd.tamanho.valor, emb: qtd * porEmb, origem: 'emb' };
+    if (porEmb && !(pd.tamanho && /\d\s*X\s*\d|\bC\s*\/\s*\d|\b(CX|FD|FARDO|PCT|PACK)\s*(C\s*\/?\s*|COM\s+)?\d|\b\d{1,3}\s*(UN|UND|UNID|UNIDADES)\b/.test(String(it.nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase())))
+      return pd.tamanho ? { base: pd.tamanho.base, emBase: qtd * porEmb * pd.tamanho.valor, emb: qtd * porEmb, origem: 'emb' } : { base: 'un', emBase: qtd * porEmb, emb: qtd, origem: 'emb' };
     /* peso ou volume escrito no COMEÇO do nome ("2kg de mandioca", "1,5 kg carne", "500g presunto") é quanto foi comprado, não o tamanho de uma
        embalagem: com a quantidade 1, ou repetindo o mesmo número ("2kg de mandioca" com 2 x R$ 7), conta uma vez só — antes dava 4 kg.
        Com outra quantidade ("1kg de feijão", 3 pacotes) multiplica, como embalagem */
-    var ini = pd.tamanho && pd.tamanho.base !== 'un' ? /^\s*(\d+(?:[.,]\d+)?)\s*(KG|GR|G|LTS|LT|L|ML)\b/i.exec(String(it.nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')) : null;
+    var ini = pd.tamanho && pd.tamanho.base !== 'un' ? /^\s*(\d+(?:[.,]\d+)?)\s*(KG|KILOS?|QUILOS?|GRAMAS?|GRS?|G|LITROS?|LTS|LT|L|ML)\b/i.exec(String(it.nome || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')) : null;
     if (ini && (qtd === 1 || Math.abs(qtd - Number(ini[1].replace(',', '.'))) < 1e-9)) return { base: pd.tamanho.base, emBase: pd.tamanho.valor, emb: 0, origem: 'peso' };
     var pad = padroes[normalizar(produto)] || padroes[chave(produto)] || (ANTIGO_DE[produto] && padroes[ANTIGO_DE[produto]]) || (NOVO_V91[produto] && padroes[normalizar(nomeProprio(normalizar(it.nome)))]);
     /* quantidade quebrada em unidade ("QUEIJO MUSSARELA 0,352 UN") é o peso da balança, não 0,352 embalagem: conta na medida do tamanho do nome
@@ -756,7 +800,7 @@
       return bp ? { base: bp, emBase: qtd, emb: 0, origem: 'peso', deduzido: true } : { base: 'kg', emBase: qtd, emb: 0, origem: 'peso', fracao: true, deduzido: true };
     }
     if (pd.tamanho) return { base: pd.tamanho.base, emBase: qtd * pd.tamanho.valor, emb: qtd, origem: 'nome', tam: pd.tamanho };
-    if (pad && pad.valor > 0 && /^(un|kg|L)$/.test(pad.base)) return { base: pad.base, emBase: qtd * pad.valor, emb: qtd, origem: 'padrao' };
+    if (pad && pad.valor > 0 && /^(un|kg|L|m)$/.test(pad.base)) return { base: pad.base, emBase: qtd * pad.valor, emb: qtd, origem: 'padrao' };
     return { base: 'un', emBase: qtd, emb: qtd, origem: null };
   }
   /* chave que junta o mesmo produto escrito no singular e no plural ("PAÇOCAS" e "PAÇOCA", "BISNAGUINHAS"/"BISNAGUINHA") */
@@ -848,7 +892,7 @@
         /* ci: de qual compra veio (o mesmo item em duas linhas da nota é uma compra só).
            pac: o item veio em embalagem de tamanho conhecido (pelo nome, pelo padrão ou presumido), não a peso nem unidade solta */
         if (m.deduzido) r.pesoDed = true;
-        r.ci = ci; if ((m.origem === 'nome' || m.origem === 'padrao' || presumido) && m.emb > 0) r.pac = true;
+        r.ci = ci; if ((m.origem === 'nome' || m.origem === 'padrao' || m.origem === 'emb' || presumido) && m.emb > 0) r.pac = true;
         p.registros.push(r);
       });
     });
@@ -861,6 +905,14 @@
     if (hb && hb.tam) return { produto: x.produto, base: hb.tam.base, tam: hb.tam, presumido: true, semMedida: false };
     if (hb && (hb.granel || hb.medido)) return { produto: x.produto, base: 'un', presumido: false, semMedida: true, granel: hb.granel || hb.medido };
     return { produto: x.produto, base: 'un', presumido: false, semMedida: false };
+  }
+  /* v98: para a tela mostrar a conferência de um item ("conta como 1,25 kg a R$ 49,92 o quilo"): a mesma conta das estatísticas */
+  function contaComo(it, ajustes) {
+    var aj = lerAjustes(ajustes), x = produtoDoItem(it, aj.apelidos), hb = ((ajustes && ajustes.habitos) || {})[chaveHab(x.produto, it.nome)] || null,
+      m = fracaoPeloHabito(medidaDe(it, x.pd, aj.padroes || {}, x.produto), hb), presumido = false, sem = false, qtd = it.qtd > 0 ? it.qtd : 1;
+    if (!m.origem) { if (hb && hb.tam) { m = { base: hb.tam.base, emBase: qtd * hb.tam.valor, emb: qtd }; presumido = true; } else if (hb && (hb.granel || hb.medido)) sem = true; }
+    var q = Math.round(m.emBase * 10000) / 10000;
+    return { produto: x.produto, base: m.base, qtd: q, unit: it.total > 0 && q > 0 ? Math.round(it.total / q * 100) / 100 : 0, presumido: presumido, semMedida: sem, granel: sem ? (hb.granel || hb.medido) : null, deduzido: !!m.deduzido };
   }
   /* peso deduzido de quantidade quebrada: produto que costuma vir em litro (combustível, leite a granel) fica em litro */
   function fracaoPeloHabito(m, hb) {
@@ -1092,20 +1144,26 @@
     var qtd = 1, total = NaN, unit = NaN, nome = t, m;
     /* quantidade x preço de cada um, em qualquer ponto da linha: "queijo 3x7,50", "3 x 7,50 queijo" */
     var un = 'UN';
-    var mv = new RegExp('(?:^|\\s)(\\d+(?:[.,]\\d{1,3})?)\\s*(lt|l|ml)\\s*[xX*\u00d7]\\s*' + DIN + '(?=\\s|$)', 'i').exec(t);
-    if (mv && /[A-Za-zÀ-ú]/.test(t.replace(mv[0], ' '))) {
+    /* v98: combustível é sempre a litro: "gasolina 30 l x 5,89" são 30 litros a 5,89 cada (antes virava R$ 5,89 no total), e a quantidade
+       quebrada sem medida ("gasolina 30,5 x 5,89") é litro, não quilo */
+    var combust = /\b(gasolina|etanol|alcool\s+(comum|aditivado|combust\w*)|diesel|gnv|combustivel)\b/i.test(semAcento(t));
+    var mv = new RegExp('(?:^|\\s)(\\d+(?:[.,]\\d{1,3})?)\\s*(litros?|lts?|l|ml)\\s*[xX*\u00d7]\\s*' + DIN + '(?=\\s|$)', 'i').exec(t);
+    if (mv && combust && !/^ml$/i.test(mv[2]) && /[A-Za-zÀ-ú]/.test(t.replace(mv[0], ' '))) {
+      qtd = numero(mv[1]); unit = numero(mv[3]); un = 'L'; total = Math.round(qtd * unit * 100) / 100; nome = t.replace(mv[0], ' ');
+    } else if (mv && /[A-Za-zÀ-ú]/.test(t.replace(mv[0], ' '))) {
       /* volume com "x" ("coca 2l x 8,99"): é o tamanho da embalagem; o valor é o da embalagem */
-      total = numero(mv[3]); nome = t.replace(mv[0], ' ' + mv[1] + mv[2].toLowerCase() + ' ');
-    } else if ((m = new RegExp('(?:^|\\s)(\\d+(?:[.,]\\d{1,3})?)\\s*(kg|gr|g)?\\s*[xX*\u00d7]\\s*' + DIN + '(?=\\s|$)', 'i').exec(t)) && numero(m[1]) > 0 && /[A-Za-zÀ-ú]/.test(t.replace(m[0], ' '))) {
+      total = numero(mv[3]); nome = t.replace(mv[0], ' ' + mv[1] + (/^ml$/i.test(mv[2]) ? 'ml' : 'l') + ' ');
+    } else if ((m = new RegExp('(?:^|\\s)(\\d+(?:[.,]\\d{1,3})?)\\s*(kg|quilos?|kilos?|gramas?|grs?|g|metros?|mts?|m)?\\s*[xX*\u00d7]\\s*' + DIN + '(?=\\s|$)', 'i').exec(t)) && numero(m[1]) > 0 && /[A-Za-zÀ-ú]/.test(t.replace(m[0], ' '))) {
       qtd = numero(m[1]); unit = numero(m[3]); nome = t.replace(m[0], ' ');
-      /* "0,5 x 7,00" ou "500g x 7,00": é peso (ou volume), e o preço é o do quilo (ou litro) */
+      /* "0,5 x 7,00" ou "500g x 7,00": é peso (ou volume), e o preço é o do quilo (ou litro); "2,5 m x 20,00" é metro.
+         Metro só com o "x": sem ele ("trena 5m 25", "cabo 2m 30") o comprimento é do produto e fica no nome */
       var u = (m[2] || '').toLowerCase();
-      if (u === 'g' || u === 'gr') { qtd = qtd / 1000; un = 'KG'; } else if (u === 'kg') un = 'KG';
-      else if (Math.round(qtd) !== qtd) un = 'KG';
+      if (/^g/.test(u)) { qtd = qtd / 1000; un = 'KG'; } else if (/^[kq]/.test(u)) un = 'KG'; else if (/^m/.test(u)) un = 'M';
+      else if (Math.round(qtd) !== qtd) un = combust ? 'L' : 'KG';
       total = Math.round(qtd * unit * 100) / 100;
       /* "2kg de mandioca 2x7": o peso no começo do nome é o mesmo número da quantidade, então é o preço do quilo (2 kg a R$ 7), não 2 pacotes de 2 kg */
-      var pz = un === 'UN' ? /^\s*(\d+(?:[.,]\d+)?)\s*(kg|l|lt)\b\s*(?:de\s+|d[aeo]s?\s+)?/i.exec(limparNome(nome)) : null;
-      if (pz && numero(pz[1]) === qtd) { un = /^k/i.test(pz[2]) ? 'KG' : 'L'; nome = limparNome(nome).slice(pz[0].length); }
+      var pz = un === 'UN' ? /^\s*(\d+(?:[.,]\d+)?)\s*(kg|quilos?|kilos?|litros?|lt|l)\b\s*(?:de\s+|d[aeo]s?\s+)?/i.exec(limparNome(nome)) : null;
+      if (pz && numero(pz[1]) === qtd) { un = /^[kq]/i.test(pz[2]) ? 'KG' : 'L'; nome = limparNome(nome).slice(pz[0].length); }
     } else {
       /* o valor é o último número da linha; se a linha começa pelo valor ("12,90 arroz"), vale o do começo */
       if ((m = new RegExp('(?:^|\\s)' + DIN + '$').exec(t))) {
@@ -1116,7 +1174,7 @@
       else return null;
       /* quantidade na frente do nome: "2 leite", "2x leite", "2 un leite" (o valor é o total da linha) */
       /* "100 g presunto": número seguido de medida é o tamanho (fica no nome), não a quantidade */
-      if ((m = /^(\d{1,3})\s*(?:x\s*|un\w{0,6}\s+|\s+)(?=[A-Za-zÀ-ú])(?!(?:kg|gr?|ml|lt?)(?:\s|$))/i.exec(nome.trim())) && Number(m[1]) > 0) { qtd = Number(m[1]); nome = nome.trim().slice(m[0].length); }
+      if ((m = /^(\d{1,3})\s*(?:x\s*|un\w{0,6}\s+|\s+)(?=[A-Za-zÀ-ú])(?!(?:kg|gr?|ml|lt?|litros?|quilos?|kilos?|gramas?|metros?|mts?|m)(?:\s|$))/i.exec(nome.trim())) && Number(m[1]) > 0) { qtd = Number(m[1]); nome = nome.trim().slice(m[0].length); }
     }
     nome = limparNome(nome);
     if (!nome || !/[A-Za-zÀ-ú]/.test(nome) || !(total > 0) || total > 9999999) return null;
@@ -1185,8 +1243,9 @@
     /* não deu para consertar com segurança: fica o valor do item e o preço que fecha com a quantidade lida */
     r.unit = Math.round(t / q * 100) / 100; return r;
   }
-  var UN_FOTO = [[/^k/i, 'KG'], [/^u/i, 'UN'], [/^l/i, 'L'], [/^g/i, 'G'], [/^m/i, 'ML'], [/^p/i, 'PC'], [/^c/i, 'CX'], [/^d/i, 'DZ'], [/^f/i, 'FD']];
-  function unFoto(s) { for (var i = 0; i < UN_FOTO.length; i++) if (UN_FOTO[i][0].test(s)) return UN_FOTO[i][1]; return 'UN'; }
+  /* v98: a unidade lida da foto passa pela tabela ("GF" é garrafa e "LA" é lata: antes viravam grama e litro pela primeira letra).
+     Só quilo e unidade continuam valendo pela primeira letra, para a letra trocada na leitura ("Kq", "Uh") */
+  function unFoto(s) { var c = unidade(s); if (unidadeConhecida(c)) return c; return /^k/i.test(s) ? 'KG' : 'UN'; }
   /* código do produto lido com letras no lugar dos zeros ("000P0POOPNO1234 ARROZ"): não faz parte do nome.
      É a primeira palavra, comprida, sem minúsculas e com número no meio, seguida do nome de verdade */
   function codigoFora(s) { var m = /^\W*([0-9A-Z|)\]]{8,16})\W{0,2}\s+(.*[A-Za-z]{2}.*)$/.exec(String(s)); return m && /\d/.test(m[1]) && (m[1].match(/[0-9OQD]/g) || []).length >= m[1].length / 2 ? m[2] : s; }
@@ -1298,7 +1357,7 @@
   /* v95: nome da seção na tela (o nome guardado continua "Carnes e peixes"); usado na aba Compras, na busca e no PDF */
   function rotuloSecao(x) { return x === 'Carnes e peixes' ? 'Carnes, peixes e aves' : x; }
 
-  var api = { lerItemRapido: lerItemRapido, lerItensRapidos: lerItensRapidos, numero: numero, lerChave: lerChave, lerQr: lerQr, enderecoFazenda: enderecoFazenda, eanValido: eanValido, lerNotaTexto: lerNotaTexto, lerNotaFoto: lerNotaFoto, acertarItem: acertarItem, cnpjValido: cnpjValido,
+  var api = { unidade: unidade, unidadeConhecida: unidadeConhecida, rotuloUn: rotuloUn, contaComo: contaComo, lerItemRapido: lerItemRapido, lerItensRapidos: lerItensRapidos, numero: numero, lerChave: lerChave, lerQr: lerQr, enderecoFazenda: enderecoFazenda, eanValido: eanValido, lerNotaTexto: lerNotaTexto, lerNotaFoto: lerNotaFoto, acertarItem: acertarItem, cnpjValido: cnpjValido,
     normalizar: normalizar, chave: chave, padronizar: padronizar, conferir: conferir, tamanho: tamanho, habitos: habitos, comoMede: comoMede, resumoProdutos: resumoProdutos, consumoMensal: consumoMensal, comprasProduto: comprasProduto, itensDosProdutos: itensDosProdutos, nomeDoItem: nomeDoItem, nomeAtual: nomeAtual, secaoDe: secaoDe, produtoDe: function (it, ajustes, c) { return produtoNoGasto(it, lerAjustes(ajustes).apelidos, c); }, secoesGasto: secoesGasto, migrarApelidos91: migrarApelidos91, migrarApelidos95: migrarApelidos95, sobrasGasto: sobrasGasto, secaoDoResumo: secaoDoResumo, rotuloSecao: rotuloSecao, temCortes: function (pr) { return !!GRUPO_DE_ITENS[pr]; }, alertasPreco: alertasPreco, compararMercados: compararMercados };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Nota = api;
 })(typeof window !== 'undefined' ? window : this);
