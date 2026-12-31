@@ -164,7 +164,7 @@ async function restaurarBackup(lido,trazerApagados){
             if(novos.length)o.locais=(f.locais||[]).concat(novos)}
           /* produtos lembrados, tamanho padrão e viagens: entram os que ainda não existem aqui */
           o.apelidos=Object.assign({},obj(apB,v=>typeof v==='string'&&v.trim()&&v.length<=60),f.apelidos||{});
-          o.padroes=Object.assign({},obj(b.padroes,v=>v&&typeof v==='object'&&numOk(v.valor)&&v.valor>0&&['un','kg','L'].includes(v.base)),f.padroes||{});
+          o.padroes=Object.assign({},obj(b.padroes,v=>v&&typeof v==='object'&&numOk(v.valor)&&v.valor>0&&['un','kg','L','m'].includes(v.base)),f.padroes||{});
           {const atuais=Array.isArray(f.viagens)?f.viagens:[],aceitas=atuais.slice();
             for(const x of Array.isArray(b.viagens)?b.viagens:[]){if(!x||typeof x!=='object'||typeof x.id!=='string'||!x.id||x.id.length>64||aceitas.some(z=>z&&z.id===x.id)||fora('viagem:'+x.id))continue;
               const v={id:x.id,nome:typeof x.nome==='string'?x.nome.replace(/\s+/g,' ').trim():'',inicio:x.inicio,fim:x.fim,ativa:x.ativa!==false};

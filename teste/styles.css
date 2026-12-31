@@ -2439,3 +2439,18 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 
 /* v97: "Renomear" ao lado do orçamento, na tela do marcador */
 .orc-bts{display:flex;flex-wrap:wrap;gap:8px}.orc-bts .btn{min-height:44px}
+
+/* v98: campos de medida do item (quantidade, medida, preço por medida e total) e o formulário de item sem nota */
+.il-c[hidden],.it-campos[hidden],.it-conta[hidden]{display:none}
+.item-sub2{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}
+.item-sub2>.il-por{grid-column:1/-1}
+.item-sub3>.il-c:last-child{grid-column:auto}
+.it-conta{margin:2px 0 0;font-size:12.5px}
+.it-campos{display:grid;gap:6px;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--surface)}
+.it-campos-tit{margin:0}
+.it-campos input{font-size:16px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-width:0;width:100%;background:var(--surface);color:inherit}
+.it-campos select.it-uns{height:auto;min-height:36px;font-size:16px;border:1px solid var(--line);border-radius:8px;padding:6px 4px;background:var(--surface);color:inherit;min-width:0;width:100%}
+.it-campos-bt{align-self:flex-start}
+.it-campos-erro:empty{display:none}
+@media (max-width:374px){.it-campos select.it-uns{min-height:44px}.item-sub2.item-sub3{align-items:end}}
+.item-lin select.it-uns,.it-campos select.it-uns{min-height:44px}
