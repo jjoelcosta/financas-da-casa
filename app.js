@@ -1240,7 +1240,7 @@ function formGasto(it,modelo,op){
     /* dois caminhos: só ler a nota (guarda a nota, sem itens) ou detalhar item por item */
     const btNota=h('button',{type:'button',class:'btn small ghost pedir-nota',onclick(){const w=abre(true);if(w){try{w.scrollIntoView({block:'center'})}catch(_){}}}},h('span',{class:'nb-i','aria-hidden':'true'},svgIco('recibo',18)),'Ler a nota fiscal'),
       bt=h('button',{type:'button',class:'btn small ghost pedir-itens',onclick(){abre(false);
-      const e=document.querySelector('#dlg .it-rapido');if(e){try{e.scrollIntoView({block:'center'})}catch(_){}e.focus()}}},h('span',{class:'nb-i','aria-hidden':'true'},svgIco('lista',18)),'Detalhar os itens desta compra'),wrap=h('div',{class:'fld pedir-itens-fld'},btNota,bt);
+      const e=document.querySelector('#dlg .it-novo-nome');if(e){try{e.scrollIntoView({block:'center'})}catch(_){}e.focus()}}},h('span',{class:'nb-i','aria-hidden':'true'},svgIco('lista',18)),'Detalhar os itens desta compra'),wrap=h('div',{class:'fld pedir-itens-fld'},btNota,bt);
     return{wrap,el:bt,get:()=>null,atualizar(){}}};
   /* gasto novo: ao escrever a descrição, a regra dos Ajustes escolhe a categoria (e o pagamento, se a regra tiver); sem regra, a categoria da última vez
      que essa descrição foi lançada. Nunca troca o que a pessoa já escolheu à mão */
@@ -1373,7 +1373,7 @@ function formGasto(it,modelo,op){
       anotarApagados(grupo.map(g=>g.id),false);schedule();
       oferecerDesfazer('gastos',grupo,(grupo.length===1?'1 parcela excluída.':grupo.length+' parcelas excluídas.')+(mudadas?' '+mudadas+(mudadas===1?' parcela mudou no outro celular e ficou.':' parcelas mudaram no outro celular e ficaram.'):''),'Parcelas restauradas.')}}]:[]});
   ajustaDesc((it||base0).categoria);
-  if(op&&op.foco==='itens'){const e=document.querySelector('#dlg .it-rapido');if(e){try{e.scrollIntoView({block:'center'})}catch(_){}e.focus()}}
+  if(op&&op.foco==='itens'){const e=document.querySelector('#dlg .it-novo-nome');if(e){try{e.scrollIntoView({block:'center'})}catch(_){}e.focus()}}
 }
 /* marcando: veio da caixa "paga" da lista; aí sugere o local pelo mês de hoje */
 /* a mesma conta (mesmo nome) nos meses seguintes que ainda podem mudar: não paga; no cartão, nem já cobrada pelo "Pagar" (data da cobrança ou valor próprio)
@@ -3310,7 +3310,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='98',MODULOS={};let versaoNova=false;
+const VERSAO='99',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));

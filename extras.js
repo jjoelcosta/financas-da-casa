@@ -650,9 +650,10 @@ function pararCamAtual(){if(camAtual)camAtual()}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pararCamAtual()});
 addEventListener('pagehide',pararCamAtual);
 /* item guardado: só os campos conhecidos, números finitos, nome cortado */
-function itemLimpo(x){const n=v=>typeof v==='number'&&isFinite(v)?Math.round(v*10000)/10000:null;
+function itemLimpo(x){const n=v=>typeof v==='number'&&isFinite(v)?Math.round(v*10000)/10000:null,n6=v=>typeof v==='number'&&isFinite(v)?Math.round(v*1e6)/1e6:null;
   const o={nome:cortar(nomeLimpo(x.nome),MAX_NOME),qtd:n(x.qtd)>0?n(x.qtd):1,un:cortar(String(x.un||'UN').toUpperCase(),6),total:n(x.total)!=null?Math.round(x.total*100)/100:0};
-  o.unit=n(x.unit)!=null?n(x.unit):Math.round(o.total/o.qtd*100)/100;
+  /* o preço de cada um com 6 casas: em grama e mililitro o preço por grama é pequeno (R$ 7,99 o quilo são 0,00799 o grama) */
+  o.unit=n6(x.unit)!=null?n6(x.unit):Math.round(o.total/o.qtd*100)/100;
   if(x.porEmb>1&&/^(PCT|CX|FD|PACOTE|CAIXA|FARDO)$/.test(o.un))o.porEmb=Math.min(9999,Math.round(x.porEmb));
   if(x.cod)o.cod=cortar(String(x.cod),20);if(x.ean)o.ean=cortar(String(x.ean),14);if(x.produto&&nomeLimpo(x.produto))o.produto=cortar(nomeLimpo(x.produto),60);return o}
 /* o campo "Itens da compra" do formulário de gasto */
@@ -899,7 +900,7 @@ function campoItens(val,api){
   const topoTxt=h('span',{class:'vi-txt num'}),topoBt=h('button',{type:'button',class:'btn small vi-bt',hidden:true,onclick(){usarSoma.click()}},'Usar a soma'),topo=h('div',{class:'valor-itens',hidden:true,role:'status'},topoTxt,topoBt);
   const unCq=u=>typeof Nota!=='undefined'&&Nota.unidade?Nota.unidade(u):String(u||'UN').toUpperCase(),unRq=u=>typeof Nota!=='undefined'&&Nota.rotuloUn?Nota.rotuloUn(u):String(u||'UN').toLowerCase();
   const usarSoma=h('button',{type:'button',class:'btn small it-usar',hidden:true,onclick(){const c=somaC();porValor(c);st.autoC=c;atualizarResumo()}},'Usar a soma como valor do gasto');
-  const brlR=v=>brl(cents(v)),qtdTxt=it=>{const u=unCq(it.un),mil=u==='G'||u==='ML';return fmtN(it.qtd,3)+' '+unRq(it.un)+(it.porEmb>1?' com '+it.porEmb:'')+(it.qtd!==1&&it.unit?' × '+(mil?brlR(it.total/it.qtd*1000)+(u==='G'?' o kg':' o L'):brlR(it.unit)):'')};
+  const brlR=v=>brl(cents(v)),qtdTxt=it=>{const u=unCq(it.un),mil=u==='G'||u==='ML';return fmtN(it.qtd,3)+' '+unRq(it.un)+(it.porEmb>1?' com '+it.porEmb:'')+(it.qtd!==1&&it.unit?' × '+(mil?brlR((Math.abs(it.unit*it.qtd-it.total)<0.006?it.unit:it.total/it.qtd)*1000)+(u==='G'?' o kg':' o L'):brlR(it.unit)):'')};
   /* v98: os campos de medida de um item (quantidade, medida, preço por medida e total), os mesmos para corrigir um item lido da nota
      e para lançar um item sem nota. Com dois valores o terceiro é calculado: mexer no preço refaz o total; mexer no total refaz o preço;
      mexer na quantidade refaz o que não foi digitado por último. Grama e mililitro pedem o preço do quilo e do litro (o da etiqueta). */
@@ -909,30 +910,58 @@ function campoItens(val,api){
   const ROT_PRECO={UN:'Preço da unidade',KG:'Preço do quilo',G:'Preço do quilo',L:'Preço do litro',ML:'Preço do litro',M:'Preço do metro',DZ:'Preço da dúzia',PCT:'Preço do pacote',CX:'Preço da caixa',FD:'Preço do fardo'};
   const rot=(t,el,cls)=>h('label',{class:'il-c'+(cls?' '+cls:'')},h('span',null,t),el);
   const baseUn=b=>b==='un'?' un':b==='kg'?' kg':b==='m'?' m':' L',basePor=b=>b==='un'?' a unidade':b==='kg'?' o quilo':b==='m'?' o metro':' o litro';
-  function camposMedida(it,suf,aoMudar){
+  function camposMedida(it,suf,aoMudar,noEnter,fracUn,aoInteira){
     const uAt=unC(it.un),ops=MEDIDAS.slice();if(!ops.some(m=>m[0]===uAt))ops.push([uAt,uAt.toLowerCase()]);
     const fat=()=>/^(G|ML)$/.test(unC(it.un))?0.001:1,r2=v=>Math.round(v*100)/100;
     const puDe=()=>it.total>0&&it.qtd>0?it.total/(it.qtd*fat()):0,puTxt=()=>puDe()?fmtN(r2(puDe()),2):'';
     const emb=()=>/^(PCT|CX|FD)$/.test(unC(it.un));
-    const campo=(cls,lab,val,modo)=>h('input',{type:'text',class:cls,value:val,inputMode:modo||'decimal','aria-label':lab+' '+suf,placeholder:lab,autocomplete:'off',maxLength:14,onkeydown:semEnter});
+    const campo=(cls,lab,val,modo)=>h('input',{type:'text',class:cls,value:val,inputMode:modo||'decimal','aria-label':lab+' '+suf,placeholder:lab,autocomplete:'off',maxLength:14,onkeydown:noEnter||semEnter});
     const eQtd=campo('it-qtd','Quantidade',fmtN(it.qtd,3)),ePu=campo('it-pu','Preço',puTxt()),eTot=campo('it-tot','Total',it.total>0?fmtN(it.total,2):''),ePor=campo('it-por','Quantas vêm em cada',it.porEmb>1?String(it.porEmb):'','numeric');
     const rPu=h('span',null,''),lPor=rot('Quantas vêm em cada',ePor,'il-por'),contaEl=h('p',{class:'note it-conta num','aria-live':'polite'});
-    const selUn=h('select',{class:'it-uns','aria-label':'Unidade '+suf},ops.map(([v,l])=>h('option',{value:v,selected:v===uAt},l)));
+    const selUn=h('select',{class:'it-uns','aria-label':'Medida '+suf},ops.map(([v,l])=>h('option',{value:v,selected:v===uAt},l)));
     const rotulos=()=>{rPu.textContent=ROT_PRECO[unC(it.un)]||'Preço de cada';ePu.setAttribute('aria-label',rPu.textContent+' '+suf);lPor.hidden=!emb()};
-    const conta=()=>{let t='';
-      if(typeof Nota!=='undefined'&&Nota.contaComo&&nomeLimpo(it.nome||'')&&it.total>0){const c=Nota.contaComo(Object.assign({},it,{produto:it.produto||undefined}),ajustesNota());
+    /* medida de peso, volume ou metro que o app pôs sozinho (hábito do produto, combustível), sem a pessoa dizer a quantidade: o item
+       não vira "1 kg" nem "1 litro"; entra como unidade, sem medida, e a frase pede o peso */
+    const semQtd=()=>!!it._unAuto&&!it._unManual&&!it._qtdMexeu&&!it._qtdCalc&&it._trava!=='pu'&&/^(KG|G|L|ML|M)$/.test(unC(it.un));
+    const efetivo=()=>semQtd()?Object.assign({},it,{un:'UN'}):it;
+    const conta=()=>{let t='';const ef=efetivo();
+      if(ef!==it&&nomeLimpo(it.nome||'')&&it.total>0)t='Informe a quantidade em '+(unC(it.un)==='M'?'metros':/^(L|ML)$/.test(unC(it.un))?'litros':'quilos')+' para comparar o preço. Sem ela, o item entra só no gasto.';
+      else if(typeof Nota!=='undefined'&&Nota.contaComo&&nomeLimpo(it.nome||'')&&it.total>0){const c=Nota.contaComo(Object.assign({},it,{produto:it.produto||undefined}),ajustesNota());
         t=c.semMedida?'Sem o peso ou o tamanho, este item entra só no gasto: fica fora da comparação por '+(c.granel==='L'?'litro':c.granel==='m'?'metro':'quilo')+'.'
           :'Conta como '+fmtN(c.qtd,3)+baseUn(c.base)+' a '+brl(cents(c.unit))+basePor(c.base)+(c.presumido?' (tamanho das outras compras deste produto)':c.deduzido?' (peso tirado da quantidade)':'')+'.'}
       contaEl.textContent=t;contaEl.hidden=!t};
-    const refaz=()=>{if(it._trava==='pu'&&it._pu>0){it.total=r2(it.qtd*fat()*it._pu);eTot.value=fmtN(it.total,2)}else ePu.value=puTxt()};
-    const fim=()=>{it.unit=it.qtd>0?Math.round(it.total/it.qtd*10000)/10000:0;conta();aoMudar()};
-    eQtd.oninput=()=>{const n=num(eQtd.value);it.qtd=n>0?n:1;refaz();fim()};
-    ePu.oninput=()=>{const n=num(ePu.value);it._pu=n>0?n:0;it._trava='pu';if(n>0){it.total=r2(it.qtd*fat()*n);eTot.value=fmtN(it.total,2)}fim()};
-    eTot.oninput=()=>{const n=num(eTot.value);it.total=isFinite(n)&&n>=0?r2(n):0;it._trava='tot';ePu.value=puTxt();fim()};
-    ePor.oninput=()=>{const n=Math.round(num(ePor.value));if(n>1)it.porEmb=n;else delete it.porEmb;fim()};
-    selUn.onchange=()=>{it.un=selUn.value;if(!emb()){delete it.porEmb;ePor.value=''}rotulos();refaz();fim()};
-    rotulos();conta();
-    return{linha:h('div',{class:'item-sub2'},rot('Quantidade',eQtd),rot('Medida',selUn),lPor),linha2:h('div',{class:'item-sub2 item-sub3'},h('label',{class:'il-c'},rPu,ePu),rot('Total (R$)',eTot)),contaEl,conta}}
+    /* enquanto a medida de peso veio do app e a pessoa não disse quanto, a quantidade fica em branco (pedindo) e o preço por medida também:
+       a tela não mostra "1 quilo a R$ 5,00" para um item que vai entrar só com o valor */
+    const refaz=()=>{if(semQtd()){if(document.activeElement!==eQtd)eQtd.value='';ePu.value='';return}
+      if(!eQtd.value.trim()&&document.activeElement!==eQtd)eQtd.value=fmtN(it.qtd,3);
+      if(it._trava==='pu'&&it._pu>0){it.total=r2(it.qtd*fat()*it._pu);eTot.value=fmtN(it.total,2)}else ePu.value=puTxt()};
+    const fim=()=>{it.unit=it.qtd>0?Math.round((it._trava==='pu'&&it._pu>0?it._pu*fat():it.total/it.qtd)*1e6)/1e6:0;conta();aoMudar()};
+    /* quantidade quebrada em "unidade" é peso (ou litro, no combustível): a medida acompanha; corrigida para inteira, volta atrás */
+    const fracao=()=>{const quebrada=Math.abs(it.qtd-Math.round(it.qtd))>1e-9;
+      if(fracUn&&!it._unManual&&unC(it.un)==='UN'&&quebrada){const u=fracUn();it.un=u;it._unFrac=true;selUn.value=u;rotulos()}
+      else if(it._unFrac&&!it._unManual&&!quebrada){it._unFrac=false;it.un='UN';selUn.value='UN';rotulos();if(aoInteira)aoInteira()}};
+    /* muda a medida por conta do app (hábito do produto, quantidade quebrada): só enquanto a pessoa não escolheu a medida */
+    const mudarUn=(u,por)=>{if(![...selUn.options].some(o=>o.value===u)){u='UN';por=0}if(it._porManual)por=it._porDig||0;
+      /* com a quantidade quebrada, "unidade" não serve: fica a medida de peso (ou litro), qualquer que tenha sido o caminho da digitação */
+      if(it._unFrac&&u==='UN'&&fracUn)u=fracUn();
+      if(it._unManual||unC(it.un)===u&&(it.porEmb||0)===(por||0))return;it.un=u;it._unAuto=u!=='UN';selUn.value=u;if(por>1&&emb()){it.porEmb=por;ePor.value=String(por)}else{delete it.porEmb;ePor.value=''}rotulos();refaz();fim()};
+    const numQtd=v=>{const f=/^\s*(\d+)\s*\/\s*(\d+)\s*$/.exec(v);return f&&Number(f[2])>0?Number(f[1])/Number(f[2]):num(v)};
+    eQtd.oninput=()=>{const n=numQtd(eQtd.value);it.qtd=n>0?n:1;it._qtdMexeu=n>0;it._qtdCalc=false;fracao();refaz();fim()};
+    /* ao sair do campo, a quantidade aparece como o app entendeu ("1/2" vira 0,5; "1.500" vira 1,5; "0" e "-2" viram 1) */
+    eQtd.onblur=()=>{if(eQtd.value.trim())eQtd.value=fmtN(it.qtd,3)};
+    ePu.oninput=()=>{const n=num(ePu.value);it._pu=n>0?n:0;
+      if(n>0){it._trava='pu';if(semQtd()===false&&!eQtd.value.trim())eQtd.value=fmtN(it.qtd,3);it.total=r2(it.qtd*fat()*n);eTot.value=fmtN(it.total,2)}
+      /* preço apagado: o total que tinha saído dele some junto */
+      else if(it._trava==='pu'){it._trava='';it.total=0;eTot.value=''}
+      fim()};
+    /* preço por medida e total informados, sem a quantidade: a quantidade sai sozinha (feira e açougue: R$ 7,00 o quilo, paguei R$ 10,00) */
+    eTot.oninput=()=>{const n=num(eTot.value);it.total=isFinite(n)&&n>=0?r2(n):0;
+      if(it._pu>0&&it.total>0&&!it._qtdMexeu&&(it._trava==='pu'||it._qtdCalc)){it.qtd=Math.round(it.total/(fat()*it._pu)*1000)/1000||1;it._qtdCalc=true;it._trava='tot';eQtd.value=fmtN(it.qtd,3);fracao();conta();it.unit=Math.round(it.total/it.qtd*1e6)/1e6;aoMudar();return}
+      it._trava='tot';refaz();fim()};
+    ePor.oninput=()=>{const n=Math.round(num(ePor.value));it._porManual=true;it._porDig=n>1?n:0;if(n>1)it.porEmb=n;else delete it.porEmb;fim()};
+    selUn.onchange=()=>{it._unManual=true;it.un=selUn.value;if(!emb()){delete it.porEmb;ePor.value=''}rotulos();refaz();fim()};
+    rotulos();refaz();conta();
+    return{linha:h('div',{class:'item-sub2'},rot('Quantidade',eQtd),rot('Medida',selUn),lPor),linha2:h('div',{class:'item-sub2 item-sub3'},h('label',{class:'il-c'},rPu,ePu),rot('Total (R$)',eTot)),contaEl,conta,mudarUn,efetivo}}
   const desenhar=()=>{modoVis();lista.replaceChildren();duvidas.replaceChildren();alertas.replaceChildren();leitura.replaceChildren();
     const lendo=!st.editando&&st.itens.length>0;leitura.hidden=!lendo;lista.hidden=lendo;btEditar.hidden=!lendo||!!soLer;rapidoBox.hidden=lendo;
     if(lendo){/* a compra como foi: produto, quantidade e valor de cada item */
@@ -948,6 +977,8 @@ function campoItens(val,api){
             h('span',{class:'ic-n'},h('span',null,it.nome),h('small',{class:'num'},(pd&&norm(pd)!==norm(it.nome)?pd+' · ':'')+qtdTxt(it))),h('b',{class:'num'},brlR(it.total))),
           h('button',{type:'button',class:'it-del','aria-label':'Tirar item '+(i+1),onclick(){st.itens.splice(i,1);st.mexeu=true;desenhar();seguirValor()}},'×')));return}
       const txt=(k,cls,lab)=>h('input',{type:'text',class:cls,value:it[k]||'','aria-label':lab+' do item '+(i+1),placeholder:lab,autocomplete:'off',maxLength:k==='nome'?MAX_NOME:60,onkeydown:semEnter,oninput(e){st.mexeu=true;it.nome=e.target.value;medir.conta()}});
+      /* item que já está na lista: a quantidade é a dele (não é calculada a partir do preço e do total) */
+      it._qtdMexeu=true;
       const medir=camposMedida(it,'do item '+(i+1),()=>{st.mexeu=true;if(it.conferir){it.conferir=false;const l=medir.linha.closest('.item-lin');if(l)l.classList.remove('conf')}atualizarResumo();seguirValor()});
       lista.append(h('div',{class:'item-lin'+(it.conferir?' conf':'')},rot('Nome (como na nota ou como você chama)',txt('nome','it-nome','Nome')),
         rot('Produto, para somar e comparar preços',h('input',{type:'text',class:'it-prod',value:it.produto||'',placeholder:produtoDe(it)||'Produto','aria-label':'Produto do item '+(i+1),maxLength:60,autocomplete:'off',onkeydown:semEnter,oninput(e){st.mexeu=true;it.produto=nomeLimpo(e.target.value)||undefined;st.tocados.add(it);medir.conta()}})),
@@ -972,10 +1003,9 @@ function campoItens(val,api){
         const base=b=>b==='un'?' a unidade':b==='kg'?' o quilo':b==='m'?' o metro':' o litro';
         if(al.length)alertas.append(h('div',{class:'itens-al'},h('p',null,h('b',null,'Preço em relação às suas compras')),al.map(a=>h('p',{class:a.tipo==='mais_caro'?'neg':'pos'},a.produto+(a.item?' ('+a.item+')':'')+': '+brl(cents(a.unit))+base(a.base)+', '+NF_PCT.format(Math.abs(a.pct))+'% '+(a.tipo==='mais_caro'?'acima do menor preço dos últimos 90 dias (':'abaixo da última compra (')+brl(cents(a.ref.unit))+base(a.base)+(a.ref.loja?' em '+a.ref.loja:'')+').'))))}}
     if(btColarT)btColarT.textContent=st.itens.length?'Colar outra nota':'Colar nota';limpar.hidden=!st.itens.length;if(limpar.dataset.sure){delete limpar.dataset.sure;limpar.textContent='Limpar itens'}atualizarResumo()};
-  const limpar=h('button',{type:'button',class:'btn small ghost it-limpar',onclick(){if(st.itens.length>1&&!limpar.dataset.sure){limpar.dataset.sure='1';limpar.textContent='Confirmar: tirar os '+st.itens.length+' itens';return}delete limpar.dataset.sure;limpar.textContent='Limpar itens';st.itens=[];st.nota=null;st.qr=null;tirarQr();st.mexeu=true;st.editando=true;msg.textContent='';msgR.textContent='';avisoM.textContent='';desenhar();seguirValor()}},'Limpar itens');
-  /* ---- digitação rápida (compra sem nota fiscal): produto e valor numa linha só; Enter ou "Adicionar" põe na lista e o campo
-     fica pronto para o próximo. Vários de uma vez: separados por ponto e vírgula, ou colando uma lista (um por linha). */
-  const msgR=h('p',{class:'note it-rap-msg','aria-live':'polite'}),avisoM=h('p',{class:'note it-rap-med','aria-live':'polite'});
+  const limpar=h('button',{type:'button',class:'btn small ghost it-limpar',onclick(){if(st.itens.length>1&&!limpar.dataset.sure){limpar.dataset.sure='1';limpar.textContent='Confirmar: tirar os '+st.itens.length+' itens';return}delete limpar.dataset.sure;limpar.textContent='Limpar itens';st.itens=[];st.nota=null;st.qr=null;tirarQr();st.mexeu=true;st.editando=true;msg.textContent='';msgR.textContent='';desenhar();seguirValor()}},'Limpar itens');
+  /* ---- item sem nota fiscal: recado do último item adicionado e sugestões de nome ---- */
+  const msgR=h('p',{class:'note it-rap-msg','aria-live':'polite'});
   const idSug='it-sug-'+Math.random().toString(36).slice(2,8);
   /* sugestões: nomes de itens que já foram lançados, os mais comprados primeiro */
   const sugestoes=()=>{const n={};for(const g of rows('gastos'))for(const x of Array.isArray(g.itens)?g.itens:[])if(x&&x.nome){const k=nomeLimpo(x.nome);if(k)n[k]=(n[k]||0)+1}
@@ -992,49 +1022,48 @@ function campoItens(val,api){
     /* sem itens: no gasto novo, apaga só o valor que o próprio app tinha posto; no gasto já lançado, o valor guardado fica */
     if(!soma){if(!api.it&&st.autoC!=null&&valorAgora()===st.autoC)porValor(0);st.autoC=null;atualizarResumo();return}
     st.autoC=soma;porValor(soma)};
-  const adicionar=async()=>{const bruto=rapido.value;if(!bruto.trim()){rapido.focus();return}
-    try{await carregar()}catch(e){msgR.textContent=e.message;return}
-    const r=Nota.lerItensRapidos(bruto),cabem=Math.max(0,MAX_ITENS-st.itens.length),novos=r.itens.slice(0,cabem).map(itemLimpo);
-    if(!novos.length){msgR.textContent=r.itens.length?'A lista já tem '+MAX_ITENS+' itens.':'Escreva o produto e o valor. Exemplo: arroz 12,90';rapido.focus();return}
-    st.itens.push(...novos);st.mexeu=true;st.editando=true;
-    /* o que não deu para entender volta para o campo, para a pessoa completar */
-    rapido.value=r.recusados.join('; ');desenhar();seguirValor();
-    const u=novos[novos.length-1];
-    /* como cada item novo vai contar nas estatísticas: tamanho presumido pelo hábito, ou sem medida */
-    const ajM=ajustesNota(),avisosM=[];for(const x of novos){const cm=Nota.comoMede(x,ajM);
-      if(cm.presumido)avisosM.push(cm.produto+': contei '+fmtN(cm.tam.valor,3)+(cm.tam.base==='un'?' un':cm.tam.base==='kg'?' kg':cm.tam.base==='m'?' m':' L')+' por embalagem, como nas outras compras');
-      else if(cm.semMedida)avisosM.push(cm.granel==='m'?cm.produto+': sem o comprimento não entra na comparação por metro (ex.: "'+x.nome.toLowerCase()+' 2,5 m x 7,00")':cm.produto+': sem o peso não entra na comparação por '+(cm.granel==='L'?'litro':'quilo')+' (ex.: "'+x.nome.toLowerCase()+' 0,5 x 7,00" ou "'+x.nome.toLowerCase()+' 500g '+fmtN(x.total,2)+'")')}
-    avisoM.textContent=avisosM.length?avisosM.slice(0,3).join('. ')+'. Para mudar, toque no item e escreva o tamanho no nome.':'';
-    msgR.textContent=(novos.length===1?'Adicionado: '+u.nome+(u.qtd!==1?' ('+fmtN(u.qtd,3)+' × '+brlR(u.unit)+')':'')+' · '+brlR(u.total):novos.length+' itens adicionados')+' · '+st.itens.length+(st.itens.length===1?' item, ':' itens, ')+brl(somaC())+(r.recusados.length?'. Não entendi (falta o valor ou ele está fora do lugar): '+r.recusados.join('; '):'');
-    rapido.focus()};
-  const rapido=h('input',{type:'text',class:'it-rapido',list:idSug,placeholder:'Item e valor: arroz 12,90',enterkeyhint:'done',autocomplete:'off',autocapitalize:'sentences',maxLength:2000,'aria-label':'Adicionar item: produto e valor',
-    /* a explicação aparece quando a pessoa toca no campo e fica (se sumisse ao sair, a tela pulava debaixo do dedo) */
-    onfocus(){rapidoBox.classList.add('usou')},
-    onkeydown(e){if(e.key==='Enter'){e.preventDefault();e.stopPropagation();adicionar()}},
-    /* lista colada (várias linhas) entra inteira de uma vez */
-    onpaste(e){const t=(e.clipboardData&&e.clipboardData.getData('text'))||'';if(/\n/.test(t.trim())){e.preventDefault();const ja=rapido.value.trim();rapido.value=((ja?ja+'; ':'')+t.trim().split(/\n+/).join('; ')).slice(0,2000);adicionar()}}});
-  /* v98: lançar um item sem nota preenchendo campos (nome, quantidade, medida, preço por medida e total). A linha rápida continua */
-  let novoIt=null;const camposBox=h('div',{class:'it-campos',hidden:true});
-  const unPadrao=()=>/combust|gasolina|etanol/.test(norm(api.vals().categoria||''))?'L':'UN';
-  const abrirCampos=()=>{novoIt={nome:'',qtd:1,un:unPadrao(),total:0};
-    const eN=h('input',{type:'text',class:'it-novo-nome',list:idSug,placeholder:novoIt.un==='L'?'Ex.: gasolina':'Ex.: contra filé','aria-label':'Nome do item novo',autocomplete:'off',autocapitalize:'sentences',maxLength:MAX_NOME,onkeydown:semEnter,oninput(){novoIt.nome=eN.value;erro.textContent='';m.conta()},
-      /* a categoria mudou com os campos abertos e ainda vazios (para Combustível, ou de volta): a medida inicial acompanha */
-      onfocus(){if(!novoIt.nome&&!novoIt.total&&novoIt.qtd===1&&!novoIt._trava&&novoIt.un!==unPadrao()){abrirCampos();camposBox.querySelector('.it-novo-nome').focus()}}});
-    const erro=h('p',{class:'note neg it-campos-erro','aria-live':'polite'}),m=camposMedida(novoIt,'do item novo',()=>{erro.textContent=''});
-    camposBox.replaceChildren(h('p',{class:'it-campos-tit'},h('b',null,'Novo item')),rot('Item',eN),m.linha,m.linha2,m.contaEl,erro,h('div',{class:'addline il-bts'},
-      h('button',{type:'button',class:'btn primary it-campos-add',onclick:async()=>{if(!nomeLimpo(novoIt.nome)){erro.textContent='Escreva o nome do item.';eN.focus();return}if(!(novoIt.total>0)){erro.textContent='Preencha o preço ou o total.';return}
-        if(st.itens.length>=MAX_ITENS){erro.textContent='A lista já tem '+MAX_ITENS+' itens.';return}
-        try{await carregar()}catch(e){}
-        const nm=nomeLimpo(novoIt.nome),o=itemLimpo(Object.assign({},novoIt,{nome:nm.charAt(0).toUpperCase()+nm.slice(1)}));st.itens.push(o);st.mexeu=true;st.editando=true;desenhar();seguirValor();
-        msgR.textContent='Adicionado: '+o.nome+' · '+qtdTxt(o)+' · '+brlR(o.total)+' · '+st.itens.length+(st.itens.length===1?' item, ':' itens, ')+brl(somaC());abrirCampos();camposBox.querySelector('.it-novo-nome').focus()}},'Adicionar item'),
-      h('button',{type:'button',class:'btn small ghost it-campos-fechar',onclick(){camposBox.hidden=true;btCampos.hidden=false}},'Fechar')));
-    camposBox.hidden=false;btCampos.hidden=true};
-  const btCampos=h('button',{type:'button',class:'btn small it-campos-bt',onclick(){const ab=()=>{abrirCampos();camposBox.querySelector('.it-novo-nome').focus()};carregar().then(ab,ab)}},'Preencher em campos');
-  const rapidoBox=h('div',{class:'it-rap'},h('div',{class:'it-rap-lin'},rapido,h('button',{type:'button',class:'btn primary it-rap-bt',onclick:adicionar},'Adicionar')),btCampos,camposBox,
-    h('datalist',{id:idSug},sugestoes().map(n=>h('option',{value:n+' '}))),
-    h('div',{class:'it-rap-dica'},h('p',null,'Escreva o item e o valor e toque em Adicionar. Exemplos:'),
-      h('ul',null,[['arroz 12,90','um item de R$ 12,90'],['leite 3 x 4,50','3 unidades a R$ 4,50 cada'],['banana 0,5 x 7,00','meio quilo a R$ 7,00 o quilo']].map(([e,q])=>h('li',null,h('b',{class:'num'},e),h('span',null,q)))),
-      h('p',null,'Para lançar vários de uma vez, separe com ponto e vírgula.')),msgR,avisoM);
+  /* v99: um jeito só de lançar item sem nota: os campos (item, quantidade, medida, preço por medida e total), sempre à mostra.
+     A linha de texto livre ("arroz 12,90") saiu. Enter em qualquer campo adiciona o item. */
+  let novoIt=null;const camposBox=h('div',{class:'it-campos'});
+  const unPadrao=()=>{let c='';try{c=api.vals().categoria||''}catch(_){}return/combust|gasolina|etanol/.test(norm(c))?'L':'UN'};
+  const focoNovo=()=>{const e=camposBox.querySelector('.it-novo-nome');if(e)try{e.focus()}catch(_){}};
+  const abrirCampos=()=>{novoIt={nome:'',qtd:1,un:unPadrao(),total:0};novoIt._unAuto=novoIt.un!=='UN';
+    const erro=h('p',{class:'note neg it-campos-erro','aria-live':'polite'});
+    const entrar=async()=>{if(!nomeLimpo(novoIt.nome)){erro.textContent='Escreva o nome do item.';eN.focus();return}if(!(novoIt.total>0)){erro.textContent='Preencha o preço ou o total.';return}
+      if(st.itens.length>=MAX_ITENS){erro.textContent='A lista já tem '+MAX_ITENS+' itens.';return}
+      try{await carregar()}catch(e){}
+      const nm=nomeLimpo(novoIt.nome),o=itemLimpo(Object.assign({},m.efetivo(),{nome:nm.charAt(0).toUpperCase()+nm.slice(1)}));st.itens.push(o);st.mexeu=true;st.editando=true;desenhar();seguirValor();
+      msgR.textContent='Adicionado: '+o.nome+' · '+qtdTxt(o)+' · '+brlR(o.total)+' · '+st.itens.length+(st.itens.length===1?' item, ':' itens, ')+brl(somaC());abrirCampos();focoNovo()};
+    const noEnter=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();entrar()}};
+    /* preenchimento que ajuda: ao escrever o nome de um item já lançado, a medida vem como da última vez e aparece o que foi pago;
+       produto que a pessoa costuma comprar a peso, litro ou metro já vem nessa medida. Nada disso troca a medida que a pessoa escolheu */
+    const ultimoDe=nome=>{const k=norm(nomeLimpo(nome||''));if(!k)return null;let u=null;
+      const hj=hoje();for(const g of rows('gastos')){if(api.it&&g.id===api.it.id||String(g.data||'')>hj)continue;for(const x of Array.isArray(g.itens)?g.itens:[])if(x&&x.nome&&x.total>0&&norm(nomeLimpo(x.nome))===k&&(!u||String(g.data||'')>u.data))u={data:String(g.data||''),it:x}}return u};
+    const lembrete=h('p',{class:'note it-campos-ult num'});
+    /* a medida sugerida: a da última vez, se foi com medida (quilo, litro, fardo...); senão a do hábito do produto; senão a da categoria.
+       A última vez só com o valor (gravada como unidade) não desfaz o hábito nem o litro do combustível */
+    const peloNome=()=>{const u=ultimoDe(novoIt.nome);let un=unPadrao(),por=0,achou=false;
+      if(u){lembrete.textContent='Da última vez'+(/^\d{4}-\d\d-\d\d/.test(u.data)?' ('+u.data.slice(8,10)+'/'+u.data.slice(5,7)+(u.data.slice(0,4)!==hoje().slice(0,4)?'/'+u.data.slice(0,4):'')+')':'')+': '+qtdTxt(u.it)+', '+brlR(u.it.total)+'.';
+        const uu=unC(u.it.un);if(uu!=='UN'&&MEDIDAS.some(x=>x[0]===uu)){un=uu;por=u.it.porEmb>1?u.it.porEmb:0;achou=true}
+        /* última vez numa embalagem que a lista não tem (bandeja, garrafa, lata): é por unidade, sem herdar o hábito do produto */
+        else if(uu!=='UN'){un='UN';achou=true}}
+      else lembrete.textContent='';
+      if(!achou&&typeof Nota!=='undefined'&&Nota.comoMede&&nomeLimpo(novoIt.nome||'')){const c=Nota.comoMede({nome:novoIt.nome,qtd:1,un:'UN',total:1},ajustesNota());if(c.semMedida&&c.granel)un=c.granel==='L'?'L':c.granel==='m'?'M':'KG'}
+      lembrete.hidden=!lembrete.textContent;m.mudarUn(un,por)};
+    const eN=h('input',{type:'text',class:'it-novo-nome',list:idSug,placeholder:novoIt.un==='L'?'Ex.: gasolina':'Ex.: contra filé','aria-label':'Nome do item novo',enterkeyhint:'done',autocomplete:'off',autocapitalize:'sentences',maxLength:MAX_NOME,onkeydown:noEnter,oninput(){novoIt.nome=eN.value;erro.textContent='';peloNome();m.conta()},
+      /* a categoria mudou com os campos ainda vazios (para Combustível, ou de volta): a medida inicial acompanha */
+      onfocus(){if(!novoIt.nome&&!novoIt.total&&novoIt.qtd===1&&!novoIt._trava&&!novoIt._unManual&&novoIt.un!==unPadrao()){abrirCampos();focoNovo()}}});
+    const m=camposMedida(novoIt,'do item novo',()=>{erro.textContent=''},noEnter,()=>unPadrao()==='L'||/\b(gasolina|etanol|diesel|gnv)\b/.test(norm(novoIt.nome||''))?'L':'KG',()=>peloNome());lembrete.hidden=true;
+    /* a frase de conferência aparece assim que o módulo das contas chegar */
+    if(!carregado)carregar().then(()=>{if(novoIt&&camposBox.isConnected)m.conta()},()=>{});
+    camposBox.replaceChildren(h('p',{class:'it-campos-tit'},h('b',null,'Novo item')),rot('Item',eN),lembrete,m.linha,m.linha2,m.contaEl,erro,h('div',{class:'addline il-bts'},
+      h('button',{type:'button',class:'btn primary it-campos-add',onclick:entrar},'Adicionar item'),
+      h('button',{type:'button',class:'btn small ghost it-campos-limpar',onclick(){abrirCampos();focoNovo()}},'Limpar')))};
+  const rapidoBox=h('div',{class:'it-rap'},camposBox,h('datalist',{id:idSug},sugestoes().map(n=>h('option',{value:n}))),msgR);
+  abrirCampos();
+  /* trocar a categoria com os campos ainda vazios (para Combustível, ou de volta): a medida inicial acompanha na hora */
+  setTimeout(()=>{const c=wrap.closest('form')||wrap.closest('dialog'),sel=c&&c.querySelector('#f-categoria');
+    if(sel)sel.addEventListener('change',()=>{if(novoIt&&!novoIt.nome&&!novoIt.total&&novoIt.qtd===1&&!novoIt._trava&&!novoIt._unManual&&novoIt.un!==unPadrao())abrirCampos()})},0);
   const btEditar=h('button',{type:'button',class:'btn small it-editar',onclick(){st.editando=true;desenhar();carregar().then(desenhar,()=>{})}},'Editar itens');let btColar=null;
   const leitura=h('div',{hidden:true}),sumario=h('span',{class:'mais-res num'});
   const rotulo=h('span',{class:'lbl'},'Itens da compra'),notaRot=h('p',{class:'note it-nota-rot'}),notaBox=h('div',{class:'nota-box','aria-live':'polite'});
@@ -1046,7 +1075,7 @@ function campoItens(val,api){
       if(nt||q)notaBox.append(...[h('p',{class:'nota-ok'},h('b',null,'Nota guardada neste gasto'),partes.length?' · '+partes.join(' · '):''),
         nt&&nt.total>0&&api.ctl&&api.ctl.valor&&cents(nt.total)!==cents(api.vals().valor)?h('button',{type:'button',class:'btn small nota-usar',onclick(){st.autoC=null;porValor(cents(nt.total));modoVis()}},'Usar o total da nota ('+brl(cents(nt.total))+') como valor'):null].filter(Boolean));
       notaBox.append(h('div',{class:'addline'},
-        h('button',{type:'button',class:'btn small nota-detalhar',onclick(){wrap.modoNota(false);if(!st.itens.length){try{rapido.focus()}catch(_){}}}},st.lidos.length?'Guardar também os '+st.lidos.length+(st.lidos.length===1?' item':' itens'):'Detalhar os itens'),
+        h('button',{type:'button',class:'btn small nota-detalhar',onclick(){wrap.modoNota(false);if(!st.itens.length)focoNovo()}},st.lidos.length?'Guardar também os '+st.lidos.length+(st.lidos.length===1?' item':' itens'):'Detalhar os itens'),
         nt||q?h('button',{type:'button',class:'btn small ghost nota-tirar',onclick(){st.nota=null;st.qr=null;st.lidos=[];st.mexeu=true;tirarQr();msg.textContent='';modoVis()}},'Tirar a nota'):null))}
     else if(!soLer&&st.itens.length&&st.nota&&!(api.it&&api.it.grupo))notaBox.append(h('button',{type:'button',class:'btn small ghost nota-so',onclick(){st.lidos=st.itens;st.itens=[];st.soNota=true;st.mexeu=true;if(st.nota&&!(st.nota.total>0)){const c=cents(api.vals().valor);if(c>0)st.nota.total=c/100}desenhar()}},'Guardar só a nota, sem os itens'))}
   /* à vista no formulário (não em "Mais opções"): ler a nota é o jeito de não digitar item por item */
@@ -1075,13 +1104,13 @@ function campoItens(val,api){
   desenhar();
   return{wrap,el:wrap,atualizar:atualizarResumo,
     /* leve: o formulário pede os valores a cada tecla; limpar os itens fica para a hora de salvar */
-    get(){return soLer?null:{st,n:st.itens.length,pend:st.soNota?'':rapido.value.trim()||(novoIt&&!camposBox.hidden&&nomeLimpo(novoIt.nome||'')?nomeLimpo(novoIt.nome):''),nota:!!(st.soNota&&(st.nota||st.qr)),qr:!!st.qr}}}}
+    get(){return soLer?null:{st,n:st.itens.length,pend:st.soNota||!novoIt?'':nomeLimpo(novoIt.nome||'')?nomeLimpo(novoIt.nome):novoIt.total>0?'Item de '+brl(cents(novoIt.total)):'',nota:!!(st.soNota&&(st.nota||st.qr)),qr:!!st.qr}}}}
 /* ao salvar o gasto: nota repetida pergunta antes; os itens vão só no gasto (ou na 1ª parcela) */
 function prepararItens(v,it){
   const c=v.itens,st=c&&c.st;delete v.itens;
   if(!st)return{itens:[],nota:null,apelidos:{},digitados:[],st:{repetidaOk:''}};
   /* item escrito no campo "Produto e valor" e não adicionado: não salva sem ele (sumiria sem aviso) */
-  if(c.pend)throw{field:1,message:'"'+cortar(c.pend,40)+'" ficou escrito em Itens da compra e não entrou na lista. Toque em Adicionar (ou apague o texto) e salve de novo.'};
+  if(c.pend)throw{field:1,message:'"'+cortar(c.pend,40)+'" ficou escrito em Itens da compra e não entrou na lista. Toque em Adicionar item (ou em Limpar) e salve de novo.'};
   /* digitados: só os produtos escritos à mão nesta vez (os já guardados no gasto não reescrevem o que foi mudado depois em outro lugar) */
   const iv={itens:itensLimpos(st),nota:st.itens.length?st.nota:null,apelidos:st.apelidos,digitados:digitadosDe(st),st};
   /* só a nota, sem itens: guarda loja, chave, total e o endereço do QR code */

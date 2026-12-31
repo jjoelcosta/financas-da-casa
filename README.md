@@ -178,6 +178,8 @@ Os quadros de evolução (contas, cartão, entradas, salários, dízimos) mostra
 
 ## Itens da compra: digitar sem nota fiscal
 
+> Desde a versão 99 esta parte mudou: o item sem nota é lançado pelos campos (Item, Quantidade, Medida, Preço e Total), e o campo de texto "Produto e valor" descrito abaixo não existe mais. O texto fica como histórico; veja "Versão 99" no fim.
+
 No gasto, o campo "Produto e valor" adiciona um item por linha digitada: `arroz 12,90` e Enter. O campo fica pronto para o próximo.
 
 - `2 leite 9,00`: duas unidades, 9,00 no total da linha.
@@ -1132,3 +1134,13 @@ O que mudou na forma de medir os itens de uma compra (com nota e sem nota).
 - Não entra: metro escrito só no nome do produto de uma nota ("PAPEL HIGIENICO 30M") não vira medida, para o papel continuar por unidade.
 
 Testes: `testes/nota.test.js` (bloco "v98") e `testes/telas/unidades_v98.py`.
+
+## Versão 99: um jeito só de lançar item sem nota
+
+- **Saiu a linha de texto livre** ("arroz 12,90", com o botão Adicionar e a caixa de exemplos) e o botão "Preencher em campos". Em "Itens da compra" fica um bloco só, sempre à mostra: Item, Quantidade, Medida, Preço por medida, Total e "Adicionar item". Enter em qualquer campo adiciona.
+- **Deixou de existir**: escrever nome e valor na mesma linha, lançar vários itens separados por ponto e vírgula e colar uma lista de itens em texto. Para muitos itens de uma vez, o caminho é a nota (QR code, foto ou colar nota).
+- **Ajudas no item novo**: ao escrever o nome de um item já lançado, a medida vem como da última vez e aparece o que foi pago ("Da última vez (27/12): 1,5 kg × R$ 40,00, R$ 60,00"); produto que a pessoa costuma comprar a peso, litro ou metro já vem nessa medida; quantidade quebrada em "unidade" passa para quilo (litro no combustível). A medida que a pessoa escolheu nunca é trocada.
+- **Sem quantidade não inventa peso**: quando a medida de peso, volume ou metro foi posta pelo app e a pessoa só informou o total, o item entra como unidade (sem medida) e a frase pede a quantidade. Assim "gasolina, R$ 200" não vira "1 litro a R$ 200".
+- `Nota.lerItemRapido` e `Nota.lerItensRapidos` continuam no arquivo só como apoio: os testes de medida montam os itens com elas. A tela não usa.
+- Testes: `testes/telas/comum.py` ganhou `item()` e `itens()` (preenchem os campos pela tela); `itens_rapidos.py` saiu; `unidades_v98.py` cobre os campos, as medidas e as ajudas.
+- **Depois de duas revisões independentes** (antes de publicar): com o preço por medida e o total informados, a quantidade sai sozinha ("R$ 7,00 o quilo, paguei R$ 10,00" dá 1,429 kg); enquanto a medida de peso veio do app e a pessoa não disse a quantidade, o campo Quantidade fica em branco; "1/2" na quantidade é 0,5 e o campo mostra o que o app entendeu ao sair dele; "quantas vêm em cada" digitado não se perde; botão "Limpar" para descartar o item em preenchimento; o lembrete "Da última vez" ignora gasto com data futura e mostra o ano quando não é o atual; o preço de grama e mililitro é guardado com 6 casas, para a tela mostrar o preço digitado (39,90, não 39,91); item preenchido e não adicionado, mesmo sem nome, bloqueia o salvar com aviso; "Colar nota" lê lista escrita à mão com "x" ("banana 0,5 x 7,00").
