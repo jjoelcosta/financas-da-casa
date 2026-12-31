@@ -203,6 +203,9 @@
       }
       if ((m = livre.exec(l)) && /[A-Za-zÀ-ú]{2}/.test(m[1])) {
         var c = nomeLinha.exec(m[1]), v = numero(m[2]);
+        /* v99: lista colada à mão com quantidade vezes preço ("banana 0,5 x 7,00", "leite 3 x 4,50"): lê como quantidade e preço, não como nome */
+        var rx = /\d\s*(kg|g|gr|l|lt|ml|m)?\s*[xX*\u00d7]\s*(R\$\s*)?\d+([.,]\d{1,2})?\s*$/i.test(l) && !/^\d{1,3}\s+\d{4,14}\s/.test(l) ? lerItemRapido(l) : null;
+        if (rx) { out.push(rx); pend = null; continue; }
         if (v > 0) { var it = item(c ? c[3] : m[1], c ? c[2] : '', 1, 'UN', v, v); if (pareceQtd.test(l)) it.conferir = true; out.push(it); }
         pend = null; continue;
       }
@@ -912,7 +915,9 @@
       m = fracaoPeloHabito(medidaDe(it, x.pd, aj.padroes || {}, x.produto), hb), presumido = false, sem = false, qtd = it.qtd > 0 ? it.qtd : 1;
     if (!m.origem) { if (hb && hb.tam) { m = { base: hb.tam.base, emBase: qtd * hb.tam.valor, emb: qtd }; presumido = true; } else if (hb && (hb.granel || hb.medido)) sem = true; }
     var q = Math.round(m.emBase * 10000) / 10000;
-    return { produto: x.produto, base: m.base, qtd: q, unit: it.total > 0 && q > 0 ? Math.round(it.total / q * 100) / 100 : 0, presumido: presumido, semMedida: sem, granel: sem ? (hb.granel || hb.medido) : null, deduzido: !!m.deduzido };
+    /* o preço de cada um que veio com o item, quando fecha com o total (R$ 39,90 o quilo, 350 g, R$ 13,97): a frase mostra o preço digitado, não 39,91 */
+    var tb = Number(it.unit) > 0 && Number(it.qtd) > 0 && Math.abs(it.unit * it.qtd - it.total) <= 0.006 ? it.unit * it.qtd : it.total;
+    return { produto: x.produto, base: m.base, qtd: q, unit: it.total > 0 && q > 0 ? Math.round(tb / q * 100) / 100 : 0, presumido: presumido, semMedida: sem, granel: sem ? (hb.granel || hb.medido) : null, deduzido: !!m.deduzido };
   }
   /* peso deduzido de quantidade quebrada: produto que costuma vir em litro (combustível, leite a granel) fica em litro */
   function fracaoPeloHabito(m, hb) {
@@ -1134,6 +1139,8 @@
     return out.sort(function (a, b) { return b.pct - a.pct || a.produto.localeCompare(b.produto); });
   }
 
+  /* v99: a tela não usa mais a linha de texto livre (o item sem nota é lançado pelos campos). A leitura abaixo ficou só como apoio:
+     os testes de medida montam os itens com ela. */
   /* ---------- digitação rápida de itens (compra sem nota fiscal) ----------
      Uma linha vira um item: "arroz 12,90" · "2 leite 9,00" (2 unidades, 9,00 no total) · "queijo 3x7,50" (3 a 7,50 cada)
      · "arroz 5kg 24,90" (o tamanho fica no nome). Sem valor não é item. */
