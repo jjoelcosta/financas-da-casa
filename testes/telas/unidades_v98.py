@@ -1,4 +1,4 @@
-# v98: unidade de medida dos itens. Campos para lançar item sem nota (quantidade, medida, preço por medida e total, com o terceiro valor
+# v98/v99: unidade de medida dos itens (v99: um jeito só de lançar item sem nota, os campos; a linha de texto livre saiu). Campos para lançar item sem nota (quantidade, medida, preço por medida e total, com o terceiro valor
 # calculado), os mesmos campos para corrigir item lido da nota, mais medidas (grama, mililitro, metro, dúzia, pacote/caixa/fardo com
 # "quantas vêm"), a frase de conferência, o aviso de medida desconhecida, combustível a litro e dado antigo com "KGS"/"LTS". Dados fictícios.
 import asyncio,sys,os
@@ -27,9 +27,8 @@ async def main():
                 if tot is not None: await C('.it-tot').fill(tot)
                 await W(120)
             await E("formGasto();0"); await W(500); await cat(p,'Mercado')
-            # ---- o botão e os campos
-            ok(f'{w}: sem nota, aparece o botão "Preencher em campos" junto da linha rápida',await p.locator('#dlg .it-campos-bt').is_visible() and await p.locator('#dlg .it-rapido').is_visible())
-            await p.locator('#dlg .it-campos-bt').click(); await W(400)
+            # ---- os campos ficam à mostra, sem botão para abrir; a linha de texto livre saiu (v99)
+            ok(f'{w}: os campos do item novo já aparecem; não há mais a linha de texto nem o botão "Preencher em campos"',await p.locator('#dlg .it-campos .it-novo-nome').is_visible() and not await p.locator('#dlg .it-rapido').count() and not await p.locator('#dlg .it-campos-bt').count() and not await p.locator('#dlg .it-rap-dica').count())
             ops=await E("[...document.querySelectorAll('#dlg .it-campos .it-uns option')].map(o=>o.textContent)")
             ok(f'{w}: os campos são item, quantidade, medida, preço e total; a medida tem dez opções',ops==['unidade','quilo','grama','litro','mililitro','metro','dúzia','pacote','caixa','fardo'] and all([await C(s).is_visible() for s in ('.it-novo-nome','.it-qtd','.it-uns','.it-pu','.it-tot')]),ops)
             ok(f'{w}: "Quantas vêm em cada" fica escondido na unidade',not await C('.it-por').is_visible())
@@ -70,15 +69,19 @@ async def main():
             await C('.it-novo-nome').fill('sabão'); await C('.it-campos-add').click(); await W(150)
             ok(f'{w}: sem preço nem total, avisa e não adiciona',await E(TX('.it-campos-erro'))=='Preencha o preço ou o total.' and await E("document.querySelectorAll('#dlg .item-cmp').length")==6)
             await C('.it-novo-nome').fill('')
-            # ---- a linha rápida continua, com os casos corrigidos
-            r=p.locator('#dlg .it-rapido'); await r.fill('meia duzia de ovos 6,00; fio 10 m x 3,00'); await r.press('Enter'); await W(400)
-            l=await E("[...document.querySelectorAll('#dlg .item-cmp .ic-n')].map(e=>e.innerText.replace(/\\u00a0/g,' ').replace(/\\n+/g,' | '))")
-            ok(f'{w}: a linha rápida continua: "fio 10 m x 3,00" entra como 10 m a R$ 3,00',len(l)==8 and any('Fio' in x and '10 m × R$ 3,00' in x for x in l),l)
+            # ---- Enter adiciona; mililitro e caixa
+            await novo('suco de uva','500','ML','12,00')
+            ok(f'{w}: 500 ml a R$ 12,00 o litro dão R$ 6,00 e contam como 0,5 L',await E(V('.it-campos .it-tot'))=='6,00' and await E(TX('.it-campos .it-conta'))=='Conta como 0,5 L a R$ 12,00 o litro.',[await E(V('.it-campos .it-tot')),await E(TX('.it-campos .it-conta'))])
+            await C('.it-tot').press('Enter'); await W(400)
+            ok(f'{w}: Enter em um campo adiciona o item',await E("document.querySelectorAll('#dlg .item-cmp').length")==7)
+            await novo('sabonete','2','CX',None,'24,00','6')
+            ok(f'{w}: 2 caixas com 6 contam como 12 unidades a R$ 2,00',await E(TX('.it-campos .it-conta'))=='Conta como 12 un a R$ 2,00 a unidade.',await E(TX('.it-campos .it-conta')))
+            await C('.it-campos-add').click(); await W(400)
             # ---- item preenchido nos campos e não adicionado: salvar avisa, em vez de perder o item
             await novo('picanha','1,2','KG','80,00'); await p.fill('#f-descricao','Mercado Teste'); await p.locator('#dlg button[type=submit]').last.click(); await W(600)
             t=await E("(document.querySelector('#dlg').innerText||'').replace(/\\u00a0/g,' ')")
-            ok(f'{w}: salvar com um item preenchido e não adicionado avisa e não fecha','"picanha" ficou escrito em Itens da compra e não entrou na lista' in t and await E("!rows('gastos').some(x=>x.descricao==='Mercado Teste')"),t[-300:])
-            await C('.it-novo-nome').fill(''); await W(100)
+            ok(f'{w}: salvar com um item preenchido e não adicionado avisa e não fecha','"picanha" ficou escrito em Itens da compra e não entrou na lista. Toque em Adicionar item' in t and await E("!rows('gastos').some(x=>x.descricao==='Mercado Teste')"),t[-300:])
+            await C('.it-novo-nome').fill(''); await C('.it-tot').fill(''); await W(100)
             # ---- nada passa da largura
             ov=await E("(()=>{const d=document.querySelector('#dlg'),c=d.querySelector('.it-campos').getBoundingClientRect(),r=d.getBoundingClientRect();return [d.scrollWidth-d.clientWidth,Math.round(c.left-r.left),Math.round(r.right-c.right),[...d.querySelectorAll('.it-campos input,.it-campos select,.it-campos .btn')].filter(e=>e.getClientRects().length).every(e=>{const b=e.getBoundingClientRect();return b.left>=c.left-0.5&&b.right<=c.right+0.5&&b.height>=44})]})()")
             ok(f'{w}: os campos cabem na tela, sem rolagem lateral',ov[0]<=0 and ov[1]>=0 and ov[2]>=0 and ov[3],ov)
@@ -97,18 +100,32 @@ async def main():
             await p.locator('#dlg button[type=submit]').last.click(); await W(900)
             g=await E("(()=>{const g=rows('gastos').find(x=>x.descricao==='Mercado Teste');return g?{valor:g.valor,itens:g.itens}:null})()")
             its={x['nome']:x for x in (g or {}).get('itens',[])}
-            ok(f'{w}: salvo com os 8 itens, a medida de cada um e sem campo de rascunho',g is not None and len(g['itens'])==8 and its['Contra filé']['un']=='KG' and its['Contra filé']['qtd']==1.5 and its['Contra filé']['total']==60 and its['Presunto']['un']=='G' and its['Cerveja lata 350ml'].get('porEmb')==12 and its['Ovos brancos']['un']=='DZ' and its['Tecido de algodão']['un']=='M' and its['Fio']['un']=='M' and all('_trava' not in x and '_pu' not in x for x in g['itens']),g)
+            ok(f'{w}: salvo com os 8 itens, a medida de cada um e sem campo de rascunho',g is not None and len(g['itens'])==8 and its['Suco de uva']['un']=='ML' and its['Sabonete'].get('porEmb')==6 and its['Contra filé']['un']=='KG' and its['Contra filé']['qtd']==1.5 and its['Contra filé']['total']==60 and its['Presunto']['un']=='G' and its['Cerveja lata 350ml'].get('porEmb')==12 and its['Ovos brancos']['un']=='DZ' and its['Tecido de algodão']['un']=='M' and all(not any(k.startswith('_') for k in x) for x in g['itens']),g)
             ok(f'{w}: o valor do gasto é a soma dos itens',g is not None and round(g['valor']*100)==round(sum(x['total'] for x in g['itens'])*100),g and g['valor'])
             # ---- combustível: mostra os itens e os campos já vêm em litro
             await E("formGasto();0"); await W(500); await cat(p,'Combustível')
-            ok(f'{w}: combustível mostra os itens (litros e preço por litro)',await p.locator('#dlg .itens-fld').is_visible() and await p.locator('#dlg .it-campos-bt').is_visible())
-            await p.locator('#dlg .it-campos-bt').click(); await W(400)
-            ok(f'{w}: no combustível a medida já vem em litro',await E(V('.it-campos .it-uns'))=='L' and 'Preço do litro' in await E(TX('.it-campos .item-sub3')))
+            ok(f'{w}: combustível mostra os itens e a medida já vem em litro',await p.locator('#dlg .itens-fld').is_visible() and await E(V('.it-campos .it-uns'))=='L' and 'Preço do litro' in await E(TX('.it-campos .item-sub3')))
+            await novo('gasolina',None,None,None,'200,00')
+            ok(f'{w}: combustível só com o valor não vira "1 litro a R$ 200": a frase pede os litros',await E(TX('.it-campos .it-conta'))=='Informe a quantidade em litros para comparar o preço. Sem ela, o item entra só no gasto.',await E(TX('.it-campos .it-conta')))
+            await C('.it-campos-add').click(); await W(400)
             await novo('gasolina','30',None,'5,89')
             ok(f'{w}: 30 litros a R$ 5,89 dão R$ 176,70',await E(V('.it-campos .it-tot'))=='176,70' and await E(TX('.it-campos .it-conta'))=='Conta como 30 L a R$ 5,89 o litro.',[await E(V('.it-campos .it-tot')),await E(TX('.it-campos .it-conta'))])
-            r=p.locator('#dlg .it-rapido'); await r.fill('gasolina 30 l x 5,89'); await r.press('Enter'); await W(400)
+            await C('.it-campos-add').click(); await W(400)
             l=await E("[...document.querySelectorAll('#dlg .item-cmp .ic-n')].map(e=>e.innerText.replace(/\\u00a0/g,' ').replace(/\\n+/g,' | '))")
-            ok(f'{w}: na linha rápida, "gasolina 30 l x 5,89" são 30 litros a R$ 5,89 (antes virava R$ 5,89 no total)',len(l)==1 and '30 L × R$ 5,89' in l[0] and '176,70' in await E("document.getElementById('f-valor').value"),l)
+            ok(f'{w}: o primeiro entra como 1 unidade (sem medida) e o segundo como 30 L × R$ 5,89',len(l)==2 and '1 un' in l[0] and '30 L × R$ 5,89' in l[1],l)
+            await E("document.querySelector('#dlg').close();0"); await W(200)
+            # ---- preenchimento que ajuda: medida e último preço do item já lançado; quantidade quebrada vira quilo
+            await E("formGasto();0"); await W(500); await cat(p,'Mercado')
+            await C('.it-novo-nome').fill('contra filé'); await W(200)
+            ok(f'{w}: ao escrever um item já lançado, a medida vem como da última vez (quilo) e aparece o que foi pago',await E(V('.it-campos .it-uns'))=='KG' and await E(TX('.it-campos .it-campos-ult'))=='Da última vez (27/12): 1,5 kg × R$ 40,00, R$ 60,00.',[await E(V('.it-campos .it-uns')),await E(TX('.it-campos .it-campos-ult'))])
+            await C('.it-novo-nome').fill('ovos brancos'); await W(200)
+            ok(f'{w}: outro item, outra medida (dúzia), sem a pessoa escolher',await E(V('.it-campos .it-uns'))=='DZ')
+            await C('.it-novo-nome').fill('queijo minas'); await W(200)
+            ok(f'{w}: item nunca lançado volta para unidade e some o lembrete',await E(V('.it-campos .it-uns'))=='UN' and not await C('.it-campos-ult').is_visible())
+            await C('.it-qtd').fill('0,35'); await C('.it-pu').fill('60,00'); await W(150)
+            ok(f'{w}: quantidade quebrada em "unidade" passa para quilo: 0,35 kg a R$ 60,00 dão R$ 21,00',await E(V('.it-campos .it-uns'))=='KG' and await E(V('.it-campos .it-tot'))=='21,00' and await E(TX('.it-campos .it-conta'))=='Conta como 0,35 kg a R$ 60,00 o quilo.',[await E(V('.it-campos .it-uns')),await E(V('.it-campos .it-tot')),await E(TX('.it-campos .it-conta'))])
+            await C('.it-uns').select_option('UN'); await C('.it-novo-nome').fill('contra filé'); await W(200)
+            ok(f'{w}: medida escolhida pela pessoa não é trocada pelo app',await E(V('.it-campos .it-uns'))=='UN')
             await E("document.querySelector('#dlg').close();0"); await W(200)
             # ---- item de nota com medida desconhecida e com outra grafia
             await E("""(()=>{const k='gastos:2026';S.store[k].push({id:'un98',criado:1800000009000,descricao:'Atacado',categoria:'Mercado',forma:'Pix',local:'A',quem:'Ana',data:'2026-12-20',mes:'2026-12',ano:2026,valor:231,
@@ -127,9 +144,66 @@ async def main():
             R=await E("(()=>{const C=comprasDe(rows('gastos').filter(g=>g.id==='un98'||g.descricao==='Mercado Teste'),true);return Nota.resumoProdutos(C,ajustesNota()).map(p=>[p.produto,p.base,p.qtd,p.unitMedio])})()")
             d={x[0]:x for x in R}
             ok(f'{w}: nas estatísticas, contra filé soma 3,5 kg (1,5 + 2 "KGS"), gasolina 20 L e a corda 5 m',d.get('Carne bovina',[0,0,0])[1:3]==['kg',3.5] and any(x[1]=='L' and x[2]==20 for x in R) and any(x[1]=='m' and x[2]==5 for x in R),R)
-            ok(f'{w}: ovos somam 30 unidades (2 dúzias + meia dúzia) e a cerveja 4,2 L',any(x[0]=='Ovos' and x[1]=='un' and x[2]==30 for x in R) and any(x[0]=='Cerveja' and x[1]=='L' and x[2]==4.2 for x in R),R)
+            ok(f'{w}: ovos somam 24 unidades (2 dúzias) e a cerveja 4,2 L',any(x[0]=='Ovos' and x[1]=='un' and x[2]==24 for x in R) and any(x[0]=='Cerveja' and x[1]=='L' and x[2]==4.2 for x in R),R)
             t=await E("(document.querySelector('main')||document.body).innerText.replace(/\\u00a0/g,' ')")
             ok(f'{w}: a aba Compras mostra a medida em metro sem texto quebrado','undefined' not in t and 'NaN' not in t,'')
+            # ---- revisão da v99: a medida sugerida não se perde, o que a pessoa escolheu não é trocado, rascunho sem nome bloqueia o salvar
+            await E("""(()=>{const k='gastos:2026';let n=0;const add=(d,cat,data,its)=>S.store[k].push({id:'rv'+(n++),criado:1800000010000+n,descricao:d,categoria:cat,forma:'Pix',local:'A',quem:'Ana',data,mes:data.slice(0,7),ano:2026,valor:its.reduce((t,x)=>t+x.total,0),itens:its});
+              add('Feira','Mercado','2026-12-01',[{nome:'Tomate',qtd:1.2,un:'KG',unit:5,total:6}]);add('Feira','Mercado','2026-12-08',[{nome:'Tomate',qtd:2,un:'KG',unit:5,total:10}]);add('Feira','Mercado','2026-12-15',[{nome:'Tomate',qtd:1,un:'KG',unit:5,total:5}]);
+              add('Feira','Mercado','2026-12-22',[{nome:'Tomate',qtd:1,un:'UN',unit:8,total:8},{nome:'Uva',qtd:0.5,un:'KG',unit:12,total:6},{nome:'Uva bandeja',qtd:1,un:'BDJ',unit:9,total:9}]);
+              add('Posto','Combustível','2026-12-23',[{nome:'Gasolina',qtd:1,un:'UN',unit:200,total:200}]);render(true)})();0""")
+            await E("formGasto();0"); await W(500); await cat(p,'Mercado')
+            n0=await E("document.querySelectorAll('#dlg .itens-fld datalist option').length")
+            ok(f'{w}: o campo Item sugere os nomes já lançados',n0>=8 and await E("!!document.querySelector('#dlg .it-novo-nome').getAttribute('list')"),n0)
+            await C('.it-novo-nome').fill('tomate'); await W(200)
+            ok(f'{w}: a última vez só com o valor (unidade) não desfaz o hábito: tomate continua vindo em quilo',await E(V('.it-campos .it-uns'))=='KG' and 'Da última vez (22/12): 1 un, R$ 8,00.'==await E(TX('.it-campos .it-campos-ult')),[await E(V('.it-campos .it-uns')),await E(TX('.it-campos .it-campos-ult'))])
+            await C('.it-pu').fill('12,00'); await W(150)
+            ok(f'{w}: quantidade 1 com o preço do quilo digitado é 1 kg mesmo',await E(V('.it-campos .it-tot'))=='12,00' and await E(TX('.it-campos .it-conta'))=='Conta como 1 kg a R$ 12,00 o quilo.',await E(TX('.it-campos .it-conta')))
+            await C('.it-campos-add').click(); await W(400)
+            l=await E("[...document.querySelectorAll('#dlg .item-cmp .ic-n small')].map(e=>e.innerText.replace(/\\u00a0/g,' '))")
+            ok(f'{w}: e entra na lista como 1 kg',len(l)==1 and '1 kg' in l[0],l)
+            await C('.it-novo-nome').fill('uva bandeja'); await W(200)
+            ok(f'{w}: item cuja última medida o app não tem na lista ("bdj") vem em unidade, sem herdar o quilo de "uva"',await E(V('.it-campos .it-uns'))=='UN',await E(V('.it-campos .it-uns')))
+            await C('.it-novo-nome').fill('sabonete novo'); await C('.it-qtd').fill('0,5'); await W(120); u1=await E(V('.it-campos .it-uns'))
+            await C('.it-qtd').fill('5'); await W(120)
+            ok(f'{w}: quantidade quebrada passa para quilo e, corrigida para inteira, volta para unidade',u1=='KG' and await E(V('.it-campos .it-uns'))=='UN',[u1,await E(V('.it-campos .it-uns'))])
+            await C('.it-qtd').fill('1/2'); await C('.it-pu').click(); await W(150)
+            ok(f'{w}: "1/2" na quantidade é meio (0,5) e aparece assim ao sair do campo',await E(V('.it-campos .it-qtd'))=='0,5' and await E(V('.it-campos .it-uns'))=='KG',[await E(V('.it-campos .it-qtd')),await E(V('.it-campos .it-uns'))])
+            await C('.it-uns').select_option('G'); await C('.it-qtd').fill('1.500'); await C('.it-pu').click(); await W(150)
+            ok(f'{w}: quantidade com ponto aparece como o app entendeu ("1.500" é 1,5)',await E(V('.it-campos .it-qtd'))=='1,5',await E(V('.it-campos .it-qtd')))
+            await C('.it-campos-limpar').click(); await W(250)
+            ok(f'{w}: "Limpar" esvazia os campos do item novo',await E(V('.it-campos .it-novo-nome'))=='' and await E(V('.it-campos .it-tot'))=='' and await E(V('.it-campos .it-uns'))=='UN')
+            # preço por medida e total, sem a quantidade: a quantidade sai sozinha
+            await C('.it-novo-nome').fill('tomate'); await W(200)
+            ok(f'{w}: medida vinda do hábito, sem quantidade: o campo Quantidade fica em branco, pedindo',await E(V('.it-campos .it-uns'))=='KG' and await E(V('.it-campos .it-qtd'))=='' and await E(V('.it-campos .it-pu'))=='')
+            await C('.it-pu').fill('7,00'); await C('.it-tot').fill('10,00'); await W(150)
+            ok(f'{w}: R$ 7,00 o quilo e R$ 10,00 pagos: a quantidade sai sozinha (1,429 kg) e o preço digitado fica',await E(V('.it-campos .it-qtd'))=='1,429' and await E(V('.it-campos .it-pu'))=='7,00' and await E(TX('.it-campos .it-conta'))=='Conta como 1,429 kg a R$ 7,00 o quilo.',[await E(V('.it-campos .it-qtd')),await E(V('.it-campos .it-pu')),await E(TX('.it-campos .it-conta'))])
+            await C('.it-campos-limpar').click(); await W(250)
+            await C('.it-novo-nome').fill('cerveja lata 350ml'); await W(200); a1=[await E(V('.it-campos .it-uns')),await E(V('.it-campos .it-por'))]
+            await C('.it-por').fill('6'); await C('.it-novo-nome').fill('Cerveja lata 350mll'); await W(150); await C('.it-novo-nome').fill('Cerveja lata 350ml'); await W(200)
+            ok(f'{w}: fardo com 12 vem da última vez; "quantas vêm" trocado para 6 fica, mesmo errando e corrigindo o nome',a1==['FD','12'] and await E(V('.it-campos .it-uns'))=='FD' and await E(V('.it-campos .it-por'))=='6',[a1,await E(V('.it-campos .it-uns')),await E(V('.it-campos .it-por'))])
+            # medida escolhida antes do nome não é desfeita ao tocar no campo Item
+            await E("document.querySelector('#dlg').close();formGasto();0"); await W(500); await cat(p,'Mercado')
+            await C('.it-uns').select_option('KG'); await C('.it-novo-nome').click(); await W(200)
+            ok(f'{w}: medida escolhida antes do nome fica ao tocar no campo Item',await E(V('.it-campos .it-uns'))=='KG')
+            # rascunho sem nome, só com o total: salvar avisa
+            await E("document.querySelector('#dlg').close();formGasto();0"); await W(500); await cat(p,'Mercado')
+            await C('.it-novo-nome').fill('arroz'); await C('.it-tot').fill('20,00'); await C('.it-campos-add').click(); await W(350)
+            await C('.it-tot').fill('12,90'); await p.fill('#f-descricao','Sem Nome Teste'); await p.locator('#dlg button[type=submit]').last.click(); await W(600)
+            t=await E("(document.querySelector('#dlg').innerText||'').replace(/\\u00a0/g,' ')")
+            ok(f'{w}: item só com o total, sem nome, também bloqueia o salvar com aviso','"Item de R$ 12,90" ficou escrito em Itens da compra e não entrou na lista' in t and await E("!rows('gastos').some(x=>x.descricao==='Sem Nome Teste')"),t[-300:])
+            # o valor acompanha a soma; tirar um item ajusta
+            await C('.it-novo-nome').fill('feijão'); await C('.it-tot').fill('8,00'); await C('.it-campos-add').click(); await W(350); v1=await E("document.getElementById('f-valor').value.replace(/\\u00a0/g,' ')")
+            await p.locator('#dlg .item-cmp .it-del').nth(1).click(); await W(300); v2=await E("document.getElementById('f-valor').value.replace(/\\u00a0/g,' ')")
+            ok(f'{w}: o valor do gasto acompanha a soma dos itens, e tirar um item ajusta',v1=='R$ 28,00' and v2=='R$ 20,00',[v1,v2])
+            await E("document.querySelector('#dlg').close();0"); await W(200)
+            # combustível: a última vez só com o valor não tira o litro
+            await E("formGasto();0"); await W(500); await cat(p,'Combustível'); await C('.it-novo-nome').fill('gasolina'); await W(200)
+            ok(f'{w}: combustível lançado antes só com o valor continua vindo em litro',await E(V('.it-campos .it-uns'))=='L',await E(V('.it-campos .it-uns')))
+            await C('.it-qtd').fill('40'); await C('.it-pu').fill('5,89'); await C('.it-campos-add').click(); await W(400)
+            l=await E("[...document.querySelectorAll('#dlg .item-cmp .ic-n small')].map(e=>e.innerText.replace(/\\u00a0/g,' '))")
+            ok(f'{w}: 40 litros a R$ 5,89 entram como "40 L × R$ 5,89"',len(l)==1 and '40 L × R$ 5,89' in l[0],l)
+            await E("document.querySelector('#dlg').close();0"); await W(200)
             ok(f'{w}: sem erro de script',not errs,errs[:3])
             await br.close()
     print('\nFALHAS:',len(falhas)); [print(' -',f) for f in falhas]

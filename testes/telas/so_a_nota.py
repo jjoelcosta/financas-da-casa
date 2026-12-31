@@ -29,15 +29,15 @@ async def main():
             await p.evaluate("modulo('nota');0"); await p.wait_for_timeout(400)
             # 1. categoria sem itens: dois caminhos
             await p.evaluate("formGasto();0"); await p.wait_for_timeout(500); await cat(p,'Restaurante')
-            ok(f'{w}: categoria sem itens oferece "Ler a nota fiscal" e "Detalhar os itens"',await p.evaluate(VIS,'.pedir-nota') and await p.evaluate(VIS,'.pedir-itens') and not await p.evaluate(VIS,'.it-rapido'))
+            ok(f'{w}: categoria sem itens oferece "Ler a nota fiscal" e "Detalhar os itens"',await p.evaluate(VIS,'.pedir-nota') and await p.evaluate(VIS,'.pedir-itens') and not await p.evaluate(VIS,'.it-novo-nome'))
             b=await p.evaluate("[...document.querySelectorAll('#dlg .pedir-itens-fld .btn')].map(e=>{const r=e.getBoundingClientRect();return [Math.round(r.left),Math.round(r.right),Math.round(r.height)]})")
             ok(f'{w}: os dois botões cabem na tela e têm altura de toque',all(x[0]>=0 and x[1]<=w and x[2]>=40 for x in b),b)
             await p.locator('#dlg .pedir-nota').click(); await p.wait_for_timeout(400); t=await p.evaluate(T)
-            ok(f'{w}: "Ler a nota fiscal" abre a câmera e a foto, sem o campo de itens',await p.evaluate(VIS,'.qr-video')==False and 'Foto da nota' in t and 'Nota fiscal' in t and not await p.evaluate(VIS,'.it-rapido') and await p.evaluate(VIS,'.nota-detalhar') and 'Fica guardada só a nota' in t,t[-600:])
+            ok(f'{w}: "Ler a nota fiscal" abre a câmera e a foto, sem o campo de itens',await p.evaluate(VIS,'.qr-video')==False and 'Foto da nota' in t and 'Nota fiscal' in t and not await p.evaluate(VIS,'.it-novo-nome') and await p.evaluate(VIS,'.nota-detalhar') and 'Fica guardada só a nota' in t,t[-600:])
             # 2. colar a nota: só a nota fica, valor e loja preenchidos
             await p.evaluate(COLAR_NOTA,NOTA); await p.wait_for_timeout(1500); t=await p.evaluate(T)
             v=await p.evaluate("[document.querySelector('#f-valor').value,document.querySelector('#f-descricao').value]")
-            ok(f'{w}: nota colada preenche o valor e mostra o que ficou guardado','45,90' in v[0] and 'Nota guardada neste gasto' in t and 'LANCHONETE TESTE' in t.upper() and 'Guardar também os 2 itens' in t and not await p.evaluate(VIS,'.it-rapido'),[v,t[-500:]])
+            ok(f'{w}: nota colada preenche o valor e mostra o que ficou guardado','45,90' in v[0] and 'Nota guardada neste gasto' in t and 'LANCHONETE TESTE' in t.upper() and 'Guardar também os 2 itens' in t and not await p.evaluate(VIS,'.it-novo-nome'),[v,t[-500:]])
             ok(f'{w}: nada escrito como "null" ou "undefined" na tela','null' not in t and 'undefined' not in t,t[-300:])
             ov=await p.evaluate("(()=>{const d=document.getElementById('dlg');return d.scrollWidth-d.clientWidth})()"); ok(f'{w}: sem rolagem lateral',ov<=0,ov)
             await p.evaluate("(()=>{const d=document.querySelector('#f-descricao');if(!d.value){d.value='Lanchonete';d.dispatchEvent(new Event('input'))}})()")
@@ -50,7 +50,7 @@ async def main():
             ok(f'{w}: ao ver, mostra a nota e diz que não há itens','Nota fiscal' in t and 'nº 217498' in t and 'guarda só a nota fiscal, sem os itens' in t and 'Nota e itens' in t,t[-500:])
             # 4. editar: continua no modo nota; salvar sem mexer mantém
             await p.get_by_role('button',name='Nota e itens').click(); await p.wait_for_timeout(500); t=await p.evaluate(T)
-            ok(f'{w}: ao editar, continua só a nota (sem campo de itens)','Nota guardada neste gasto' in t and not await p.evaluate(VIS,'.it-rapido') and 'Detalhar os itens' in t,t[-500:])
+            ok(f'{w}: ao editar, continua só a nota (sem campo de itens)','Nota guardada neste gasto' in t and not await p.evaluate(VIS,'.it-novo-nome') and 'Detalhar os itens' in t,t[-500:])
             await p.locator('#dlg button[type=submit]').last.click(); await p.wait_for_timeout(900)
             ok(f'{w}: salvar sem mexer mantém a nota',await p.evaluate("(id)=>{const g=rows('gastos').find(x=>x.id===id);return !!g.nota&&g.nota.chave==='"+CH+"'&&!('itens' in g)}",gid))
             # 5. nota repetida avisa
@@ -63,7 +63,7 @@ async def main():
             await p.locator('#dlg .nota-detalhar').click(); await p.wait_for_timeout(600); t=await p.evaluate(T)
             ok(f'{w}: "Guardar também os itens" traz os itens lidos para a lista','2 itens' in t and 'SALADA' in t.upper() and await p.evaluate(VIS,'.nota-so'),t[-600:])
             await p.locator('#dlg .nota-so').click(); await p.wait_for_timeout(400)
-            ok(f'{w}: "Guardar só a nota, sem os itens" volta ao modo nota',not await p.evaluate(VIS,'.it-rapido') and 'Nota guardada neste gasto' in await p.evaluate(T))
+            ok(f'{w}: "Guardar só a nota, sem os itens" volta ao modo nota',not await p.evaluate(VIS,'.it-novo-nome') and 'Nota guardada neste gasto' in await p.evaluate(T))
             await p.locator('#dlg .nota-tirar').click(); await p.wait_for_timeout(300); t=await p.evaluate(T)
             ok(f'{w}: "Tirar a nota" limpa a nota','Nota guardada neste gasto' not in t and 'Fica guardada só a nota' in t,t[-300:])
             await p.evaluate("document.querySelector('#dlg').close();0")
@@ -78,7 +78,7 @@ async def main():
             await p.evaluate("document.querySelector('#dlg').close();0")
             # 8. categoria com itens continua igual, e pode trocar para só a nota depois de ler
             await p.evaluate("formGasto();0"); await p.wait_for_timeout(500); await cat(p,'Mercado')
-            ok(f'{w}: Mercado continua abrindo com o campo de itens',await p.evaluate(VIS,'.it-rapido') and not await p.evaluate(VIS,'.pedir-nota') and 'Tem nota fiscal? Ela traz os itens de uma vez' in await p.evaluate(T))
+            ok(f'{w}: Mercado continua abrindo com o campo de itens',await p.evaluate(VIS,'.it-novo-nome') and not await p.evaluate(VIS,'.pedir-nota') and 'Tem nota fiscal? Ela traz os itens de uma vez' in await p.evaluate(T))
             await p.evaluate("document.querySelector('#dlg').close();0")
             ok(f'{w}: sem erro de script',[x for x in errs if 'fonts' not in x]==[],errs[:3])
             await br.close()

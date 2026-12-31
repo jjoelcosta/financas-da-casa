@@ -1,7 +1,7 @@
 """v42: nota em contingência (a Fazenda responde "Chave não encontrada") e endereço da nota guardado para tentar depois."""
 import asyncio
 from playwright.async_api import async_playwright
-from comum import abrir,APP
+from comum import abrir,APP,itens
 F=[]
 def ok(n,c,d=''):
     print(('OK   ' if c else 'FALHA'),n,'' if c else str(d)[:700])
@@ -36,7 +36,7 @@ async def main():
             await p.locator('#dlg button[type=submit]').last.click(); await p.wait_for_timeout(800)
             ok(f'{w}: salvar sem itens mantém o endereço guardado',await p.evaluate("rows('gastos').find(x=>x.id==='np1').notaPend.url")==url)
             await p.evaluate("formGasto(rows('gastos').find(x=>x.id==='np1'));0"); await p.wait_for_timeout(500)
-            r=p.locator('#dlg .it-rapido'); await r.fill('dipirona 12,90; soro 33'); await r.press('Enter'); await p.wait_for_timeout(300)
+            await itens(p,'dipirona 12,90; soro 33'); await p.wait_for_timeout(300)
             await p.locator('#dlg button[type=submit]').last.click(); await p.wait_for_timeout(800)
             g=await p.evaluate("(()=>{const g=rows('gastos').find(x=>x.id==='np1');return ['notaPend' in g,(g.itens||[]).length,g.valor]})()")
             ok(f'{w}: depois de lançar os itens, o endereço pendente sai',g==[False,2,45.9],g)

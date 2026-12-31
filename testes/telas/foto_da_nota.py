@@ -3,7 +3,7 @@ Precisa de um servidor local (o leitor roda num Worker, que não abre de arquivo
 As fotos são fictícias (testes/telas/fotos): loja, CNPJ e itens inventados."""
 import asyncio,os,sys,socket,subprocess,time
 from playwright.async_api import async_playwright
-from comum import APP,CHROME,SEED
+from comum import APP,CHROME,SEED,itens
 F=[]
 def ok(n,c,d=''):
     print(('OK   ' if c else 'FALHA'),n,'' if c else str(d)[:600])
@@ -53,7 +53,7 @@ async def main():
                 ok(f'{w}: o gasto salva com os 7 itens, a soma certa, a loja e o CNPJ',g and g['valor']==174.18 and g['n']==7 and g['soma']==17418 and g['loja']=='MERCADO EXEMPLO LTDA' and g['cnpj']=='11222333000181' and g['data']=='2026-12-20',g)
                 ok(f'{w}: quantidade, unidade e preço por quilo certos (0,755 kg a 7,99 = 6,03)',g and g['tom'] and [g['tom']['qtd'],g['tom']['un'],g['tom']['unit'],g['tom']['total']]==[0.755,'KG',7.99,6.03],g and g['tom'])
                 # 2. já há itens: pergunta antes de trocar
-                await novo(p); r=p.locator('#dlg .it-rapido'); await r.fill('sabao 5'); await r.press('Enter'); await p.wait_for_timeout(300)
+                await novo(p); await itens(p,'sabao 5'); await p.wait_for_timeout(300)
                 await p.locator('#dlg input.foto-arq').set_input_files(os.path.join(FOTOS,'cupom_ficticio.jpg')); t=await espera(p)
                 ok(f'{w}: com item na lista, pergunta antes de trocar','troca o item que já está' in t and await p.locator('#dlg .foto-trocar').count()==1 and 'SABAO' in (await p.evaluate(T)).upper(),t[:200])
                 await p.get_by_role('button',name='Manter os que já estão').click(); await p.wait_for_timeout(200)

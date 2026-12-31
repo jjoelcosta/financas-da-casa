@@ -2,7 +2,7 @@
 import asyncio,sys,os
 sys.path.insert(0,os.path.dirname(__file__))
 from playwright.async_api import async_playwright
-from comum import abrir
+from comum import abrir,itens
 PASTA=os.path.abspath(os.path.join(os.path.dirname(__file__),'..','..'))
 falhas=[]
 def ok(n,c,x=''):
@@ -77,7 +77,7 @@ async def main():
             await p.locator('.lr-tipos .lr-outros').tap(); await W(); t=await p.evaluate("document.querySelector('#dlg').innerText")
             ok(f'{w}: "…" abre o menu com todas as outras opções',all(x in t for x in ('Gasto','Entrada','Conta fixa','Reserva ou investimento','Transferir','fatura','Calendário','Viagem ou passeio','Marcadores','Importar extrato','Buscar')),t); await p.evaluate("document.querySelector('#dlg').close()")
             # 9. itens digitados não se perdem ao voltar nem ao trocar de tipo
-            await mais(); await cat('Mercado'); await p.locator('.lr-abre').tap(); await W(); await p.locator('.it-rapido').fill('arroz 27,90'); await p.keyboard.press('Enter'); await W(400); await p.locator('.lr-volta').tap(); await W(200)
+            await mais(); await cat('Mercado'); await p.locator('.lr-abre').tap(); await W(); await itens(p,'arroz 27,90'); await W(400); await p.locator('.lr-volta').tap(); await W(200)
             ok(f'{w}: a soma dos itens vai para o valor grande',await val()=='R$ 27,90' and '27,90' in await p.evaluate("document.querySelector('.lr-valor').textContent"),await val())
             await p.locator('.lr-tipos [data-tipo=entrada]').tap(); await W(200); ok(f'{w}: com itens digitados, trocar de tipo avisa e não apaga','Salvar gasto' in await p.locator('.btn.salvar').inner_text())
             await p.locator('.btn.salvar').tap(); await W(500); ok(f'{w}: o gasto é salvo com o item',await p.evaluate("(()=>{const r=rows('gastos').slice().sort((a,b)=>b.criado-a.criado)[0];return r.valor===27.9&&r.itens&&r.itens.length===1})()"))

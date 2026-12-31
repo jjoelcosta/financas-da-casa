@@ -1,7 +1,7 @@
 """v40: a conferência dos itens aparece junto do valor grande, no topo do formulário do gasto."""
 import asyncio
 from playwright.async_api import async_playwright
-from comum import abrir,APP
+from comum import abrir,APP,itens
 F=[]
 def ok(n,c,d=''):
     print(('OK   ' if c else 'FALHA'),n,'' if c else str(d)[:600])
@@ -16,25 +16,25 @@ async def main():
             br,p,errs=await abrir(pw,APP,w); errs.clear()
             await p.evaluate("formGasto();0"); await p.wait_for_timeout(500)
             ok(f'{w}: sem itens, nada aparece junto do valor',await p.evaluate(TOPO) is None)
-            await digita(p,'5000'); r=p.locator('#dlg .it-rapido')
+            await digita(p,'5000')
             ok(f'{w}: só o valor digitado, ainda sem itens: nada aparece',await p.evaluate(TOPO) is None)
-            await r.fill('arroz 12,90'); await r.press('Enter'); await p.wait_for_timeout(400); t=await p.evaluate(TOPO)
+            await itens(p,'arroz 12,90'); await p.wait_for_timeout(400); t=await p.evaluate(TOPO)
             ok(f'{w}: total digitado e um item: o topo diz quanto falta e oferece usar a soma',t and t['txt']=='Itens somam R$ 12,90 · faltam R$ 37,10' and 'dif' in t['cls'] and t['bt'] and await p.evaluate(VAL)=='R$ 50,00',t)
             ok(f'{w}: fica logo abaixo do valor, dentro da tela, com o botão fácil de tocar',t and t['abaixo'] and t['dist']<=12 and t['esq']>=0 and t['dir']<=w and t['btH']>=36,t)
-            await r.fill('carne 37,10'); await r.press('Enter'); await p.wait_for_timeout(400); t=await p.evaluate(TOPO)
+            await itens(p,'carne 37,10'); await p.wait_for_timeout(400); t=await p.evaluate(TOPO)
             ok(f'{w}: quando os itens fecham com o total, o topo confirma em verde e o botão some',t and t['txt']=='✓ Fecha com os 2 itens' and 'ok' in t['cls'] and not t['bt'] and await p.evaluate(VAL)=='R$ 50,00',t)
-            await r.fill('sal 2,00'); await r.press('Enter'); await p.wait_for_timeout(400); t=await p.evaluate(TOPO)
+            await itens(p,'sal 2,00'); await p.wait_for_timeout(400); t=await p.evaluate(TOPO)
             ok(f'{w}: item a mais: o topo diz quanto passou; o valor digitado continua',t and t['txt']=='Itens somam R$ 52,00 · R$ 2,00 a mais (desconto?)' and t['bt'] and await p.evaluate(VAL)=='R$ 50,00',t)
             await p.locator('#dlg .valor-itens .vi-bt').click(); await p.wait_for_timeout(300); t=await p.evaluate(TOPO)
             ok(f'{w}: Usar a soma no topo troca o valor e confirma',await p.evaluate(VAL)=='R$ 52,00' and t and t['txt']=='✓ Fecha com os 3 itens',[await p.evaluate(VAL),t])
-            await r.fill('bala 1'); await r.press('Enter'); await p.wait_for_timeout(400); t=await p.evaluate(TOPO)
+            await itens(p,'bala 1'); await p.wait_for_timeout(400); t=await p.evaluate(TOPO)
             ok(f'{w}: depois disso o valor volta a acompanhar os itens',await p.evaluate(VAL)=='R$ 53,00' and t and t['txt']=='✓ Fecha com os 4 itens',[await p.evaluate(VAL),t])
             await digita(p,'6000'); t=await p.evaluate(TOPO)
             ok(f'{w}: mudar o valor à mão atualiza o topo na hora',t and t['txt']=='Itens somam R$ 53,00 · faltam R$ 7,00',t)
             await p.evaluate("document.querySelector('#dlg').close();0")
             # só itens, sem digitar valor
-            await p.evaluate("formGasto();0"); await p.wait_for_timeout(400); r=p.locator('#dlg .it-rapido')
-            await r.fill('pão 6; leite 4,50'); await r.press('Enter'); await p.wait_for_timeout(400); t=await p.evaluate(TOPO)
+            await p.evaluate("formGasto();0"); await p.wait_for_timeout(400)
+            await itens(p,'pão 6; leite 4,50'); await p.wait_for_timeout(400); t=await p.evaluate(TOPO)
             ok(f'{w}: lançando só os itens, o valor soma sozinho e o topo confirma',await p.evaluate(VAL)=='R$ 10,50' and t and t['txt']=='✓ Fecha com os 2 itens' and not t['bt'],[await p.evaluate(VAL),t])
             await p.evaluate("document.querySelector('#dlg').close();0")
             # gasto já lançado com itens e valor diferente; e parcela (sem botão)

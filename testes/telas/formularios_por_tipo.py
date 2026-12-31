@@ -1,7 +1,7 @@
 """v42: cada formulário mostra só o que aquele tipo de lançamento precisa."""
 import asyncio
 from playwright.async_api import async_playwright
-from comum import abrir,APP
+from comum import abrir,APP,itens as por_itens
 F=[]
 def ok(n,c,d=''):
     print(('OK   ' if c else 'FALHA'),n,'' if c else str(d)[:600])
@@ -33,7 +33,7 @@ async def main():
             y2=await p.evaluate("Math.round(document.querySelector('#dlg .cats').getBoundingClientRect().top)")
             ok(f'{w}: escolher a categoria não desloca os botões de categoria',y1==y2,[y1,y2])
             # itens digitados não somem ao trocar de categoria
-            r=p.locator('#dlg .it-rapido'); await r.fill('arroz 12,90'); await r.press('Enter'); await p.wait_for_timeout(300)
+            await por_itens(p,'arroz 12,90'); await p.wait_for_timeout(300)
             await cat(p,'Uber e apps de transporte'); e=await p.evaluate(EST)
             ok(f'{w}: com item já lançado, trocar para Uber não esconde os itens',e['itens'] and not e['pedir'],e)
             await p.evaluate(FECHA)
@@ -42,8 +42,8 @@ async def main():
             bt=p.locator('#dlg .pedir-itens'); g=await bt.bounding_box()
             ok(f'{w}: o botão de detalhar itens está na tela e tem 44 px',g and g['x']>=0 and g['x']+g['width']<=w and g['height']>=44,g)
             await bt.click(); await p.wait_for_timeout(400); e=await p.evaluate(EST)
-            ok(f'{w}: Detalhar os itens abre a parte de itens com o cursor no campo, sem mudar a categoria',e['itens'] and not e['pedir'] and e['cat']=='Restaurante' and await p.evaluate("document.activeElement.classList.contains('it-rapido')"),e)
-            await r.fill('pizza 60; refri 9'); await r.press('Enter'); await p.wait_for_timeout(300)
+            ok(f'{w}: Detalhar os itens abre a parte de itens com o cursor no campo, sem mudar a categoria',e['itens'] and not e['pedir'] and e['cat']=='Restaurante' and await p.evaluate("document.activeElement.classList.contains('it-novo-nome')"),e)
+            await por_itens(p,'pizza 60; refri 9'); await p.wait_for_timeout(300)
             await p.fill('#f-descricao','Pizzaria Teste'); await p.locator('#dlg button[type=submit]').last.click(); await p.wait_for_timeout(900)
             g=await p.evaluate("(()=>{const g=rows('gastos').find(x=>x.descricao==='Pizzaria Teste');return g?[g.valor,g.categoria,(g.itens||[]).length,'pedirItens' in g,'itens' in g&&!Array.isArray(g.itens)]:null})()")
             ok(f'{w}: salva o gasto com os itens e sem campo estranho no registro',g==[69,'Restaurante',2,False,False],g)

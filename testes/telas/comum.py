@@ -58,3 +58,31 @@ async def aba(p,k,lista=True):
     if lista and k=='produtos':
         t=p.locator('.sec-todos')
         if await t.count() and await t.first.is_visible(): await t.first.click(); await p.wait_for_timeout(300)
+
+
+# v99: item sem nota entra pelos campos (item, quantidade, medida, preço por medida e total); a linha de texto livre saiu.
+# item(): preenche os campos e toca em "Adicionar item". itens(): atalho para os testes antigos, que descreviam os itens em texto
+# ("arroz 12,90; leite 3 x 4,50; 2 leite 9,00; banana 0,5 x 7,00"): cada um é preenchido nos campos, pela tela.
+async def item(p,nome,total=None,qtd=None,un=None,pu=None,por=None,add=True):
+    C=lambda s:p.locator('#dlg .it-campos '+s)
+    await C('.it-novo-nome').fill(nome)
+    if un: await C('.it-uns').select_option(un)
+    if qtd is not None: await C('.it-qtd').fill(qtd)
+    if por is not None: await C('.it-por').fill(por)
+    if pu is not None: await C('.it-pu').fill(pu)
+    if total is not None: await C('.it-tot').fill(total)
+    await p.wait_for_timeout(100)
+    if add:
+        N="document.querySelectorAll('#dlg .itens-lista .item-cmp, #dlg .itens-lista .item-lin').length"
+        n0=await p.evaluate(N); await C('.it-campos-add').click(); await p.wait_for_timeout(350)
+        # o item tem de ter entrado na lista: erro de "falta o nome" ou "falta o valor" não passa calado
+        if await p.evaluate(N)!=n0+1: raise AssertionError('item não entrou na lista: %r (%s)'%(nome,await p.evaluate("((document.querySelector('#dlg .it-campos-erro')||{}).textContent||'')")))
+async def itens(p,txt):
+    import re
+    for t in [x.strip() for x in re.split(r'[;\n]+',txt) if x.strip()]:
+        m=re.match(r'^(.*?)\s+(\d+(?:,\d+)?)\s*x\s*(\d+(?:,\d+)?)$',t)
+        if m: await item(p,m.group(1),qtd=m.group(2),pu=m.group(3)); continue
+        m=re.match(r'^(\d{1,3})\s+(\D.*?)\s+(\d+(?:,\d+)?)$',t)
+        if m: await item(p,m.group(2),qtd=m.group(1),total=m.group(3)); continue
+        m=re.match(r'^(.*?)\s+(\d+(?:,\d+)?)$',t)
+        await item(p,m.group(1),total=m.group(2))

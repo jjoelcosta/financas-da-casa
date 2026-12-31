@@ -22,7 +22,7 @@ python3 testes/telas/ver_gasto_e_itens.py   # ou um só
 |---|---|
 | `ver_gasto_e_itens.py` | tela de ver o gasto, edição, itens e a regra do valor que acompanha a soma |
 | `ver_registros.py` | ver entrada, conta, reserva e transferência antes de editar |
-| `itens_rapidos.py` | digitação rápida de itens |
+| `unidades_v98.py` | item sem nota pelos campos, medidas e conferência (v98/v99) |
 | `colar_nota.py` | "Colar nota" em um toque e os casos sem permissão |
 | `medidas.py` | regra única de medida (kg, litro, unidade, tamanho presumido) |
 | `uso_geral.py` | uso do dia a dia, produtos e Ajustes |

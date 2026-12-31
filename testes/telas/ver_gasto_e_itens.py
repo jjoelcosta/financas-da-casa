@@ -1,6 +1,6 @@
 import asyncio,sys
 from playwright.async_api import async_playwright
-from comum import abrir,APP,BASE,CHROME
+from comum import abrir,APP,BASE,CHROME,itens
 P=APP
 F=[]
 def ok(n,c,d=''):
@@ -34,9 +34,9 @@ async def main():
             ok(f'{w}: Editar gasto abre o formulário com os dados, sem abrir o teclado',await p.evaluate("document.querySelector('#dlg h2').textContent")=='Editar gasto' and await p.evaluate(VAL)=='R$ 84,00' and await p.evaluate("document.activeElement.tagName")=='H2' and await p.input_value('#f-descricao')=='Feira')
             ordem=await p.evaluate("(()=>{const y=s=>document.querySelector(s).getBoundingClientRect().top;return [y('#f-valor'),y('#dlg .itens-fld'),y('#dlg .cats')]})()")
             ok(f'{w}: a ordem é valor, categoria e, logo abaixo, os itens',ordem[0]<ordem[2]<ordem[1],ordem)
-            ok(f'{w}: itens em linhas prontas para mexer, com o campo de digitar',await p.locator('#dlg .itens-lista .item-cmp').count()==3 and await p.locator('#dlg .it-rapido').is_visible())
+            ok(f'{w}: itens em linhas prontas para mexer, com o campo de digitar',await p.locator('#dlg .itens-lista .item-cmp').count()==3 and await p.locator('#dlg .it-novo-nome').is_visible())
             # valor guardado diferente da soma: não troca, mostra a diferença e oferece usar a soma
-            r=p.locator('#dlg .it-rapido'); await r.fill('alface 3,00'); await r.press('Enter'); await p.wait_for_timeout(400)
+            await itens(p,'alface 3,00'); await p.wait_for_timeout(400)
             t=await p.evaluate(T)
             ok(f'{w}: gasto já lançado com outro valor: o valor fica e o resumo diz quanto falta',await p.evaluate(VAL)=='R$ 84,00' and 'Soma dos itens R$ 44,30: faltam R$ 39,70 para chegar ao valor do gasto (R$ 84,00)' in t and '4 itens · R$ 44,30' in t,t[:600])
             us=p.locator('#dlg .it-usar'); ok(f'{w}: botão para usar a soma como valor',await us.is_visible() and 'R$ 44,30' in (await us.inner_text()).replace('\xa0',' '))
@@ -68,8 +68,8 @@ async def main():
             await p.locator('.lan-row',has_text='Padaria').first.click(); await p.wait_for_timeout(500); t=await p.evaluate(T)
             ok(f'{w}: gasto sem itens: diz que não tem e oferece adicionar','ainda não tem itens' in t and await p.get_by_role('button',name='Adicionar itens').count()==1,t[-300:])
             await p.get_by_role('button',name='Adicionar itens').click(); await p.wait_for_timeout(500)
-            ok(f'{w}: Adicionar itens abre a edição já no campo de digitar',await p.evaluate("document.activeElement.classList.contains('it-rapido')"))
-            r=p.locator('#dlg .it-rapido'); await r.fill('pão 20; leite 4,50'); await r.press('Enter'); await p.wait_for_timeout(400); t=await p.evaluate(T)
+            ok(f'{w}: Adicionar itens abre a edição já no campo de digitar',await p.evaluate("document.activeElement.classList.contains('it-novo-nome')"))
+            await itens(p,'pão 20; leite 4,50'); await p.wait_for_timeout(400); t=await p.evaluate(T)
             ok(f'{w}: valor do gasto lançado antes fica; resumo diz quanto falta',await p.evaluate(VAL)=='R$ 37,50' and 'faltam R$ 13,00 para chegar ao valor do gasto (R$ 37,50)' in t,t[:500])
             await p.evaluate("document.querySelector('#dlg').close();0")
             # 5 parcelado
@@ -92,14 +92,12 @@ async def main():
             ordem=await p.evaluate("(()=>{const y=s=>document.querySelector(s).getBoundingClientRect().top;return [y('#f-valor'),y('#dlg .itens-fld'),y('#dlg .cats')]})()")
             ok(f'{w}: gasto novo: valor, categoria e, logo abaixo, os itens',ordem[0]<ordem[2]<ordem[1],ordem)
             alt=await p.evaluate("Math.round(document.querySelector('#dlg .itens-fld').getBoundingClientRect().height)")
-            ok(f'{w}: sem itens, o quadro de itens é curto (v98: com o botão "Preencher em campos")',alt<=(255 if w>=390 else 275),alt)
-            r=p.locator('#dlg .it-rapido')
-            await r.focus(); await p.wait_for_timeout(200); dica=(await p.inner_text('#dlg .it-rap-dica')).replace('\xa0',' ')
-            ok(f'{w}: a explicação de como escrever aparece ao tocar no campo, em exemplos simples',all(x in dica for x in ('arroz 12,90','um item de R$ 12,90','leite 3 x 4,50','3 unidades a R$ 4,50 cada','banana 0,5 x 7,00','meio quilo a R$ 7,00 o quilo','separe com ponto e vírgula')) and '2 leite 9,00' not in dica,dica)
+            ok(f'{w}: sem itens, o quadro de itens tem só os campos do item novo e os botões da nota (v99)',alt<=(500 if w>=390 else 530),alt)
+            ok(f'{w}: os campos do item novo ficam à mostra (item, quantidade, medida, preço e total)',all([await p.locator('#dlg .it-campos '+x).is_visible() for x in ('.it-novo-nome','.it-qtd','.it-uns','.it-pu','.it-tot','.it-campos-add')]))
             # regra atual (v32): o valor acompanha a soma enquanto estiver vazio ou com o número que o próprio app pôs; valor digitado nunca é trocado
-            await r.fill('arroz 12,90'); await r.press('Enter'); await p.wait_for_timeout(400)
+            await itens(p,'arroz 12,90'); await p.wait_for_timeout(400)
             ok(f'{w}: valor vazio: o primeiro item já faz o valor ser a soma',await p.evaluate(VAL)=='R$ 12,90',await p.evaluate(VAL))
-            await r.fill('feijão 8; 2 leite 9,00'); await r.press('Enter'); await p.wait_for_timeout(400); t=await p.evaluate(T)
+            await itens(p,'feijão 8; 2 leite 9,00'); await p.wait_for_timeout(400); t=await p.evaluate(T)
             ok(f'{w}: cada item soma no valor e no total do alto do quadro',await p.evaluate(VAL)=='R$ 29,90' and '3 itens · R$ 29,90' in t and 'A soma dos itens é o valor do gasto' in t,t[:500])
             vis=await p.evaluate("(()=>{const d=document.getElementById('dlg').getBoundingClientRect(),v=document.getElementById('f-valor').getBoundingClientRect(),c=document.querySelector('#dlg .itens-cab').getBoundingClientRect(),a=document.querySelector('#dlg .actions').getBoundingClientRect();return [v.top>=d.top&&v.bottom<=a.top, c.top>=d.top&&c.bottom<=a.top]})()")
             ok(f'{w}: ao digitar itens, o total fica à vista (valor grande ou total do quadro)',vis[0] or vis[1],vis)
@@ -109,12 +107,12 @@ async def main():
             # valor corrigido à mão (desconto) fica até mexer nos itens de novo
             await p.evaluate("(()=>{const v=document.getElementById('f-valor');v.value='1600';v.dispatchEvent(new Event('input',{bubbles:true}));v.dispatchEvent(new Event('change',{bubbles:true}))})();0"); await p.wait_for_timeout(300); t=await p.evaluate(T)
             ok(f'{w}: valor corrigido à mão (desconto): resumo mostra a diferença','R$ 1,00 a mais que o valor do gasto (R$ 16,00). Desconto?' in t,t[:500])
-            await r.fill('sal 2,00'); await r.press('Enter'); await p.wait_for_timeout(400); t=await p.evaluate(T)
+            await itens(p,'sal 2,00'); await p.wait_for_timeout(400); t=await p.evaluate(T)
             us=p.locator('#dlg .it-usar')
             ok(f'{w}: valor digitado à mão não é trocado por item novo; mostra a diferença e o botão de usar a soma',await p.evaluate(VAL)=='R$ 16,00' and 'R$ 3,00 a mais que o valor do gasto' in t and await us.is_visible() and 'R$ 19,00' in (await us.inner_text()).replace('\xa0',' '),[await p.evaluate(VAL),t[:400]])
             await us.click(); await p.wait_for_timeout(300)
             ok(f'{w}: Usar a soma troca o valor',await p.evaluate(VAL)=='R$ 19,00',await p.evaluate(VAL))
-            await r.fill('bala 1,00'); await r.press('Enter'); await p.wait_for_timeout(400)
+            await itens(p,'bala 1,00'); await p.wait_for_timeout(400)
             ok(f'{w}: depois de usar a soma, o valor volta a acompanhar os itens',await p.evaluate(VAL)=='R$ 20,00',await p.evaluate(VAL))
             await p.evaluate("(()=>{const v=document.getElementById('f-valor');v.value='1600';v.dispatchEvent(new Event('input',{bubbles:true}));v.dispatchEvent(new Event('change',{bubbles:true}))})();0"); await p.wait_for_timeout(300)
             lp=p.locator('#dlg .it-limpar'); await lp.click(); await p.wait_for_timeout(200)
