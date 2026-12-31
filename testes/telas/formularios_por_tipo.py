@@ -18,7 +18,7 @@ async def main():
             # ---- gasto novo: a parte de itens depende da categoria
             await p.evaluate("formGasto();0"); await p.wait_for_timeout(500)
             casos=[('Mercado',True,'Onde comprou (opcional)'),('Farmácia',True,'Onde comprou (opcional)'),('Padaria',True,'Onde comprou (opcional)'),('Pets',True,'Onde comprou (opcional)'),
-                   ('Uber e apps de transporte',False,'Trajeto ou motivo (opcional)'),('Combustível',False,'Posto (opcional)'),('Restaurante',False,'Onde foi (opcional)'),
+                   ('Uber e apps de transporte',False,'Trajeto ou motivo (opcional)'),('Combustível',True,'Posto (opcional)'),('Restaurante',False,'Onde foi (opcional)'),
                    ('Plano de saúde',False,'Médico, clínica ou plano (opcional)'),('Assinaturas e streaming',False,'Qual serviço (opcional)'),('Dízimos e ofertas',False,'Para quem (opcional)'),
                    ('Impostos e taxas',False,'Qual (opcional)'),('Lazer',False,'O que foi (opcional)'),('Outros',False,'Descrição (opcional)')]
             for k,itens,rot in casos:
@@ -78,16 +78,16 @@ async def main():
             await p.evaluate("location.hash='#ajustes';0"); await p.wait_for_timeout(900)
             await p.locator('.card[data-titulo="Categorias com itens da compra"] .dobra-bt').click(); await p.wait_for_timeout(300)
             pr=await p.evaluate("[...document.querySelectorAll('.cat-itens .chip-btn[aria-pressed=true]')].map(b=>b.textContent)")
-            ok(f'{w}: Ajustes mostra as categorias que pedem itens','Mercado' in pr and 'Farmácia' in pr and 'Uber e apps de transporte' not in pr and 'Combustível' not in pr,pr)
+            ok(f'{w}: Ajustes mostra as categorias que pedem itens','Mercado' in pr and 'Farmácia' in pr and 'Uber e apps de transporte' not in pr and 'Combustível' in pr,pr)
             gg=await p.evaluate("[...document.querySelectorAll('.cat-itens .chip-btn')].map(b=>{const r=b.getBoundingClientRect();return [Math.round(r.left),Math.round(r.right),Math.round(r.height)]})")
             ov=await p.evaluate("document.documentElement.scrollWidth-document.documentElement.clientWidth")
             ok(f'{w}: os botões das categorias cabem na tela',all(g[0]>=0 and g[1]<=w and g[2]>=36 for g in gg) and ov<=0,[gg[:3],ov])
             await p.locator('.cat-itens .chip-btn',has_text='Combustível').click(); await p.wait_for_timeout(500)
             await p.locator('.cat-itens .chip-btn',has_text='Presentes').click(); await p.wait_for_timeout(500)
             cf=await p.evaluate("JSON.stringify(cfg().catItens)")
-            ok(f'{w}: marcar Combustível e desmarcar Presentes fica guardado',cf=='{"Combustível":true,"Presentes":false}',cf)
+            ok(f'{w}: desmarcar Combustível (v98: vem marcado) e Presentes fica guardado',cf=='{"Combustível":false,"Presentes":false}',cf)
             await p.evaluate("formGasto();0"); await p.wait_for_timeout(400); await cat(p,'Combustível'); e1=await p.evaluate(EST); await cat(p,'Presentes'); e2=await p.evaluate(EST)
-            ok(f'{w}: o formulário passa a seguir a escolha',e1['itens'] and not e2['itens'],[e1,e2]); await p.evaluate(FECHA)
+            ok(f'{w}: o formulário passa a seguir a escolha',not e1['itens'] and not e2['itens'],[e1,e2]); await p.evaluate(FECHA)
             await p.locator('.cat-itens .chip-btn',has_text='Combustível').click(); await p.wait_for_timeout(500)
             ok(f'{w}: desfazer a escolha volta ao padrão sem guardar sobra',await p.evaluate("JSON.stringify(cfg().catItens)")=='{"Presentes":false}')
             await p.get_by_role('button',name='Voltar ao padrão').click(); await p.wait_for_timeout(500)
