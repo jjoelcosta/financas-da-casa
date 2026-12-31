@@ -724,5 +724,52 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
     eq('v91 revisão 2: acentos nos itens novos', ['OREGANO 10G', 'ACAFRAO DA TERRA', 'PACOCA ROLHA', 'MOLHO INGLES', 'CRAVO DA INDIA'].map(N.nomeDoItem), ['Orégano', 'Açafrão da terra', 'Paçoca rolha', 'Molho inglês', 'Cravo da índia']); }
   /* tamanho padrão salvo com o nome antigo do item continua valendo */
   eq('v91 revisão: padrão com o nome antigo continua', N.resumoProdutos([{ data: '2026-12-01', loja: 'M', itens: [{ nome: 'PIMENTA DO REINO', qtd: 2, un: 'UN', total: 10 }] }], { padroes: { 'PIMENTA DO REINO': { valor: 0.05, base: 'kg' } } }).map(p => [p.base, p.qtd]), [['kg', 0.1]]);
+/* ---- v98: unidade de medida ---- */
+{
+  const R = (its, aj) => N.resumoProdutos([{ data: '2026-12-01', loja: 'X', itens: its }], aj || {}).map(p => [p.produto, p.base, p.qtd, p.unitMedio]);
+  const um = (nome, qtd, un, total) => R([{ nome, qtd, un, total, unit: Math.round(total / qtd * 100) / 100 }])[0].slice(1);
+  eq('v98: grafias da unidade', ['KG', 'kgs', 'Quilo', 'K', 'KG.', 'GR', 'GRS', 'gramas', 'LT', 'LTS', 'Litros', 'ML', 'M', 'MT', 'metros', 'DZ', 'Dúzia', 'UND', 'Unid.', '', null, 'PACOTE', 'CAIXA', 'FARDO', 'GF', 'XYZ'].map(N.unidade),
+    ['KG', 'KG', 'KG', 'KG', 'KG', 'G', 'G', 'G', 'L', 'L', 'L', 'ML', 'M', 'M', 'M', 'DZ', 'DZ', 'UN', 'UN', 'UN', 'UN', 'PCT', 'CX', 'FD', 'GF', 'XYZ']);
+  eq('v98: unidade conhecida (medida ou embalagem) e desconhecida', ['KGS', 'GF', 'LA', 'PCT', 'DZ', 'M', 'XYZ', 'QQ'].map(N.unidadeConhecida), [true, true, true, true, true, true, false, false]);
+  eq('v98: rótulo curto da unidade', ['KGS', 'LTS', 'GRAMAS', 'MT', 'UND', 'DUZIA', 'FARDO', 'GF'].map(N.rotuloUn), ['kg', 'L', 'g', 'm', 'un', 'dz', 'fd', 'gf']);
+  eq('v98: "2 KGS" e "2 QUILO" contam em quilo (antes eram 2 unidades)', [um('CONTRA FILE', 2, 'KGS', 99.8), um('CONTRA FILE', 2, 'QUILO', 99.8)], [['kg', 2, 49.9], ['kg', 2, 49.9]]);
+  eq('v98: "300 GRS" são 0,3 kg (antes eram 300 unidades)', um('PRESUNTO', 300, 'GRS', 12), ['kg', 0.3, 40]);
+  eq('v98: "30 LITROS" de gasolina são 30 L', um('GASOLINA COMUM', 30, 'LITROS', 180), ['L', 30, 6]);
+  eq('v98: combustível marcado como unidade, com mais de 1, conta em litro', um('GASOLINA COMUM', 30, 'UN', 180), ['L', 30, 6]);
+  eq('v98 revisão: combustível só com o valor (quantidade 1) não vira 1 litro', um('Gasolina', 1, 'UN', 200), ['un', 1, 200]);
+  eq('v98 revisão: com o histórico em litro, "gasolina 200" fica sem medida e não mexe no preço médio do litro', N.resumoProdutos([{ data: '2026-12-01', loja: 'P', itens: [{ nome: 'GASOLINA COMUM', qtd: 35, un: 'L', unit: 5.89, total: 206.15 }] }, { data: '2026-12-10', loja: 'P', itens: [{ nome: 'GASOLINA COMUM', qtd: 30, un: 'L', unit: 5.99, total: 179.7 }] }, { data: '2026-12-20', loja: 'P', itens: [{ nome: 'Gasolina comum', qtd: 1, un: 'UN', unit: 200, total: 200 }] }], {}).map(p => [p.base, p.qtd, p.unitMedio, !!p.semMedida]), [['L', 65, 5.94, false], ['un', 1, 200, true]]);
+  eq('v98 revisão: combustível com os litros no nome continua pelo nome', [um('Gasolina 30l', 1, 'UN', 180), um('Gasolina 35,2l', 1, 'UN', 207.33)], [['L', 30, 6], ['L', 35.2, 5.89]]);
+  eq('v98 revisão: álcool 70%, aditivo e perfume seguem o tamanho do nome', [um('ETANOL 70% 500ML', 2, 'UN', 20), um('GASOLINA ADITIVO BARDAHL 200ML', 2, 'UN', 40), um('DIESEL FUEL FOR LIFE EDT 75ML', 1, 'UN', 300)].map(x => x[0] + ' ' + x[1]), ['L 1', 'L 0.4', 'L 0.075']);
+  eq('v98 revisão: "quantas vêm" não multiplica de novo quando o nome já traz a quantidade', [R([{ nome: 'LEITE INTEGRAL 1L C/12', qtd: 1, un: 'CX', porEmb: 12, total: 55, unit: 55 }])[0][2], R([{ nome: 'LEITE 12X1L', qtd: 1, un: 'CX', porEmb: 12, total: 55, unit: 55 }])[0][2], R([{ nome: 'CERVEJA LATA 350ML C/12', qtd: 1, un: 'FD', porEmb: 12, total: 42, unit: 42 }])[0][2]], [12, 12, 4.2]);
+  eq('v98 revisão: nome com unidades e "quantas vêm" multiplicam (fardo com 4 pacotes de 12)', R([{ nome: 'PAPEL HIGIENICO C/12', qtd: 1, un: 'FD', porEmb: 4, total: 80, unit: 80 }])[0].slice(1, 3), ['un', 48]);
+  eq('v98 revisão: dúzia respeita a quantidade do nome', [um('OVOS BRANCOS C/30', 1, 'DZ', 20), um('OVOS 2 DUZIAS', 1, 'DZ', 24)].map(x => x[1]), [30, 24]);
+  eq('v98 revisão: "M" no hortifrúti é maço, não metro', [um('COUVE', 1, 'M', 4), um('CHEIRO VERDE', 2, 'M', 6)].map(x => x[0]), ['un', 'un']);
+  eq('v98 revisão: m² e m³ não viram metro linear nem quilo', [N.unidade('M²'), N.unidade('M3'), um('PISO CERAMICO', 12.5, 'M²', 300)[0], N.unidadeConhecida('M²')], ['M2', 'M3', 'un', true]);
+  eq('v98 revisão: "LT" de lata com o tamanho no nome vale o tamanho', [um('CERVEJA 350ML', 12, 'LT', 40), um('LEITE EM PO 400G', 2, 'LT', 30), um('GASOLINA COMUM', 32.5, 'LT', 190)].map(x => x[0] + ' ' + x[1]), ['L 4.2', 'kg 0.8', 'L 32.5']);
+  eq('v98 revisão: embalagens comuns de nota são conhecidas', ['GL', 'BR', 'TB', 'CT', 'AMP', 'BL', 'FL', 'POTE', 'LATA', 'SACO', 'ROLO', 'FRASCO', 'PECA', 'PCTE', 'CXA', 'GARRAFA'].map(N.unidadeConhecida).every(Boolean), true);
+  eq('v98 revisão: grafias de embalagem', ['PCTE', 'CXA', 'GARRAFA', 'LATA'].map(N.unidade), ['PCT', 'CX', 'GF', 'LA']);
+  eq('v98: "2 DZ" de ovos são 24 unidades', um('OVOS BRANCOS', 2, 'DZ', 24), ['un', 24, 1]);
+  eq('v98: metro é medida própria (antes "2,5 M" virava 2,5 kg)', [um('TECIDO ALGODAO', 2.5, 'M', 50), um('TECIDO ALGODAO', 3, 'MT', 60)], [['m', 2.5, 20], ['m', 3, 20]]);
+  eq('v98: garrafa e lata lidas da nota são embalagem (unidade)', [um('CERVEJA', 6, 'GF', 30), um('MILHO VERDE', 12, 'LA', 36)].map(x => x[0] + ' ' + x[1]), ['un 6', 'un 12']);
+  eq('v98: fardo com "quantas vêm" multiplica pelo tamanho do nome', R([{ nome: 'CERVEJA LATA 350ML', qtd: 1, un: 'FD', porEmb: 12, total: 42, unit: 42 }])[0].slice(1), ['L', 4.2, 10]);
+  eq('v98: caixa com "quantas vêm" sem tamanho no nome conta as unidades', R([{ nome: 'SABONETE', qtd: 2, un: 'CX', porEmb: 6, total: 24, unit: 12 }])[0].slice(1), ['un', 12, 2]);
+  eq('v98: papel higiênico com "30M" no nome continua por unidade', um('PAPEL HIGIENICO NEVE 30M C/12', 1, 'UN', 20), ['un', 12, 1.67]);
+  eq('v98: tamanho por extenso e meia dúzia no nome', [N.tamanho('GASOLINA 32 LITROS'), N.tamanho('ARROZ 5 QUILOS'), N.tamanho('PRESUNTO 300 GRAMAS'), N.tamanho('MEIA DUZIA DE OVOS'), N.tamanho('OVOS 1 DUZIA')],
+    [{ valor: 32, base: 'L' }, { valor: 5, base: 'kg' }, { valor: 0.3, base: 'kg' }, { valor: 6, base: 'un' }, { valor: 12, base: 'un' }]);
+  const rap = t => { const i = N.lerItemRapido(t); return i ? [i.nome, i.qtd, i.un, i.unit, i.total] : null; };
+  eq('v98 rápido: combustível com "l x" é litro vezes preço', rap('gasolina 30 l x 5,89'), ['Gasolina', 30, 'L', 5.89, 176.7]);
+  eq('v98 rápido: combustível com quantidade quebrada é litro', rap('gasolina 30,5 x 5,89'), ['Gasolina', 30.5, 'L', 5.89, 179.65]);
+  eq('v98 rápido: refrigerante "2l x" continua sendo o tamanho da garrafa', rap('coca 2l x 8,99'), ['Coca 2l', 1, 'UN', 8.99, 8.99]);
+  eq('v98 rápido: metro só com "x"', [rap('tecido 2,5 m x 20,00'), rap('fio 10 metros x 3,00')], [['Tecido', 2.5, 'M', 20, 50], ['Fio', 10, 'M', 3, 30]]);
+  eq('v98 revisão rápido: comprimento do produto fica no nome', [rap('trena 5m 25'), rap('cabo hdmi 2m 30'), rap('papel higienico 30 m c/12 18'), rap('1 metro de tecido 20')].map(x => [x[0], x[1], x[2]]), [['Trena 5m', 1, 'UN'], ['Cabo hdmi 2m', 1, 'UN'], ['Papel higienico 30 m c/12', 1, 'UN'], ['1 metro de tecido', 1, 'UN']]);
+  eq('v98 revisão rápido: "2 quilos de mandioca 2x7" são 2 kg a R$ 7', rap('2 quilos de mandioca 2x7'), ['Mandioca', 2, 'KG', 7, 14]);
+  eq('v98 revisão rápido: combustível só com o valor ou com os litros no nome', [rap('gasolina 200'), rap('gasolina 30l 180')], [['Gasolina', 1, 'UN', 200, 200], ['Gasolina 30l', 1, 'UN', 180, 180]]);
+  eq('v98 rápido: "quilos" e "gramas" por extenso com "x"', [rap('carne 2 quilos x 45'), rap('queijo 300 gramas x 60,00')], [['Carne', 2, 'KG', 45, 90], ['Queijo', 0.3, 'KG', 60, 18]]);
+  eq('v98 rápido: "3m" sozinho no nome não vira metro (marca)', rap('fita 3m 5,00'), ['Fita 3m', 1, 'UN', 5, 5]);
+  eq('v98: conta como (a mesma conta das estatísticas)', [N.contaComo({ nome: 'CONTRA FILE', qtd: 1.25, un: 'KG', total: 62.4 }, {}), N.contaComo({ nome: 'PRESUNTO', qtd: 300, un: 'G', total: 11.97 }, {})].map(c => [c.base, c.qtd, c.unit, c.semMedida]),
+    [['kg', 1.25, 49.92, false], ['kg', 0.3, 39.9, false]]);
+  const foto = N.lerNotaFoto(['001 7891000100103 CERVEJA LONG NECK 6,000 GF x 5,00 30,00\n002 7891000100104 MILHO VERDE 2,000 LA x 3,00 6,00\nTOTAL R$ 36,00']);
+  eq('v98 foto: "GF" e "LA" não viram grama e litro', foto.itens.map(i => [i.qtd, i.un]), [[6, 'GF'], [2, 'LA']]);
+}
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
 process.exit(falhas.length ? 1 : 0);
