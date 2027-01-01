@@ -113,11 +113,12 @@
     M: 'M', MT: 'M', MTS: 'M', METRO: 'M', METROS: 'M',
     DZ: 'DZ', DUZIA: 'DZ', DUZIAS: 'DZ',
     UN: 'UN', UND: 'UN', UNS: 'UN', UNI: 'UN', UNID: 'UN', UNIDADE: 'UN', UNIDADES: 'UN', U: 'UN',
+    BDJ: 'BDJ', BJ: 'BDJ', BANDEJA: 'BDJ', BANDEJAS: 'BDJ',
     PCT: 'PCT', PCTE: 'PCT', PACOTE: 'PCT', PACOTES: 'PCT', CX: 'CX', CXA: 'CX', CAIXA: 'CX', CAIXAS: 'CX', FD: 'FD', FARDO: 'FD', FARDOS: 'FD',
     GARRAFA: 'GF', GARRAFAS: 'GF', LATA: 'LA', LATAS: 'LA', POTE: 'PT', POTES: 'PT', SACO: 'SC', SACOS: 'SC', ROLO: 'RL', ROLOS: 'RL', FRASCO: 'FR', FRASCOS: 'FR', PECA: 'PC', PECAS: 'PC' };
   /* outras embalagens que aparecem em nota (galão, barra, tubo, cartela, vidro, ampola, blister, frasco...) e área/volume (m2, m3): contam como unidade, sem aviso */
   var UN_OUTRAS = /^(GL|BR|TB|CT|VC|CP|JG|AMP|CPR|BL|FL|M2|M3)$/;
-  var UN_ROTULO = { UN: 'un', KG: 'kg', G: 'g', L: 'L', ML: 'ml', M: 'm', DZ: 'dz', PCT: 'pct', CX: 'cx', FD: 'fd' };
+  var UN_ROTULO = { UN: 'un', KG: 'kg', G: 'g', L: 'L', ML: 'ml', M: 'm', DZ: 'dz', PCT: 'pct', CX: 'cx', FD: 'fd', BDJ: 'bdj' };
   function unidade(u) {
     var t = String(u == null ? '' : u).replace(/\u00b2/g, '2').replace(/\u00b3/g, '3').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (!t) return 'UN';
@@ -764,7 +765,13 @@
      4. tamanho habitual: o que esse produto mais teve nas outras compras (marcado como presumido);
      5. nada disso: conta por unidade. Se o produto costuma ser medido em quilo ou litro, o item fica "sem medida":
         entra no gasto, mas fora das comparações de preço. */
-  function medidaDe(it, pd, padroes, produto) {
+  /* v100: compra de farmácia conta por unidade: o "60ML" ou "20G" do nome do remédio é o conteúdo do frasco, não uma medida para comparar
+     preço por litro ou quilo (um xarope de 60 ml não custa "R$ 500 o litro"). Quantidade de unidades no nome ("FRALDA C/30") continua valendo */
+  function ehFarmacia(c) { return /\b(FARMACIAS?|DROGARIAS?|REMEDIOS?|MEDICAMENTOS?)\b/.test(normalizar(typeof c === 'string' ? c : (c && c.ref && c.ref.categoria) || '')); }
+  /* v100: bandeja não tem quantidade certa (cada vez vem um tanto): sem a quantidade no nome ou no item, não presume a das outras compras */
+  function ehBandeja(it) { return unidade(it.un) === 'BDJ' || /\b(BANDEJA|BANDEJAS|BDJ|BJ)\b/.test(normalizar(it.nome)); }
+  function medidaDe(it, pd, padroes, produto, far) {
+    if (far && pd.tamanho && pd.tamanho.base !== 'un') { pd = { tamanho: null }; }
     var qtd = it.qtd > 0 ? it.qtd : 1, un = unidade(it.un), porEmb = Number(it.porEmb) > 1 ? Number(it.porEmb) : 0;
     if (un === 'KG') return { base: 'kg', emBase: qtd, emb: 0, origem: 'peso' };
     if (un === 'G') return { base: 'kg', emBase: qtd / 1000, emb: 0, origem: 'peso' };
@@ -840,7 +847,7 @@
       (c.itens || []).forEach(function (it) {
         if (!it || !it.nome || !(it.total > 0)) return;
         /* o produto como nas contas (a batata frita da lanchonete é lanche: não ensina tamanho à batata do mercado) */
-        var x = produtoDoItem(it, aj.apelidos), pr = noGasto(x, it, c), m = medidaDe(it, x.pd, padroes, pr), k = chaveHab(pr, it.nome), o = cont[k] || (cont[k] = { tams: {}, granel: {}, nomes: {} });
+        var x = produtoDoItem(it, aj.apelidos), pr = noGasto(x, it, c), m = medidaDe(it, x.pd, padroes, pr, ehFarmacia(c)), k = chaveHab(pr, it.nome), o = cont[k] || (cont[k] = { tams: {}, granel: {}, nomes: {} });
         if (!HABITO_POR_ITEM[pr]) o.nomes[normalizar(pr)] = 1;
         if (m.origem === 'nome') { var t = m.tam.valor + '|' + m.tam.base, e = o.tams[t] || (o.tams[t] = { n: 0, data: '', tam: m.tam }); e.n++; if ((c.data || '') > e.data) e.data = c.data || ''; }
         else if (m.origem === 'peso' && !m.deduzido) o.granel[m.base] = (o.granel[m.base] || 0) + 1;
@@ -874,10 +881,10 @@
       if (!c) return;
       (c.itens || []).forEach(function (it) {
         if (!it || !it.nome || !(it.total > 0)) return;
-        var x = produtoDoItem(it, apelidos), produto = noGasto(x, it, c), kh = chaveHab(produto, it.nome), m = fracaoPeloHabito(medidaDe(it, x.pd, padroes, produto), hab[kh]), presumido = false, semMedida = false;
+        var x = produtoDoItem(it, apelidos), produto = noGasto(x, it, c), kh = chaveHab(produto, it.nome), m = fracaoPeloHabito(medidaDe(it, x.pd, padroes, produto, ehFarmacia(c)), hab[kh]), presumido = false, semMedida = false;
         if (!m.origem) { var hb = hab[kh], qtd = it.qtd > 0 ? it.qtd : 1;
-          if (hb && hb.tam) { m = { base: hb.tam.base, emBase: qtd * hb.tam.valor, emb: qtd }; presumido = true; }
-          else if (hb && (hb.granel || hb.medido)) semMedida = true; }
+          if (hb && hb.tam && !ehBandeja(it)) { m = { base: hb.tam.base, emBase: qtd * hb.tam.valor, emb: qtd }; presumido = true; }
+          else if (hb && (hb.granel || hb.medido || hb.tam)) semMedida = true; }
         var k = chave(produto) + '|' + m.base + (semMedida ? '|sem' : '');
         var p = mapa[k] || (mapa[k] = { chave: k, produto: produto, base: m.base, nomes: [], registros: [], semMedida: semMedida, contaNome: {} });
         /* o nome mostrado é o mais usado entre as grafias juntadas (empate: ordem alfabética), igual em qualquer período */
@@ -902,22 +909,22 @@
     return mapa;
   }
   /* para a tela, na hora de digitar um item: como ele vai ser medido -> { base, tam, presumido, semMedida, granel } */
-  function comoMede(it, ajustes) {
-    var aj = lerAjustes(ajustes), x = produtoDoItem(it, aj.apelidos), hb = ((ajustes && ajustes.habitos) || {})[chaveHab(x.produto, it.nome)] || null, m = fracaoPeloHabito(medidaDe(it, x.pd, aj.padroes || {}, x.produto), hb);
+  function comoMede(it, ajustes, cat) {
+    var aj = lerAjustes(ajustes), x = produtoDoItem(it, aj.apelidos), hb = ((ajustes && ajustes.habitos) || {})[chaveHab(x.produto, it.nome)] || null, m = fracaoPeloHabito(medidaDe(it, x.pd, aj.padroes || {}, x.produto, ehFarmacia(cat || '')), hb);
     if (m.origem) return { produto: x.produto, base: m.base, presumido: false, semMedida: false };
-    if (hb && hb.tam) return { produto: x.produto, base: hb.tam.base, tam: hb.tam, presumido: true, semMedida: false };
-    if (hb && (hb.granel || hb.medido)) return { produto: x.produto, base: 'un', presumido: false, semMedida: true, granel: hb.granel || hb.medido };
+    if (hb && hb.tam && !ehBandeja(it)) return { produto: x.produto, base: hb.tam.base, tam: hb.tam, presumido: true, semMedida: false };
+    if (hb && (hb.granel || hb.medido || hb.tam)) return { produto: x.produto, base: 'un', presumido: false, semMedida: true, granel: hb.granel || hb.medido || null };
     return { produto: x.produto, base: 'un', presumido: false, semMedida: false };
   }
   /* v98: para a tela mostrar a conferência de um item ("conta como 1,25 kg a R$ 49,92 o quilo"): a mesma conta das estatísticas */
-  function contaComo(it, ajustes) {
+  function contaComo(it, ajustes, cat) {
     var aj = lerAjustes(ajustes), x = produtoDoItem(it, aj.apelidos), hb = ((ajustes && ajustes.habitos) || {})[chaveHab(x.produto, it.nome)] || null,
-      m = fracaoPeloHabito(medidaDe(it, x.pd, aj.padroes || {}, x.produto), hb), presumido = false, sem = false, qtd = it.qtd > 0 ? it.qtd : 1;
-    if (!m.origem) { if (hb && hb.tam) { m = { base: hb.tam.base, emBase: qtd * hb.tam.valor, emb: qtd }; presumido = true; } else if (hb && (hb.granel || hb.medido)) sem = true; }
+      m = fracaoPeloHabito(medidaDe(it, x.pd, aj.padroes || {}, x.produto, ehFarmacia(cat || '')), hb), presumido = false, sem = false, qtd = it.qtd > 0 ? it.qtd : 1;
+    if (!m.origem) { if (hb && hb.tam && !ehBandeja(it)) { m = { base: hb.tam.base, emBase: qtd * hb.tam.valor, emb: qtd }; presumido = true; } else if (hb && (hb.granel || hb.medido || hb.tam)) sem = true; }
     var q = Math.round(m.emBase * 10000) / 10000;
     /* o preço de cada um que veio com o item, quando fecha com o total (R$ 39,90 o quilo, 350 g, R$ 13,97): a frase mostra o preço digitado, não 39,91 */
     var tb = Number(it.unit) > 0 && Number(it.qtd) > 0 && Math.abs(it.unit * it.qtd - it.total) <= 0.006 ? it.unit * it.qtd : it.total;
-    return { produto: x.produto, base: m.base, qtd: q, unit: it.total > 0 && q > 0 ? Math.round(tb / q * 100) / 100 : 0, presumido: presumido, semMedida: sem, granel: sem ? (hb.granel || hb.medido) : null, deduzido: !!m.deduzido };
+    return { produto: x.produto, base: m.base, qtd: q, unit: it.total > 0 && q > 0 ? Math.round(tb / q * 100) / 100 : 0, presumido: presumido, semMedida: sem, granel: sem ? (hb.granel || hb.medido || null) : null, deduzido: !!m.deduzido };
   }
   /* peso deduzido de quantidade quebrada: produto que costuma vir em litro (combustível, leite a granel) fica em litro */
   function fracaoPeloHabito(m, hb) {
