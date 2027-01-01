@@ -786,5 +786,43 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
   eq('v100: ovos sem tamanho continuam presumindo a cartela das outras compras', N.resumoProdutos([{ data: '2026-12-01', loja: 'M', itens: [{ nome: 'OVOS BRANCOS C/30', qtd: 1, un: 'UN', unit: 21, total: 21 }] }, { data: '2026-12-10', loja: 'M', itens: [{ nome: 'OVOS BRANCOS', qtd: 1, un: 'UN', unit: 23, total: 23 }] }], {}).map(p => [p.base, p.qtd]), [['un', 60]]);
   eq('v100: grafias de bandeja', ['BDJ', 'BJ', 'Bandeja'].map(N.unidade), ['BDJ', 'BDJ', 'BDJ']);
 }
+/* ---- v101: conteúdo informativo do item que conta por unidade ---- */
+{
+  const R = (cat, its) => N.resumoProdutos([{ data: '2026-12-01', loja: 'D', ref: { categoria: cat }, itens: its }], {}).map(p => [p.produto, p.base, p.qtd, p.unitMedio, p.conteudo || null]);
+  eq('v101: remédio de farmácia conta por unidade e traz o conteúdo (60 ml, R$ 530,67 o litro)', R('Farmácia', [{ nome: 'XAROPE INFANTIL 60ML', qtd: 1, un: 'UN', total: 31.84 }]), [['Xarope infantil', 'un', 1, 31.84, { base: 'L', qtd: 0.06, unit: 530.67 }]]);
+  eq('v101: duas pomadas de 20 g: conteúdo de 40 g', R('Farmácia', [{ nome: 'POMADA 20G', qtd: 2, un: 'UN', total: 30 }])[0][4], { base: 'kg', qtd: 0.04, unit: 750 });
+  eq('v101: item que já conta por litro não repete o conteúdo', R('Mercado', [{ nome: 'LEITE 1L', qtd: 2, un: 'UN', total: 9 }])[0].slice(1), ['L', 2, 4.5, null]);
+  eq('v101: capacidade não é conteúdo (saco de lixo de 50 L, balde de 10 L)', R('Mercado', [{ nome: 'SACO DE LIXO 50L C/30', qtd: 1, un: 'UN', total: 12 }, { nome: 'BALDE 10L', qtd: 1, un: 'UN', total: 20 }]).map(x => x[4]), [null, null]);
+  eq('v101: sem tamanho no nome, sem conteúdo', R('Farmácia', [{ nome: 'DIPIRONA 500MG C/10', qtd: 1, un: 'UN', total: 8 }])[0][4], null);
+  const duas = N.resumoProdutos([{ data: '2026-12-01', loja: 'D', ref: { categoria: 'Farmácia' }, itens: [{ nome: 'XAROPE INFANTIL 60ML', qtd: 1, un: 'UN', total: 30 }] }, { data: '2026-12-10', loja: 'D', ref: { categoria: 'Farmácia' }, itens: [{ nome: 'XAROPE INFANTIL 120ML', qtd: 1, un: 'UN', total: 42 }] }], {})[0];
+  eq('v101: frascos de tamanhos diferentes somam o conteúdo (180 ml por R$ 72,00)', [duas.qtd, duas.conteudo], [2, { base: 'L', qtd: 0.18, unit: 400 }]);
+  const cp = N.comprasProduto([{ data: '2026-12-01', loja: 'D', ref: { categoria: 'Farmácia' }, itens: [{ nome: 'XAROPE INFANTIL 60ML', qtd: 1, un: 'UN', total: 30 }] }, { data: '2026-12-10', loja: 'D', ref: { categoria: 'Farmácia' }, itens: [{ nome: 'XAROPE INFANTIL 120ML', qtd: 1, un: 'UN', total: 42 }] }], {}, 'Xarope infantil')[0];
+  eq('v101: cada compra mostra o seu conteúdo (o frasco maior saiu mais barato por litro)', cp.compras.map(x => [x.data, x.conteudo]), [['2026-12-10', { base: 'L', qtd: 0.12, unit: 350 }], ['2026-12-01', { base: 'L', qtd: 0.06, unit: 500 }]]);
+  eq('v101: conferência do item traz o conteúdo', N.contaComo({ nome: 'xarope infantil 60ml', qtd: 1, un: 'UN', total: 31.84 }, {}, 'Farmácia').conteudo, { base: 'L', qtd: 0.06, unit: 530.67 });
+  eq('v101: o conteúdo não muda a conta por unidade nem o gasto', [duas.base, duas.gasto, duas.unitMedio], ['un', 72, 36]);
+}
+/* ---- v101, revisão independente das versões 100 e 101 ---- */
+{
+  const C = (cat, data, its) => ({ data, loja: cat === 'Farmácia' ? 'Drogaria' : 'Mercado', ref: { categoria: cat }, itens: its });
+  const res = cs => N.resumoProdutos(cs, { habitos: N.habitos(cs, {}) }).map(p => [p.produto, p.base, p.qtd, p.unitMedio, !!p.semMedida, p.presumidos || 0]);
+  eq('revisão: farmácia por unidade mesmo com o mesmo produto comprado no mercado (hábito de outra categoria não entra)',
+    res([C('Mercado', '2026-12-01', [{ nome: 'XAROPE INFANTIL 60ML', qtd: 1, un: 'UN', total: 25 }]), C('Farmácia', '2026-12-10', [{ nome: 'XAROPE INFANTIL 120ML', qtd: 1, un: 'UN', total: 42 }])]).sort((a, b) => String(a).localeCompare(String(b))),
+    [['Xarope infantil', 'L', 0.06, 416.67, false, 0], ['Xarope infantil', 'un', 1, 42, false, 0]]);
+  eq('revisão: leite em pó de 800 g na farmácia é 1 unidade, não 1 litro de leite', res([C('Mercado', '2026-12-01', [{ nome: 'LEITE INTEGRAL 1L', qtd: 2, un: 'UN', total: 9 }]), C('Farmácia', '2026-12-10', [{ nome: 'LEITE NAN 800G', qtd: 1, un: 'UN', total: 69.9 }])]).filter(x => x[1] === 'un').map(x => x.slice(1, 4)), [['un', 1, 69.9]]);
+  const um = (nome, qtd, un, total, x) => N.resumoProdutos([C('Farmácia', '2026-12-01', [Object.assign({ nome, qtd, un, total }, x || {})])], {})[0];
+  eq('revisão: na farmácia a quantidade de unidades do nome vale, mesmo com peso junto', [um('FRALDA XG 11-15KG 24UN', 1, 'UN', 50), um('DIPIRONA 1G C/10', 1, 'UN', 14.9), um('ALGODAO 50G C/2', 1, 'UN', 8), um('SERINGA 5ML C/10', 1, 'UN', 12)].map(p => [p.base, p.qtd]), [['un', 24], ['un', 10], ['un', 2], ['un', 10]]);
+  eq('revisão: "LT" na farmácia é lata (unidade), não litro', [um('LEITE NAN 800G', 1, 'LT', 69.9), um('CERVEJA 350ML', 6, 'LT', 30)].map(p => [p.base, p.qtd]), [['un', 1], ['un', 6]]);
+  eq('revisão: na farmácia o tamanho padrão dos Ajustes não passa por cima', N.resumoProdutos([C('Farmácia', '2026-12-01', [{ nome: 'ALCOOL 70% 500ML', qtd: 1, un: 'UN', total: 9 }])], { padroes: { ALCOOL: { valor: 1, base: 'L' } } }).map(p => [p.base, p.qtd]), [['un', 1]]);
+  eq('revisão: farmácia vendida a peso de verdade na nota continua a peso', um('ERVA DOCE GRANEL', 0.15, 'KG', 6).base, 'kg');
+  eq('revisão: farmácia com caixa e "quantas vêm" conta as unidades e o conteúdo inteiro', [um('SORO FISIOLOGICO 500ML', 1, 'CX', 60, { porEmb: 12 })].map(p => [p.base, p.qtd, p.conteudo]), [['un', 12, { base: 'L', qtd: 6, unit: 10 }]]);
+  eq('revisão: concentração do remédio não é o tamanho', [N.tamanho('AMOXICILINA SUSP 250MG/5ML 150ML'), N.tamanho('XAROPE 15MG/5ML 120ML'), N.tamanho('CREME 5G/100ML'), N.tamanho('GOTAS 10MG/ML 20ML')], [{ valor: 0.15, base: 'L' }, { valor: 0.12, base: 'L' }, null, { valor: 0.02, base: 'L' }]);
+  eq('revisão: comprimido de 1 g não tem "conteúdo de 1 g"; utensílio também não', [um('DIPIRONA 1G C/10', 1, 'UN', 14.9), um('VITAMINA C 1G 10CPR', 1, 'UN', 20), um('MAMADEIRA 240ML', 1, 'UN', 22), um('FRALDA XG 11-15KG 24UN', 1, 'UN', 50)].map(p => p.conteudo || null), [null, null, null, null]);
+  const bd = cs => N.resumoProdutos(cs, { habitos: N.habitos(cs, {}) }).map(p => [p.base, p.qtd, !!p.semMedida]).sort((a, b) => String(a).localeCompare(String(b)));
+  eq('revisão: bandeja sem quantidade fica sem medida mesmo sem tamanho habitual (não vira "1 unidade" na comparação)',
+    bd([C('Mercado', '2026-12-01', [{ nome: 'Tomate cereja', qtd: 2, un: 'BDJ', porEmb: 12, total: 15 }]), C('Mercado', '2026-12-10', [{ nome: 'Tomate cereja', qtd: 1, un: 'BDJ', total: 8 }])]), [['un', 1, true], ['un', 24, false]]);
+  eq('revisão: "MILHO VERDE BANDEJA" com milho avulso no histórico fica sem medida', bd([C('Mercado', '2026-12-01', [{ nome: 'MILHO VERDE', qtd: 3, un: 'UN', total: 6 }]), C('Mercado', '2026-12-10', [{ nome: 'MILHO VERDE BANDEJA', qtd: 1, un: 'UN', total: 5 }])]), [['un', 1, true], ['un', 3, false]]);
+  eq('revisão: bandeja com peso ou quantidade no nome: o "quantas vêm" não multiplica', [N.resumoProdutos([C('Mercado', '2026-12-01', [{ nome: 'TOMATE 500G', qtd: 1, un: 'BDJ', porEmb: 6, total: 8 }])], {})[0], N.resumoProdutos([C('Mercado', '2026-12-01', [{ nome: 'OVOS C/30', qtd: 1, un: 'BDJ', porEmb: 30, total: 20 }])], {})[0]].map(p => [p.base, p.qtd]), [['kg', 0.5], ['un', 30]]);
+  eq('revisão: conferência de bandeja escolhida sem "quantas vêm": sem medida', [N.contaComo({ nome: 'tomate cereja', qtd: 2, un: 'BDJ', total: 15 }, {}, 'Mercado')].map(c => [c.semMedida, c.base]), [[true, 'un']]);
+}
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
 process.exit(falhas.length ? 1 : 0);
