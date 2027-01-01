@@ -2443,3 +2443,8 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 .it-campos-ult{margin:0;font-size:12.5px}
 .it-campos-ult[hidden]{display:none}
 .it-campos .il-bts{justify-content:space-between}
+
+/* v101: conteúdo informativo no cartão do produto ocupa a linha inteira */
+.pc-dado.pc-cont{grid-column:1/-1}
+.cc-cont{display:block;font-weight:400;color:var(--muted)}
+.cc-cont{white-space:normal;max-width:8.5em;margin-left:auto;font-size:11px;line-height:1.25}

@@ -638,6 +638,11 @@ const itensPagos=(g,itens)=>{const s=sum(itens,x=>Math.round((Number(x.total)||0
   return itens.map((x,i)=>{const o=Object.assign({},x,{total:cs[i]/100});if(o.qtd>0)o.unit=Math.round(cs[i]/o.qtd)/100;return o})};
 /* quantidade comprada: até 3 casas ("2,035 kg"), sem zeros à toa */
 const NF_QTD=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:3});
+/* v101: conteúdo informativo do item que conta por unidade: "60 ml · R$ 0,53 o ml". Até 1 litro (ou 1 quilo) mostra o preço do ml (ou do grama);
+   quando ele daria menos de 10 centavos, ou acima de 1 litro, mostra o do litro (ou do quilo), que se lê melhor */
+const contTxt=c=>{if(!c||!(c.qtd>0)||!(c.unit>0))return'';const peso=c.base==='kg',q=c.qtd,pm=c.unit/1000,
+  tam=q<1?NF_QTD.format(Math.round(q*10000)/10)+(peso?' g':' ml'):NF_QTD.format(Math.round(q*1000)/1000)+(peso?' kg':' L');
+  return tam+' · '+(q<1&&pm>=0.1?brl(cents(pm))+(peso?' o grama':' o ml'):brl(cents(c.unit))+(peso?' o quilo':' o litro'))};
 const MAX_ITENS=300,MAX_NOME=120;
 /* número digitado: com vírgula é o formato brasileiro (1.234,56); só com ponto, o ponto é decimal (teclado de iPhone em outra região) */
 const numBR=v=>{const s=String(v==null?'':v).replace(/[^\d.,-]/g,'');if(!s)return NaN;const n=Number(s.indexOf(',')>=0?s.replace(/\./g,'').replace(',','.'):s);return isFinite(n)?n:NaN};
@@ -929,7 +934,7 @@ function campoItens(val,api){
       if(ef!==it&&nomeLimpo(it.nome||'')&&it.total>0)t='Informe a quantidade em '+(unC(it.un)==='M'?'metros':/^(L|ML)$/.test(unC(it.un))?'litros':'quilos')+' para comparar o preço. Sem ela, o item entra só no gasto.';
       else if(typeof Nota!=='undefined'&&Nota.contaComo&&nomeLimpo(it.nome||'')&&it.total>0){const c=Nota.contaComo(Object.assign({},it,{produto:it.produto||undefined}),ajustesNota(),catAgora());
         t=c.semMedida?'Sem o peso ou o tamanho, este item entra só no gasto: fica fora da comparação por '+(c.granel==='L'?'litro':c.granel==='m'?'metro':c.granel==='kg'?'quilo':'unidade')+'.'+(c.granel?'':' Se souber quantas vêm, escolha a medida (bandeja, pacote, caixa) e informe.')
-          :'Conta como '+fmtN(c.qtd,3)+baseUn(c.base)+' a '+brl(cents(c.unit))+basePor(c.base)+(c.presumido?' (tamanho das outras compras deste produto)':c.deduzido?' (peso tirado da quantidade)':'')+'.'}
+          :'Conta como '+fmtN(c.qtd,3)+baseUn(c.base)+' a '+brl(cents(c.unit))+basePor(c.base)+(c.presumido?' (tamanho das outras compras deste produto)':c.deduzido?' (peso tirado da quantidade)':'')+'.'+(contTxt(c.conteudo)?' Conteúdo: '+contTxt(c.conteudo)+'.':'')}
       contaEl.textContent=t;contaEl.hidden=!t};
     /* enquanto a medida de peso veio do app e a pessoa não disse quanto, a quantidade fica em branco (pedindo) e o preço por medida também:
        a tela não mostra "1 quilo a R$ 5,00" para um item que vai entrar só com o valor */
@@ -963,7 +968,9 @@ function campoItens(val,api){
     selUn.onchange=()=>{it._unManual=true;it.un=selUn.value;if(!emb()){delete it.porEmb;ePor.value=''}rotulos();refaz();fim()};
     rotulos();refaz();conta();
     return{linha:h('div',{class:'item-sub2'},rot('Quantidade',eQtd),rot('Medida',selUn),lPor),linha2:h('div',{class:'item-sub2 item-sub3'},h('label',{class:'il-c'},rPu,ePu),rot('Total (R$)',eTot)),contaEl,conta,mudarUn,efetivo}}
-  const desenhar=()=>{modoVis();lista.replaceChildren();duvidas.replaceChildren();alertas.replaceChildren();leitura.replaceChildren();
+  /* frases de conferência abertas na tela (item novo e itens em correção): refeitas quando a categoria do gasto muda (farmácia conta por unidade) */
+  let contasAbertas=[],contaNovo=null;
+  const desenhar=()=>{contasAbertas=[];modoVis();lista.replaceChildren();duvidas.replaceChildren();alertas.replaceChildren();leitura.replaceChildren();
     const lendo=!st.editando&&st.itens.length>0;leitura.hidden=!lendo;lista.hidden=lendo;btEditar.hidden=!lendo||!!soLer;rapidoBox.hidden=lendo;
     if(lendo){/* a compra como foi: produto, quantidade e valor de cada item */
       if(st.nota&&st.nota.loja)leitura.append(h('p',{class:'note'},'Nota de '+st.nota.loja));
@@ -981,6 +988,7 @@ function campoItens(val,api){
       /* item que já está na lista: a quantidade é a dele (não é calculada a partir do preço e do total) */
       it._qtdMexeu=true;
       const medir=camposMedida(it,'do item '+(i+1),()=>{st.mexeu=true;if(it.conferir){it.conferir=false;const l=medir.linha.closest('.item-lin');if(l)l.classList.remove('conf')}atualizarResumo();seguirValor()});
+      contasAbertas.push(medir.conta);
       lista.append(h('div',{class:'item-lin'+(it.conferir?' conf':'')},rot('Nome (como na nota ou como você chama)',txt('nome','it-nome','Nome')),
         rot('Produto, para somar e comparar preços',h('input',{type:'text',class:'it-prod',value:it.produto||'',placeholder:produtoDe(it)||'Produto','aria-label':'Produto do item '+(i+1),maxLength:60,autocomplete:'off',onkeydown:semEnter,oninput(e){st.mexeu=true;it.produto=nomeLimpo(e.target.value)||undefined;st.tocados.add(it);medir.conta()}})),
         medir.linha,medir.linha2,medir.contaEl,
@@ -1051,10 +1059,11 @@ function campoItens(val,api){
       else lembrete.textContent='';
       if(!achou&&typeof Nota!=='undefined'&&Nota.comoMede&&nomeLimpo(novoIt.nome||'')){const c=Nota.comoMede({nome:novoIt.nome,qtd:1,un:'UN',total:1},ajustesNota(),catAgora());if(c.semMedida&&c.granel)un=c.granel==='L'?'L':c.granel==='m'?'M':'KG'}
       lembrete.hidden=!lembrete.textContent;m.mudarUn(un,por)};
+    const peloNomeSeguro=()=>{if(nomeLimpo(novoIt.nome||''))peloNome()};
     const eN=h('input',{type:'text',class:'it-novo-nome',list:idSug,placeholder:novoIt.un==='L'?'Ex.: gasolina':'Ex.: contra filé','aria-label':'Nome do item novo',enterkeyhint:'done',autocomplete:'off',autocapitalize:'sentences',maxLength:MAX_NOME,onkeydown:noEnter,oninput(){novoIt.nome=eN.value;erro.textContent='';peloNome();m.conta()},
       /* a categoria mudou com os campos ainda vazios (para Combustível, ou de volta): a medida inicial acompanha */
       onfocus(){if(!novoIt.nome&&!novoIt.total&&novoIt.qtd===1&&!novoIt._trava&&!novoIt._unManual&&novoIt.un!==unPadrao()){abrirCampos();focoNovo()}}});
-    const m=camposMedida(novoIt,'do item novo',()=>{erro.textContent=''},noEnter,()=>unPadrao()==='L'||/\b(gasolina|etanol|diesel|gnv)\b/.test(norm(novoIt.nome||''))?'L':'KG',()=>peloNome());lembrete.hidden=true;
+    const m=camposMedida(novoIt,'do item novo',()=>{erro.textContent=''},noEnter,()=>unPadrao()==='L'||/\b(gasolina|etanol|diesel|gnv)\b/.test(norm(novoIt.nome||''))?'L':'KG',()=>peloNome());lembrete.hidden=true;contaNovo=()=>{peloNomeSeguro();m.conta()};
     /* a frase de conferência aparece assim que o módulo das contas chegar */
     if(!carregado)carregar().then(()=>{if(novoIt&&camposBox.isConnected)m.conta()},()=>{});
     camposBox.replaceChildren(h('p',{class:'it-campos-tit'},h('b',null,'Novo item')),rot('Item',eN),lembrete,m.linha,m.linha2,m.contaEl,erro,h('div',{class:'addline il-bts'},
@@ -1064,7 +1073,8 @@ function campoItens(val,api){
   abrirCampos();
   /* trocar a categoria com os campos ainda vazios (para Combustível, ou de volta): a medida inicial acompanha na hora */
   setTimeout(()=>{const c=wrap.closest('form')||wrap.closest('dialog'),sel=c&&c.querySelector('#f-categoria');
-    if(sel)sel.addEventListener('change',()=>{if(novoIt&&!novoIt.nome&&!novoIt.total&&novoIt.qtd===1&&!novoIt._trava&&!novoIt._unManual&&novoIt.un!==unPadrao())abrirCampos()})},0);
+    if(sel)sel.addEventListener('change',()=>{if(novoIt&&!novoIt.nome&&!novoIt.total&&novoIt.qtd===1&&!novoIt._trava&&!novoIt._unManual&&novoIt.un!==unPadrao())abrirCampos();
+      else if(contaNovo)contaNovo();contasAbertas.forEach(f=>{try{f()}catch(_){}})})},0);
   const btEditar=h('button',{type:'button',class:'btn small it-editar',onclick(){st.editando=true;desenhar();carregar().then(desenhar,()=>{})}},'Editar itens');let btColar=null;
   const leitura=h('div',{hidden:true}),sumario=h('span',{class:'mais-res num'});
   const rotulo=h('span',{class:'lbl'},'Itens da compra'),notaRot=h('p',{class:'note it-nota-rot'}),notaBox=h('div',{class:'nota-box','aria-live':'polite'});
@@ -1276,7 +1286,9 @@ function quadrosProdutos(P){
       p.semMedida?dado('Quantidade','sem peso ou tamanho'):dado('Quantidade',qt(p.qtd)+un(p.base)),
       emb(p)?dado(emb(p)===1?'Embalagem':'Embalagens',qt(emb(p))):null,
       p.semMedida?null:dado('Preço médio',brl(cents(p.unitMedio))+base(p.base)),
-      emb(p)?dado('Média por embalagem',brl(Math.round(cents(p.gastoPacotes)/emb(p)))):null),
+      emb(p)?dado('Média por embalagem',brl(Math.round(cents(p.gastoPacotes)/emb(p)))):null,
+      /* v101: informativo, para o que conta por unidade e tem o tamanho no nome */
+      !p.semMedida&&contTxt(p.conteudo)?dado('Conteúdo',contTxt(p.conteudo),'pc-cont'):null),
     p.semMedida?h('small',{class:'pc-pe'},p.vezes+(p.vezes===1?' compra':' compras')+' · entra no gasto, mas fica fora da comparação de preço.'):h('small',{class:'pc-pe num'},p.vezes+(p.vezes===1?' compra':' compras')+' · menor preço: '+brl(cents(p.menor.unit))+base(p.base)+' em '+p.menor.loja+(p.variosItens&&p.menor.item?' ('+p.menor.item+')':'')+(p.presumidos?' · tamanho presumido em '+p.presumidos+(p.presumidos===1?' compra':' compras'):'')+(p.pesoPresumido?' · peso presumido em '+p.pesoPresumido+(p.pesoPresumido===1?' compra':' compras'):'')),
     /* v94: na tela, só a diferença, na linha do "ver compras"; a frase inteira aparece ao abrir o produto e no PDF */
     Cant.length&&antP[p.chave]!=null?[h('small',{class:'pc-ant num so-print'},rotAnt.charAt(0).toUpperCase()+rotAnt.slice(1)+': '+brl(antP[p.chave])+' (',dif(cents(p.gasto),antP[p.chave]),')'),h('small',{class:'pc-ant-curto num so-tela',title:antDe(p)},difC(cents(p.gasto),antP[p.chave]))]:h('small',{class:'pc-ant-curto so-tela','aria-hidden':'true'},'\u00a0'),
@@ -1436,7 +1448,7 @@ function dlgProduto(produto,per,op){
       h('div',{class:'scroll'},h('table',null,h('thead',null,h('tr',null,(p.semMedida?['Data','Pago']:['Data','Comprado','Pago',prC(p.base)]).map(x=>h('th',null,x)))),
         h('tbody',null,ver.map(x=>h('tr',null,h('td',null,dCurta(x.data),varios?h('small',{class:'cc-item'},x.item):null,x.loja?h('small',null,x.loja):null),
           p.semMedida?null:h('td',{class:'num'},qt(x.qtd)+un(p.base),embVisivel(p.base,x.embPacotes,x.qtd)?h('small',null,qt(x.embPacotes)+(x.embPacotes===1?' embalagem':' embalagens')):null,x.pesoDed?h('small',null,'peso presumido'):x.presumido?h('small',null,'tamanho presumido'):null),
-          h('td',{class:'num'},brl(cents(x.gasto))),p.semMedida?null:h('td',{class:'num'},x.qtd>0?brl(cents(x.unit)):'—')))))),
+          h('td',{class:'num'},brl(cents(x.gasto))),p.semMedida?null:h('td',{class:'num'},x.qtd>0?brl(cents(x.unit)):'—',contTxt(x.conteudo)?h('small',{class:'cc-cont'},contTxt(x.conteudo)):null)))))),
       L.length>ver.length?h('button',{type:'button',class:'btn small ghost',onclick(e){const bl=[...resumoJanela.querySelectorAll('.prod-cc')].indexOf(e.currentTarget.closest('.prod-cc'));todasC[kk]=true;mostrar(nAtual);
         /* o botão some: o foco vai para a primeira compra que apareceu, no mesmo bloco (só este bloco abre) */
         const b2=resumoJanela.querySelectorAll('.prod-cc')[bl],tbs=b2?b2.querySelectorAll('tbody'):[],tr=tbs.length?tbs[tbs.length-1].children[MAXC]:null;if(tr){tr.tabIndex=-1;try{tr.focus()}catch(_){}}}},'Ver todas ('+L.length+')'):null)};
@@ -1456,7 +1468,7 @@ function dlgProduto(produto,per,op){
         /* v95: nos produtos que juntam itens, o alto da janela é o total de todos juntos (cada item vem abaixo) */
         p.cortes&&p.cortes.length>1?h('p',{class:'note pr-juntos'},'Todos os '+p.cortes.length+' itens juntos:'):null,
         p.semMedida?null:lin('Comprado',qt(p.qtd)+un(p.base)+(embVisivel(p.base,p.embPacotes,p.qtd)?' ('+qt(p.embPacotes)+(p.embPacotes===1?' embalagem)':' embalagens)'):'')),
-        lin('Gasto',brl(cents(p.gasto))),p.semMedida?null:lin('Preço médio',brl(cents(p.unitMedio))+base(p.base)),lin('Compras',String(p.vezes)),
+        lin('Gasto',brl(cents(p.gasto))),p.semMedida?null:lin('Preço médio',brl(cents(p.unitMedio))+base(p.base)),!p.semMedida&&contTxt(p.conteudo)?lin('Conteúdo',contTxt(p.conteudo)):null,lin('Compras',String(p.vezes)),
         /* v82: o menor e o maior preço pago (quando, onde e, se o produto junta itens, qual) e a última compra */
         (g=>{if(!g)return null;const vr=g.itens.length>1,onde=r=>dCurta(r.data)+(r.loja?', '+r.loja:'')+(vr?', '+Nota.nomeDoItem(r.nome):''),u=g.compras[0];
           return[!p.semMedida&&p.vezes>1&&p.menor&&p.maior&&p.menor.unit!==p.maior.unit?[lin('Menor preço',brl(cents(p.menor.unit))+base(p.base)+' · '+onde(p.menor)),lin('Maior preço',brl(cents(p.maior.unit))+base(p.base)+' · '+onde(p.maior))]:null,
