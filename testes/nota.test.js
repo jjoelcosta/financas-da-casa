@@ -496,7 +496,8 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
   const C1 = [{ data: '2026-12-01', loja: 'A', itens: [{ nome: 'PICANHA BOVINA KG', qtd: 1, un: 'KG', total: 80 }] }, { data: '2026-12-02', loja: 'B', itens: [{ nome: 'PICANHA BOV KG', qtd: 1, un: 'KG', total: 70 }] }];
   eq('v83: picanha abreviada compara entre mercados', N.compararMercados(C1).map(x => [x.item, x.lojas.length]), [['Picanha', 2]]);
   const MV = [{ data: '2026-12-23', loja: 'A', itens: [{ nome: 'MILHO VERDE 5UN', qtd: 1, un: 'UN', total: 5.49 }] }, { data: '2026-12-27', loja: 'B', itens: [{ nome: 'MILHO VERDE BANDEJA EMB', qtd: 1, un: 'UN', total: 6.99 }, { nome: 'MILHO VERDE 170G SACHE F', qtd: 1, un: 'UN', total: 3.29 }] }];
-  eq('v83: a bandeja não pega o peso do sachê', N.resumoProdutos(MV).map(p => [p.produto, p.base, p.qtd]), [['Milho verde', 'un', 10], ['Milho em conserva', 'kg', 0.17]]);
+  /* v100: a bandeja sem a quantidade não presume a das outras compras: fica numa linha à parte, sem medida */
+  eq('v83/v100: a bandeja não pega o peso do sachê nem presume a quantidade de outra bandeja', N.resumoProdutos(MV).map(p => [p.produto, p.base, p.qtd, !!p.semMedida]).sort((a, b) => String(a).localeCompare(String(b))), [['Milho em conserva', 'kg', 0.17, false], ['Milho verde', 'un', 1, true], ['Milho verde', 'un', 5, false]]);
   const B = [{ data: '2026-12-01', loja: 'A', itens: [{ nome: 'BANANA 6UN', qtd: 1, un: 'UN', total: 6 }, { nome: 'BANANA 1KG', qtd: 1, un: 'UN', total: 7 }] }, { data: '2026-12-02', loja: 'A', itens: [{ nome: 'BANANA PRATA', qtd: 1, un: 'UN', total: 5 }] }];
   eq('v83: em dúvida (unidade e quilo) o item sem tamanho não recebe tamanho', N.resumoProdutos(B).map(p => [p.base, !!p.semMedida, p.presumidos || 0]).sort(), [['kg', false, 0], ['un', false, 0], ['un', true, 0]].sort());
   eq('v83: seções', ['Carne bovina', 'Milho verde', 'Milho em conserva', 'Detergente', 'Creme dental', 'Pratos prontos', 'Tenis bibi'].map(N.secaoDe), ['Carnes e peixes', 'Hortifrúti', 'Mercearia', 'Limpeza e descartáveis', 'Higiene', 'Pratos prontos', 'Outros']);
@@ -770,6 +771,20 @@ eq('tamanho padrão de Ajustes vale no plural', resumo1([{ nome: 'Bisnaguinhas',
     [['kg', 1.25, 49.92, false], ['kg', 0.3, 39.9, false]]);
   const foto = N.lerNotaFoto(['001 7891000100103 CERVEJA LONG NECK 6,000 GF x 5,00 30,00\n002 7891000100104 MILHO VERDE 2,000 LA x 3,00 6,00\nTOTAL R$ 36,00']);
   eq('v98 foto: "GF" e "LA" não viram grama e litro', foto.itens.map(i => [i.qtd, i.un]), [[6, 'GF'], [2, 'LA']]);
+}
+/* ---- v100: farmácia por unidade e bandeja sem presumir ---- */
+{
+  const far = its => N.resumoProdutos([{ data: '2026-12-01', loja: 'Drogaria', ref: { categoria: 'Farmácia' }, itens: its }], {}).map(p => [p.base, p.qtd, p.unitMedio]);
+  eq('v100: remédio líquido de farmácia conta por unidade, não por litro', far([{ nome: 'XAROPE INFANTIL 60ML', qtd: 1, un: 'UN', unit: 31.84, total: 31.84 }]), [['un', 1, 31.84]]);
+  eq('v100: pomada de 20 g na farmácia conta por unidade', far([{ nome: 'POMADA 20G', qtd: 2, un: 'UN', unit: 15, total: 30 }]), [['un', 2, 15]]);
+  eq('v100: na farmácia, quantidade de unidades no nome continua valendo', far([{ nome: 'FRALDA INFANTIL C/30', qtd: 1, un: 'UN', unit: 45, total: 45 }]), [['un', 30, 1.5]]);
+  eq('v100: o mesmo xarope comprado no mercado continua pelo tamanho', N.resumoProdutos([{ data: '2026-12-01', loja: 'M', ref: { categoria: 'Mercado' }, itens: [{ nome: 'XAROPE INFANTIL 60ML', qtd: 1, un: 'UN', unit: 31.84, total: 31.84 }] }], {}).map(p => [p.base, p.qtd]), [['L', 0.06]]);
+  eq('v100: conferência na farmácia também é por unidade', [N.contaComo({ nome: 'XAROPE INFANTIL 60ML', qtd: 1, un: 'UN', total: 31.84 }, {}, 'Farmácia'), N.contaComo({ nome: 'XAROPE INFANTIL 60ML', qtd: 1, un: 'UN', total: 31.84 }, {}, 'Mercado')].map(c => [c.base, c.qtd]), [['un', 1], ['L', 0.06]]);
+  const hist = [{ data: '2026-12-01', loja: 'M', itens: [{ nome: 'MILHO VERDE BANDEJA C/5', qtd: 1, un: 'UN', unit: 6, total: 6 }] }, { data: '2026-12-10', loja: 'M', itens: [{ nome: 'MILHO VERDE BANDEJA', qtd: 1, un: 'UN', unit: 6.5, total: 6.5 }] }];
+  eq('v100: bandeja sem a quantidade não presume 5: fica sem medida', N.resumoProdutos(hist, {}).map(p => [p.base, p.qtd, !!p.semMedida]).sort((a, b) => String(a).localeCompare(String(b))), [['un', 1, true], ['un', 5, false]]);
+  eq('v100: bandeja com "quantas vêm" informado conta as unidades', N.resumoProdutos([hist[0], { data: '2026-12-10', loja: 'M', itens: [{ nome: 'MILHO VERDE BANDEJA', qtd: 1, un: 'BDJ', porEmb: 4, unit: 6.5, total: 6.5 }] }], {}).map(p => [p.base, p.qtd, !!p.semMedida]), [['un', 9, false]]);
+  eq('v100: ovos sem tamanho continuam presumindo a cartela das outras compras', N.resumoProdutos([{ data: '2026-12-01', loja: 'M', itens: [{ nome: 'OVOS BRANCOS C/30', qtd: 1, un: 'UN', unit: 21, total: 21 }] }, { data: '2026-12-10', loja: 'M', itens: [{ nome: 'OVOS BRANCOS', qtd: 1, un: 'UN', unit: 23, total: 23 }] }], {}).map(p => [p.base, p.qtd]), [['un', 60]]);
+  eq('v100: grafias de bandeja', ['BDJ', 'BJ', 'Bandeja'].map(N.unidade), ['BDJ', 'BDJ', 'BDJ']);
 }
 console.log('\n' + ok + ' verificações passaram, ' + falhas.length + ' falharam' + (falhas.length ? ': ' + falhas.join(' | ') : ''));
 process.exit(falhas.length ? 1 : 0);
