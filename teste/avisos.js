@@ -223,7 +223,7 @@ const raiz=w=>w.length>3?w.replace(/(?:s)$/,''):w;
 const contemPal=(nome,s)=>{const n=plano(nome).split(' ').map(raiz),q=s.split(' ').filter(w=>!VAZIAS.has(w)||w.length>3).map(raiz);return q.length>0&&q.every(w=>n.some(z=>z===w||w.length>=4&&z.startsWith(w)))};
 const igual=(nome,s)=>{const a=plano(nome);return a===s||a.split(' ').map(raiz).join(' ')===s.split(' ').map(raiz).join(' ')};
 /* outro nome comum para a mesma categoria */
-const SINONIMOS={delivery:'ifood e lanches','conta de luz':'energia eletrica',luz:'energia eletrica','conta de agua':'agua e esgoto',telefone:'celular e telefone',condominio:'aluguel e condominio'};
+const SINONIMOS={delivery:'ifood e lanches','conta de luz':'energia eletrica',luz:'energia eletrica','conta de agua':'agua e esgoto',telefone:['celular e telefone','celular pos pago','celular (pos-pago)'],condominio:'aluguel e condominio'};
 /* acha do que a pessoa está falando; categoria e marcador iguais vêm antes do comércio, e nome igual vem antes de nome parecido */
 function acharAssunto(s,d,L){let so='';const m=/^(categoria|marcador|comercio|loja|conta) (?:d[eoa] )?(.+)$/.exec(s);
   const cats=[...new Set((d.categorias||[]).concat(L.map(catDe)))],marcs=[...new Set(L.map(x=>x.marcador).filter(Boolean).concat(d.marcadores||[]))],coms=new Map();
@@ -231,7 +231,7 @@ function acharAssunto(s,d,L){let so='';const m=/^(categoria|marcador|comercio|lo
   const buscar=(s,so)=>{const ks=(()=>{const k=Com().chave(s);return f=>[...coms].filter(([c,ns])=>f==='igual'?c===k||[...ns].some(n=>igual(n,s)):[...ns].some(n=>contemPal(n,s)))})(),
       contas=[...new Set((d.contas||[]).map(c=>c.nome).filter(Boolean))];
     const nomeCom=([,ns])=>[...ns].pop(),T={
-      categoria:f=>{const s2=SINONIMOS[s]||'',l=cats.filter(c=>f==='igual'?igual(c,s)||!!s2&&igual(c,s2):contemPal(c,s)||!!s2&&contemPal(c,s2));return l.length?{tipo:'categoria',nomes:l,filtro:x=>l.includes(catDe(x))}:null},
+      categoria:f=>{const s2=[].concat(SINONIMOS[s]||[]),l=cats.filter(c=>f==='igual'?igual(c,s)||s2.some(z=>igual(c,z)):contemPal(c,s)||s2.some(z=>contemPal(c,z)));return l.length?{tipo:'categoria',nomes:l,filtro:x=>l.includes(catDe(x))}:null},
       marcador:f=>{const l=marcs.filter(c=>f==='igual'?igual(c,s):contemPal(c,s));return l.length?{tipo:'marcador',nomes:l,filtro:x=>l.includes(x.marcador)}:null},
       /* comércio: o de nome igual junta com os de nome parecido ("padaria" pega "Padaria", "PADARIA PAO QUENTE" e "PADARIA DO ZE");
          antes o de nome igual escondia os outros e a resposta podia dar "nenhum gasto" */

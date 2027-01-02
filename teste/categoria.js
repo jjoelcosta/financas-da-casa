@@ -9,17 +9,25 @@ const A={mer:'Mercado',fei:'Feira e hortifruti',aco:'Açougue e peixaria',beb:'B
   bel:'Beleza e cuidados pessoais',bbe:'Bebê e infantil',pet:'Pets',com:'Combustível',ves:'Vestuário e calçados',joi:'Joias e acessórios',oti:'Ótica',con:'Material de construção',fer:'Ferramentas e jardim',
   cam:'Cama, mesa e banho',ute:'Utensílios e decoração',mov:'Móveis e eletrodomésticos',ele:'Eletrônicos',liv:'Livros e papelaria',bri:'Brinquedos',esp:'Artigos esportivos',pec:'Peças e acessórios do carro',
   onl:'Compras online',est:'Estacionamento e pedágio',laz:'Lazer',aca:'Academia e esportes',sau:'Saúde (consultas e exames)',fes:'Festas e eventos',lav:'Lavanderia e costura',via:'Viagens',
-  sor:'Sorveteria e doces',bar:'Bares e happy hour',int:'Internet e TV',cel:'Celular e telefone',ene:'Energia elétrica',agu:'Água e esgoto',gas:'Gás de cozinha',alu:'Aluguel e condomínio',
+  sor:'Sorveteria e doces',bar:'Bares e happy hour',int:'Internet residencial',cel:'Celular (pós-pago)',tvc:'TV a cabo',icl:'Internet celular',ene:'Energia elétrica',agu:'Água e esgoto',gas:'Gás de cozinha',alu:'Aluguel e condomínio',
   dia:'Diarista e serviços domésticos',tes:'Transporte escolar',mes:'Mesada',den:'Dentista',ter:'Terapia e psicólogo',vet:'Veterinário',ipv:'IPVA e licenciamento',seg:'Seguro do carro',mul:'Multas',
   doc:'Documentos e cartório',pas:'Passeios e parques',jog:'Jogos e apps'};
 const PAD0='Padaria e lanches',RES0='Restaurante e delivery';
 /* categorias de compra que entraram na versão 46 (na ordem em que aparecem na lista) */
 const NOVAS=[A.fei,A.aco,A.beb,A.lim,A.sup,A.oti,A.bbe,A.bri,A.liv,A.con,A.fer,A.cam,A.ute,A.joi,A.esp,A.pec,A.lav,A.fes];
 /* categorias do dia a dia que entraram na versão 54 (iFood e lanches vai logo depois da padaria; as outras antes de "Outros") */
+/* v103: internet e celular viram quatro categorias (internet residencial, TV a cabo, celular pós-pago e internet do celular).
+   Quem ainda tem os nomes de antes ('Internet e TV', 'Celular e telefone') continua recebendo a sugestão neles (VIZINHAS).
+   comNovas103: "TV a cabo" entra logo depois da categoria de internet e "Internet celular" logo depois da de celular (com o nome novo ou o de antes);
+   sem elas, antes de "Outros". Só acrescenta nomes: nenhum gasto muda */
+const INT0='Internet e TV',CEL0='Celular e telefone',NOVAS103=[A.tvc,A.icl];
+const comNovas103=L0=>{const por=(R,n,viz)=>{if(R.some(x=>norm(x)===norm(n)))return R;let i=-1;for(const v of viz){i=R.findIndex(x=>norm(x)===norm(v));if(i>=0)break}
+    if(i<0){const o=R.findIndex(x=>norm(x)==='outros');return o<0?R.concat(n):R.slice(0,o).concat(n,R.slice(o))}return R.slice(0,i+1).concat(n,R.slice(i+1))};
+  return por(por(L0||[],A.tvc,[A.int,INT0]),A.icl,[A.cel,CEL0])};
 const NOVAS54=[A.ifo,A.sor,A.bar,A.int,A.cel,A.ene,A.agu,A.gas,A.alu,A.dia,A.den,A.ter,A.vet,A.tes,A.mes,A.ipv,A.seg,A.mul,A.doc,A.pas,A.jog];
 /* se a pessoa tirou a categoria da lista, a mais próxima que ela ainda tem */
 const VIZINHAS={[A.fei]:[A.mer],[A.aco]:[A.mer],[A.beb]:[A.mer],[A.lim]:[A.mer,'Casa e manutenção'],[A.pad]:[PAD0,A.ifo,A.res,RES0,A.mer],[A.res]:[RES0,A.ifo,A.pad,PAD0],
-  [A.ifo]:[RES0,PAD0,A.res,A.pad],[A.sor]:[A.pad,PAD0,A.ifo],[A.bar]:[A.res,RES0,A.laz],[A.int]:['Casa e manutenção','Assinaturas e streaming'],[A.cel]:[A.int,'Casa e manutenção'],
+  [A.ifo]:[RES0,PAD0,A.res,A.pad],[A.sor]:[A.pad,PAD0,A.ifo],[A.bar]:[A.res,RES0,A.laz],[A.int]:[INT0,'Casa e manutenção','Assinaturas e streaming'],[A.cel]:[CEL0,A.int,INT0,'Casa e manutenção'],[A.tvc]:[INT0,A.int,'Assinaturas e streaming','Casa e manutenção'],[A.icl]:[A.cel,CEL0,A.int,INT0,'Casa e manutenção'],[INT0]:[A.int,'Casa e manutenção'],[CEL0]:[A.cel,A.int,'Casa e manutenção'],
   [A.ene]:['Casa e manutenção'],[A.agu]:['Casa e manutenção'],[A.gas]:['Casa e manutenção'],[A.alu]:['Casa e manutenção'],[A.dia]:['Casa e manutenção'],[A.tes]:['Escola e material','Filhos','Transporte público'],
   [A.mes]:['Filhos'],[A.den]:[A.sau],[A.ter]:[A.sau],[A.vet]:[A.pet],[A.ipv]:['Impostos e taxas'],[A.seg]:['Seguros'],[A.mul]:['Impostos e taxas'],[A.doc]:['Impostos e taxas'],[A.pas]:[A.laz],
   [A.jog]:['Assinaturas e streaming',A.laz],
@@ -36,7 +44,8 @@ const LOJAS=[[/\b(drogaria|drogarias|farmacia|farmacias|drogasil|droga|raia|panv
   [/\b(enel|neoenergia|cemig|copel|celesc|coelba|celpe|cosern|equatorial|energisa|cpfl|elektro|ceb|energia eletrica|conta de luz)\b/,A.ene],
   [/\b(caesb|sabesp|copasa|cedae|sanepar|embasa|compesa|cagece|saneago|casan|corsan|agua e esgoto|saneamento)\b/,A.agu],
   [/\b(ultragaz|liquigas|supergasbras|copagaz|nacional gas|consigaz|comgas|naturgy|gas de cozinha|botijao)\b/,A.gas],
-  [/^(sky|net)$|\b(net virtua|claro net|net servicos|net combo|vivo fibra|oi fibra|tim live|sky (brasil|servicos|tv|pre|pos)|brisanet|internet|provedor|banda larga|fibra optica|tv por assinatura)\b/,A.int],
+  [/^sky$|\b(sky (brasil|servicos|tv|pre|pos)|tv por assinatura|tv a cabo|claro tv|oi tv|vivo tv)\b/,A.tvc],[/\b(internet (do |de |no )?celular|internet movel|pacote de (dados|internet)|dados moveis|chip de dados)\b/,A.icl],
+  [/^net$|\b(net virtua|claro net|net servicos|net combo|vivo fibra|oi fibra|tim live|brisanet|internet|provedor|banda larga|fibra optica)\b/,A.int],
   [/^(vivo|claro|tim|oi)$|\b(vivo|claro|tim|oi) (s ?a|movel|celular|brasil|telecom|pos|controle|pre|easy|flex)\b|\b(recarga (de )?(celular|vivo|claro|tim|oi)|nextel|algar telecom|telefonica|telefonia|telecomunicac\w*)\b/,A.cel],
   [/\b(aluguel(?! de (carros?|veiculos?|roupas?|trajes?|brinquedos?|equipamentos?|maquinas?|festas?|mesas?|cadeiras?))|condominio|imobiliaria)\b/,A.alu],[/\b(diarista|faxina|faxineira|empregada domestica|passadeira)\b/,A.dia],
   [/\b(transporte escolar|van escolar|perua escolar)\b/,A.tes],[/\b(mesada)\b/,A.mes],
@@ -171,7 +180,7 @@ function comNovas54(lista){const L=(lista||[]).slice(),tem=new Set(L.map(norm));
 const ehLanche=t=>APPS.test(norm(t))||daLoja(t)===A.ifo;
 /* grupos da lista completa, para achar mais rápido */
 const GRUPOS=[['Alimentação',/^(mercado|supermerc|feira|acougue|padaria|restaurante|ifood|lanche|sorveteria|bares|bebidas)/],['Saúde e cuidados',/^(farmacia|saude|plano de saude|dentista|terapia|suplemento|otica|beleza|academia)/],
-  ['Casa',/^(casa|moveis|produtos de limpeza|material de constr|ferramentas|cama|utensilios|lavanderia|aluguel|condominio|energia|agua|gas|internet|celular|telefone|diarista)/],['Compras',/^(vestuario|joias|eletronicos|compras online|livros|brinquedos|artigos esport|presentes|festas)/],
+  ['Casa',/^(casa|moveis|produtos de limpeza|material de constr|ferramentas|cama|utensilios|lavanderia|aluguel|condominio|energia|agua|gas|internet|tv a cabo|celular|telefone|diarista)/],['Compras',/^(vestuario|joias|eletronicos|compras online|livros|brinquedos|artigos esport|presentes|festas)/],
   ['Transporte',/^(transporte(?! escolar)|uber|combust|manutencao do carro|pecas|estacionamento|ipva|seguro do carro|multas|biciclet)/],['Família e estudo',/^(filhos|bebe|pets|veterinario|faculdade|cursos|escola|transporte escolar|mesada)/],['Lazer e viagens',/^(lazer|passeios|jogos|viagens|ferias|assinaturas)/],
   ['Contas, impostos e doações',/^(seguros|impostos|documentos|dividas|tarifas|doacoes|dizimo|ofertas)/]];
 function agrupar(lista){const g=GRUPOS.map(x=>({nome:x[0],itens:[]})),resto=[];for(const c of lista||[]){const i=GRUPOS.findIndex(x=>x[1].test(norm(c)));(i<0?resto:g[i].itens).push(c)}
@@ -182,7 +191,7 @@ function agrupar(lista){const g=GRUPOS.map(x=>({nome:x[0],itens:[]})),resto=[];f
    Padaria fica em "Comida em casa" (café da manhã e lanche da tarde em casa), como pedido. O que não casa com nenhum fica em "Sem grupo". */
 const GRUPOS_GASTO=[['Comida em casa',/^(mercado(?! (livre|pago))|mercadinho|supermerc|atacad|padaria|feira|hortifruti|acougue|peixaria|bebidas|cafe da manha|lanche da tarde)/],
   ['Comer fora',/^(restaurante|ifood|delivery|lanch|bar( |$)|bares|barzinho|sorveteria|pizza|almoco|jantar)/],
-  ['Casa',/^(aluguel|condominio|energia|luz( |$)|iptu|agua( e |$)|gas( |$)|internet|celular( e |$)|telefone|diarista|casa( |$)|produtos de limpeza|moveis|material de constr|ferramentas|cama( |$)|utensilios|lavanderia)/],
+  ['Casa',/^(aluguel|condominio|energia|luz( |$)|iptu|agua( e |$)|gas( |$)|internet|tv a cabo|tv por assinatura|celular( e |$| pos)|telefone|diarista|casa( |$)|produtos de limpeza|moveis|material de constr|ferramentas|cama( |$)|utensilios|lavanderia)/],
   ['Carro',/^(combust|gasolina|etanol|carro( |$)|manutencao do carro|mecanic|oficina|pneu|estacionamento|pedagio|pecas( e acess| do carro)|ipva|seguro do carro|multa)/],['Transporte',/^(uber|taxi|onibus|metro( |$)|passage|transporte(?! escolar))/],['Bicicleta',/^(biciclet|bike( |$))/],
   ['Saúde',/^(farmacia|remedio|medic(o|os|a|as|amento|amentos)( |$)|saude|plano de saude|plano odonto|consulta|exame|hospital|psicolog|dentista|terapia|suplemento|otica)/],['Educação',/^(faculdade|curso|escola(?! de samba)|material escolar|mensalidade escolar|livros)/],
   ['Filhos',/^(filhos?( |$)|crianca|fralda|brinquedos|bebe( |$)|mesada|creche|transporte escolar)/],
@@ -213,10 +222,11 @@ const grupoDaCategoria=(cat,grupos)=>{const g=(grupos||[]).find(x=>x.cats.includ
 /* conta fixa não tem categoria: vai para o grupo que a pessoa escolheu (config.gruposContas, pelo nome da conta) ou, sem escolha,
    para o que o nome indica ("Aluguel" e "Energia" em Casa, "Plano de saúde" em Saúde). Sem pista: "Sem grupo".
    A ordem importa: bicicleta, pets e carro antes de casa ("Aluguel do carro" é Carro); parcela ou seguro do celular é conta, não casa */
-const CONTAS_GRUPO=[[/\b(biciclet\w*|bikes?)\b/,'Bicicleta'],[/\b(racao|pet|pets|veterinari\w*)\b/,'Pets'],
+/* v103: conta chamada só "TV" é a TV a cabo (Casa); "Apple TV" segue em Lazer e "Parcela da TV" em Contas e obrigações */
+const CONTAS_GRUPO=[[/^tv$/,'Casa'],[/\b(biciclet\w*|bikes?)\b/,'Bicicleta'],[/\b(racao|pet|pets|veterinari\w*)\b/,'Pets'],
   [/\b(seguro (do |de )?(carro|auto|veiculo)|seguro (auto|veicular)|ipva|licenciamento|(financiamento|parcela|prestacao|consorcio|aluguel) (do |de )?(carro|veiculo)|carro)\b/,'Carro'],
   [/\b(parcela|prestacao|seguro) (do |de )?celular\b/,'Contas e obrigações'],
-  [/\b(aluguel|condominio|luz|energia|agua|esgoto|internet|celular|telefone|gas|iptu|diarista|tv por assinatura|financiamento imobiliario|(financiamento|prestacao|parcela|consorcio) (da |do |de )?(casa|imovel|apartamento|apto|ape|ap))\b/,'Casa'],
+  [/\b(aluguel|condominio|luz|energia|agua|esgoto|internet|celular|telefone|gas|iptu|diarista|tv por assinatura|tv a cabo|financiamento imobiliario|(financiamento|prestacao|parcela|consorcio) (da |do |de )?(casa|imovel|apartamento|apto|ape|ap))\b/,'Casa'],
   [/\b(escola|colegio|faculdade|cursos?|cursinho|academia de ingles|ingles|kumon|mensalidade escolar|creche)\b/,'Educação'],[/\b(plano de saude|plano odonto\w*|unimed|amil|hapvida|bradesco saude|sulamerica|saude|dentista|terapia|psicolog\w*|convenio)\b/,'Saúde'],
   [/\b(academia|smart fit|gympass|wellhub|crossfit|natacao|pilates)\b/,'Pessoal'],[/\b(netflix|spotify|deezer|prime video|amazon prime|disney|hbo|hbo max|apple tv|paramount|globoplay|youtube|game pass|playstation plus|icloud|google one|streaming|assinaturas?)\b|^max$/,'Lazer'],
   [/\b(dizimos?|ofertas?|doacao|doacoes|igreja|missoes)\b/,'Igreja e doações'],
@@ -227,6 +237,6 @@ function grupoDaConta(nome,mapa,grupos){const k=norm(nome),acharNome=n=>(grupos|
   /* conta com nome de categoria ("Dízimos e ofertas", "Manutenção do carro") ou de loja conhecida */
   const p=grupoPadraoDe(nome);o=p&&grupoDeBase(grupos,p);if(o)return o.nome;
   const c=daLoja(nome),g=c?grupoPadraoDe(c):'';o=g&&grupoDeBase(grupos,g);return o?o.nome:SEM_GRUPO}
-const api={NOVAS,NOVAS54,daLoja,lojaPos,doItem,naLista,daNota,comNovas,comNovas54,ehLanche,agrupar,PAD0,RES0,A,chave:norm,GRUPOS_GASTO,SEM_GRUPO,BICICLETA,grupoPadraoDe,gruposPadrao,gruposDe,grupoDeBase,grupoDaCategoria,grupoDaConta};
+const api={NOVAS,NOVAS54,NOVAS103,comNovas103,INT0,CEL0,daLoja,lojaPos,doItem,naLista,daNota,comNovas,comNovas54,ehLanche,agrupar,PAD0,RES0,A,chave:norm,GRUPOS_GASTO,SEM_GRUPO,BICICLETA,grupoPadraoDe,gruposPadrao,gruposDe,grupoDeBase,grupoDaCategoria,grupoDaConta};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Categoria=api;
 })(typeof self!=='undefined'?self:this);

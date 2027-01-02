@@ -132,7 +132,7 @@ const ICONES=[['biciclet','bicicleta'],['bike','bicicleta'],['transporte escolar
   ['carro','carro'],['estacionamento','carro'],['transporte','carro'],['lazer','ticket'],['viage','aviao'],['ferias','aviao'],['assinatura','monitor'],['streaming','monitor'],['vestuario','roupa'],['beleza','tesoura'],['academia','haltere'],
   ['wellhub','haltere'],['gympass','haltere'],['natacao','estrela'],['resort','aviao'],['aluguel','casa'],['condominio','predio'],['casa','casa'],['moveis','sofa'],['eletronico','telefone'],['compras online','pacote'],['filhos','pessoa'],
   ['pets','pata'],['presente','presente'],['doac','coracao'],['dizimo','coracao'],['seguro','escudo'],['imposto','recibo'],['iptu','recibo'],['ipva','recibo'],['cartao','cartao'],['tarifa','banco'],['juros','banco'],
-  ['internet','globo'],['luz','energia'],['energia','energia'],['agua','gota'],['gas','fogo'],['telefone','telefone'],['celular','telefone'],['salario','maleta'],['beneficio','cartao'],['alimentacao','talheres'],['13','maleta'],
+  ['tv a cabo','monitor'],['internet','globo'],['luz','energia'],['energia','energia'],['agua','gota'],['gas','fogo'],['telefone','telefone'],['celular','telefone'],['salario','maleta'],['beneficio','cartao'],['alimentacao','talheres'],['13','maleta'],
   ['bonus','estrela'],['ferias','maleta'],['rendimento','grafico'],['reserva','escudo'],['renda fixa','grafico'],['renda variavel','grafico'],['previdencia','pessoa'],['caixinha','porquinho'],['meta','alvo'],
   ['feira','folha'],['acougue','faca'],['bebida','copo'],['limpeza','spray'],['suplemento','farmacia'],['otica','oculos'],['brinquedo','bola'],['livro','livro'],['construcao','tijolo'],['ferramenta','ferramenta'],
   ['cama, mesa','cama'],['utensilio','sofa'],['joia','diamante'],['esportivo','haltere'],['lavanderia','roupa'],['festa','presente'],['bebe','pessoa']];
@@ -198,7 +198,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v)}catch(_){}}
 const DEF={
   pessoas:['Pessoa 1','Pessoa 2'],
   tiposEntrada:['Salário','Adiantamento','Benefícios','Auxílio-alimentação','13º salário','Férias','Bônus anual','Extra','Rendimentos','Outros'],
-  categorias:Categoria.comNovas54(Categoria.comNovas(['Mercado','Padaria','Restaurante','Farmácia','Saúde (consultas e exames)','Plano de saúde','Faculdade','Cursos','Escola e material','Transporte público','Uber e apps de transporte','Combustível','Manutenção do carro','Estacionamento e pedágio','Lazer','Viagens','Férias','Assinaturas e streaming','Vestuário e calçados','Beleza e cuidados pessoais','Academia e esportes','Casa e manutenção','Móveis e eletrodomésticos','Eletrônicos','Compras online','Filhos','Pets','Presentes','Dízimos e ofertas','Doações','Seguros','Impostos e taxas','Dívidas e empréstimos','Tarifas bancárias e juros','Bicicleta','Outros'])),catsV:102,
+  categorias:Categoria.comNovas103(Categoria.comNovas54(Categoria.comNovas(['Mercado','Padaria','Restaurante','Farmácia','Saúde (consultas e exames)','Plano de saúde','Faculdade','Cursos','Escola e material','Transporte público','Uber e apps de transporte','Combustível','Manutenção do carro','Estacionamento e pedágio','Lazer','Viagens','Férias','Assinaturas e streaming','Vestuário e calçados','Beleza e cuidados pessoais','Academia e esportes','Casa e manutenção','Móveis e eletrodomésticos','Eletrônicos','Compras online','Filhos','Pets','Presentes','Dízimos e ofertas','Doações','Seguros','Impostos e taxas','Dívidas e empréstimos','Tarifas bancárias e juros','Bicicleta','Outros']))),catsV:103,
   formas:['Débito','Crédito','Pix','Dinheiro','Vale-alimentação'],
   cartoes:[],
   tiposReserva:['Reserva de emergência','Meta','Renda fixa','Renda variável','Previdência','Caixinha'],
@@ -226,9 +226,9 @@ const marcado=e=>{if(e&&typeof e==='object')e.shown=true;return e};
 let memoCats=null;
 /* v102: "Bicicleta" (revisão, manutenção, peças e acessórios) entra uma vez na lista, antes de "Outros" */
 const comBicicleta=L=>{const B=Categoria.BICICLETA;if(L.some(x=>/^(biciclet|bike)/.test(norm(x))))return L;const i=L.indexOf('Outros');return i<0?L.concat(B):L.slice(0,i).concat(B,L.slice(i))};
-const comCatsNovas=c=>{if(!c||!Array.isArray(c.categorias)||c.catsV>=102)return c;if(memoCats&&memoCats[0]===c)return memoCats[1];
-  let L=c.categorias;if(!(c.catsV>=46))L=Categoria.comNovas(L);if(!(c.catsV>=54))L=Categoria.comNovas54(L);L=comBicicleta(L);
-  const n=Object.assign({},c,{categorias:L,catsV:102});memoCats=[c,n];return n};
+const comCatsNovas=c=>{if(!c||!Array.isArray(c.categorias)||c.catsV>=103)return c;if(memoCats&&memoCats[0]===c)return memoCats[1];
+  let L=c.categorias;if(!(c.catsV>=46))L=Categoria.comNovas(L);if(!(c.catsV>=54))L=Categoria.comNovas54(L);if(!(c.catsV>=102))L=comBicicleta(L);L=Categoria.comNovas103(L);
+  const n=Object.assign({},c,{categorias:L,catsV:103});memoCats=[c,n];return n};
 const cfg=()=>Object.assign({},DEF,comCatsNovas(S.config)||{});
 /* quem está logado: e-mail da sessão e o nome que a pessoa escolheu em Ajustes */
 const nomeDe=email=>{if(!email)return'';const u=(cfg().usuarios||{})[String(email).toLowerCase()];return u||String(email).split('@')[0]};
@@ -486,7 +486,7 @@ function tirarDosAjustes(msg,tirar,voltar){return saveConfig(tirar).then(ok=>{if
    Só conta com todos os anos carregados */
 function catsSemUso(c){if(typeof Categoria!=='object'||(typeof anosTodos==='function'&&anosTodos().length))return[];
   /* Padaria, Restaurante e iFood e lanches vieram da separação pedida: nunca entram na limpeza */
-  const novas=new Set(Categoria.NOVAS.concat(Categoria.NOVAS54).filter(x=>x!=='Padaria'&&x!=='Restaurante'&&x!==IFOOD)),usadas=new Set(rows('gastos').map(g=>g.categoria)),o=c.orcamentos||{},rg=new Set((c.regrasCat||[]).map(r=>r&&r.c));
+  const novas=new Set(Categoria.NOVAS.concat(Categoria.NOVAS54,Categoria.NOVAS103,[Categoria.INT0,Categoria.CEL0]).filter(x=>x!=='Padaria'&&x!=='Restaurante'&&x!==IFOOD)),usadas=new Set(rows('gastos').map(g=>g.categoria)),o=c.orcamentos||{},rg=new Set((c.regrasCat||[]).map(r=>r&&r.c));
   return(c.categorias||[]).filter(x=>novas.has(x)&&!usadas.has(x)&&!o[x]&&!rg.has(x))}
 function formTirarSemUso(){const L=catsSemUso(cfg());if(!L.length){toast('Nenhuma categoria sem uso agora.');return}
   openForm({title:'Tirar as que nunca usei',salvarTexto:'Tirar '+L.length,values:{},
@@ -1162,7 +1162,7 @@ const pedeItens=cat=>{const o=cfg().catItens||{};return Object.prototype.hasOwnP
 const PERFIS_DESC=[[/uber|taxi|apps? de transporte/,'Trajeto ou motivo','Ex.: casa ao trabalho'],[/transporte publico|onibus|metro\b|passagem/,'Trajeto ou motivo','Ex.: recarga do cartão'],
   [/combust|gasolina|etanol|\bposto\b/,'Posto','Ex.: Posto da esquina'],[/estacionamento|pedagio/,'Onde foi','Ex.: shopping'],[/biciclet|\bbike\b/,'Oficina ou loja','Ex.: revisão na oficina, loja de peças'],[/manutencao do carro|oficina|mecanic/,'Oficina ou serviço','Ex.: troca de óleo'],
   [/ifood|lanche|delivery/,'Onde foi','Ex.: iFood, lanchonete, pastelaria'],[/restaurante|\bbar\b|bares|pizzar|sorvet|doces/,'Onde foi','Ex.: nome do lugar'],
-  [/internet|celular|telefone|energia|agua e esgoto|gas de cozinha/,'Qual empresa','Ex.: Vivo, Enel, Ultragaz'],[/aluguel|condominio/,'Qual','Ex.: aluguel de janeiro'],
+  [/internet|tv a cabo|celular|telefone|energia|agua e esgoto|gas de cozinha/,'Qual empresa','Ex.: Vivo, Enel, Ultragaz'],[/aluguel|condominio/,'Qual','Ex.: aluguel de janeiro'],
   [/diarista|domestic/,'Serviço','Ex.: faxina da semana'],[/transporte escolar/,'Quem leva','Ex.: van da escola'],[/mesada/,'Para quem','Ex.: mesada da semana'],
   [/veterinario/,'Clínica ou serviço','Ex.: vacina do cachorro'],[/terapia|psicolog/,'Profissional','Ex.: sessão de terapia'],
   [/ipva|licenciamento|multa|documento|cartorio|seguro do carro/,'Qual','Ex.: IPVA 2027, multa, reconhecer firma'],[/passeio|parque|jogos/,'O que foi','Ex.: parque, jogo novo'],[/saude|medic|consulta|exame|dentista|plano/,'Médico, clínica ou plano','Ex.: consulta com dentista'],
@@ -2218,7 +2218,7 @@ function dlgCategoria(o){
     L.length?[h('p',{class:'note'},L.length+(L.length===1?' gasto. Toque para ver os itens ou editar.':' gastos. Toque em um para ver os itens ou editar.')),h('div',{class:'rows cat-rows'},L.map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>{verGasto(x);if(o.refaz)voltarDepois(o.refaz)},
       icon:icone(x.categoria),meta:[x.forma?x.forma+(x.cartao?' '+x.cartao:''):null,dataBR(x.data).slice(0,o.variosAnos?10:5),x.quem,x.parcelas>1&&x.parcela?chip(x.parcela+'/'+x.parcelas,'acc'):chipParcConta(x),x.marcador?chipMarc(x.marcador,x.parte):null,x.marcador?chipParte(x.parte):null,x.essencial?chip('Essencial'):null]})))]
       :h('p',{class:'empty'},'Nenhum gasto nesta categoria.'),
-    h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));mostraDlg(dlg);if(o.refaz)refazAoMudar(o.refaz)}
+    h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn cat-fechar',onclick:()=>o.voltar?o.voltar():dlg.close()},o.voltar?'Voltar':'Fechar'))));mostraDlg(dlg);if(o.refaz)refazAoMudar(o.refaz)}
 function abrirCategoria(nome,m){const da=G=>G.filter(g=>(g.categoria||'Outros')===nome),c=calc(m),ant=addMes(m,-1);
   dlgCategoria({refaz:()=>abrirCategoria(nome,m),nome,titulo:nomeMes(m),rotTotal:'Total do mês',L:da(c.G),total:c.gastos,ant:{rot:nomeMes(ant),v:sum(da(calc(ant).G),x=>cents(x.valor))},lim:cents((cfg().orcamentos||{})[nome]),mes:m})}
 /* ---------- marcadores: um nome livre no gasto ("Viagem a Natal") que soma gastos de várias categorias e meses ---------- */
@@ -3317,7 +3317,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='102',MODULOS={};let versaoNova=false;
+const VERSAO='103',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));
