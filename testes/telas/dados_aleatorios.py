@@ -41,7 +41,7 @@ INV="""()=>{const out=[],H=S.mesHoje,eq=(n,a,b)=>{if(a!==b)out.push(n+': '+a+' !
  // relatório e planilha
  for(const ano of [2026,2027]){const d=dadosAno(ano);let r=0,e=0;for(let i=1;i<=12;i++){const c=calc(ano+'-'+pad(i));r+=c.restante;e+=c.entradas}
    eq('relatorio resultado '+ano,d.tot.resultado,r);eq('relatorio entradas '+ano,d.tot.entradas,e);
-   eq('categorias somam gastos '+ano,sum(d.cats,x=>x.total),d.tot.gastos);eq('fixas somam contas '+ano,sum(d.fixas,x=>x.total),d.tot.contas);eq('tipos somam entradas '+ano,sum(d.tipos,x=>x.total),d.tot.entradas);
+   eq('categorias somam gastos e contas '+ano,sum(d.cats,x=>x.total),d.tot.gastos+d.tot.contas);eq('fixas somam contas '+ano,sum(d.fixas,x=>x.total),d.tot.contas);eq('tipos somam entradas '+ano,sum(d.tipos,x=>x.total),d.tot.entradas);
    const L=csvLancamentos(d).replace('\\ufeff','').trim().split('\\r\\n');const col=l=>{const o=[];let c='',q=false;for(let i=0;i<l.length;i++){const ch=l[i];if(q){if(ch==='"'){if(l[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===';'){o.push(c);c=''}else c+=ch}o.push(c);return o};
    let s=0;for(const l of L.slice(1)){const c=col(l);if(c.length!==14)out.push('linha com '+c.length+' colunas: '+l.slice(0,60));s+=Math.round(parseFloat(c[11].replace(',','.'))*100);if(/^[=+@-]/.test(c[3]))out.push('texto que vira fórmula: '+c[3]);if(c[11]==='-0,00')out.push('menos zero')}
    eq('planilha soma '+ano,s,d.tot.resultado);csvResumo(d)}

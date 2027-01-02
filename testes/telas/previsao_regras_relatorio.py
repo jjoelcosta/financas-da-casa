@@ -53,7 +53,7 @@ async def main():
             await p.locator('.rel-abrir button').click(); await p.wait_for_timeout(600); t=await p.evaluate(T)
             ra=await p.evaluate("(()=>{const d=dadosAno(2026),a=calc('2026-11'),b=calc('2026-12');return {tot:d.tot,esp:{entradas:a.entradas+b.entradas,gastos:a.gastos+b.gastos,contas:a.contasPagas+b.contasPagas,reservas:a.reservas+b.reservas,resultado:a.restante+b.restante},cats:d.cats.slice(0,2).map(x=>[x.grupo,x.total]),sal:d.salarios.map(x=>[x.grupo,x.total]),ir:d.ir.map(x=>[x.nome,x.total,x.itens.length])}})()")
             ok(f'{w}: totais do ano batem com a soma dos meses',ra['tot']==ra['esp'],ra)
-            ok(f'{w}: relatório mostra resultado, mês a mês, entradas, categorias e contas',all(x in t for x in ('Relatório de 2026','RESULTADO DO ANO','Mês a mês','nov','dez','Total','Entradas por tipo','Salário','Salário por pessoa','Ana','Bruno','Gastos por categoria','Mercado','Contas fixas','Aluguel',brl(ra['tot']['entradas']))) or all(x in t.upper() for x in ('RESULTADO DO ANO',)) and False,t[:900])
+            ok(f'{w}: relatório mostra resultado, mês a mês, entradas, categorias e contas',all(x in t for x in ('Relatório de 2026','RESULTADO DO ANO','Mês a mês','nov','dez','Total','Entradas por tipo','Salário','Salário por pessoa','Ana','Bruno','Gastos e contas fixas por categoria','Mercado','Contas fixas','Aluguel',brl(ra['tot']['entradas']))) or all(x in t.upper() for x in ('RESULTADO DO ANO',)) and False,t[:900])
             ok(f'{w}: separa o que interessa na declaração, com o aviso',any(x[0]=='Educação' for x in ra['ir']) and any(x[0].startswith('Doações') and x[1]==190000 for x in ra['ir']) and 'Educação' in t and 'Doações, dízimos e ofertas' in t and 'confira com quem faz a sua declaração' in t,[ra['ir'],t[-600:]])
             bt=await p.evaluate("[...document.querySelectorAll('#dlg .actions button')].map(b=>{const r=b.getBoundingClientRect();return [b.textContent,Math.round(r.left),Math.round(r.right),Math.round(r.height)]})")
             ov=await p.evaluate("(()=>{const d=document.getElementById('dlg');return d.scrollWidth-d.clientWidth})()")
@@ -66,7 +66,7 @@ async def main():
             ok(f'{w}: a soma da coluna Valor é o resultado do ano',soma==ra['tot']['resultado'],[soma,ra['tot']['resultado']])
             ok(f'{w}: linhas com data em dd/mm/aaaa, gasto negativo e entrada positiva',any(x.startswith('Gasto;06/12/2026;2026-12;Feira;Mercado;Dinheiro;;Dinheiro;Bruno;;;-84,00') for x in la) and any(x.startswith('Entrada;05/12/2026;2026-12;Salário Ana;Salário;;;Conta Itaú;Ana;;;6200,00') for x in la),[x for x in la if 'Feira' in x or 'Salário Ana' in x])
             rs=cs[1]
-            ok(f'{w}: planilha de resumo: mês a mês, total e categorias por mês','Mês;Entradas;Gastos;Contas fixas;Reservas;Resultado' in rs and 'dez/26;11200,00;2613,10' in rs and 'Gastos por categoria;jan;fev;mar;abr;mai;jun;jul;ago;set;out;nov;dez;Total' in rs and 'Salário por pessoa' in rs,rs[:900])
+            ok(f'{w}: planilha de resumo: mês a mês, total e categorias por mês','Mês;Entradas;Gastos;Contas fixas;Reservas;Resultado' in rs and 'dez/26;11200,00;2613,10' in rs and 'Gastos e contas fixas por categoria;jan;fev;mar;abr;mai;jun;jul;ago;set;out;nov;dez;Total' in rs and 'Salário por pessoa' in rs,rs[:900])
             # PDF: imprimir é chamado com a folha
             await p.evaluate("window.__imp=0;window.print=()=>{window.__imp++};0")
             await p.get_by_role('button',name='Salvar em PDF ou imprimir').click(); await p.wait_for_timeout(600)

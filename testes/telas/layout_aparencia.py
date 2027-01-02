@@ -17,7 +17,7 @@ async def main():
             # 1 Início curto
             for t,fech in (('Para onde foi o dinheiro',True),('Gastos por categoria',True),('Metas',True),('Cartões de crédito',False)):
                 c=await p.evaluate(CARD(t)); ok(f'{w}: Início: "{t}" '+('recolhido' if fech else 'aberto')+' por padrão',c is not None and c[1]==fech,c)
-            c=await p.evaluate(CARD('Gastos por categoria')); ok(f'{w}: recolhido, "Gastos por categoria" ainda mostra o total','R$ 2.613,10' in c[0],c)
+            c=await p.evaluate(CARD('Gastos por categoria')); ok(f'{w}: recolhido, "Gastos por categoria" ainda mostra o total (v104: gastos 2.613,10 + contas pagas 2.319,90)','R$ 4.933,00' in c[0],c)
             await p.locator('.card[data-titulo="Gastos por categoria"] .dobra-bt').click(); await p.wait_for_timeout(300)
             c=await p.evaluate(CARD('Gastos por categoria')); ok(f'{w}: um toque abre e mostra as categorias',not c[1] and 'Mercado' in c[0] and 'Maior categoria' in c[0],c)
             await p.evaluate("render(true);0"); await p.wait_for_timeout(300)
