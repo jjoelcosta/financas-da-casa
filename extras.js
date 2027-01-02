@@ -1690,7 +1690,7 @@ const dataNoMes=(d,m)=>{if(!/^\d{4}-\d\d$/.test(m||''))return d||'';const fim=ad
      lançar. Ficam fora a linha trazida do extrato que não é do cartão (Pix e transferência), a que é tarifa (IOF, anuidade, juros…) e a
      descrição que começa dizendo que é pagamento ("Pix para…", "Pagamento…", "Boleto…", "Empréstimo…").
    O que fica fora aparece no quadro "Pagamentos e serviços" */
-const ROT_LUGAR=new Set(['Onde comprou','Posto','Onde foi','Oficina ou serviço']);
+const ROT_LUGAR=new Set(['Onde comprou','Posto','Onde foi','Oficina ou serviço','Oficina ou loja']);
 const RE_MENSALIDADE=/escola|faculdade|curso|educa|mensalidade/,RE_TARIFA=/\b(iof|anuidade|juros|encargos?|tarifas?|multa|seguro|estorno|saque|rotativo)\b/,
   /* descrição que já diz que é pagamento, não o nome de um comércio */
   RE_DESC_PAGTO=/^(pix|ted|doc|transf\w*|pagamento|pagto|pgto|boleto|mensalidade|emprestimo|fatura|deposito|parcela)\b/;
@@ -2002,3 +2002,114 @@ function quadrosAvisos0(foraDeHoje){if(!temAvisos()||!rows('gastos').length&&!ro
       comoCalc('Categoria: 30% e R$ 50,00 ou mais acima do normal até este dia do mês, pela média dos 3 meses anteriores. Compra: 2 vezes ou mais o valor de costume no mesmo comércio, com pelo menos 3 compras antes. Cobrança em dobro: mesmo comércio e mesmo valor, com até 2 dias de diferença, sem contar parcelas.')),
     cardDobra('av-assinaturas',true,'Assinaturas e cobranças repetidas',null,null,corpoAssinaturas(as)),
     cardDobra('av-ritmo',true,'Ritmo de gastos',null,null,corpoRitmo(Avisos.ritmo(G,hoje())),comoCalc('Soma os gastos do mês até hoje e compara com o mesmo dia dos meses anteriores. A estimativa de fechamento junta ao gasto de hoje a média do que foi gasto do dia seguinte até o fim do mês, nos 3 meses anteriores. Contas fixas não entram.'))]}
+
+/* ===== v102: Gastos por grupo (Análises) =====
+   Um grupo soma várias categorias ("Comer fora", "Comida em casa", "Carro"...). Cada categoria fica em um grupo só e o que não está em nenhum
+   aparece em "Sem grupo": a soma dos cartões é sempre o total de gastos e contas pagas do período. Conta fixa não tem categoria: vai para o grupo
+   que a pessoa escolheu ou para o que o nome indica. Os grupos de partida estão em categoria.js (GRUPOS_GASTO); a pessoa muda em "Editar grupos". */
+const gruposAgora=()=>{const c=cfg();return Categoria.gruposDe(c.grupos,c.gruposVistas,c.categorias)};
+/* categoria que não está em nenhum grupo e também não está mais na lista (foi tirada da lista ou é um nome antigo): vai pelo grupo de partida do nome.
+   A que a pessoa já tinha visto e deixado fora dos grupos (está em gruposVistas) continua em "Sem grupo", mesmo depois de sair da lista */
+const grupoDoGasto=(cat,grupos,lista,vistas)=>{const g=Categoria.grupoDaCategoria(cat,grupos);if(g!==Categoria.SEM_GRUPO||lista.includes(cat)||vistas.includes(cat))return g;
+  const p=Categoria.grupoPadraoDe(cat),o=p&&Categoria.grupoDeBase(grupos,p);return o?o.nome:g};
+/* os dicionários não herdam nada (Object.create(null)): um grupo, uma categoria ou uma conta chamada "constructor" ou "toString" é um nome como outro qualquer */
+function somaGrupos(D,grupos){const c=cfg(),mapa=c.gruposContas||{},vistas=Array.isArray(c.gruposVistas)?c.gruposVistas:[],T=Object.create(null),
+    de=n=>T[n]||(T[n]={nome:n,total:0,cats:Object.create(null),contas:Object.create(null),G:[],C:[]});
+  for(const x of D.G){const k=x.categoria||'Outros',o=de(grupoDoGasto(k,grupos,c.categorias,vistas)),v=cents(x.valor);o.total+=v;o.cats[k]=(o.cats[k]||0)+v;o.G.push(x)}
+  /* a mesma conta escrita de jeitos diferentes ("Luz", "LUZ") soma numa linha só */
+  for(const x of D.C){const n=nomeLimpo(x.nome)||'Conta',kk=Categoria.chave(n)||n,o=de(Categoria.grupoDaConta(n,mapa,grupos)),v=contaValor(x),r=o.contas[kk]=o.contas[kk]||{nome:n,v:0};o.total+=v;r.v+=v;o.C.push(x)}
+  return T}
+const ICO_GRUPO={'comida em casa':'carrinho','comer fora':'talheres','casa':'casa','carro':'carro','transporte':'onibus','bicicleta':'bicicleta','saude':'coracao','educacao':'livro','filhos':'estrela','pessoal':'camisa',
+  'pets':'pata','lazer':'ticket','contas e obrigacoes':'recibo'};
+const iconeGrupo=o=>{const k=ICO_GRUPO[norm(o.nome)];if(k&&temIc(k))return svgIco(k,20);const c=Object.entries(o.cats||{}).sort((a,b)=>b[1]-a[1])[0];return c?icone(c[0],20):svgIco('recibo',20)};
+function quadroGrupos(P,D,Dant,antOk,antRot){
+  if(typeof Categoria!=='object'||!Categoria.gruposDe)return null;
+  const grupos=gruposAgora(),T=somaGrupos(D,grupos),A=antOk?somaGrupos(Dant,grupos):null,total=D.gastos+D.contas,prep=P.semana?'na ':P.passo===1?'em ':'no ';
+  /* entra todo grupo com valor diferente de zero (um estorno pode deixar o grupo negativo): a soma dos cartões é o total do quadro */
+  const L=Object.values(T).filter(x=>x.total!==0||x.G.length||x.C.length).sort((a,b)=>b.total-a.total||a.nome.localeCompare(b.nome,'pt-BR'));
+  const vazios=grupos.map(g=>g.nome).filter(n=>!(T[n]&&(T[n].total!==0||T[n].G.length||T[n].C.length)));
+  const varia=o=>{if(!A)return null;const v=(A[o.nome]||{}).total||0,d=o.total-v;
+    return h('small',{class:'sc-ant num'},!v?'Não teve '+prep+antRot:d===0?'Igual: '+antRot:[h('span',{class:d>0?'neg':'pos'},(d>0?'▲ ':'▼ ')+brl(Math.abs(d))),(d>0?' a mais que ':' a menos que ')+antRot])};
+  /* a linha do alto acompanha os dois grupos mesmo renomeados (pela base de fábrica) */
+  const gCasa=Categoria.grupoDeBase(grupos,'Comida em casa'),gFora=Categoria.grupoDeBase(grupos,'Comer fora'),temCF=!!(gCasa&&gFora),casa=gCasa&&T[gCasa.nome],fora=gFora&&T[gFora.nome];
+  const cf=temCF&&(casa||fora)?h('div',{class:'gr-casafora num',role:'group','aria-label':'Comida em casa e comer fora'},h('span',null,h('small',null,gCasa.nome),h('b',null,brl(casa?casa.total:0))),h('span',null,h('small',null,gFora.nome),h('b',null,brl(fora?fora.total:0)))):null;
+  const abre=o=>dlgGrupo(o,{P,D,total,ant:A?{rot:antRot,prep,v:(A[o.nome]||{}).total||0}:null});
+  const corpo=L.length?[cf,h('div',{class:'sec-grade gr-grade',role:'group','aria-label':'Grupos de gasto'},L.map(o=>h('button',{type:'button',class:'sec-card gr-card','data-grupo':o.nome,title:'Ver o grupo '+o.nome,'aria-label':o.nome+': '+brl(o.total)+', '+pct(o.total,total)+' do total. Ver o grupo',onclick:()=>abre(o)},
+      h('span',{class:'sc-top'},h('span',{class:'icq ct ct-ciano','aria-hidden':'true'},iconeGrupo(o)),h('small',{class:'num'},pct(o.total,total))),h('span',{class:'sc-nome'},o.nome),h('b',{class:'sc-tot num'},brl(o.total)),varia(o)))),
+    vazios.length?h('p',{class:'note gr-vazios'},'Sem gasto neste período: '+vazios.join(', ')+'.'):null]
+    :h('p',{class:'empty'},'Os gastos e as contas pagas do período aparecem aqui, somados por grupo.');
+  return seloTot(cardDobra('grupos',true,'Gastos por grupo',L.length?brl(total):null,h('button',{type:'button',class:'btn small gr-editar so-tela',onclick:()=>dlgGrupos()},'Editar grupos'),corpo,
+    comoCalc('Cada grupo soma os gastos das categorias que estão nele e as contas fixas pagas no período. Uma categoria fica em um grupo só; o que não está em nenhum aparece em "Sem grupo". A soma dos grupos é o total de gastos e contas pagas do período.')))}
+/* um grupo aberto: total, comparação, as categorias de dentro (tocando, os gastos da categoria), as contas fixas e os lugares onde mais gastou */
+function dlgGrupo(o,x){
+  const dlg=$('#dlg'),cats=Object.entries(o.cats).sort((a,b)=>b[1]-a[1]),contas=Object.values(o.contas).sort((a,b)=>b.v-a.v).map(r=>[r.nome,r.v]),d=x.ant?o.total-x.ant.v:0;
+  const lug=Object.create(null);for(const g of o.G){const n=nomeLimpo(g.descricao);if(!n)continue;const k=norm(n),r=lug[k]=lug[k]||{nome:n,v:0,n:0};r.v+=cents(g.valor);r.n++}
+  const lugares=Object.values(lug).sort((a,b)=>b.v-a.v).slice(0,5);
+  const num=(r,v,sub)=>h('div',null,h('small',null,r),h('b',{class:'num'},v),sub?h('small',{class:'num'},sub):null);
+  const linha=(t,v,m)=>h('div',{class:'row nocheck'},h('div',{class:'hit'},h('span',{class:'t'},t),h('span',{class:'v num'},brl(v)),m?h('span',{class:'m'},m):null));
+  dlg.replaceChildren(h('div',{class:'folha gr-folha'},h('h2',{id:'dlg-title'},o.nome+' · '+x.P.label),
+    h('div',{class:'cat-nums'},num('Total do período',brl(o.total),pct(o.total,x.total)+' do total'),
+      x.ant?num(x.ant.rot.charAt(0).toUpperCase()+x.ant.rot.slice(1),brl(x.ant.v),x.ant.v?(d===0?'igual':(d>0?'▲ ':'▼ ')+brl(Math.abs(d))+(d>0?' a mais agora':' a menos agora')):'sem gastos'):null),
+    cats.length?[h('h3',{class:'sub'},'Categorias'),h('div',{class:'rows gr-cats'},cats.map(([n,v])=>row({title:n,value:brl(v),acao:'ver',icon:icone(n),meta:[pct(v,o.total)+' do grupo'],
+      onclick:()=>dlgCategoria({nome:n,titulo:x.P.label,rotTotal:'Total do período',L:x.D.G.filter(g=>(g.categoria||'Outros')===n),total:x.D.gastos,ant:null,variosAnos:false})})))]:null,
+    contas.length?[h('h3',{class:'sub'},'Contas fixas pagas'),h('div',{class:'rows gr-contas'},contas.map(([n,v])=>linha(n,v,pct(v,o.total)+' do grupo')))]:null,
+    lugares.length?[h('h3',{class:'sub'},'Onde mais gastou'),h('div',{class:'rows gr-lugares'},lugares.map(r=>linha(r.nome,r.v,r.n+(r.n===1?' vez':' vezes'))))]:null,
+    h('div',{class:'actions'},h('div',{class:'left'},h('button',{type:'button',class:'btn small ghost',onclick:()=>dlgGrupos()},'Editar grupos')),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));
+  mostraDlg(dlg)}
+/* editor dos grupos: renomear, criar e excluir grupo; pôr e tirar categoria (a categoria sai do grupo em que estava); grupo de cada conta fixa;
+   voltar aos grupos de partida. Cada mudança é salva na hora (config.grupos, config.gruposVistas e config.gruposContas) e parte do que está
+   gravado naquele instante (não do que a janela mostrava): duas mudanças seguidas, ou uma feita no outro celular, não se desfazem.
+   Excluir grupo e voltar ao padrão têm Desfazer. A janela refeita fica na mesma altura da rolagem. */
+const grupoChaveOk=n=>!!Categoria.chave(n)&&Categoria.chave(n)!==Categoria.chave(Categoria.SEM_GRUPO);
+function dlgGrupos(rolagem){
+  const dlg=$('#dlg'),c=cfg(),SEM=Categoria.SEM_GRUPO,K=Categoria.chave,G=gruposAgora(),emGrupo=new Set(G.flatMap(g=>g.cats)),soltas=c.categorias.filter(z=>!emGrupo.has(z));
+  const refazer=()=>{if(dlg.open&&dlg.querySelector('.gr-editor'))dlgGrupos(dlg.scrollTop)};
+  const acha=(B,nome)=>B.find(o=>K(o.nome)===K(nome));
+  const salvar=(op,mais)=>saveConfig(f=>{const B=Categoria.gruposDe(f.grupos,f.gruposVistas,f.categorias).map(g=>Object.assign({nome:g.nome,cats:g.cats.slice()},g.base?{base:g.base}:{})),N=op(B);if(!N)return null;
+    return Object.assign({},f,{grupos:N,gruposVistas:f.categorias.slice()},mais?mais(f):{})}).then(ok=>{render(true);refazer();return ok},()=>{refazer();return false});
+  const avisoDesfazer=(msg,fn)=>toastAcao(msg,[['Desfazer',()=>fn().then(ok=>{render(true);refazer();toast(ok?'Desfeito.':'Não deu para desfazer: os grupos já mudaram depois disso.')})]]);
+  const mapa=c.gruposContas||{},nomesC=[];{const v=new Set();for(const x of rows('contas')){const n=nomeLimpo(x.nome);if(n&&!v.has(K(n))){v.add(K(n));nomesC.push(n)}}nomesC.sort((a,b)=>a.localeCompare(b,'pt-BR'))}
+  const erro=h('p',{class:'note neg gr-erro','aria-live':'polite'});
+  const bloco=g=>{const outras=c.categorias.filter(z=>!g.cats.includes(z));
+    const sel=h('select',{class:'gr-add','aria-label':'Pôr categoria no grupo '+g.nome,onchange(){const v=sel.value;if(!v)return;salvar(B=>{const o=acha(B,g.nome);if(!o)return null;for(const x of B)x.cats=x.cats.filter(z=>z!==v);o.cats.push(v);return B})}},
+      h('option',{value:''},'Pôr categoria…'),outras.map(z=>{const de=G.find(o=>o.cats.includes(z));return h('option',{value:z},z+(de?' (está em '+de.nome+')':''))}));
+    return h('div',{class:'gr-bloco','data-grupo':g.nome},h('div',{class:'gr-cab'},h('b',null,g.nome),h('span',{class:'note num'},g.cats.length+(g.cats.length===1?' categoria':' categorias')),
+        h('button',{type:'button',class:'btn small ghost gr-renomear','aria-label':'Renomear o grupo '+g.nome,onclick(){formNomeGrupo(g.nome,n=>salvar(B=>{const o=acha(B,g.nome),ja=acha(B,n);if(!o||ja&&ja!==o)return null;o.nome=n;return B},
+          /* as contas fixas que estavam no grupo acompanham o nome novo */
+          f=>{const m={},a=f.gruposContas||{};for(const k of Object.keys(a))m[k]=K(a[k])===K(g.nome)?n:a[k];return Object.keys(m).length?{gruposContas:m}:{}}),G)}},'Renomear'),
+        h('button',{type:'button',class:'btn small ghost gr-excluir','aria-label':'Excluir o grupo '+g.nome,onclick(){const pos=G.findIndex(o=>K(o.nome)===K(g.nome));salvar(B=>acha(B,g.nome)?B.filter(o=>K(o.nome)!==K(g.nome)):null).then(ok=>{if(ok)avisoDesfazer('Grupo "'+g.nome+'" excluído. As categorias dele ficaram em "'+SEM+'".',
+          /* desfazer traz só este grupo de volta, no mesmo lugar, com as categorias que continuam sem grupo: o que foi feito depois fica */
+          ()=>salvar(B=>{if(acha(B,g.nome))return null;const usadas=new Set(B.flatMap(o=>o.cats)),novo=Object.assign({nome:g.nome,cats:g.cats.filter(z=>!usadas.has(z))},g.base&&!B.some(o=>o.base===g.base)?{base:g.base}:{});B.splice(Math.min(Math.max(0,pos),B.length),0,novo);return B}))})}},'Excluir')),
+      h('div',{class:'tags'},g.cats.length?g.cats.map(z=>h('span',{class:'tag'},z+(c.categorias.includes(z)?'':' (fora da lista)'),h('button',{type:'button','aria-label':'Tirar '+z+' do grupo '+g.nome,onclick(){salvar(B=>{const o=acha(B,g.nome);if(!o)return null;o.cats=o.cats.filter(y=>y!==z);return B})}},'×'))):h('span',{class:'note'},'Nenhuma categoria.')),sel)};
+  const inpNovo=h('input',{type:'text',class:'gr-novo',placeholder:'Nome do grupo novo','aria-label':'Nome do grupo novo',maxLength:30,autocomplete:'off'});
+  const criar=()=>{const n=nomeLimpo(inpNovo.value);erro.textContent='';if(!n){erro.textContent='Escreva o nome do grupo.';return}if(!K(n)){erro.textContent='Use letras ou números no nome do grupo.';return}
+    if(!grupoChaveOk(n)||acha(G,n)){erro.textContent='Já existe um grupo com esse nome.';return}if(G.length>=30){erro.textContent='O limite é de 30 grupos.';return}
+    salvar(B=>acha(B,n)||B.length>=30?null:B.concat({nome:n,cats:[]}))};
+  dlg.replaceChildren(h('div',{class:'folha gr-editor'},h('h2',{id:'dlg-title'},'Grupos de gasto'),
+    h('p',{class:'note'},'Cada categoria fica em um grupo só. Ao pôr uma categoria num grupo, ela sai do grupo em que estava. O que não está em nenhum aparece em "'+SEM+'".'),
+    G.map(bloco),
+    h('div',{class:'gr-bloco gr-sem'},h('div',{class:'gr-cab'},h('b',null,SEM),h('span',{class:'note num'},soltas.length+(soltas.length===1?' categoria':' categorias'))),
+      h('div',{class:'tags'},soltas.length?soltas.map(z=>h('span',{class:'tag'},z)):h('span',{class:'note'},'Todas as categorias estão em algum grupo.'))),
+    h('form',{class:'addline gr-criar',onsubmit(ev){ev.preventDefault();criar()}},inpNovo,h('button',{class:'btn',type:'submit'},'Criar grupo')),erro,
+    nomesC.length?[h('h3',{class:'sub'},'Contas fixas'),h('p',{class:'note'},'Conta fixa não tem categoria. Escolha o grupo de cada uma; sem escolha, o app usa o que o nome indica.'),
+      h('div',{class:'gr-contas-cfg'},nomesC.map(n=>{const k=K(n),at=Categoria.grupoDaConta(n,mapa,G),fixo=Object.prototype.hasOwnProperty.call(mapa,k);
+        const s=h('select',{'aria-label':'Grupo da conta '+n,onchange(){const v=s.value;salvar(B=>B,f=>{const m=Object.assign({},f.gruposContas||{});if(v==='__auto')delete m[k];else m[k]=v;return{gruposContas:m}})}},
+          h('option',{value:'__auto',selected:!fixo},'Pelo nome'+(fixo?'':' ('+at+')')),G.map(o=>h('option',{value:o.nome,selected:fixo&&K(mapa[k])===K(o.nome)},o.nome)),h('option',{value:'',selected:fixo&&!G.some(o=>K(o.nome)===K(mapa[k]))},SEM));
+        return h('label',{class:'gr-conta'},h('span',null,n),s)}))]:null,
+    h('div',{class:'actions'},h('div',{class:'left'},Array.isArray(c.grupos)||c.gruposContas?h('button',{type:'button',class:'btn small ghost gr-padrao',onclick(){const antes={grupos:c.grupos,gruposVistas:c.gruposVistas,gruposContas:c.gruposContas};saveConfig(f=>{const n=Object.assign({},f);delete n.grupos;delete n.gruposVistas;delete n.gruposContas;return n}).then(ok=>{render(true);refazer();
+        /* desfazer só enquanto os grupos continuam no padrão: se a pessoa já mexeu de novo, não passa por cima */
+        if(ok)avisoDesfazer('Grupos de volta ao padrão.',()=>saveConfig(f=>{if(f.grupos!==undefined||f.gruposContas!==undefined)return null;const n=Object.assign({},f);for(const k of Object.keys(antes))if(antes[k]!==undefined)n[k]=antes[k];return n}))})}},'Voltar ao padrão'):null),
+      h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));
+  mostraDlg(dlg);if(rolagem>0)dlg.scrollTop=rolagem}
+function formNomeGrupo(velho,salvar,G){
+  const dlg=$('#dlg'),K=Categoria.chave,inp=h('input',{type:'text',value:velho,'aria-label':'Nome do grupo',maxLength:30,autocomplete:'off'}),erro=h('p',{class:'note neg','aria-live':'polite'});
+  const ok=()=>{const n=nomeLimpo(inp.value);if(!n){erro.textContent='Escreva o nome do grupo.';return}if(n===velho){dlgGrupos();return}if(!K(n)){erro.textContent='Use letras ou números no nome do grupo.';return}
+    if(!grupoChaveOk(n)||G.some(o=>K(o.nome)===K(n)&&K(o.nome)!==K(velho))){erro.textContent='Já existe um grupo com esse nome.';return}
+    dlg.replaceChildren(h('div',{class:'folha gr-editor'},h('p',{class:'note'},'Salvando…')));salvar(n).then(()=>{if(dlg.open&&!dlg.querySelector('.gr-bloco'))dlgGrupos()})};
+  dlg.replaceChildren(h('form',{class:'folha',onsubmit(ev){ev.preventDefault();ok()}},h('h2',{id:'dlg-title'},'Renomear o grupo'),h('label',{class:'il-c'},h('span',null,'Nome'),inp),erro,
+    h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn ghost',onclick:()=>dlgGrupos()},'Cancelar'),h('button',{type:'submit',class:'btn primary'},'Salvar'))));
+  mostraDlg(dlg);try{inp.focus();inp.select()}catch(_){}}
+/* cartão dos Ajustes: resumo dos grupos e o botão que abre o editor */
+function cardGrupos(){if(typeof Categoria!=='object'||!Categoria.gruposDe)return null;const G=gruposAgora();
+  return cardDobra('cfg-grupos',false,'Grupos de gasto',G.length+(G.length===1?' grupo':' grupos'),null,h('p',{class:'note',style:'margin-bottom:8px'},'Somam várias categorias no quadro "Gastos por grupo" das Análises (Comer fora, Comida em casa, Carro...).'),
+    h('div',{class:'tags'},G.map(g=>h('span',{class:'tag'},g.nome+' · '+g.cats.length))),h('div',{class:'card-pe'},h('button',{type:'button',class:'btn small gr-editar',onclick:()=>dlgGrupos()},'Editar grupos')))}

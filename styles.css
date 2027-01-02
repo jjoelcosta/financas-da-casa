@@ -2448,3 +2448,24 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 .pc-dado.pc-cont{grid-column:1/-1}
 .cc-cont{display:block;font-weight:400;color:var(--muted)}
 .cc-cont{white-space:normal;max-width:8.5em;margin-left:auto;font-size:11px;line-height:1.25}
+
+/* ===== v102: Gastos por grupo ===== */
+.gr-casafora{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}
+.gr-casafora>span{display:flex;flex-direction:column;gap:2px;min-width:0;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--acc-bg,var(--accent-soft))}
+.gr-casafora small{font-size:12px;font-weight:600;color:var(--muted)}.gr-casafora b{font-size:17px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.gr-card .sc-nome{min-height:0}.gr-card .sc-ant{min-height:32px}
+.gr-vazios{margin-top:10px}
+.gr-folha h3.sub,.gr-editor h3.sub{margin:14px 0 6px}
+.gr-bloco{display:flex;flex-direction:column;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
+.gr-cab{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.gr-cab b{font-size:15px}.gr-cab .note{margin-right:auto}
+.gr-cab .btn{min-height:44px}
+.gr-add{width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--surface);color:inherit}
+.gr-criar{margin-top:12px}.gr-criar input{min-width:0;flex:1 1 auto;font-size:16px}
+.gr-erro:empty{display:none}
+.gr-contas-cfg{display:flex;flex-direction:column;gap:8px}
+.gr-conta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center}
+.gr-conta span{overflow-wrap:anywhere}
+.gr-conta select{min-height:44px;min-width:0;width:100%;font-size:16px;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:var(--surface);color:inherit}
+@media (max-width:345px){.gr-casafora b{font-size:15px}}
+/* na impressão e no PDF os cartões dos grupos saem (os das seções de Compras continuam de fora) */
+@media print{.sec-grade.gr-grade{display:grid!important}.gr-card{box-shadow:none;break-inside:avoid}}

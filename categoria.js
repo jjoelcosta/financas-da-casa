@@ -172,10 +172,61 @@ const ehLanche=t=>APPS.test(norm(t))||daLoja(t)===A.ifo;
 /* grupos da lista completa, para achar mais rápido */
 const GRUPOS=[['Alimentação',/^(mercado|supermerc|feira|acougue|padaria|restaurante|ifood|lanche|sorveteria|bares|bebidas)/],['Saúde e cuidados',/^(farmacia|saude|plano de saude|dentista|terapia|suplemento|otica|beleza|academia)/],
   ['Casa',/^(casa|moveis|produtos de limpeza|material de constr|ferramentas|cama|utensilios|lavanderia|aluguel|condominio|energia|agua|gas|internet|celular|telefone|diarista)/],['Compras',/^(vestuario|joias|eletronicos|compras online|livros|brinquedos|artigos esport|presentes|festas)/],
-  ['Transporte',/^(transporte(?! escolar)|uber|combust|manutencao do carro|pecas|estacionamento|ipva|seguro do carro|multas)/],['Família e estudo',/^(filhos|bebe|pets|veterinario|faculdade|cursos|escola|transporte escolar|mesada)/],['Lazer e viagens',/^(lazer|passeios|jogos|viagens|ferias|assinaturas)/],
+  ['Transporte',/^(transporte(?! escolar)|uber|combust|manutencao do carro|pecas|estacionamento|ipva|seguro do carro|multas|biciclet)/],['Família e estudo',/^(filhos|bebe|pets|veterinario|faculdade|cursos|escola|transporte escolar|mesada)/],['Lazer e viagens',/^(lazer|passeios|jogos|viagens|ferias|assinaturas)/],
   ['Contas, impostos e doações',/^(seguros|impostos|documentos|dividas|tarifas|doacoes|dizimo|ofertas)/]];
 function agrupar(lista){const g=GRUPOS.map(x=>({nome:x[0],itens:[]})),resto=[];for(const c of lista||[]){const i=GRUPOS.findIndex(x=>x[1].test(norm(c)));(i<0?resto:g[i].itens).push(c)}
   return g.concat({nome:'Outras',itens:resto}).filter(x=>x.itens.length)}
-const api={NOVAS,NOVAS54,daLoja,lojaPos,doItem,naLista,daNota,comNovas,comNovas54,ehLanche,agrupar,PAD0,RES0,A};
+/* ---------- v102: grupos de gasto (quadro "Gastos por grupo" das Análises) ----------
+   Um grupo soma várias categorias ("Comer fora" = Restaurante + iFood e lanches + Bares + Sorveteria). Cada categoria fica em um grupo só,
+   para a soma dos grupos ser o total gasto. A lista abaixo é o ponto de partida; a pessoa muda em Ajustes (config.grupos).
+   Padaria fica em "Comida em casa" (café da manhã e lanche da tarde em casa), como pedido. O que não casa com nenhum fica em "Sem grupo". */
+const GRUPOS_GASTO=[['Comida em casa',/^(mercado(?! (livre|pago))|mercadinho|supermerc|atacad|padaria|feira|hortifruti|acougue|peixaria|bebidas|cafe da manha|lanche da tarde)/],
+  ['Comer fora',/^(restaurante|ifood|delivery|lanch|bar( |$)|bares|barzinho|sorveteria|pizza|almoco|jantar)/],
+  ['Casa',/^(aluguel|condominio|energia|luz( |$)|iptu|agua( e |$)|gas( |$)|internet|celular( e |$)|telefone|diarista|casa( |$)|produtos de limpeza|moveis|material de constr|ferramentas|cama( |$)|utensilios|lavanderia)/],
+  ['Carro',/^(combust|gasolina|etanol|carro( |$)|manutencao do carro|mecanic|oficina|pneu|estacionamento|pedagio|pecas( e acess| do carro)|ipva|seguro do carro|multa)/],['Transporte',/^(uber|taxi|onibus|metro( |$)|passage|transporte(?! escolar))/],['Bicicleta',/^(biciclet|bike( |$))/],
+  ['Saúde',/^(farmacia|remedio|medic(o|os|a|as|amento|amentos)( |$)|saude|plano de saude|plano odonto|consulta|exame|hospital|psicolog|dentista|terapia|suplemento|otica)/],['Educação',/^(faculdade|curso|escola(?! de samba)|material escolar|mensalidade escolar|livros)/],
+  ['Filhos',/^(filhos?( |$)|crianca|fralda|brinquedos|bebe( |$)|mesada|creche|transporte escolar)/],
+  ['Pessoal',/^(vestuario|roupa|calcado|beleza|salao|cabeleireir|barbearia|academia|joias|artigos esport)/],['Pets',/^(pets?( |$)|pet ?shop|racao|cachorro|gato( |$)|veterinari)/],['Lazer',/^(lazer|passeio|jogo|cinema|streaming|netflix|viagem|viagens|ferias|assinaturas|festa)/],
+  ['Igreja e doações',/^(dizimo|doac|igreja|missoes|ofertas?$)/],['Contas e obrigações',/^(impostos?( |$)|dividas?( |$)|emprestimo|tarifas?( |$)|juros|taxas( |$)|seguros?( |$)|documentos)/]];
+/* regras que valem em qualquer lugar do nome, vistas antes das outras: "Revisão da bicicleta", "Peças da bike", "Conserto e revisão bicicleta" */
+const GRUPOS_ANTES=[[/(^| )(biciclet\w*|bikes?|e bike)( |$)/,'Bicicleta'],[/(^| )(veterinari\w*|pet ?shop)( |$)/,'Pets']];
+const SEM_GRUPO='Sem grupo',BICICLETA='Bicicleta';
+const grupoPadraoDe=cat=>{const n=norm(cat),a=GRUPOS_ANTES.find(x=>x[0].test(n));if(a)return a[1];const g=GRUPOS_GASTO.find(x=>x[1].test(n));return g?g[0]:''};
+/* os grupos de partida para a lista de categorias da pessoa (todos os 14, mesmo os que ficam vazios). "base" é o nome de fábrica do grupo:
+   fica guardado quando a pessoa renomeia o grupo ("Casa" -> "Moradia"), para as regras pelo nome continuarem achando o grupo */
+function gruposPadrao(cats){const L=GRUPOS_GASTO.map(x=>({nome:x[0],cats:[],base:x[0]}));for(const c of cats||[]){const g=grupoPadraoDe(c),o=g&&L.find(x=>x.nome===g);if(o&&!o.cats.includes(c))o.cats.push(c)}return L}
+/* o grupo que hoje faz o papel de um grupo de fábrica: o que tem essa base (mesmo renomeado) ou, sem base, o que tem esse nome */
+const grupoDeBase=(grupos,nomeFabrica)=>{const k=norm(nomeFabrica);return(grupos||[]).find(x=>x.base&&norm(x.base)===k)||(grupos||[]).find(x=>!x.base&&norm(x.nome)===k)||null};
+/* os grupos em uso: os salvos pela pessoa (config.grupos), senão os de partida. Categoria em dois grupos fica só no primeiro.
+   Categoria criada depois de a pessoa mexer nos grupos (não está em "vistas") entra sozinha no grupo de partida dela, se ele ainda existe;
+   a que a pessoa já viu e deixou de fora continua de fora (em "Sem grupo") */
+function gruposDe(salvos,vistas,cats){
+  if(!Array.isArray(salvos))return gruposPadrao(cats);
+  const usadas=new Set(),L=[];
+  for(const g of salvos){if(!g||typeof g.nome!=='string'||!g.nome.trim())continue;const nome=g.nome.trim();if(!norm(nome)||norm(nome)===norm(SEM_GRUPO)||L.some(x=>norm(x.nome)===norm(nome)))continue;
+    const cs=[];for(const c of Array.isArray(g.cats)?g.cats:[])if(typeof c==='string'&&c&&!usadas.has(c)){usadas.add(c);cs.push(c)}
+    const o={nome,cats:cs};if(typeof g.base==='string'&&g.base&&GRUPOS_GASTO.some(x=>x[0]===g.base)&&!L.some(x=>x.base===g.base))o.base=g.base;L.push(o)}
+  const vi=new Set(Array.isArray(vistas)?vistas:[]);
+  for(const c of cats||[]){if(usadas.has(c)||vi.has(c))continue;const g=grupoPadraoDe(c),o=g&&grupoDeBase(L,g);if(o){o.cats.push(c);usadas.add(c)}}
+  return L}
+const grupoDaCategoria=(cat,grupos)=>{const g=(grupos||[]).find(x=>x.cats.includes(cat));return g?g.nome:SEM_GRUPO};
+/* conta fixa não tem categoria: vai para o grupo que a pessoa escolheu (config.gruposContas, pelo nome da conta) ou, sem escolha,
+   para o que o nome indica ("Aluguel" e "Energia" em Casa, "Plano de saúde" em Saúde). Sem pista: "Sem grupo".
+   A ordem importa: bicicleta, pets e carro antes de casa ("Aluguel do carro" é Carro); parcela ou seguro do celular é conta, não casa */
+const CONTAS_GRUPO=[[/\b(biciclet\w*|bikes?)\b/,'Bicicleta'],[/\b(racao|pet|pets|veterinari\w*)\b/,'Pets'],
+  [/\b(seguro (do |de )?(carro|auto|veiculo)|seguro (auto|veicular)|ipva|licenciamento|(financiamento|parcela|prestacao|consorcio|aluguel) (do |de )?(carro|veiculo)|carro)\b/,'Carro'],
+  [/\b(parcela|prestacao|seguro) (do |de )?celular\b/,'Contas e obrigações'],
+  [/\b(aluguel|condominio|luz|energia|agua|esgoto|internet|celular|telefone|gas|iptu|diarista|tv por assinatura|financiamento imobiliario|(financiamento|prestacao|parcela|consorcio) (da |do |de )?(casa|imovel|apartamento|apto|ape|ap))\b/,'Casa'],
+  [/\b(escola|colegio|faculdade|cursos?|cursinho|academia de ingles|ingles|kumon|mensalidade escolar|creche)\b/,'Educação'],[/\b(plano de saude|plano odonto\w*|unimed|amil|hapvida|bradesco saude|sulamerica|saude|dentista|terapia|psicolog\w*|convenio)\b/,'Saúde'],
+  [/\b(academia|smart fit|gympass|wellhub|crossfit|natacao|pilates)\b/,'Pessoal'],[/\b(netflix|spotify|deezer|prime video|amazon prime|disney|hbo|hbo max|apple tv|paramount|globoplay|youtube|game pass|playstation plus|icloud|google one|streaming|assinaturas?)\b|^max$/,'Lazer'],
+  [/\b(dizimos?|ofertas?|doacao|doacoes|igreja|missoes)\b/,'Igreja e doações'],
+  [/\b(emprestimos?|financiamento|consorcio|impostos?|seguros?|tarifas?|anuidade|parcela|pensao|previdencia|cartao)\b/,'Contas e obrigações']];
+function grupoDaConta(nome,mapa,grupos){const k=norm(nome),acharNome=n=>(grupos||[]).find(x=>norm(x.nome)===norm(n));
+  if(mapa&&Object.prototype.hasOwnProperty.call(mapa,k)){const v=mapa[k],o=v&&acharNome(v);return o?o.nome:SEM_GRUPO}
+  const r=CONTAS_GRUPO.find(x=>x[0].test(k));let o=r&&grupoDeBase(grupos,r[1]);if(o)return o.nome;
+  /* conta com nome de categoria ("Dízimos e ofertas", "Manutenção do carro") ou de loja conhecida */
+  const p=grupoPadraoDe(nome);o=p&&grupoDeBase(grupos,p);if(o)return o.nome;
+  const c=daLoja(nome),g=c?grupoPadraoDe(c):'';o=g&&grupoDeBase(grupos,g);return o?o.nome:SEM_GRUPO}
+const api={NOVAS,NOVAS54,daLoja,lojaPos,doItem,naLista,daNota,comNovas,comNovas54,ehLanche,agrupar,PAD0,RES0,A,chave:norm,GRUPOS_GASTO,SEM_GRUPO,BICICLETA,grupoPadraoDe,gruposPadrao,gruposDe,grupoDeBase,grupoDaCategoria,grupoDaConta};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Categoria=api;
 })(typeof self!=='undefined'?self:this);
