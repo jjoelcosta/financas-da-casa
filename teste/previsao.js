@@ -19,7 +19,7 @@ function celula(v){if(v==null)return'';if(typeof v==='number')return isFinite(v)
 /* arquivo que o Excel, o Numbers e o Google Planilhas abrem: ponto e vírgula entre as colunas e marca de UTF-8 no começo (acentos) */
 function csv(linhas){return'\ufeff'+(linhas||[]).map(l=>(l||[]).map(celula).join(';')).join('\r\n')+'\r\n'}
 /* linhas (grupo, mes "aaaa-mm", centavos) viram uma tabela grupo x 12 meses do ano, com total; maiores primeiro */
-function matriz(itens,ano){const g={};for(const x of itens||[]){if(!x||!x.mes||String(x.mes).slice(0,4)!==String(ano))continue;const i=Number(String(x.mes).slice(5))-1;if(!(i>=0&&i<12))continue;
+function matriz(itens,ano){const g=Object.create(null);for(const x of itens||[]){if(!x||!x.mes||String(x.mes).slice(0,4)!==String(ano))continue;const i=Number(String(x.mes).slice(5))-1;if(!(i>=0&&i<12))continue;
     const k=x.grupo||'Sem nome',o=g[k]||(g[k]={grupo:k,meses:Array(12).fill(0),total:0});o.meses[i]+=R(x.valor);o.total+=R(x.valor)}
   return Object.values(g).sort((a,b)=>b.total-a.total||a.grupo.localeCompare(b.grupo,'pt-BR'))}
 const api={Previsao:{projetar,media},Planilha:{celula,csv,matriz}};

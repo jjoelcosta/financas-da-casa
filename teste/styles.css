@@ -2469,3 +2469,7 @@ form.lr .lr-det .seg.seg-form .seg-op[aria-pressed="true"]{background:var(--ink)
 @media (max-width:345px){.gr-casafora b{font-size:15px}}
 /* na impressão e no PDF os cartões dos grupos saem (os das seções de Compras continuam de fora) */
 @media print{.sec-grade.gr-grade{display:grid!important}.gr-card{box-shadow:none;break-inside:avoid}}
+
+/* v104: categoria de cada conta fixa (editor em Ajustes) */
+.cc-vai{display:block;font-size:13px;line-height:1.35;color:var(--muted);overflow-wrap:anywhere}
+.cc-vai.neg{color:var(--neg,#b3261e)}

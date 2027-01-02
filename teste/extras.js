@@ -22,7 +22,7 @@ const lancViagem=()=>{const out=rows('gastos').map(g=>({valor:Number(g.valor)||0
   forma:(g.forma||'')+(g.cartao?' '+g.cartao:''),marcador:g.marcador||'',grupo:g.grupo||'',ref:g,pagamento:!!parcConta(g)}));
   /* conta fixa com marcador entra pelo valor dela (data do pagamento; sem pagamento, o dia do vencimento) */
   for(const c of rows('contas'))if(c.marcador){const[y,mo]=c.mes.split('-').map(Number),ult=new Date(y,mo,0).getDate();
-    out.push({valor:contaValor(c)/100,data:c.pago&&dataReal(c.dataPago)?c.dataPago:c.mes+'-'+String(Math.min(c.dia||ult,ult)).padStart(2,'0'),categoria:'Conta fixa',descricao:c.nome||'',quem:c.quem||'',
+    out.push({valor:contaValor(c)/100,data:c.pago&&dataReal(c.dataPago)?c.dataPago:c.mes+'-'+String(Math.min(c.dia||ult,ult)).padStart(2,'0'),categoria:catDaConta(c)===SEM_CAT_CONTA?'Conta fixa':catDaConta(c),descricao:c.nome||'',quem:c.quem||'',
       forma:(c.forma||'')+(c.cartao?' '+c.cartao:''),marcador:c.marcador,grupo:'',ref:c,col:'contas',pagamento:!!parcConta(c)})}
   /* entrada com marcador (reembolso, ajuda de custo) abate do total da viagem */
   for(const e of rows('entradas'))if(e.marcador)out.push({valor:-(Number(e.valor)||0),data:e.data||'',categoria:'Reembolso ou entrada',descricao:e.descricao||e.tipo||'',quem:e.quem||'',forma:'',marcador:e.marcador,grupo:'',ref:e,col:'entradas'});
@@ -402,7 +402,7 @@ function abrirViagem(nome,op){
     r.porForma.length>1?h('div',null,h('h3',{class:'sub'},'Por forma de pagamento'),barras(r.porForma,'forma')):null,
     sem.length?h('button',{type:'button',class:'btn',onclick:()=>abrirSemMarcador(v)},'Há '+sem.length+(sem.length===1?' gasto sem marcador':' gastos sem marcador')+' de '+periodoViagem(v)):null,
     r.itens.length?h('div',{class:temPartes(v.nome)?'so-print':null},h('h3',{class:'sub'},r.itens.some(x=>x.col)?'Lançamentos':'Gastos'),h('div',{class:'rows cat-rows'},r.itens.slice().reverse().map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>{abrirLancViagem(x);voltarDepois(volta)},
-      icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.forma,dataBR(x.data),x.quem,x.partes&&x.partes.length>1?chip(x.partes.length+' parcelas','acc'):x.ref?chipParcConta(x.ref):null,x.col==='contas'&&x.ref?chipSitParc(x.ref):null,x.ref&&x.ref.parte?chip(x.ref.parte):null]}))))
+      icon:icone(x.categoria),meta:[x.descricao?x.categoria:'',x.col==='contas'?chip('Conta fixa','acc'):null,x.forma,dataBR(x.data),x.quem,x.partes&&x.partes.length>1?chip(x.partes.length+' parcelas','acc'):x.ref?chipParcConta(x.ref):null,x.col==='contas'&&x.ref?chipSitParc(x.ref):null,x.ref&&x.ref.parte?chip(x.ref.parte):null]}))))
       :h('p',{class:'empty'},'Nenhum lançamento com o marcador "'+v.nome+'" ainda.')];
   if(falta)setTimeout(()=>{const f=dlg.querySelector('.folha');if(f)vivaTela(f,v.nome,()=>abrirViagem(v.nome,op))},0);
   dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},v.nome),
@@ -467,13 +467,15 @@ let DIZn=null;const memoDiz=new Map(),ehDizimo=t=>{const s=String(t||'');let v=m
 /* lançamentos {grupo, mes, valor em reais} de cada quadro, nos meses pedidos */
 function lancEvo(tipo,ms){const set=new Set(ms),out=[];
   if(tipo==='contas'){for(const c of rows('contas'))if(set.has(c.mes))out.push({grupo:nomeLimpo(c.nome)||'Sem nome',mes:c.mes,valor:contaValor(c)/100})}
-  else if(tipo==='categorias'){for(const g of rows('gastos')){const mv=mesVisto(g);if(set.has(mv)&&!saiDepois(g))out.push({grupo:g.categoria||'Outros',mes:mv,valor:Number(g.valor)||0})}}
+  else if(tipo==='categorias'){for(const g of rows('gastos')){const mv=mesVisto(g);if(set.has(mv)&&!saiDepois(g))out.push({grupo:g.categoria||'Outros',mes:mv,valor:Number(g.valor)||0})}
+    /* v104: a conta fixa paga soma na categoria dela */
+    for(const c of rows('contas'))if(set.has(c.mes)&&!contaFolha(c)&&contaSaiu(c))out.push({grupo:catDaConta(c),mes:c.mes,valor:contaValor(c)/100})}
   else if(tipo==='entradas'){for(const e of rows('entradas'))if(set.has(e.mes)&&!entradaAReceber(e))out.push({grupo:e.tipo||'Outros',mes:e.mes,valor:Number(e.valor)||0})}
   else if(tipo==='salarios'){for(const e of rows('entradas'))if(set.has(e.mes)&&!entradaAReceber(e)&&norm(e.tipo||'')==='salario')out.push({grupo:e.quem||'Sem pessoa',mes:e.mes,valor:Number(e.valor)||0})}
   else if(tipo==='cartoes'){const ks=new Set();for(const g of rows('gastos'))if(isCredito(g.forma)&&set.has(g.mes))ks.add(cartaoKey(g));for(const c of rows('contas'))if(contaCredito(c)&&set.has(mesFaturaConta(c)))ks.add(cartaoKey(c));
     for(const m of ms)for(const k of ks){const t=totalFatura(m,k);if(t)out.push({grupo:k==='Crédito'?'Crédito sem cartão':k,mes:m,valor:t/100})}}
   else if(tipo==='dizimo'){for(const g of rows('gastos')){const mv=mesVisto(g);if(set.has(mv)&&!saiDepois(g)&&ehDizimo(g.categoria))out.push({grupo:g.categoria,mes:mv,valor:Number(g.valor)||0})}
-    for(const c of rows('contas'))if(set.has(c.mes)&&ehDizimo(c.nome))out.push({grupo:nomeLimpo(c.nome),mes:c.mes,valor:contaValor(c)/100})}
+    for(const c of rows('contas'))if(set.has(c.mes)&&!contaFolha(c)&&contaSaiu(c)&&(ehDizimo(c.nome)||ehDizimo(catDaConta(c))))out.push({grupo:nomeLimpo(c.nome),mes:c.mes,valor:contaValor(c)/100})}
   return out}
 const TIT_EVO={contas:'conta',categorias:'categoria',cartoes:'cartão',entradas:'tipo de entrada',salarios:'pessoa'};
 /* subir é bom só para entradas; em dízimos e ofertas a cor é neutra */
@@ -1617,23 +1619,23 @@ function dadosAno(ano){const ms=Array.from({length:12},(_,i)=>ano+'-'+pad(i+1)),
   const mz=(L,grupo,valor,mes)=>Planilha.matriz(L.map(x=>({grupo:grupo(x),mes:mes?mes(x):x.mes,valor:valor(x)})),ano);
   const ir=RE_IR.map(([nome,re])=>{const itens=[];
       for(const g of G)if(re.test(norm((g.categoria||'')+' '+(g.descricao||''))))itens.push({data:g.data,nome:g.descricao||g.categoria,valor:cents(g.valor)});
-      for(const c of C)if(re.test(norm(c.nome||'')))itens.push({data:c.dataPago||dataItem(c),nome:c.nome,valor:contaValor(c)});
+      for(const c of C)if(re.test(norm((c.nome||'')+' '+catDaConta(c))))itens.push({data:c.dataPago||dataItem(c),nome:c.nome,valor:contaValor(c)});
       for(const r of R)if(re.test(norm((r.tipo||'')+' '+(r.nome||'')))&&cents(r.valor)>0)itens.push({data:r.data,nome:r.nome,valor:cents(r.valor)});
       return{nome,itens:itens.sort((a,b)=>(a.data||'').localeCompare(b.data||'')),total:sum(itens,x=>x.valor)}}).filter(x=>x.itens.length);
   return{ano,meses,tot,E,G,C,R,ir,tipos:mz(E.filter(x=>!entradaAReceber(x)),x=>x.tipo||'Outros',x=>cents(x.valor)),salarios:mz(E.filter(x=>!entradaAReceber(x)&&norm(x.tipo||'')==='salario'),x=>x.quem||'Sem pessoa',x=>cents(x.valor)),
-    cats:mz(G,x=>x.categoria||'Outros',x=>cents(x.valor),mesVisto),fixas:mz(C,x=>nomeLimpo(x.nome)||'Sem nome',contaValor)}}
+    cats:mz(comContas(G,C),x=>x.categoria||'Outros',x=>cents(x.valor),mesVisto),fixas:mz(C,x=>nomeLimpo(x.nome)||'Sem nome',contaValor)}}
 const MES3=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 function csvLancamentos(d){const L=[['Tipo','Data','Mês','Descrição','Categoria ou tipo','Forma de pagamento','Cartão','Local','Quem','Parcela','Marcador','Valor','Situação','Parte']],dt=x=>x?dataBR(x):'';
   for(const e of d.E)L.push(['Entrada',dt(e.data),e.mes,e.descricao||e.tipo||'',e.tipo||'','','',localNome(e.local)||'',e.quem||'','',e.marcador||'',cents(e.valor)/100,entradaAReceber(e)?'a receber':'',e.marcador&&e.parte||'']);
   for(const g of d.G){const cr=isCredito(g.forma);L.push(['Gasto',dt(g.data),mesVisto(g),g.descricao||'',g.categoria||'',g.forma||'',g.cartao||'',cr?'':localNome(g.local)||'',g.quem||'',g.parcelas>1&&g.parcela?g.parcela+'/'+g.parcelas:'',g.marcador||'',-cents(g.valor)/100,cr?'fatura de '+mesAbr(g.mes):'',g.marcador&&g.parte||''])}
-  for(const c of d.C)L.push(['Conta fixa',dt(c.dataPago||dataItem(c)),c.mes,c.nome||'','Conta fixa',c.forma||'',c.cartao||'',contaCredito(c)?'':localNome(c.local)||'',c.quem||'','',c.marcador||'',-contaValor(c)/100,contaCredito(c)?'no cartão':'paga',c.marcador&&c.parte||'']);
+  for(const c of d.C)L.push(['Conta fixa',dt(c.dataPago||dataItem(c)),c.mes,c.nome||'',catDaConta(c),c.forma||'',c.cartao||'',contaCredito(c)?'':localNome(c.local)||'',c.quem||'','',c.marcador||'',-contaValor(c)/100,contaCredito(c)?'no cartão':'paga',c.marcador&&c.parte||'']);
   for(const r of d.R)L.push(['Reserva',dt(r.data),r.mes,r.nome||'',r.tipo||'','','',localNome(r.local)||'',r.quem||'','','',-cents(r.valor)/100,cents(r.valor)<0?'resgate':'aporte','']);
   const cab=L.shift();L.sort((a,b)=>a[2].localeCompare(b[2])||a[1].split('/').reverse().join('').localeCompare(b[1].split('/').reverse().join('')));return Planilha.csv([cab].concat(L))}
 function csvResumo(d){const L=[['Finanças da casa: resumo de '+d.ano],[],['Mês','Entradas','Gastos','Contas fixas','Reservas','Resultado']],r=c=>c/100;
   for(const m of d.meses)L.push([MES3[Number(m.mes.slice(5))-1]+'/'+String(d.ano).slice(2),r(m.entradas),r(m.gastos),r(m.contas),r(m.reservas),r(m.resultado)]);
   L.push(['Total',r(d.tot.entradas),r(d.tot.gastos),r(d.tot.contas),r(d.tot.reservas),r(d.tot.resultado)]);
   const bloco=(t,M)=>{if(!M.length)return;L.push([],[t].concat(MES3,['Total']));for(const x of M)L.push([x.grupo].concat(x.meses.map(r),[r(x.total)]))};
-  bloco('Entradas por tipo',d.tipos);bloco('Salário por pessoa',d.salarios);bloco('Gastos por categoria',d.cats);bloco('Contas fixas',d.fixas);
+  bloco('Entradas por tipo',d.tipos);bloco('Salário por pessoa',d.salarios);bloco('Gastos e contas fixas por categoria',d.cats);bloco('Contas fixas (já somadas nas categorias acima)',d.fixas);
   for(const g of d.ir){L.push([],[g.nome,'Data','Valor']);for(const x of g.itens)L.push([x.nome,x.data?dataBR(x.data):'',r(x.valor)]);L.push(['Total','',r(g.total)])}
   return Planilha.csv(L)}
 /* entrega o arquivo: no celular abre a folha de compartilhar (Salvar em Arquivos, Numbers, Excel); no computador, baixa */
@@ -1655,7 +1657,7 @@ function dlgRelatorioAno(ano){ensureYear(ano);ensureYear(ano+1);ensureYear(ano-1
       tab(['Mês','Entradas (R$)','Saídas (R$)','Resultado (R$)'],d.meses.map(m=>h('tr',null,h('td',null,MES3[Number(m.mes.slice(5))-1]),td(m.entradas),td(m.gastos+m.contas+m.reservas),td(m.resultado,m.resultado<0?'neg':''))),
         h('tr',null,h('td',null,'Total'),td(d.tot.entradas),td(d.tot.gastos+d.tot.contas+d.tot.reservas),td(d.tot.resultado,d.tot.resultado<0?'neg':'')))),
     lista('Entradas por tipo',d.tipos,'Nenhuma entrada no ano.'),d.salarios.length?lista('Salário por pessoa',d.salarios,''):null,
-    lista('Gastos por categoria',d.cats,'Nenhum gasto no ano.'),lista('Contas fixas',d.fixas,'Nenhuma conta fixa paga no ano.'),
+    lista('Gastos e contas fixas por categoria',d.cats,'Nenhum gasto no ano.'),lista('Contas fixas (já somadas nas categorias acima)',d.fixas,'Nenhuma conta fixa paga no ano.'),
     h('section',{class:'vc-sec rel-sec'},h('div',{class:'itens-cab'},h('span',{class:'lbl'},'Para conferir na declaração do imposto de renda')),
       d.ir.length?d.ir.map(g=>h('details',{class:'rel-ir'},h('summary',null,h('span',null,g.nome+' ('+g.itens.length+')'),h('b',{class:'num'},brl(g.total))),
         h('div',{class:'vg-dados prev-lst'},g.itens.map(x=>h('div',{class:'vg-lin'},h('span',null,(x.data?diaMes(x.data)+' · ':'')+x.nome),h('b',{class:'num'},brl(x.valor))))))):h('p',{class:'note'},'Nada lançado em saúde, educação, doações ou previdência neste ano.'),
@@ -1880,12 +1882,14 @@ function gastosAvisos0(){const ap=cfgComercios().apelidos,memo={},destino=nome=>
 const entradasAvisos=()=>porDesenho('avE',()=>fixaAv(entradasAvisos0()));
 const entradasAvisos0=()=>rows('entradas').map(e=>({id:e.id,data:e.data||'',mes:e.mes,valor:cents(e.valor),categoria:e.tipo||'',nome:nomeLimpo(e.descricao),chave:'',quem:e.quem||'',marcador:e.marcador||'',ref:e}));
 const contasAvisos=()=>porDesenho('avC',()=>fixaAv(contasAvisos0()));
-const contasAvisos0=()=>rows('contas').filter(c=>contaQuitada(c)&&!contaFolha(c)&&contaCobrada(c)).map(c=>({id:c.id,data:c.pago&&c.dataPago||dataItem(c),mes:c.mes,valor:contaValor(c),categoria:'',nome:nomeLimpo(c.nome),chave:'',ref:c}));
+const contasAvisos0=()=>rows('contas').filter(c=>!contaFolha(c)&&contaSaiu(c)).map(c=>({id:c.id,saiu:true,data:c.pago&&c.dataPago||dataItem(c),mes:c.mes,valor:contaValor(c),categoria:catDaConta(c),marcador:c.marcador||'',nome:nomeLimpo(c.nome),chave:'',ref:c}));
+/* as contas pagas que já têm categoria, para comparar cada categoria com o normal dela */
+const fixasComCat=()=>contasAvisos().filter(x=>x.categoria!==SEM_CAT_CONTA);
 /* o que ainda falta carregar para as contas dos avisos: um ano para trás e a fatura de até dois meses à frente */
 function faltaAvisos(m){if(S.mode!=='cloud')return[];const ys=[...new Set([addMes(m,-12),m,addMes(m,2)].map(anoDe))];ys.forEach(ensureYear);return faltando(ys.flatMap(y=>YEARLY.map(c=>keyOf(c,y))))}
 const contasParaAvisos=()=>{const de=addMes(S.mesHoje,-5),o={};for(const c of rows('contas'))if(c.mes>=de)o[norm(nomeLimpo(c.nome))]={nome:nomeLimpo(c.nome),valor:contaValor(c)};return Object.values(o)};
 const assinAvisos=G=>Avisos.assinaturas(G,{hoje:hoje(),ignorar:cfgAvisos().ignorar,contas:contasParaAvisos()});
-const alertasAvisos=G=>Avisos.alertas(G,hoje(),cfgAvisos().vistos[S.mesHoje]);
+const alertasAvisos=G=>Avisos.alertas(G,hoje(),cfgAvisos().vistos[S.mesHoje],fixasComCat());
 const plural=(n,um,varios)=>n+' '+(n===1?um:varios);
 
 /* lista de gastos tocáveis (cada linha abre o lançamento) */
@@ -1933,7 +1937,7 @@ function cardAvisos(m){if(!temAvisos()||m>S.mesHoje)return null;
   /* v86: o saldo dos locais (quando há locais e tudo já carregou) entra na frase do resumo, para explicar a diferença entre a sobra do mês e o saldo */
   let saldoHoje=null;try{const sl=typeof saldosLocais==='function'&&typeof locais==='function'&&locais().length?saldosLocais(m):null;if(sl&&!sl.falta&&sl.total)saldoHoje=sl.total.fim}catch(_){}
   /* v90: entradas e gastos do resumo são os mesmos números da tela (calc): a parcela no crédito conta no mês da fatura desde o dia 1, como em "Saídas" */
-  const cM=calc(m),fr=Avisos.resumo({gastos:G,entradas:entradasAvisos(),contas:cM.contasPagas,reservas:cM.reservas,saldo:saldoHoje,totais:{entradas:cM.entradas,gastos:cM.gastos}},m,hoje());
+  const cM=calc(m),fr=Avisos.resumo({gastos:G,fixas:fixasComCat(),contasPagas:contasAvisos(),entradas:entradasAvisos(),contas:cM.contasPagas,reservas:cM.reservas,saldo:saldoHoje,totais:{entradas:cM.entradas,gastos:cM.gastos}},m,hoje());
   const parte=(t,...c)=>h('section',{class:'av-parte'},h('h3',null,t),c);
   const frases=fr.length?parte('Resumo',h('ul',{class:'av-frases num'},fr.map(f=>h('li',null,f.texto)))):null;
   if(!atual)return fr.length?cardDobra('avisos',false,'Avisos','resumo do mês',null,frases):null;
@@ -1964,7 +1968,7 @@ function corpoAssinaturas(as){
       '"Aumentou": o último valor ficou 5% ou mais acima do anterior. "Não veio": passaram mais de 3 dias da data de costume. Depois de um mês e meio sem cobrança, sai da lista.')]}
 
 /* campo "Pergunte": frases simples, respondidas com os lançamentos de todos os anos */
-const dadosPergunta=()=>({gastos:gastosAvisos(),entradas:entradasAvisos(),contas:contasAvisos(),categorias:cfg().categorias,tiposEntrada:cfg().tiposEntrada});
+const dadosPergunta=()=>({gastos:gastosAvisos(),entradas:entradasAvisos(),contas:contasAvisos(),fixasNoGasto:true,categorias:cfg().categorias,tiposEntrada:cfg().tiposEntrada});
 function respostaPergunta(q,d){const r=Avisos.responder(q,d,hoje()),p=(...t)=>h('p',{class:'note'},t);
   const cfx=!r.ok&&r.motivo==='assunto'&&r.termo?rows('contas').find(c=>c.nome&&norm(c.nome).includes(norm(r.termo))):null;
   if(cfx)return h('div',{class:'av-resp nao'},h('b',null,'"'+cfx.nome+'" é uma conta fixa.'),p('Nas perguntas entram só as contas fixas já pagas, e esta ainda não foi paga no período. Veja o valor previsto em Planejar, na parte Contas.'));
@@ -1980,7 +1984,8 @@ function respostaPergunta(q,d){const r=Avisos.responder(q,d,hoje()),p=(...t)=>h(
     r.periodo.suposto?p('A pergunta não dizia o período: usei este mês.'):null,
     r.programados?p(plural(r.programados,'lançamento','lançamentos')+' com data depois de hoje '+(r.programados===1?'ficou':'ficaram')+' de fora.'):null,
     a&&a.tambem?p('Contei '+(a.tipo==='categoria'?'a categoria inteira':'o marcador inteiro')+'. Para um lugar só, escreva "loja '+a.tambem+'".'):null,
-    !ent&&!conta&&!a?p('Contas fixas não entram nesta conta.'):null,r.n?[cx,mais]:null)}
+    a&&a.categoria?p('Contei só a conta. Para a categoria inteira, escreva "quanto gastei com categoria '+a.categoria.toLowerCase()+'".'):null,
+    r.comFixas&&r.lista.some(x=>x.ref&&'planejado' in x.ref)?p('Inclui '+plural(r.lista.filter(x=>x.ref&&'planejado' in x.ref).length,'conta fixa paga','contas fixas pagas')+': '+brl(sum(r.lista.filter(x=>x.ref&&'planejado' in x.ref),x=>x.valor))+'.'):null,r.n?[cx,mais]:null)}
 function quadroPergunte(){const falta=anosTodos();
   if(falta.length)return cardDobra('av-pergunte',true,'Pergunte',null,null,aguardando(falta,'os lançamentos de todos os anos'));
   const d=dadosPergunta(),saida=h('div',{'aria-live':'polite'}),campo=h('input',{type:'text',id:'av-q',class:'av-q',maxlength:'160',autocomplete:'off',enterkeyhint:'search',placeholder:'Ex.: quanto gastei no mercado?','aria-label':'Sua pergunta',value:S.avTexto||'',oninput(){S.avTexto=campo.value}});
@@ -2013,11 +2018,21 @@ const gruposAgora=()=>{const c=cfg();return Categoria.gruposDe(c.grupos,c.grupos
 const grupoDoGasto=(cat,grupos,lista,vistas)=>{const g=Categoria.grupoDaCategoria(cat,grupos);if(g!==Categoria.SEM_GRUPO||lista.includes(cat)||vistas.includes(cat))return g;
   const p=Categoria.grupoPadraoDe(cat),o=p&&Categoria.grupoDeBase(grupos,p);return o?o.nome:g};
 /* os dicionários não herdam nada (Object.create(null)): um grupo, uma categoria ou uma conta chamada "constructor" ou "toString" é um nome como outro qualquer */
+/* grupo de uma conta fixa: a escolha feita para ela em "Editar grupos"; senão o grupo da categoria dela; senão o que o nome indica */
+function grupoDaContaAgora(x,grupos,c,vistas){const n=nomeLimpo(x.nome)||'Conta',mapa=c.gruposContas||{},k=Categoria.chave(n);
+  if(Object.prototype.hasOwnProperty.call(mapa,k))return Categoria.grupoDaConta(n,mapa,grupos);
+  const cat=catDaConta(x);if(cat!==SEM_CAT_CONTA){const g=grupoDoGasto(cat,grupos,c.categorias||[],vistas);
+    /* "Financiamento do carro", "Parcela do apartamento": a categoria é genérica (dívidas) e o nome diz melhor o grupo */
+    if(!catContaEscolhida(n)&&/^(divida|emprestimo)/.test(norm(cat))){const p=Categoria.grupoDaConta(n,mapa,grupos);const o=p!==Categoria.SEM_GRUPO&&grupos.find(z=>z.nome===p);if(o&&norm(o.base||o.nome)!==norm('Contas e obrigações'))return p}
+    if(g!==Categoria.SEM_GRUPO||vistas.includes(cat))return g}
+  return Categoria.grupoDaConta(n,mapa,grupos)}
 function somaGrupos(D,grupos){const c=cfg(),mapa=c.gruposContas||{},vistas=Array.isArray(c.gruposVistas)?c.gruposVistas:[],T=Object.create(null),
     de=n=>T[n]||(T[n]={nome:n,total:0,cats:Object.create(null),contas:Object.create(null),G:[],C:[]});
   for(const x of D.G){const k=x.categoria||'Outros',o=de(grupoDoGasto(k,grupos,c.categorias,vistas)),v=cents(x.valor);o.total+=v;o.cats[k]=(o.cats[k]||0)+v;o.G.push(x)}
   /* a mesma conta escrita de jeitos diferentes ("Luz", "LUZ") soma numa linha só */
-  for(const x of D.C){const n=nomeLimpo(x.nome)||'Conta',kk=Categoria.chave(n)||n,o=de(Categoria.grupoDaConta(n,mapa,grupos)),v=contaValor(x),r=o.contas[kk]=o.contas[kk]||{nome:n,v:0};o.total+=v;r.v+=v;o.C.push(x)}
+  /* v104: a conta fixa com categoria soma na categoria dela, dentro do grupo; a que ainda não tem fica em "Contas fixas pagas" */
+  for(const x of D.C){const n=nomeLimpo(x.nome)||'Conta',kk=Categoria.chave(n)||n,cat=catDaConta(x),o=de(grupoDaContaAgora(x,grupos,c,vistas)),v=contaValor(x);o.total+=v;o.C.push(x);
+    if(cat!==SEM_CAT_CONTA)o.cats[cat]=(o.cats[cat]||0)+v;else{const r=o.contas[kk]=o.contas[kk]||{nome:n,v:0};r.v+=v}}
   return T}
 const ICO_GRUPO={'comida em casa':'carrinho','comer fora':'talheres','casa':'casa','carro':'carro','transporte':'onibus','bicicleta':'bicicleta','saude':'coracao','educacao':'livro','filhos':'estrela','pessoal':'camisa',
   'pets':'pata','lazer':'ticket','contas e obrigacoes':'recibo'};
@@ -2053,7 +2068,7 @@ function dlgGrupo(o,x,rolagem){
     cats.length?[h('h3',{class:'sub'},'Categorias'),h('div',{class:'rows gr-cats'},cats.map(([n,v])=>row({title:n,value:brl(v),acao:'ver',icon:icone(n),meta:[pct(v,o.total)+' do grupo'],
       /* v103: Voltar na janela da categoria devolve a esta janela do grupo, na mesma altura */
       onclick:()=>{const alt=dlg.scrollTop;dlgCategoria({voltar:()=>{/* o grupo reabre com os números de agora (um gasto pode ter mudado, aqui ou no outro celular) */
-          const D2=dadosPeriodo(x.P),o2=somaGrupos(D2,gruposAgora())[o.nome];if(!o2){dlg.close();return}dlgGrupo(o2,Object.assign({},x,{D:D2,total:D2.gastos+D2.contas}),alt)},nome:n,titulo:x.P.label,rotTotal:'Total do período',L:x.D.G.filter(g=>(g.categoria||'Outros')===n),total:x.D.gastos,ant:null,variosAnos:false})}})))]:null,
+          const D2=dadosPeriodo(x.P),o2=somaGrupos(D2,gruposAgora())[o.nome];if(!o2){dlg.close();return}dlgGrupo(o2,Object.assign({},x,{D:D2,total:D2.gastos+D2.contas}),alt)},nome:n,titulo:x.P.label,rotTotal:'Total do período',L:o.G.filter(g=>(g.categoria||'Outros')===n).concat(o.C.map(contaGasto).filter(g=>g.categoria===n)),total:x.D.gastosC,ant:null,variosAnos:false})}})))]:null,
     contas.length?[h('h3',{class:'sub'},'Contas fixas pagas'),h('div',{class:'rows gr-contas'},contas.map(([n,v])=>linha(n,v,pct(v,o.total)+' do grupo')))]:null,
     lugares.length?[h('h3',{class:'sub'},'Onde mais gastou'),h('div',{class:'rows gr-lugares'},lugares.map(r=>linha(r.nome,r.v,r.n+(r.n===1?' vez':' vezes'))))]:null,
     h('div',{class:'actions'},h('div',{class:'left'},h('button',{type:'button',class:'btn small ghost',onclick:()=>dlgGrupos()},'Editar grupos')),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));
@@ -2093,10 +2108,10 @@ function dlgGrupos(rolagem){
     h('div',{class:'gr-bloco gr-sem'},h('div',{class:'gr-cab'},h('b',null,SEM),h('span',{class:'note num'},soltas.length+(soltas.length===1?' categoria':' categorias'))),
       h('div',{class:'tags'},soltas.length?soltas.map(z=>h('span',{class:'tag'},z)):h('span',{class:'note'},'Todas as categorias estão em algum grupo.'))),
     h('form',{class:'addline gr-criar',onsubmit(ev){ev.preventDefault();criar()}},inpNovo,h('button',{class:'btn',type:'submit'},'Criar grupo')),erro,
-    nomesC.length?[h('h3',{class:'sub'},'Contas fixas'),h('p',{class:'note'},'Conta fixa não tem categoria. Escolha o grupo de cada uma; sem escolha, o app usa o que o nome indica.'),
-      h('div',{class:'gr-contas-cfg'},nomesC.map(n=>{const k=K(n),at=Categoria.grupoDaConta(n,mapa,G),fixo=Object.prototype.hasOwnProperty.call(mapa,k);
+    nomesC.length?[h('h3',{class:'sub'},'Contas fixas'),h('p',{class:'note'},'A conta fixa segue o grupo da categoria dela. Aqui você pode pôr uma conta em outro grupo; sem escolha, vale o da categoria (ou, sem categoria, o que o nome indica).'),
+      h('div',{class:'gr-contas-cfg'},nomesC.map(n=>{const k=K(n),fixo=Object.prototype.hasOwnProperty.call(mapa,k),at=fixo?'':grupoDaContaAgora({nome:n},G,Object.assign({},c,{gruposContas:{}}),Array.isArray(c.gruposVistas)?c.gruposVistas:[]);
         const s=h('select',{'aria-label':'Grupo da conta '+n,onchange(){const v=s.value;salvar(B=>B,f=>{const m=Object.assign({},f.gruposContas||{});if(v==='__auto')delete m[k];else m[k]=v;return{gruposContas:m}})}},
-          h('option',{value:'__auto',selected:!fixo},'Pelo nome'+(fixo?'':' ('+at+')')),G.map(o=>h('option',{value:o.nome,selected:fixo&&K(mapa[k])===K(o.nome)},o.nome)),h('option',{value:'',selected:fixo&&!G.some(o=>K(o.nome)===K(mapa[k]))},SEM));
+          h('option',{value:'__auto',selected:!fixo},'Pela categoria'+(fixo?'':' ('+at+')')),G.map(o=>h('option',{value:o.nome,selected:fixo&&K(mapa[k])===K(o.nome)},o.nome)),h('option',{value:'',selected:fixo&&!G.some(o=>K(o.nome)===K(mapa[k]))},SEM));
         return h('label',{class:'gr-conta'},h('span',null,n),s)}))]:null,
     h('div',{class:'actions'},h('div',{class:'left'},Array.isArray(c.grupos)||c.gruposContas?h('button',{type:'button',class:'btn small ghost gr-padrao',onclick(){const antes={grupos:c.grupos,gruposVistas:c.gruposVistas,gruposContas:c.gruposContas};saveConfig(f=>{const n=Object.assign({},f);delete n.grupos;delete n.gruposVistas;delete n.gruposContas;return n}).then(ok=>{render(true);refazer();
         /* desfazer só enquanto os grupos continuam no padrão: se a pessoa já mexeu de novo, não passa por cima */
@@ -2115,3 +2130,21 @@ function formNomeGrupo(velho,salvar,G){
 function cardGrupos(){if(typeof Categoria!=='object'||!Categoria.gruposDe)return null;const G=gruposAgora();
   return cardDobra('cfg-grupos',false,'Grupos de gasto',G.length+(G.length===1?' grupo':' grupos'),null,h('p',{class:'note',style:'margin-bottom:8px'},'Somam várias categorias no quadro "Gastos por grupo" das Análises (Comer fora, Comida em casa, Carro...).'),
     h('div',{class:'tags'},G.map(g=>h('span',{class:'tag'},g.nome+' · '+g.cats.length))),h('div',{class:'card-pe'},h('button',{type:'button',class:'btn small gr-editar',onclick:()=>dlgGrupos()},'Editar grupos')))}
+
+/* ---------- v104: categoria das contas fixas ----------
+   Conta fixa é gasto planejado: paga, soma na categoria dela. A escolha é por nome de conta (config.catsContas) e vale para todos os meses.
+   Cada mudança é gravada na hora; "Automática" volta ao que o nome indica. */
+function nomesContas(){const v=new Set(),L=[];for(const x of rows('contas')){if(contaFolha(x))continue;const n=nomeLimpo(x.nome),k=Categoria.chave(n);if(n&&k&&!v.has(k)){v.add(k);L.push(n)}}return L.sort((a,b)=>a.localeCompare(b,'pt-BR'))}
+function dlgCatsContas(rolagem){const dlg=$('#dlg'),c=cfg(),nomes=nomesContas(),refaz=()=>{if(dlg.open&&dlg.querySelector('.cc-editor'))dlgCatsContas(dlg.scrollTop)};
+  dlg.replaceChildren(h('div',{class:'folha cc-editor'},h('h2',{id:'dlg-title'},'Categoria das contas fixas'),
+    h('p',{class:'note'},'Conta fixa é gasto planejado. Depois de paga, ela soma na categoria escolhida aqui: em "Gastos por categoria", nos limites e nos grupos. A escolha vale para a conta com esse nome em todos os meses.'),
+    nomes.length?h('div',{class:'gr-contas-cfg'},nomes.map(n=>{const esc=catContaEscolhida(n),auto=catAutoConta(n);
+      const s=h('select',{'aria-label':'Categoria da conta '+n,onchange(){salvaCatConta(n,s.value).then(ok=>{render(true);refaz();if(!ok)toast('Não foi possível salvar agora. Tente de novo.')},()=>{refaz();toast('Não foi possível salvar agora. Tente de novo.')})}},
+        h('option',{value:CAT_AUTO,selected:!esc},'Automática'),c.categorias.map(z=>h('option',{value:z,selected:esc===z},z)));
+      return h('label',{class:'gr-conta'+(!esc&&!auto?' cc-falta':'')},h('span',null,n,h('small',{class:'cc-vai'+(!esc&&!auto?' neg':'')},esc||auto||'Sem categoria: escolha')),s)})):h('p',{class:'empty'},'Nenhuma conta fixa cadastrada ainda. Ao cadastrar, a categoria é escolhida no próprio formulário.'),
+    h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));
+  mostraDlg(dlg);if(rolagem)dlg.scrollTop=rolagem}
+function cardCatsContas(){if(typeof Categoria!=='object'||!Categoria.daConta)return null;const nomes=nomesContas(),falta=nomes.filter(n=>!catContaEscolhida(n)&&!catAutoConta(n)).length;
+  return cardDobra('cfg-cats-contas',false,'Categoria das contas fixas',nomes.length?nomes.length+(nomes.length===1?' conta':' contas')+(falta?' · '+falta+' sem categoria':''):null,null,
+    h('p',{class:'note',style:'margin-bottom:8px'},'Cada conta fixa paga soma na categoria dela, como um gasto. O app sugere pelo nome da conta e você pode trocar.'),
+    h('div',{class:'card-pe'},h('button',{type:'button',class:'btn small cc-editar',onclick:()=>dlgCatsContas()},'Ver e escolher')))}

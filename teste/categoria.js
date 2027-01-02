@@ -226,17 +226,35 @@ const grupoDaCategoria=(cat,grupos)=>{const g=(grupos||[]).find(x=>x.cats.includ
 const CONTAS_GRUPO=[[/^tv$/,'Casa'],[/\b(biciclet\w*|bikes?)\b/,'Bicicleta'],[/\b(racao|pet|pets|veterinari\w*)\b/,'Pets'],
   [/\b(seguro (do |de )?(carro|auto|veiculo)|seguro (auto|veicular)|ipva|licenciamento|(financiamento|parcela|prestacao|consorcio|aluguel) (do |de )?(carro|veiculo)|carro)\b/,'Carro'],
   [/\b(parcela|prestacao|seguro) (do |de )?celular\b/,'Contas e obrigações'],
-  [/\b(aluguel|condominio|luz|energia|agua|esgoto|internet|celular|telefone|gas|iptu|diarista|tv por assinatura|tv a cabo|financiamento imobiliario|(financiamento|prestacao|parcela|consorcio) (da |do |de )?(casa|imovel|apartamento|apto|ape|ap))\b/,'Casa'],
+  [/\b(aluguel|condominio|luz|energia|agua|esgoto|internet|celular|telefone|ga[sz]|iptu|diarista|tv por assinatura|tv a cabo|financiamento imobiliario|(financiamento|prestacao|parcela|consorcio) (da |do |de )?(casa|imovel|apartamento|apto|ape|ap))\b/,'Casa'],
   [/\b(escola|colegio|faculdade|cursos?|cursinho|academia de ingles|ingles|kumon|mensalidade escolar|creche)\b/,'Educação'],[/\b(plano de saude|plano odonto\w*|unimed|amil|hapvida|bradesco saude|sulamerica|saude|dentista|terapia|psicolog\w*|convenio)\b/,'Saúde'],
   [/\b(academia|smart fit|gympass|wellhub|crossfit|natacao|pilates)\b/,'Pessoal'],[/\b(netflix|spotify|deezer|prime video|amazon prime|disney|hbo|hbo max|apple tv|paramount|globoplay|youtube|game pass|playstation plus|icloud|google one|streaming|assinaturas?)\b|^max$/,'Lazer'],
   [/\b(dizimos?|ofertas?|doacao|doacoes|igreja|missoes)\b/,'Igreja e doações'],
   [/\b(emprestimos?|financiamento|consorcio|impostos?|seguros?|tarifas?|anuidade|parcela|pensao|previdencia|cartao)\b/,'Contas e obrigações']];
+/* v104: a categoria que o nome de uma conta fixa indica ("Energia" -> Energia elétrica, "Gás" -> Gás de cozinha), dentro da lista da pessoa
+   (ou a vizinha que ela tem). Primeiro o nome igual ao de uma categoria; depois as regras; depois a loja conhecida. '' quando não há pista */
+const CONTAS_CAT=[[/\b(aluguel|locacao|ga[sz]) (do |de )?(carro|veiculo)s?\b|\bcarro ga[sz]\b|\bbaba eletronica\b|\bar cond\w*/,''],[/\bsky ?fit\b/,A.aca],[/\binternet (fixa|fibra|residencial)\b|\bcombo\b.*\binternet\b|\binternet e (tv|celular)\b|\binternet tv\b/,A.int],[/\bagua (mineral|de coco)\b/,''],[/\b(biciclet\w*|bikes?)\b/,'Bicicleta'],[/\bveterinari\w*\b/,A.vet],[/\b(racao|pets?)\b/,'Pets'],
+  [/\b(diaristas?|faxina|faxineiras?|empregadas?|babas?)\b/,A.dia],
+  [/\bseguro (do |de )?(carro|auto|veiculo)\b|\bseguro (auto|veicular)\b/,A.seg],[/\bseguros? (do |de )?celular\b/,'Seguros'],[/\b(ipva|licenciamento)\b/,A.ipv],
+  [/\binternet\b.*\b(celular|cel|movel|pos|chip|dados)\b|\b(celular|cel|chip)\b.*\binternet\b|\bpacote de dados\b|\bdados moveis\b/,A.icl],
+  [/\b(tv a cabo|tv por assinatura|sky|claro tv|vivo tv|oi tv)\b|^tv$/,A.tvc],[/\b(parcelas?|prestacao) (do |de )?celular\b/,'Dívidas e empréstimos'],
+  [/\b(internet|banda larga|fibra|wi ?fi|net claro|claro net)\b/,A.int],[/\b(celular|celulares|telefones?)\b/,A.cel],[/\b(luz|luzes|energia)\b/,A.ene],[/\b(aguas?|esgoto)\b/,A.agu],[/\b(ga[sz]|botijao)\b/,A.gas],
+  [/\b(aluguel|alugueis|condominios?|cond)\b/,A.alu],[/\b(transporte escolar|van escolar)\b/,A.tes],[/\bmesadas?\b/,A.mes],
+  [/\b(academias?(?! de ingles)|smart ?fit|gympass|wellhub|crossfit|natacao|pilates|escola de (danca|futebol|luta))\b/,A.aca],
+  [/\b(faculdades?|universidade)\b/,'Faculdade'],[/\b(cursos?|cursinho|ingles|kumon)\b/,'Cursos'],[/\b(escolas?|colegios?|creche|mensalidade escolar)\b/,'Escola e material'],
+  [/\b(planos? odonto\w*|dentista)\b/,A.den],[/\b(planos? (de )?saude|unimed|amil|hapvida|bradesco saude|sulamerica|convenio)\b/,'Plano de saúde'],[/\b(terapia|psicolog\w*)\b/,A.ter],
+  [/\b(netflix|spotify|deezer|prime video|amazon prime|disney|hbo|hbo max|apple tv|paramount|globo ?play|youtube|game pass|playstation plus|icloud|google one|streaming|assinaturas?)\b|^max$/,'Assinaturas e streaming'],
+  [/\b(dizimos?|igreja)\b|^ofertas?$/,'Dízimos e ofertas'],[/\b(doacao|doacoes|missoes)\b/,'Doações'],[/\biptu\b|\bimpostos?\b/,'Impostos e taxas'],
+  [/\b(emprestimos?|consignados?|financiamentos?|consorcios?|parcelas?|prestacao|prestacoes)\b/,'Dívidas e empréstimos'],[/\bseguros?\b/,'Seguros'],[/\b(tarifas?|anuidade)\b/,'Tarifas bancárias e juros']];
+/* renomeada(nome) (opcional): o nome atual de uma categoria que a pessoa renomeou; a conta acompanha a categoria com o nome novo */
+function daConta(nome,lista,renomeada){const k=norm(nome),L=lista||[];if(!k)return'';const exata=c=>L.find(x=>norm(x)===norm(c))||(renomeada?renomeada(c)||'':''),ex=exata(nome);if(ex)return ex;
+  const r=CONTAS_CAT.find(x=>x[0].test(k)),l=r?r[1]:daLoja(nome);return l?exata(l)||naLista(l,L):''}
 function grupoDaConta(nome,mapa,grupos){const k=norm(nome),acharNome=n=>(grupos||[]).find(x=>norm(x.nome)===norm(n));
   if(mapa&&Object.prototype.hasOwnProperty.call(mapa,k)){const v=mapa[k],o=v&&acharNome(v);return o?o.nome:SEM_GRUPO}
   const r=CONTAS_GRUPO.find(x=>x[0].test(k));let o=r&&grupoDeBase(grupos,r[1]);if(o)return o.nome;
   /* conta com nome de categoria ("Dízimos e ofertas", "Manutenção do carro") ou de loja conhecida */
   const p=grupoPadraoDe(nome);o=p&&grupoDeBase(grupos,p);if(o)return o.nome;
   const c=daLoja(nome),g=c?grupoPadraoDe(c):'';o=g&&grupoDeBase(grupos,g);return o?o.nome:SEM_GRUPO}
-const api={NOVAS,NOVAS54,NOVAS103,comNovas103,INT0,CEL0,daLoja,lojaPos,doItem,naLista,daNota,comNovas,comNovas54,ehLanche,agrupar,PAD0,RES0,A,chave:norm,GRUPOS_GASTO,SEM_GRUPO,BICICLETA,grupoPadraoDe,gruposPadrao,gruposDe,grupoDeBase,grupoDaCategoria,grupoDaConta};
+const api={NOVAS,NOVAS54,NOVAS103,comNovas103,INT0,CEL0,daLoja,lojaPos,doItem,naLista,daNota,comNovas,comNovas54,ehLanche,agrupar,PAD0,RES0,A,chave:norm,GRUPOS_GASTO,SEM_GRUPO,BICICLETA,grupoPadraoDe,gruposPadrao,gruposDe,grupoDeBase,grupoDaCategoria,grupoDaConta,daConta};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Categoria=api;
 })(typeof self!=='undefined'?self:this);

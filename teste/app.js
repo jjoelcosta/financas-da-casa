@@ -665,7 +665,28 @@ const mesFaturaConta=c=>{if(/^\d{4}-\d\d-\d\d$/.test(c.dataCartao||''))return ad
    mesmo que a fatura seja a do mês seguinte; fora do crédito é o mês do lançamento. A fatura continua no g.mes. */
 /* número da parcela: o campo gravado; no importado antigo (sem o campo), o "N/M" do fim da descrição, como o importador faz */
 function nParc(g){return g.parcela||(g.importado&&isCredito(g.forma)?(parcelaNaDesc(g.descricao||'',g.data)||{}).parcela||0:0)}
-function mesVisto(g){if(!isCredito(g.forma))return g.mes;const b=mesDaData(g.data,g.mes),k=nParc(g);return k>1?addMes(b,k-1):b}
+function mesVisto(g){if(g._conta||!isCredito(g.forma))return g.mes;const b=mesDaData(g.data,g.mes),k=nParc(g);return k>1?addMes(b,k-1):b}
+/* v104: conta fixa é gasto planejado. Depois de paga, entra nas estatísticas por categoria (quadro do mês e do período, limite, evolução,
+   grupos) como um gasto da categoria dela. A categoria vem da escolha da pessoa (config.catsContas, pelo nome da conta: vale para todos os
+   meses) ou, sem escolha, do que o nome indica; sem pista nenhuma fica em "Contas fixas sem categoria" até a pessoa escolher */
+const SEM_CAT_CONTA='Contas fixas sem categoria',CAT_AUTO='Automática (pelo nome)';
+/* grava (ou tira, com CAT_AUTO) a categoria escolhida para as contas com este nome */
+const catContaEscolhida=nome=>{const cf=cfg(),m=cf.catsContas&&typeof cf.catsContas==='object'?cf.catsContas:{},k=Categoria.chave(nomeLimpo(nome));
+  if(!k||!Object.prototype.hasOwnProperty.call(m,k)||typeof m[k]!=='string')return'';return(cf.categorias||[]).includes(m[k])?m[k]:catRenomeada(m[k])};
+/* devolve true quando a escolha ficou como pedido (mesmo que já estivesse assim) */
+const salvaCatConta=async(nome,cat)=>{const k=Categoria.chave(nomeLimpo(nome)),quer=!cat||cat===CAT_AUTO?'':cat;if(!k||catContaEscolhida(nome)===quer)return true;
+  await saveConfig(f=>{const m=Object.assign({},f.catsContas&&typeof f.catsContas==='object'?f.catsContas:{});
+    if(!quer)delete m[k];else m[k]=quer;
+    {const ks=Object.keys(m);if(ks.length>300)for(const z of ks.slice(0,ks.length-300))delete m[z]}return Object.assign({},f,{catsContas:m})});
+  return catContaEscolhida(nome)===quer};
+/* nome atual de uma categoria renomeada (Ajustes > renomear), seguindo mais de uma troca; '' se não está na lista */
+function catRenomeada(n){const cf=cfg(),L=cf.categorias||[],rn=cf.renomes&&typeof cf.renomes==='object'?cf.renomes:{};
+  for(let i=0;i<6;i++){const k=norm(n);if(!Object.prototype.hasOwnProperty.call(rn,k))return'';n=rn[k];if(L.includes(n))return n}return''}
+const catAutoConta=nome=>Categoria.daConta(nomeLimpo(nome),cfg().categorias||[],catRenomeada);
+function catDaConta(c){const n=nomeLimpo(c&&c.nome);return catContaEscolhida(n)||catAutoConta(n)||SEM_CAT_CONTA}
+/* a conta paga vista como gasto (só para somar e listar por categoria): _conta guarda a conta de verdade, que é a que abre e edita */
+const contaGasto=c=>({_conta:c,id:c.id,categoria:catDaConta(c),valor:contaValor(c)/100,descricao:nomeLimpo(c.nome)||'Conta',data:c.dataPago||dataItem(c),forma:c.forma||'',cartao:c.cartao||'',quem:c.quem||'',marcador:c.marcador||'',parte:c.parte||'',mes:c.mes,criado:c.criado||0});
+const comContas=(G,C)=>C.length?G.concat(C.map(contaGasto)):G;
 function calc(m){
   const Ga=rows('gastos').filter(x=>mesVisto(x)===m),Ra=rows('reservas').filter(x=>x.mes===m),G=Ga.filter(x=>!saiDepois(x)),GP=Ga.filter(saiDepois),R=Ra.filter(x=>!saiDepois(x)),RP=Ra.filter(saiDepois);
   const E=rows('entradas').filter(x=>x.mes===m),Cm=rows('contas').filter(x=>x.mes===m),C=Cm.filter(x=>!contaFolha(x)),F=Cm.filter(contaFolha);
@@ -674,7 +695,8 @@ function calc(m){
   const contasPagas=sum(C.filter(contaSaiu),contaValor),contasPend=sum(C.filter(c=>!contaQuitada(c)),contaValor);
   const reservas=sum(R,x=>cents(x.valor));
   const saidas=gastos+contasPagas+reservas,programado=sum(GP,x=>cents(x.valor))+sum(RP,x=>cents(x.valor))+sum(C.filter(contaProgMes),contaValor);
-  return{E,Erec,G,GP,C,F,R,RP,entradas,aReceber,gastos,contasPagas,contasPend,reservas,saidas,programado,restante:entradas-saidas,folha:sum(F,contaValor),
+  /* GC e gastosC: os gastos mais as contas fixas que já saíram, para as estatísticas por categoria */
+  let gc=null;return{E,Erec,G,GP,C,F,R,RP,get GC(){return gc||(gc=comContas(G,C.filter(contaSaiu)))},gastosC:gastos+contasPagas,/* contas do mês que ainda vão sair: a pagar, programadas e no cartão ainda não cobradas */contasFalta:sum(C.filter(x=>!contaSaiu(x)),contaValor),entradas,aReceber,gastos,contasPagas,contasPend,reservas,saidas,programado,restante:entradas-saidas,folha:sum(F,contaValor),
     debito:sum(G.filter(g=>isDebito(g.forma)),x=>cents(x.valor))+sum(C.filter(x=>contaSaiu(x)&&isDebito(x.forma)),contaValor),
     credito:sum(G.filter(g=>isCredito(g.forma)),x=>cents(x.valor))+sum(C.filter(c=>contaCredito(c)&&contaCobrada(c)),contaValor)};
 }
@@ -1041,6 +1063,7 @@ async function renomearCat(velho,novo){let jaFeito=false;
     const rn=Object.assign({},f.renomes&&typeof f.renomes==='object'?f.renomes:{});rn[norm(velho)]=novo;delete rn[norm(novo)];
     {const ks=Object.keys(rn);if(ks.length>100)for(const k of ks.slice(0,ks.length-100))delete rn[k]}
     return Object.assign({},f,{renomes:rn,catItens:ci,categorias:base.map(z=>z===velho?novo:z),catsV:Math.max(f.catsV||0,54),orcamentos:o,regrasCat:(f.regrasCat||[]).map(r=>r&&r.c===velho?Object.assign({},r,{c:novo}):r)},
+      f.catsContas&&typeof f.catsContas==='object'?{catsContas:Object.fromEntries(Object.entries(f.catsContas).map(([k,z])=>[k,z===velho?novo:z]))}:{},
       /* v102: a categoria renomeada continua no mesmo grupo de gasto */
       Array.isArray(f.grupos)?{grupos:f.grupos.map(g=>g&&Array.isArray(g.cats)?Object.assign({},g,{cats:g.cats.map(z=>z===velho?novo:z)}):g),gruposVistas:(f.gruposVistas||[]).map(z=>z===velho?novo:z)}
       /* sem grupos gravados, o grupo vem do nome: se o nome novo daria outro grupo ("Padaria" -> "Pães do dia"), os grupos de agora ficam gravados com o nome novo */
@@ -1413,15 +1436,22 @@ function formConta(it,marcando,base){
   if(novo)ensureYear(anoDe(addMes(mesF,11)));else ensureYear(anoDe(mesF)+1);
   const segAbrir=novo?[]:contasSeguintes(it,it.ate);
   const vAtual=it?contaValor(it)/100:null;
+  let mexeuCatC=false;
   openForm({title:it?'Editar conta':'Nova conta fixa',rapido:it?null:{tipo:'conta'},maisAberto:!!(novo&&base&&base.marcador),
     aoMudar(nome,ctl,vs){
       /* parcelas que passam do ano: já começa a carregar os anos delas */
       if(novo&&nome==='nParc'){const n=Math.min(99,Number(ctl.nParc&&ctl.nParc.el.value)||0);for(let i=0;i<=n;i+=6)ensureYear(anoDe(addMes(mesF,i)))}if(nome==='pago'&&ctl.pago&&ctl.pago.el.checked&&ctl.dataPago&&!ctl.dataPago.el.value)ctl.dataPago.el.value=hoje();
+      if(nome==='categoriaC')mexeuCatC=true;
+      /* o nome digitado já tem categoria escolhida: o campo mostra essa */
+      if(nome==='nome'&&!mexeuCatC&&ctl.categoriaC)ctl.categoriaC.el.value=catContaEscolhida(ctl.nome.el.value)||(it&&catContaEscolhida(it.nome))||CAT_AUTO;
       if(novo&&nome==='forma')rotuloCampo('dia',cred(vs())?'Dia da cobrança no cartão':'Dia do vencimento')},
-    values:it?Object.assign({},it,{valorC:vAtual,forma:it.forma||'',cartao:it.cartao||(contaCredito(it)?'':conf.cartoes[0]||''),ate:it.ate||'',quem:(it.pago||contaCredito(it)||contaFolha(it))&&it.quem?it.quem:quemDefault(),local:localValido(it.local)||(it.pago&&!marcando?'':localConta(it.forma,quemDefault(),localDefault(marcando||!it.pago?hoje().slice(0,7):null),hoje().slice(0,7)))}):Object.assign({meses:mesF,forma:formaPadrao,cartao:conf.cartoes[0]||'',quem:quemDefault()},base?{marcador:base.marcador||'',parte:base.parte||''}:{}),
+    values:it?Object.assign({},it,{categoriaC:catContaEscolhida(it.nome)||CAT_AUTO,valorC:vAtual,forma:it.forma||'',cartao:it.cartao||(contaCredito(it)?'':conf.cartoes[0]||''),ate:it.ate||'',quem:(it.pago||contaCredito(it)||contaFolha(it))&&it.quem?it.quem:quemDefault(),local:localValido(it.local)||(it.pago&&!marcando?'':localConta(it.forma,quemDefault(),localDefault(marcando||!it.pago?hoje().slice(0,7):null),hoje().slice(0,7)))}):Object.assign({categoriaC:base&&catContaEscolhida(base.nome)||CAT_AUTO,meses:mesF,forma:formaPadrao,cartao:conf.cartoes[0]||'',quem:quemDefault()},base?{marcador:base.marcador||'',parte:base.parte||''}:{}),
     fields:[{name:'nome',label:'Nome',required:true,lista:novo?[...new Set(rows('contas').map(c=>c.nome))].sort((a,b)=>a.localeCompare(b,'pt-BR')):null},
       {name:'valorC',label:it&&it.pago?'Valor pago':'Valor',type:'money',required:true,half:true,hint:novo?'Muda todo mês (água, luz, gás)? Use uma estimativa: ao pagar você informa o valor real.':null},
       {name:'dia',label:'Dia do vencimento',type:'number',min:1,max:31,half:true,hint:'Opcional.',showIf:v=>!(novo&&fol(v))},
+      /* v104: a categoria vale para a conta com este nome, em todos os meses */
+      {name:'categoriaC',label:'Categoria',type:'select',options:[CAT_AUTO].concat(conf.categorias)},
+      {name:'avisoCat',type:'info',text:v=>{const n=nomeLimpo(v.nome),a=n?catAutoConta(n):'';return(v.categoriaC!==CAT_AUTO||!n?'':a?'Pelo nome, vai para "'+a+'". ':'O nome não indica a categoria: escolha uma. ')+'Depois de paga, a conta soma nesta categoria. Vale para todos os meses.'}},
       segAbrir.length?{name:'proximos',label:'Aplicar também aos próximos meses',type:'check'}:null,
       segAbrir.length?{name:'avisoProx',type:'info',text:v=>v.proximos?'Também em '+segAbrir.length+(segAbrir.length===1?' mês':' meses')+' ('+faixaMeses(segAbrir)+'): nome, valor, forma de pagamento, cartão e dia (o marcador e a parte só se você mudar aqui). Os meses já pagos ficam como estão.':''}:null,
       novo?{name:'forma',label:'Como paga',type:'select',options:formas}:null,
@@ -1446,7 +1476,11 @@ function formConta(it,marcando,base){
       {name:'ate',label:'Repete até (opcional)',type:'month',hint:'Último mês desta conta para o "Copiar do mês anterior".',mais:true},
       /* vai junto para os próximos meses ("Aplicar também aos próximos meses") e na cópia do mês seguinte */
       campoMarcador(),campoParte()])).filter(Boolean),
-    async onSave(v){delete v.avisoCartao;delete v.avisoForma;delete v.avisoProx;const temMk=!!String(v.marcador||'').trim(),parcIni=temMk?v.parcIni:null,nParc=temMk?v.nParc:null;delete v.parcIni;delete v.nParc;delete v.avisoParc;const prox=!novo&&!!v.proximos;delete v.proximos;const val=v.valorC;delete v.valorC;
+    async onSave(v){delete v.avisoCartao;delete v.avisoForma;delete v.avisoProx;delete v.avisoCat;const ce=v.categoriaC;delete v.categoriaC;
+      /* a categoria é gravada só depois de a conta ser salva, e só se a pessoa mexeu nela; conta que mudou de nome leva a escolha, se o nome novo não tem a dele */
+      const gravaCat=async()=>{const velha=it?catContaEscolhida(it.nome):'',quer=mexeuCatC?ce:it&&velha&&Categoria.chave(nomeLimpo(it.nome))!==Categoria.chave(nomeLimpo(v.nome))&&!catContaEscolhida(v.nome)?velha:null;
+        if(quer==null)return;let ok=false;try{ok=await salvaCatConta(v.nome,quer)}catch(_){}if(!ok)toast('A conta foi salva, mas a categoria não. Escolha de novo em Ajustes, Categoria das contas fixas.')};
+      const temMk=!!String(v.marcador||'').trim(),parcIni=temMk?v.parcIni:null,nParc=temMk?v.nParc:null;delete v.parcIni;delete v.nParc;delete v.avisoParc;const prox=!novo&&!!v.proximos;delete v.proximos;const val=v.valorC;delete v.valorC;
       if(prox&&faltaSeguintes(mesF))throw{field:1,message:'Ainda carregando os próximos meses. Tente de novo em instantes.'};
       if(v.dia!=null&&(v.dia<1||v.dia>31))throw{field:1,message:'O dia do vencimento vai de 1 a 31.'};
       if(novo){
@@ -1475,7 +1509,7 @@ function formConta(it,marcando,base){
         lembraParte(mk);
         toast('Conta lançada '+(livres.length===1?'em '+nomeMes(livres[0]):'em '+livres.length+' meses, de '+mesAbr(livres[0])+' a '+mesAbr(livres[livres.length-1]))+'.'
           +(ja.length?' Já existia em '+ja.map(mesAbr).join(', ')+': não repeti.':''));
-        return}
+        await gravaCat();return}
       /* conta paga: o valor é o pago e o planejado fica para a comparação; não paga: o valor é o planejado */
       if(fol(v)){v.pago=false;v.dataPago=''}
       if(v.pago&&!cred(v)){const pl=v.planejado!=null?v.planejado:it.planejado;v.planejado=pl;v.valor=cents(val)===cents(pl)?null:val}
@@ -1494,7 +1528,7 @@ function formConta(it,marcando,base){
       if('marcador' in v){v.marcador=marcadorLimpo(v.marcador);pareParte(v)}
       const o=Object.assign({},it,v,{mes:mesF,ano:anoDe(mesF),criado:it?it.criado:Date.now()});if(!v.ate)delete o.ate;if(!v.cartao)delete o.cartao;if(!cred(v))delete o.dataCartao;if(!o.marcador){delete o.marcador;delete o.parcN;delete o.parcT}fimParte(o);
       const mudouMk=norm(marcadorLimpo(it.marcador||''))!==norm(o.marcador||'')||(it.marcador&&it.parte||'')!==(o.parte||'');
-      await put('contas',o);lembraParte(o);
+      await put('contas',o);lembraParte(o);await gravaCat();
       if(prox){const seg=contasSeguintes(it,o.ate),r={feitos:[],pulados:[]};let erro=false;
         try{await aplicarSeguintes(seg,Object.assign({nome:o.nome,planejado:contaValor(o)/100,forma:o.forma||'',cartao:o.cartao||'',quem:o.quem||'',dia:o.dia||null},mudouMk?{marcador:o.marcador||'',parte:o.parte||''}:{}),r)}catch(e){erro=true}
         toastAcao(o.nome+': salva em '+nomeMes(mesF)+'.'+msgSeguintes(r)+(erro?' Parei antes do fim (alteração em outro aparelho?): confira os meses seguintes.':''),
@@ -2190,6 +2224,8 @@ function verCartao(mes,k){const volta=()=>voltarDepois(()=>verCartao(mes,k));con
 /* as 6 categorias que mais pesam no ano do mês aberto ganham uma cor, sempre na mesma ordem: a cor acompanha a categoria
    de um mês para o outro. As demais somam em "Outras", em cinza */
 function coresCategorias(m){const ano=m.slice(0,4),tot={};for(const g of rows('gastos'))if((g.mes||'').slice(0,4)===ano){const k=g.categoria||'Outros';tot[k]=(tot[k]||0)+cents(g.valor)}
+  /* v104: as contas fixas pagas contam na categoria delas também para a ordem das cores */
+  for(const x of rows('contas'))if((x.mes||'').slice(0,4)===ano&&!contaFolha(x)&&contaSaiu(x)){const k=catDaConta(x);tot[k]=(tot[k]||0)+contaValor(x)}
   const o={};Object.keys(tot).sort((a,b)=>tot[b]-tot[a]||a.localeCompare(b,'pt-BR')).slice(0,6).forEach((k,i)=>{o[k]=i+1});return o}
 /* o mês inteiro numa barra: um bloco por categoria (na ordem das cores), com toque para abrir a categoria */
 function barraCategorias(catList,total,cores,abrir){if(!(total>0))return null;
@@ -2210,17 +2246,19 @@ function dlgCategoria(o){
   const L=o.L.slice().sort((a,b)=>(b.data||'').localeCompare(a.data||'')||b.criado-a.criado),tot=sum(L,x=>cents(x.valor)),d=o.ant?tot-o.ant.v:0,maior=L.slice().sort((a,b)=>cents(b.valor)-cents(a.valor))[0];
   const num=(r,v,sub,cls)=>h('div',null,h('small',null,r),h('b',{class:'num'},v),sub?h('small',{class:'num'+(cls?' '+cls:'')},sub):null);
   const dlg=$('#dlg');dlg.replaceChildren(h('div',{class:'folha'},h('h2',{id:'dlg-title'},o.nome+' · '+o.titulo),
-    h('div',{class:'cat-nums'},num(o.rotTotal||'Total',brl(tot),pct(tot,o.total)+' dos gastos'),
+    h('div',{class:'cat-nums'},num(o.rotTotal||'Total',brl(tot),pct(tot,o.total)+' dos gastos e contas'),
       o.ant?num(o.ant.rot,brl(o.ant.v),o.ant.v?(d===0?'igual':(d>0?'▲ ':'▼ ')+brl(Math.abs(d))+(d>0?' a mais agora':' a menos agora')):'sem gastos'):null,
       o.lim?num('Orçamento do mês',brl(o.lim),textoOrc(o.lim,tot,o.mes),tot>o.lim?'neg':''):null,
       maior?num('Maior gasto',brl(cents(maior.valor)),maior.descricao||''):null),
+    (()=>{const cf=L.filter(x=>x._conta),vf=sum(cf,x=>cents(x.valor));return cf.length?h('p',{class:'note num cat-fixas'},'Contas fixas pagas: '+brl(vf)+(L.length>cf.length?' · Gastos do dia a dia: '+brl(tot-vf):'')):null})(),
+    o.nome===SEM_CAT_CONTA&&typeof dlgCatsContas==='function'?h('p',{class:'note'},'Estas contas ainda não têm categoria. ',h('button',{type:'button',class:'btn small ghost cat-escolher',onclick:()=>dlgCatsContas()},'Escolher as categorias')):null,
     o.lim?h('div',{class:'track',role:'img','aria-label':'Usado '+Math.round(tot/o.lim*100)+'% do orçamento'},h('i',{class:tot>o.lim?'over':'',style:'width:'+Math.min(100,tot/o.lim*100)+'%'})):null,
-    L.length?[h('p',{class:'note'},L.length+(L.length===1?' gasto. Toque para ver os itens ou editar.':' gastos. Toque em um para ver os itens ou editar.')),h('div',{class:'rows cat-rows'},L.map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>{verGasto(x);if(o.refaz)voltarDepois(o.refaz)},
-      icon:icone(x.categoria),meta:[x.forma?x.forma+(x.cartao?' '+x.cartao:''):null,dataBR(x.data).slice(0,o.variosAnos?10:5),x.quem,x.parcelas>1&&x.parcela?chip(x.parcela+'/'+x.parcelas,'acc'):chipParcConta(x),x.marcador?chipMarc(x.marcador,x.parte):null,x.marcador?chipParte(x.parte):null,x.essencial?chip('Essencial'):null]})))]
+    L.length?[h('p',{class:'note'},L.length+(L.length===1?' lançamento. Toque para ver ou editar.':' lançamentos. Toque em um para ver ou editar.')),h('div',{class:'rows cat-rows'},L.map(x=>row({title:x.descricao||x.categoria,value:brl(cents(x.valor)),acao:'ver',onclick:()=>{if(x._conta)verRegistro('contas',x._conta);else verGasto(x);if(o.refaz)voltarDepois(o.refaz)},
+      icon:icone(x.categoria),meta:[x._conta?chip('Conta fixa','acc'):null,x.forma?x.forma+(x.cartao?' '+x.cartao:''):null,dataBR(x.data).slice(0,o.variosAnos?10:5),x.quem,x.parcelas>1&&x.parcela?chip(x.parcela+'/'+x.parcelas,'acc'):chipParcConta(x),x.marcador?chipMarc(x.marcador,x.parte):null,x.marcador?chipParte(x.parte):null,x.essencial?chip('Essencial'):null]})))]
       :h('p',{class:'empty'},'Nenhum gasto nesta categoria.'),
     h('div',{class:'actions'},h('div',{class:'left'}),h('button',{type:'button',class:'btn cat-fechar',onclick:()=>o.voltar?o.voltar():dlg.close()},o.voltar?'Voltar':'Fechar'))));mostraDlg(dlg);if(o.refaz)refazAoMudar(o.refaz)}
 function abrirCategoria(nome,m){const da=G=>G.filter(g=>(g.categoria||'Outros')===nome),c=calc(m),ant=addMes(m,-1);
-  dlgCategoria({refaz:()=>abrirCategoria(nome,m),nome,titulo:nomeMes(m),rotTotal:'Total do mês',L:da(c.G),total:c.gastos,ant:{rot:nomeMes(ant),v:sum(da(calc(ant).G),x=>cents(x.valor))},lim:cents((cfg().orcamentos||{})[nome]),mes:m})}
+  dlgCategoria({refaz:()=>abrirCategoria(nome,m),nome,titulo:nomeMes(m),rotTotal:'Total do mês',L:da(c.GC),total:c.gastosC,ant:{rot:nomeMes(ant),v:sum(da(calc(ant).GC),x=>cents(x.valor))},lim:cents((cfg().orcamentos||{})[nome]),mes:m})}
 /* ---------- marcadores: um nome livre no gasto ("Viagem a Natal") que soma gastos de várias categorias e meses ---------- */
 function marcadores(){const por={},de=(r,k,mm)=>por[k]=por[k]||{nome:String(r.marcador).replace(/\s+/g,' ').trim(),total:0,n:0,ini:mm,fim:mm,G:[],outros:0,ks:new Set()},
     /* o número de lançamentos conta cada compra uma vez (as parcelas de uma compra ou de uma série de conta contam 1), como nas outras telas */
@@ -2777,7 +2815,7 @@ function viewMes(){
     return h('div',{class:'hb-row'},h('div',{class:'lab'},h('span',null,x.nome),h('span',{class:'num'},naFat?brl(re)+' · na fatura':!q?brl(pl)+' · a pagar':pl!==re&&pl?brl(pl)+' → '+brl(re):brl(re))),
       h('div',{class:'track pr',role:'img','aria-label':naFat?'Na fatura do cartão '+brl(re):q?'Pago '+brl(re)+(pl!==re&&pl?', planejado '+brl(pl):''):'A pagar '+brl(pl)},
         h('i',{class:!q?'pend':re>pl&&pl?'over':'',style:'width:'+((q||naFat?re:pl)/maxC*100)+'%'}),q&&pl&&pl!==re?h('b',{class:'marca',style:'left:calc('+(pl/maxC*100)+'% - 1px)'}):null))})):h('p',{class:'empty'},'Cadastre as contas fixas para comparar o planejado com o que foi pago.'));
-  const cats={};for(const g of c.G)cats[g.categoria||'Outros']=(cats[g.categoria||'Outros']||0)+cents(g.valor);
+  const cGC=c.GC,cats={};for(const g of cGC)cats[g.categoria||'Outros']=(cats[g.categoria||'Outros']||0)+cents(g.valor);
   const catList=Object.entries(cats).sort((a,b)=>b[1]-a[1]),maxCat=Math.max(1,...catList.map(x=>x[1]));
   const ess=sum(c.G.filter(g=>g.essencial),x=>cents(x.valor));
   /* orçamento mensal por categoria (Ajustes): alerta a partir de 80% do limite */
@@ -2788,20 +2826,20 @@ function viewMes(){
       alertas.map(a=>h('button',{type:'button',class:'num orc-lin',onclick:()=>abrirCategoria(a.k,m),title:'Ver os gastos de '+a.k},h('span',null,a.g>a.lim?'⚠ '+a.k+': passou do limite em '+brl(a.g-a.lim)+' ('+brl(a.g)+' de '+brl(a.lim)+')'
         :a.k+': '+Math.round(a.g/a.lim*100)+'% do limite ('+brl(a.g)+' de '+brl(a.lim)+') · '+textoOrc(a.lim,a.g,m)),h('span',{class:'so-tela orc-ver'},'ver ›'))))))}
   /* mês anterior, por categoria, para a variação de cada linha */
-  const catsAnt={};for(const g of p.G)catsAnt[g.categoria||'Outros']=(catsAnt[g.categoria||'Outros']||0)+cents(g.valor);
+  const catsAnt={};for(const g of p.GC)catsAnt[g.categoria||'Outros']=(catsAnt[g.categoria||'Outros']||0)+cents(g.valor);
   const coresCat=coresCategorias(m),antNome=MESES_ABR[Number(addMes(m,-1).slice(5))-1];
   /* categoria com orçamento e ainda sem gasto no mês também aparece, com o que resta */
   const catLinhas=catList.concat(Object.keys(orc).filter(k=>!cats[k]&&conf.categorias.includes(k)).sort((a,b)=>a.localeCompare(b,'pt-BR')).map(k=>[k,0]));
-  const pCat=seloTot(cardDobra('porCategoria',false,'Gastos por categoria',catList.length?brl(c.gastos):null,null,catLinhas.length?[barraCategorias(catList,c.gastos,coresCat,n=>abrirCategoria(n,m)),
+  const pCat=seloTot(cardDobra('porCategoria',false,'Gastos por categoria',catList.length?brl(c.gastosC):null,null,catLinhas.length?[barraCategorias(catList,c.gastosC,coresCat,n=>abrirCategoria(n,m)),
     h('div',{class:'hb'+(S.catTodas?' todas':'')},catLinhas.map(([n,v],ix)=>{const lim=orc[n],ant=catsAnt[n]||0,d=v-ant;
     return h('button',{class:'hb-row cat-lin'+(ix>=6?' cat-mais':''),type:'button',title:'Ver os gastos de '+n,onclick:()=>abrirCategoria(n,m)},
-      h('span',{class:'lab'},h('span',null,h('i',{class:'sw s'+(coresCat[n]||0),'aria-hidden':'true'}),n),h('span',{class:'num cat-val'},h('b',{class:'selo'},brl(v)),lim?' de '+brl(lim)+' · '+Math.round(v/lim*100)+'% do limite':' · '+pct(v,c.gastos))),
+      h('span',{class:'lab'},h('span',null,h('i',{class:'sw s'+(coresCat[n]||0),'aria-hidden':'true'}),n),h('span',{class:'num cat-val'},h('b',{class:'selo'},brl(v)),lim?' de '+brl(lim)+' · '+Math.round(v/lim*100)+'% do limite':' · '+pct(v,c.gastosC))),
       h('span',{class:'track'},h('i',{class:lim&&v>lim?'over':'s'+(coresCat[n]||0),style:'width:'+(lim?Math.min(100,v/lim*100):v/maxCat*100)+'%'})),
       /* com orçamento: quanto ainda dá para gastar; sem orçamento: a comparação com o mês anterior */
       h('span',{class:'cat-var num'},h('span',{class:lim&&v>lim?'neg':null},lim?textoOrc(lim,v,m):ant?(d===0?'Igual a '+antNome:(d>0?'▲ ':'▼ ')+brl(Math.abs(d))+(d>0?' a mais':' a menos')+' que em '+antNome):'Não teve em '+antNome),h('span',{class:'so-tela'},'ver ›')))})),
     catLinhas.length>6?h('button',{type:'button',class:'btn small ghost cat-todas',onclick(ev){const hb=ev.currentTarget.previousElementSibling;S.catTodas=!hb.classList.contains('todas');hb.classList.toggle('todas',S.catTodas);ev.currentTarget.textContent=S.catTodas?'Mostrar menos':'Ver todas ('+catLinhas.length+')'}},S.catTodas?'Mostrar menos':'Ver todas ('+catLinhas.length+')'):null,
-    catList.length?(()=>{const mg=c.G.slice().sort((a,b)=>cents(b.valor)-cents(a.valor))[0];return h('p',{class:'note num',style:'margin-top:10px'},'Maior categoria: '+catList[0][0]+' ('+brl(catList[0][1])+') · Maior gasto: '+(mg.descricao||mg.categoria)+' ('+brl(cents(mg.valor))+')')})():null,
-    h('p',{class:'note num',style:'margin-top:4px'},'Essenciais: '+brl(ess)+' ('+pct(ess,c.gastos)+') · Não essenciais: '+brl(c.gastos-ess))]:h('p',{class:'empty'},'Os gastos do mês aparecem aqui divididos por categoria.')));
+    catList.length?(()=>{const mg=cGC.slice().sort((a,b)=>cents(b.valor)-cents(a.valor))[0];return h('p',{class:'note num',style:'margin-top:10px'},'Maior categoria: '+catList[0][0]+' ('+brl(catList[0][1])+') · Maior gasto: '+(mg.descricao||mg.categoria)+' ('+brl(cents(mg.valor))+')')})():null,
+    h('p',{class:'note num',style:'margin-top:4px'},'No dia a dia, essenciais: '+brl(ess)+' ('+pct(ess,c.gastos)+') · Não essenciais: '+brl(c.gastos-ess)+(c.contasPagas?' · Contas fixas pagas: '+brl(c.contasPagas):''))]:h('p',{class:'empty'},'Os gastos do mês aparecem aqui divididos por categoria.')));
   /* cartões logo depois do resumo do mês: o gasto parcial de cada fatura fica à vista sem rolar muito */
   const cFat=cardFaturasInicio(m);resumo.push(cFat);
   if(vazioMes)resumo.push(card('Nada lançado em '+nomeMes(m),null,null,h('p',{class:'note'},'Comece pelas entradas e pelas contas fixas do mês. Os gastos você lança ao longo do mês, pelo botão "+" no rodapé.'),
@@ -2898,7 +2936,7 @@ function listaLancamentos(c,m,metas,allR){
     chips:[x.parcelas>1&&x.parcela?chip(x.parcela+'/'+x.parcelas,'acc'):chipParcConta(x),x.marcador?chipMarc(x.marcador,x.parte):null,x.marcador?chipParte(x.parte):null,x.essencial?chip('Essencial'):null,Array.isArray(x.itens)&&x.itens.length?chip(x.itens.length+(x.itens.length===1?' item':' itens')):null,!isCredito(x.forma)?chipProg(x):null,porChip(x)],abrir:()=>verGasto(x),
     txt:[x.descricao,x.categoria,x.forma,x.cartao,x.quem,dataBR(x.data),x.marcador,x.marcador&&x.parte,x.comercio,x.nota&&x.nota.loja].concat(Array.isArray(x.itens)?x.itens.flatMap(i=>i?[i.nome,i.produto]:[]):[])})}
   for(const x of c.C.filter(x=>contaQuitada(x)&&contaCobrada(x))){const v=contaValor(x),cr=contaCredito(x);itens.push({tipo:'contas',x,data:cr?dataItem(x):(x.dataPago||''),v,sinal:-1,t:x.nome,ico:icq(x.nome),
-    det:[cr?'Conta fixa no cartão':'Conta fixa paga',cr?(x.cartao||''):x.forma,cr?'':localNome(x.local)],chips:[contaProgMes(x)?chip('programado para '+diaMes(x.dataPago),'late'):null,chipParcConta(x),x.marcador?chipMarc(x.marcador,x.parte):null,x.marcador?chipParte(x.parte):null,porChip(x)],abrir:()=>verRegistro('contas',x),txt:[x.nome,x.forma,x.cartao,localNome(x.local),x.marcador,x.marcador&&x.parte]})}
+    det:[cr?'Conta fixa no cartão':'Conta fixa paga',catDaConta(x)===SEM_CAT_CONTA?'':catDaConta(x),cr?(x.cartao||''):x.forma,cr?'':localNome(x.local)],chips:[contaProgMes(x)?chip('programado para '+diaMes(x.dataPago),'late'):null,chipParcConta(x),x.marcador?chipMarc(x.marcador,x.parte):null,x.marcador?chipParte(x.parte):null,porChip(x)],abrir:()=>verRegistro('contas',x),txt:[x.nome,catDaConta(x),x.forma,x.cartao,localNome(x.local),x.marcador,x.marcador&&x.parte]})}
   for(const x of c.R.concat(c.RP)){const v=cents(x.valor);itens.push({tipo:'reservas',x,data:x.data||'',v:Math.abs(v),sinal:v<0?1:-1,t:x.nome||x.tipo||'Reserva',ico:icq(x.tipo,'s3'),
     det:[x.tipo,x.metaId&&metaNome(x.metaId)?'meta '+metaNome(x.metaId):''].concat(quemLocal(x)),chips:[v<0?chip('Resgate'):null,chipProg(x),porChip(x)],abrir:()=>verRegistro('reservas',x),txt:[x.nome,x.tipo,x.quem,localNome(x.local),metaNome(x.metaId)]})}
   for(const it of itens)it.txt.push(brl(it.v));
@@ -2924,7 +2962,8 @@ function listaLancamentos(c,m,metas,allR){
     const chips=ops.map(([v,l])=>h('button',{type:'button',class:'chip-btn','aria-pressed':String((f[k]||'')===v),onclick(){f[k]=v;
       chips.forEach((b,i)=>b.setAttribute('aria-pressed',String(ops[i][0]===v)));txt.textContent=rot+': '+(v||todos);painel.hidden=true;bt.setAttribute('aria-expanded','false');aplicar()}},l));
     const painel=h('div',{class:'filtro-ops',role:'group','aria-label':rot,hidden:true},chips);paineis.push({el:painel,bt});return[bt,painel]};
-  const opCat=distintos('categoria');if(f.cat&&opCat.indexOf(f.cat)<0)f.cat='';
+  /* v104: o filtro de categoria também traz as contas fixas pagas dela (em "Tudo") */
+  const opCat=[...new Set(distintos('categoria').concat(itens.filter(it=>it.tipo==='contas').map(it=>catDaConta(it.x))))].sort((a,b)=>a.localeCompare(b,'pt-BR'));if(f.cat&&opCat.indexOf(f.cat)<0)f.cat='';
   const selCat=h('select',{'aria-label':'Categorias',onchange(e){f.cat=e.target.value;aplicar()}},h('option',{value:''},'Categorias'),opCat.map(v=>h('option',{value:v,selected:f.cat===v},v)));
   const[btP,pnP]=abre('quem','Pessoas','Todas'),[btF,pnF]=abre('forma','Formas','Todas');
   /* cartão e marcador só aparecem quando o mês tem algum */
@@ -2934,7 +2973,7 @@ function listaLancamentos(c,m,metas,allR){
   /* filtros de gasto ficam atrás de um botão (abertos se algum estiver em uso) */
   const boxG=h('div',{class:'filtro lan-filtro',hidden:!(f.cat||f.quem||f.forma||f.cartao)},h('div',{class:'filtro-sel'},selCat,btP,btF,btC),pnP,pnF,pnC);
   const btFil=h('button',{type:'button',class:'btn small ghost lan-fil-bt','aria-expanded':String(!boxG.hidden),onclick(){boxG.hidden=!boxG.hidden;btFil.setAttribute('aria-expanded',String(!boxG.hidden))}},'Filtrar gastos');
-  const filtrosG=c.G.length+c.GP.length>=4?h('div',{class:'lan-fil'},btFil,boxG):null;
+  const filtrosG=itens.filter(it=>it.tipo==='gastos'||it.tipo==='contas').length>=4?h('div',{class:'lan-fil'},btFil,boxG):null;
   const busca=h('input',{type:'search',class:'lan-busca',placeholder:'Nome, produto ou valor',value:f.q,'aria-label':'Buscar lançamento neste mês',autocomplete:'off',oninput(e){f.q=e.target.value;aplicar()}});
   const TIPOS=[['tudo','Tudo'],['gastos','Gastos'],['entradas','Entradas'],['contas','Contas'],['reservas','Reservas']];
   const pills=TIPOS.map(([k,l])=>h('button',{type:'button',class:'pill','data-t':k,'aria-pressed':String(f.tipo===k),onclick(){f.tipo=k;aplicar()}},l));
@@ -2952,7 +2991,7 @@ function listaLancamentos(c,m,metas,allR){
   const casaValor=(n,qn)=>qn.indexOf(',')>=0?n.startsWith(qn):n.split(',')[0]===qn;
   const aplicar=()=>{const q=sp(f.q.trim()),qd=/^[\d.,\sr$]+$/i.test(q)&&/\d/.test(q)?numTxt(q):'',filG=!!filtrosG&&(f.tipo==='tudo'||f.tipo==='gastos')&&!!(f.cat||f.quem||f.forma||f.cartao);let n=0,ent=0,entAR=0,sai=0,saiP=0;
     for(const g of grupos){let t=0,vis=0;
-      for(const it of g.L){const ok=f.marcador?norm(String(it.x.marcador||''))===norm(f.marcador):(f.tipo==='tudo'||it.tipo===f.tipo)&&(!filG||it.tipo==='gastos'&&(!f.cat||it.x.categoria===f.cat)&&(!f.quem||it.x.quem===f.quem)&&(!f.forma||it.x.forma===f.forma)&&(!f.cartao||it.x.cartao===f.cartao))&&(!f.marcador||norm(String(it.x.marcador||''))===norm(f.marcador))
+      for(const it of g.L){const ok=f.marcador?norm(String(it.x.marcador||''))===norm(f.marcador):(f.tipo==='tudo'||it.tipo===f.tipo)&&(!filG||(it.tipo==='gastos'||it.tipo==='contas'&&!!f.cat)&&(!f.cat||(it.tipo==='contas'?catDaConta(it.x):it.x.categoria)===f.cat)&&(!f.quem||it.x.quem===f.quem)&&(!f.forma||it.x.forma===f.forma)&&(!f.cartao||it.x.cartao===f.cartao))&&(!f.marcador||norm(String(it.x.marcador||''))===norm(f.marcador))
           &&(!q||it.busca.includes(q)||!!qd&&casaValor(it.num,qd));
         /* resgate de reserva diminui as saídas (como no cálculo do mês), em vez de contar como entrada */
         it.el.hidden=!ok;if(ok){vis++;n++;t+=it.sinal*it.v;
@@ -3015,7 +3054,7 @@ function dadosPeriodo(P){
     C=rows('contas').filter(x=>set.has(x.mes)&&contaSaiu(x)&&!contaFolha(x));R=rows('reservas').filter(x=>set.has(x.mes)&&!saiDepois(x));
   }
   const entradas=sum(E,x=>cents(x.valor)),gastos=sum(G,x=>cents(x.valor)),contas=sum(C,contaValor),reservas=sum(R,x=>cents(x.valor));
-  return{E,G,C,R,entradas,gastos,contas,reservas,saidas:gastos+contas+reservas,saldo:entradas-gastos-contas-reservas};
+  let gc=null;return{E,G,C,R,get GC(){return gc||(gc=comContas(G,C))},gastosC:gastos+contas,entradas,gastos,contas,reservas,saidas:gastos+contas+reservas,saldo:entradas-gastos-contas-reservas};
 }
 /* v94: escolha do período de Análises, numa janela só. Calendário vale para todas as abas; dias, meses seguidos e datas valem para a aba Compras */
 function abrirPeriodo(){
@@ -3085,20 +3124,20 @@ function viewPeriodos(){
   const bars=(obj,total,vazio)=>{const l=Object.entries(obj).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...l.map(x=>x[1]));
     return l.length?h('div',{class:'hb'},l.map(([n,v])=>h('div',{class:'hb-row'},h('div',{class:'lab'},h('span',null,n),h('span',{class:'num'},brl(v)+' · '+pct(v,total))),h('div',{class:'track'},h('i',{style:'width:'+(v/mx*100)+'%'}))))):h('p',{class:'empty'},vazio)};
   const cats={},tipos={};
-  for(const g of D.G)cats[g.categoria||'Outros']=(cats[g.categoria||'Outros']||0)+cents(g.valor);
+  for(const g of D.GC)cats[g.categoria||'Outros']=(cats[g.categoria||'Outros']||0)+cents(g.valor);
   /* período anterior do mesmo tamanho, para a comparação de cada categoria (só quando os dados dele já carregaram) */
   const Pant=P.semana?{semana:true,ini:addDias(P.ini,-7),fim:addDias(P.fim,-7)}:{meses:P.meses.map(mm=>addMes(mm,-P.passo)),passo:P.passo},
     Dant=dadosPeriodo(Pant),antOk=!faltando((Pant.semana?anosSemana(Pant):[...new Set(Pant.meses.map(anoDe))]).flatMap(y=>YEARLY.map(col=>keyOf(col,y)))).length,
     antRot=P.semana?'semana anterior':P.passo===1?MESES_ABR[Number(Pant.meses[0].slice(5))-1]:'período anterior',antTit=P.semana?'Semana anterior':P.passo===1?nomeMes(Pant.meses[0]):'Período anterior',catsAnt={};
   let varS=null;/* Entradas e Saídas: ▲/▼ em % contra o período anterior do mesmo tamanho */
   if(antOk&&temAbas){const vt=variacoesTotais(P,D,Dant),ks=kpis.children;if(vt&&vt.e)ks[0].append(vt.e);if(vt&&vt.s){varS=vt.s.cloneNode(true);ks[1].append(vt.s)}}
-  for(const g of Dant.G)catsAnt[g.categoria||'Outros']=(catsAnt[g.categoria||'Outros']||0)+cents(g.valor);
+  for(const g of Dant.GC)catsAnt[g.categoria||'Outros']=(catsAnt[g.categoria||'Outros']||0)+cents(g.valor);
   const catsPeriodo=()=>{const l=Object.entries(cats).sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...l.map(x=>x[1])),da=(G,n)=>G.filter(g=>(g.categoria||'Outros')===n);
     const cores=coresCategorias(P.semana?P.ini.slice(0,7):P.meses[0]);
-    const abre=n=>dlgCategoria({nome:n,titulo:P.label,rotTotal:'Total do período',L:da(D.G,n),total:D.gastos,ant:antOk?{rot:antTit,v:catsAnt[n]||0}:null,variosAnos:false});
-    return l.length?[barraCategorias(l,D.gastos,cores,abre),h('div',{class:'hb'},l.map(([n,v])=>{const ant=catsAnt[n]||0,d=v-ant;
+    const abre=n=>dlgCategoria({nome:n,titulo:P.label,rotTotal:'Total do período',L:da(D.GC,n),total:D.gastosC,ant:antOk?{rot:antTit,v:catsAnt[n]||0}:null,variosAnos:false});
+    return l.length?[barraCategorias(l,D.gastosC,cores,abre),h('div',{class:'hb'},l.map(([n,v])=>{const ant=catsAnt[n]||0,d=v-ant;
       return h('button',{class:'hb-row cat-lin',type:'button',title:'Ver os gastos de '+n,onclick:()=>abre(n)},
-        h('span',{class:'lab'},h('span',null,h('i',{class:'sw s'+(cores[n]||0),'aria-hidden':'true'}),n),h('span',{class:'num cat-val'},h('b',{class:'selo'},brl(v)),' · '+pct(v,D.gastos))),h('span',{class:'track'},h('i',{class:'s'+(cores[n]||0),style:'width:'+(v/mx*100)+'%'})),
+        h('span',{class:'lab'},h('span',null,h('i',{class:'sw s'+(cores[n]||0),'aria-hidden':'true'}),n),h('span',{class:'num cat-val'},h('b',{class:'selo'},brl(v)),' · '+pct(v,D.gastosC))),h('span',{class:'track'},h('i',{class:'s'+(cores[n]||0),style:'width:'+(v/mx*100)+'%'})),
         h('span',{class:'cat-var num'},h('span',null,!antOk?'':ant?(d===0?'Igual: '+antRot:(d>0?'▲ ':'▼ ')+brl(Math.abs(d))+(d>0?' a mais':' a menos')+' que '+(P.semana?'na ':P.passo===1?'em ':'no ')+antRot):'Não teve '+(P.semana?'na ':P.passo===1?'em ':'no ')+antRot),h('span',{class:'so-tela'},'ver ›')))}))]
       :h('p',{class:'empty'},'Os gastos do período aparecem aqui por categoria.')};
   for(const e of D.E)tipos[e.tipo||'Outros']=(tipos[e.tipo||'Outros']||0)+cents(e.valor);
@@ -3106,10 +3145,10 @@ function viewPeriodos(){
     .concat(D.C.map(c=>({t:c.nome,v:contaValor(c),m:[chip('Conta fixa','acc'),chip(dataBR(c.dataPago)),porChip(c)]}))).sort((a,b)=>b.v-a.v).slice(0,5);
   const topCat=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
   out.push(h('div',{class:'panels'},
-    aba('resumo',card('Maiores saídas do período',null,null,maiores.length?[topCat&&h('p',{class:'note num',style:'margin-bottom:6px'},'Categoria que mais pesou: '+topCat[0]+', com '+brl(topCat[1])+' ('+pct(topCat[1],D.gastos)+' dos gastos)'),
+    aba('resumo',card('Maiores saídas do período',null,null,maiores.length?[topCat&&h('p',{class:'note num',style:'margin-bottom:6px'},'Categoria que mais pesou: '+topCat[0]+', com '+brl(topCat[1])+' ('+pct(topCat[1],D.gastosC)+' dos gastos e contas)'),
       h('div',{class:'rows'},maiores.map((x,i)=>h('div',{class:'row nocheck'},h('div',{class:'hit'},h('span',{class:'t'},(i+1)+'. '+x.t),h('span',{class:'v num'},brl(x.v)),h('span',{class:'m'},x.m.filter(Boolean))))))]:h('p',{class:'empty'},'Nenhum gasto ou conta paga neste período.'))),
     typeof quadroGrupos==='function'?aba('categorias',quadroGrupos(P,D,Dant,antOk,antRot)):null,
-    aba('categorias',seloTot(card('Gastos por categoria',brl(D.gastos),null,catsPeriodo()))),
+    aba('categorias',seloTot(card('Gastos por categoria',brl(D.gastosC),null,catsPeriodo()))),
     aba('categorias',card('Entradas por tipo',brl(D.entradas),null,bars(tipos,D.entradas,'Salário, 13º, férias e bônus do período aparecem aqui.'))),
     (()=>{/* saídas (gastos e contas pagas) agrupadas por quem lançou */
       const porQuem={},nome=x=>x.lancadoPor?nomeDe(x.lancadoPor):'Sem registro';
@@ -3117,10 +3156,10 @@ function viewPeriodos(){
       for(const c of D.C)porQuem[nome(c)]=(porQuem[nome(c)]||0)+contaValor(c);
       return aba('categorias',card('Gastos e contas por quem lançou',brl(D.gastos+D.contas),null,bars(porQuem,D.gastos+D.contas,'Os gastos e as contas pagas do período aparecem aqui, separados por quem lançou.')))})()));
   /* Resumo enxuto: categorias em poucas linhas (só na tela), meta de gastos, planejei guardar × guardei, fixos e variáveis */
-  if(temAbas){const cores=coresCategorias(P.semana?P.ini.slice(0,7):P.meses[0]),abreCat=n=>dlgCategoria({nome:n,titulo:P.label,rotTotal:'Total do período',L:D.G.filter(g=>(g.categoria||'Outros')===n),total:D.gastos,ant:antOk?{rot:antTit,v:catsAnt[n]||0}:null,variosAnos:false});
+  if(temAbas){const cores=coresCategorias(P.semana?P.ini.slice(0,7):P.meses[0]),abreCat=n=>dlgCategoria({nome:n,titulo:P.label,rotTotal:'Total do período',L:D.GC.filter(g=>(g.categoria||'Outros')===n),total:D.gastosC,ant:antOk?{rot:antTit,v:catsAnt[n]||0}:null,variosAnos:false});
     /* v88: o painel abre o Resumo; a rosca toma o lugar do quadro curto de categorias (que fica para quem não tem o analises.js) */
     let cc=null;if(typeof Analises!=='undefined')out.splice(out.indexOf(kpis),0,...aba('resumo',Analises.painel(P,D,{cats,cores,abre:abreCat,varS})));
-    else{cc=quadroCategoriasCurto(cats,D.gastos,cores,abreCat);if(cc)cc.classList.add('so-tela')}
+    else{cc=quadroCategoriasCurto(cats,D.gastosC,cores,abreCat);if(cc)cc.classList.add('so-tela')}
     const novos=[cc,quadroMetaGastos(P,D,cats),quadroGuardar(P,D),quadroFixosVariaveis(D)].filter(Boolean);
     if(novos.length)out.push(aba('resumo',h('div',{class:'panels'},novos)))}
   if(P.semana){
@@ -3135,7 +3174,7 @@ function viewPeriodos(){
       h('button',{class:'col',type:'button',title:nm(P.meses[i])+': entradas '+brl(c.entradas)+', saídas '+brl(c.saidas),onclick:()=>abrirMes(P.meses[i])},
         h('div',{class:'bars'},h('i',{style:'height:'+(c.entradas/max*100)+'%'}),h('i',{style:'height:'+(c.saidas/max*100)+'%'})),rotMes(P.meses[i])))))));
     /* evolução de uma categoria mês a mês */
-    const porCat={};for(const g of D.G){const k=g.categoria||'Outros';const mv=mesVisto(g);(porCat[k]=porCat[k]||{})[mv]=((porCat[k]||{})[mv]||0)+cents(g.valor)}
+    const porCat={};for(const g of D.GC){const k=g.categoria||'Outros';const mv=mesVisto(g);(porCat[k]=porCat[k]||{})[mv]=((porCat[k]||{})[mv]||0)+cents(g.valor)}
     const catsOrd=Object.keys(porCat).sort((a,b)=>sum(Object.values(porCat[b]),x=>x)-sum(Object.values(porCat[a]),x=>x));
     if(catsOrd.length){
       if(!catsOrd.includes(S.catEvo))S.catEvo=catsOrd[0];
@@ -3317,7 +3356,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='103',MODULOS={};let versaoNova=false;
+const VERSAO='104',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));
@@ -3390,7 +3429,7 @@ function viewAjustes(){
     ['Dinheiro',[['locais','Contas e locais do dinheiro',nomesLoc||'Onde o dinheiro fica',()=>[cardLocaisCfg()]],
       ['cartoes','Cartões de crédito',n1(c.cartoes.length,'cartão','cartões')+' · fechamento, vencimento e limite',()=>[lista(['cartoes']),cardFechamento(c)]],
       ['pessoas','Pessoas e acerto do casal',c.pessoas.join(' e ')||'Quem usa o aplicativo',()=>[lista(['pessoas']),cardDivisao(c)]]]],
-    ['Lançamentos',[['categorias','Categorias e formas de pagamento',c.categorias.length+' de gasto · '+c.tiposEntrada.length+' de entrada · '+c.tiposReserva.length+' de reserva',()=>[lista(['categorias','tiposEntrada','tiposReserva','formas']),typeof cardGrupos==='function'?cardGrupos():null]],
+    ['Lançamentos',[['categorias','Categorias e formas de pagamento',c.categorias.length+' de gasto · '+c.tiposEntrada.length+' de entrada · '+c.tiposReserva.length+' de reserva',()=>[lista(['categorias','tiposEntrada','tiposReserva','formas']),typeof cardCatsContas==='function'?cardCatsContas():null,typeof cardGrupos==='function'?cardGrupos():null]],
       ['regras','Regras automáticas',n1((c.regrasCat||[]).length,'regra','regras').replace(/^0 regras$/,'Nenhuma regra'),()=>[cardRegras(c)]],
       ['itens','Itens e produtos','Categorias com itens da compra · tamanho padrão',()=>[cardCatItens(c),typeof cardPadroes==='function'?cardPadroes():null]]]],
     ['Planejamento',[['metas','Metas do mês','Meta de gastos e quanto guardar',()=>[typeof cardMetasMes==='function'?cardMetasMes(c):null]],
@@ -3408,7 +3447,7 @@ function viewAjustes(){
     return[h('div',{class:'aj-topo'},h('button',{type:'button',class:'btn small aj-voltar',onclick:()=>ir('')},'‹ Ajustes'),h('h2',{class:'aj-tit',tabindex:-1},atual[1]))].concat(rp&&atual[0]==='categorias'?[rp]:[],nos,[rodape[0]])}
   if(S.ajSec==='tudo'){if(S.email)out.push(cardUsuario());if(rp)out.push(rp);out.push(h('div',{class:'aj-topo'},h('button',{type:'button',class:'btn small aj-voltar',onclick:()=>ir('')},'‹ Ajustes em seções')));
     out.push(cardLocaisCfg(),lista(Object.keys(CFG_LABELS)),cardFechamento(c),cardDivisao(c),cardAparencia());if(typeof cardMetasMes==='function')out.push(cardMetasMes(c));
-    out.push(cardOrcamento(c),cardCatItens(c),cardRegras(c));if(typeof cardGrupos==='function')out.push(cardGrupos());if(typeof cardPadroes==='function')out.push(cardPadroes());out.push(cardBackup(),...rodape);return out}
+    out.push(cardOrcamento(c),cardCatItens(c),cardRegras(c));if(typeof cardCatsContas==='function')out.push(cardCatsContas());if(typeof cardGrupos==='function')out.push(cardGrupos());if(typeof cardPadroes==='function')out.push(cardPadroes());out.push(cardBackup(),...rodape);return out}
   if(rp)out.push(rp);
   for(const[g,itens]of SECS)out.push(h('section',{class:'aj-grupo','aria-label':g},h('h3',{class:'rot-secao'},g),h('div',{class:'aj-lista'},itens.map(([id,t,sub])=>h('button',{type:'button',class:'aj-lin','data-sec':id,onclick:()=>ir(id)},h('span',{class:'aj-txt'},h('b',null,t),h('small',null,sub)),h('span',{class:'aj-seta','aria-hidden':'true'},'›'))))));
   out.push(h('div',{class:'card-pe aj-tudo'},h('button',{type:'button',class:'btn small ghost',onclick:()=>ir('tudo')},'Ver todos os ajustes numa página só')),rodape[1]);
