@@ -14,7 +14,6 @@ const ir=(aba,quadro)=>()=>{if(typeof irQuadroPer==='function')irQuadroPer(aba,q
 const topo=(t,fn,rot)=>h('div',{class:'an-top'},h('h2',null,t),h('button',{type:'button',class:'an-ir','aria-label':rot,onclick:fn},svgIco('dir',20)));
 
 function rosca(P,D,o){const base=Object.entries(o.cats).map(([n,v])=>[n,v,{cor:'var(--s'+(o.cores[n]||0)+')',abre:()=>o.abre(n)}]);
-  if(D.contas>0)base.push(['Contas',D.contas,{cor:'var(--ink)',abre:()=>{S.planIr='contas';location.hash='contas'}}]);
   if(D.reservas>0)base.push(['Guardado',D.reservas,{cor:'var(--reserve)',abre:()=>{S.irTipo='reservas';location.hash='lancamentos'}}]);
   const l=fatias(base,4),tot=l.reduce((s,x)=>s+x[1],0);if(!(tot>0))return null;
   const r=38,c=2*Math.PI*r,g=sv('svg',{viewBox:'0 0 100 100',role:'img','aria-label':'Para onde foi o dinheiro: '+l.map(x=>x[0]+' '+pct(x[1],tot)).join(', ')});let ac=0;const vao=l.length>1?1.4:0;
@@ -69,7 +68,7 @@ function limites(m,conf,cats){const orc=Object.entries(conf.orcamentos||{}).map(
       return h('button',{type:'button',class:'hb-row cat-lin',onclick:()=>abrirCategoria(k,m)},h('span',{class:'lab'},h('span',null,k),h('span',{class:'num'},brl(g)+' de '+brl(lim))),h('span',{class:'track'},h('i',{class:g>lim?'over':'',style:'width:'+Math.min(100,g/lim*100)+'%'})),
         h('span',{class:'cat-var num'},h('span',{class:g>lim?'neg':null},g>lim?'Passou '+brl(g-lim):'Restam '+brl(lim-g))))})):h('p',{class:'note'},'Defina quanto gastar por mês em cada categoria. O app avisa quando passar de 80%.'),mudar)}
 function planejar(contas,m,c,corpoMetas){let atual=S.planIr||guardada();if(S.planIr){lembrar(S.planIr);S.planIr=''}
-  const cats={};for(const g of c.G)cats[g.categoria||'Outros']=(cats[g.categoria||'Outros']||0)+cents(g.valor);
+  const cats={};for(const g of c.GC||c.G)cats[g.categoria||'Outros']=(cats[g.categoria||'Outros']||0)+cents(g.valor);
   const cf=cardFaturasInicio(m),cl=cf&&cf.limitesJuntos?null:cardCartoes(m);
   const partes={contas:h('div',{class:'pl-parte'},contas),
     cartoes:h('div',{class:'pl-parte so-tela'},cf,cl,cf||cl?h('button',{type:'button',class:'btn tonal',onclick:()=>abrirAntecipar()},svgIco('antecipar',18),' Antecipar fatura'):h('section',{class:'card'},h('p',{class:'empty'},'Nenhuma fatura em '+nomeMes(m)+'. Os cartões são cadastrados em Ajustes.'))),

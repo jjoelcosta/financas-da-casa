@@ -100,11 +100,11 @@ function variacoesTotais(P,D,Dant){
     cur=totaisAte(D,hj,P);ant=totaisAte(Dant,corte,P);rot+=' até '+dataBR(corte).slice(0,5)}
   return{e:variacaoTotal(cur.entradas,ant.entradas,rot,true),s:variacaoTotal(cur.saidas,ant.saidas,rot,false)}}
 
-/* ---------- metas do mês (Ajustes): gastos do dia a dia e quanto guardar. Campos opcionais do config ---------- */
+/* ---------- metas do mês (Ajustes): gastos (com as contas fixas pagas) e quanto guardar. Campos opcionais do config ---------- */
 function formMetasMes(){
-  const c=cfg();
+  const c=cfg(),cm=calc(S.mesHoje),fx=cm.contasPagas+cm.contasFalta;
   openForm({title:'Metas do mês',values:{metaGastos:c.metaGastos>0?c.metaGastos:null,metaGuardar:c.metaGuardar>0?c.metaGuardar:null},
-    fields:[{name:'metaGastos',label:'Meta de gastos do mês',type:'money',half:true,hint:'Gastos do dia a dia, sem as contas fixas. Deixe vazio para não usar.'},
+    fields:[{name:'metaGastos',label:'Meta de gastos do mês',type:'money',half:true,hint:'Gastos e contas fixas pagas.'+(fx>0?' Só as contas fixas deste mês somam '+brl(fx)+'.':'')+' Deixe vazio para não usar.'},
       {name:'metaGuardar',label:'Quero guardar por mês',type:'money',half:true,hint:'Vazio: o app usa o que as metas com prazo pedem.'}],
     async onSave(v){const g=v.metaGastos>0?v.metaGastos:null,r=v.metaGuardar>0?v.metaGuardar:null;
       const ok=await saveConfig(f=>{const o=Object.assign({},f);if(g)o.metaGastos=g;else delete o.metaGastos;if(r)o.metaGuardar=r;else delete o.metaGuardar;return o});
@@ -132,21 +132,22 @@ function barraMeta(v,lim,cls){return h('div',{class:'track pr',role:'img','aria-
 /* meta de gastos do mês e, com orçamentos por categoria, quantas estão dentro do limite */
 function quadroMetaGastos(P,D,cats){
   if(P.semana||P.meses.length!==1)return null;
-  const m=P.meses[0],conf=cfg(),meta=cents(conf.metaGastos),g=D.gastos;
+  const m=P.meses[0],conf=cfg(),meta=cents(conf.metaGastos),/* v104: a conta fixa paga também é gasto */g=D.gastos+D.contas,falta=m>=hoje().slice(0,7)?calc(m).contasFalta:0;
   /* só as categorias que ainda existem (igual à aba Mês): limite de categoria tirada da lista não conta */
   const orc=Object.entries(conf.orcamentos||{}).map(([k,v])=>[k,cents(v)]).filter(x=>x[1]>0&&conf.categorias.includes(x[0]));
   const dentro=orc.filter(([k,lim])=>(cats[k]||0)<=lim).length;
   const linhaCats=orc.length?h('p',{class:'note num'},dentro+' de '+plural(orc.length,'categoria com limite','categorias com limite')+(dentro===1?' está dentro':' estão dentro')+' do orçamento.'):null;
   if(!(meta>0))return card('Meta de gastos do mês',null,null,
-    h('p',{class:'note'},'Defina quanto quer gastar no mês com o dia a dia. O app mostra quanto ainda pode gastar.'),linhaCats,
+    h('p',{class:'note'},'Defina quanto quer gastar no mês, com as contas fixas junto. O app mostra quanto ainda pode gastar.'),linhaCats,
     h('button',{type:'button',class:'btn small',style:'margin-top:8px',onclick:formMetasMes},'Definir meta'));
   const mh=hoje().slice(0,7);
   let txt;if(g>meta)txt='Passou da meta em '+brl(g-meta);
-  else{const r=meta-g;if(m===mh){const[y,mo,d]=hoje().split('-').map(Number),dias=new Date(y,mo,0).getDate()-d+1;txt='Ainda pode gastar '+brl(r)+(r>0&&dias>1?' · '+brl(Math.floor(r/dias))+' por dia':'')}
+  else if(g+falta>meta)txt='Com as contas que ainda vão sair, passa da meta em '+brl(g+falta-meta);
+  else{const r=meta-g-falta;if(m===mh){const[y,mo,d]=hoje().split('-').map(Number),dias=new Date(y,mo,0).getDate()-d+1;txt='Ainda pode gastar '+brl(r)+(r>0&&dias>1?' · '+brl(Math.floor(r/dias))+' por dia':'')}
     else txt=(m<mh?'Sobrou ':'Ainda pode gastar ')+brl(r)}
   return card('Meta de gastos do mês',brl(meta),null,
     h('p',{class:'num meta-de'},'Gastou '+brl(g)+' de '+brl(meta)),barraMeta(g,meta),h('p',{class:'num meta-txt'+(g>meta?' neg':'')},txt),linhaCats,
-    h('p',{class:'note'},'Conta os gastos do dia a dia; as contas fixas ficam fora.'),
+    h('p',{class:'note num'},'Contas fixas pagas: '+brl(D.contas)+' · Dia a dia: '+brl(D.gastos)+(falta>0?'. Já descontados '+brl(falta)+' de contas que ainda vão sair neste mês.':'.')),
     h('button',{type:'button',class:'btn small ghost',style:'margin-top:6px',onclick:formMetasMes},'Mudar a meta'))}
 /* contas fixas pagas e gastos do dia a dia, lado a lado */
 function quadroFixosVariaveis(D){

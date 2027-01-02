@@ -36,7 +36,7 @@ const chaveDe=x=>x.chave!=null?x.chave:x.nome?Com().chave(x.nome):'';
 const fixas=typeof WeakMap==='function'?new WeakMap():null;
 const fixa=L=>{if(fixas&&Array.isArray(L)&&!fixas.has(L))fixas.set(L,null);return L};
 function preparar(L){if(fixas&&Array.isArray(L)&&fixas.has(L)){let r=fixas.get(L);if(!r){r=preparar0(L);fixas.set(L,r)}return r}return preparar0(L)}
-function preparar0(L){return(L||[]).filter(Boolean).map(x=>Object.assign({},x,{valor:Math.round(Number(x.valor)||0),dia:diaDe(x),chave:chaveDe(x)})).filter(x=>x.dia)}
+function preparar0(L){return(L||[]).filter(Boolean).map(x=>Object.assign({},x,{valor:Math.round(Number(x.valor)||0),/* saiu: conta fixa paga. Conta no mês dela (como nos quadros), e o dia é o do pagamento de verdade */dia:x.saiu&&dataOk(x.data)?x.data:diaDe(x),chave:chaveDe(x)})).filter(x=>x.dia)}
 /* os 3 meses antes de m que têm algum gasto (mês sem nenhum lançamento não puxa a média para baixo) */
 const mesesBase=(L,m)=>[1,2,3].map(i=>addMes(m,-i)).filter(k=>L.some(x=>x.mes===k));
 
@@ -97,12 +97,16 @@ function ritmo(gastos,hoje){const H=hoje.slice(0,7),dia=+hoje.slice(8),L=prepara
 /* ---------- categorias contra a média dos 3 meses anteriores (usado no resumo e nos alertas) ---------- */
 /* o esperado até o dia de hoje pode ser medido de dois jeitos: a média mensal proporcional ao dia, e o que costuma estar gasto nesse mesmo dia.
    Para dizer que subiu vale o maior dos dois; para dizer que caiu, o menor. Assim a mensalidade paga num dia só não vira alerta falso */
-function categorias(L,mes,hoje){const base=mesesBase(L,mes),H=hoje.slice(0,7),anda=mes===H,ult=ultDia(mes),dia=anda?+hoje.slice(8):ult,n=base.length,o={};
+/* v104: fixas = contas fixas já pagas, com a categoria delas: somam nas categorias, mas não criam mês de base */
+function categorias(L,mes,hoje,fixas){const base=mesesBase(L,mes),H=hoje.slice(0,7),anda=mes===H,ult=ultDia(mes),dia=anda?+hoje.slice(8):ult,n=base.length,o={};
   const de=c=>o[c]||(o[c]={categoria:c,atual:0,n:0,parc:0,total:0,mesmoDia:0});
+  /* conta fixa não é proporcional ao dia do mês: o esperado dela é o valor cheio, qualquer que seja o dia do pagamento */
+  for(const x of preparar(fixas))if(x.mes===mes||base.includes(x.mes)){const g=de(catDe(x)),F=g.F||(g.F=new Map()),k=plano(x.nome||''),q=F.get(k)||F.set(k,{ja:0,tem:false,tot:0,ms:new Set()}).get(k);if(x.mes===mes){g.atual+=x.valor;g.n++;q.ja+=x.valor;q.tem=true}else{q.tot+=x.valor;q.ms.add(x.mes)}}
   for(const x of L){const c=catDe(x);if(x.mes===mes){if(!anda||x.dia<=hoje){const g=de(c);g.atual+=x.valor;g.n++;if(x.nParc>1)g.parc+=x.valor}}
     else if(base.includes(x.mes)){const g=de(c);g.total+=x.valor;if(!anda||x.dia<=noMes(x.mes,dia))g.mesmoDia+=x.valor}}
-  return{n,anda,lista:!n?[]:Object.values(o).map(g=>{const media=g.total/n,prop=media*dia/ult,igual=g.mesmoDia/n;
-    return{categoria:g.categoria,atual:g.atual,n:g.n,parc:g.parc,media:Math.round(media),alto:Math.round(Math.max(prop,igual)),baixo:Math.round(Math.min(prop,igual))}})}}
+  return{n,anda,lista:!n?[]:Object.values(o).map(g=>{const media=g.total/n,prop=media*dia/ult,igual=g.mesmoDia/n,/* cada conta é comparada com o costume dela, só nos meses em que houve; no mês em andamento, só as que já foram pagas; conta nova não tem costume */
+      Q=g.F?[...g.F.values()]:[],uso=q=>q.ms.size?q.tot/q.ms.size:0,fx=soma(Q.map(q=>({valor:uso(q)}))),fxE=soma(Q.filter(q=>!anda||q.tem).map(q=>({valor:q.ms.size?uso(q):q.ja})));
+    return{categoria:g.categoria,atual:g.atual,n:g.n,parc:g.parc,media:Math.round(media+fx),alto:Math.round(Math.max(prop,igual)+fxE),baixo:Math.round(Math.min(prop,igual)+fxE)}})}}
 const txtBase=n=>n===1?'do mês anterior com gastos':'dos '+n+' meses anteriores';
 
 /* ---------- 3. resumo da semana e do mês ---------- */
@@ -131,16 +135,16 @@ function resumo(d,mes,hoje){const L=preparar(d.gastos),E=preparar(d.entradas),H=
   else if(gas>0)out.push({tipo:'sobra',texto:'Os gastos somam '+brl(gas)+', e ainda não há entradas lançadas neste mês.'});
   if(anda){const faixa=(a,b)=>{const de=addDias(hoje,-a),ate=addDias(hoje,-b);return soma(L.filter(x=>!(x.nParc>1)&&x.dia>=de&&x.dia<=ate))},a=faixa(6,0),b=faixa(13,7),df=a-b;
     if(a||b)out.push({tipo:'semana',texto:'Últimos 7 dias: '+brl(a)+(b?df?', '+brl(Math.abs(df))+(df>0?' a mais':' a menos')+' que nos 7 dias anteriores.':', igual aos 7 dias anteriores.':'; nos 7 dias anteriores não houve gasto.')})}
-  const C=categorias(L,mes,hoje),ref=anda?'o normal até este dia':'a média '+txtBase(C.n);
+  const C=categorias(L,mes,hoje,d.fixas),ref=anda?'o normal até este dia':'a média '+txtBase(C.n);
   if(C.n){const up=C.lista.map(c=>({c,d:c.atual-c.alto})).filter(x=>x.d>=LIM.fraseMin).sort((a,b)=>b.d-a.d)[0],dn=C.lista.map(c=>({c,d:c.baixo-c.atual})).filter(x=>x.d>=LIM.fraseMin).sort((a,b)=>b.d-a.d)[0];
     if(up)out.push({tipo:'subiu',categoria:up.c.categoria,texto:'O que mais subiu: '+up.c.categoria+', com '+brl(up.c.atual)+(up.c.media?', '+brl(up.d)+' acima d'+ref+'.':' (não teve gasto n'+(C.n===1?'o mês anterior':'os meses anteriores')+').')});
     if(dn)out.push({tipo:'caiu',categoria:dn.c.categoria,texto:'O que mais caiu: '+dn.c.categoria+(dn.c.atual?', com '+brl(dn.c.atual):anda?', ainda sem gasto':', sem gasto')+', '+brl(dn.d)+' abaixo d'+ref+'.'})}
-  const mg=G.filter(x=>x.valor>0).sort((a,b)=>b.valor-a.valor||a.dia.localeCompare(b.dia))[0];
+  const mg=G.concat(preparar(d.contasPagas).filter(x=>x.mes===mes)).filter(x=>x.valor>0).sort((a,b)=>b.valor-a.valor||a.dia.localeCompare(b.dia))[0];
   if(mg)out.push({tipo:'maior',ref:mg.ref||mg,texto:'Maior gasto do mês: '+(mg.nome||catDe(mg))+', '+brl(mg.valor)+' em '+diaMes(mg.dia)+'.'});
   return out}
 
 /* ---------- 4. alertas fora do padrão (só no mês de hoje) ---------- */
-function alertas(gastos,hoje,vistos){const L=preparar(gastos),H=hoje.slice(0,7),out=[],C=categorias(L,H,hoje);
+function alertas(gastos,hoje,vistos,fixas){const L=preparar(gastos),H=hoje.slice(0,7),out=[],C=categorias(L,H,hoje,fixas);
   for(const c of C.lista){const d=c.atual-c.alto;if(d<LIM.catMin||c.atual*100<c.alto*Math.round(100+LIM.catPct*100))continue;
     /* uma compra só, que cabe na média do mês inteiro: é a mensalidade paga antes do dia de costume */
     if(c.n===1&&c.atual<=c.media)continue;
@@ -241,8 +245,10 @@ function acharAssunto(s,d,L){let so='';const m=/^(categoria|marcador|comercio|lo
        ainda vazia responde pelos gastos no IFOOD, em vez de R$ 0,00 */
     const usadas=new Set(L.map(catDe));
     for(const f of['igual','parecido'])for(const k of so?[so]:['categoria','marcador','comercio','conta']){const r=T[k](f);
+      /* v104: a conta fixa com esse nome exato vale antes da categoria achada só por sinônimo ("condomínio" é a conta, não aluguel + condomínio) */
+      if(r&&k==='categoria'&&!so&&f==='igual'&&!r.nomes.some(c=>igual(c,s))&&T.conta('igual'))continue;
       if(r&&k==='categoria'&&!so&&!r.nomes.some(c=>usadas.has(c))&&(T.comercio('igual')||T.comercio('parecido')))continue;
-      if(r){if(!so&&k!=='comercio'&&k!=='conta'){const c=T.comercio('igual');if(c)r.tambem=c.nomes[0]}return r}}
+      if(r){if(!so&&k==='conta'){const c=T.categoria('igual')||T.categoria('parecido');if(c&&c.nomes.some(z=>usadas.has(z)))r.categoria=c.nomes.find(z=>usadas.has(z))}if(!so&&k!=='comercio'&&k!=='conta'){const c=T.comercio('igual');if(c)r.tambem=c.nomes[0]}return r}}
     return null};
   if(m){so=m[1]==='loja'?'comercio':m[1];const r=buscar(m[2],so);if(r)return r}
   return buscar(s,'')}
@@ -257,15 +263,16 @@ function responder(pergunta,d,hoje){const t=plano(pergunta);if(!t)return{ok:fals
   let intencao='',resto=per.resto;for(const[k,re]of INTENCOES){const m=re.exec(resto);if(m){intencao=k;resto=(resto.slice(0,m.index)+' '+resto.slice(m.index+m[0].length)).replace(/\s+/g,' ').trim();break}}
   if(!intencao)return{ok:false,motivo:'frase'};
   const s=pontas(resto),L=preparar(d.gastos),E=preparar(d.entradas),C=preparar(d.contas),p=per.p,ent=intencao==='recebi';
-  let as=null;if(s){as=ent?acharEntrada(s,E,d.tiposEntrada):acharAssunto(s,{categorias:d.categorias,marcadores:d.marcadores,contas:C},L);
+  let as=null;if(s){as=ent?acharEntrada(s,E,d.tiposEntrada):acharAssunto(s,{categorias:d.categorias,marcadores:d.marcadores,contas:C},d.fixasNoGasto?L.concat(C):L);
     /* sobrou pedaço de data ou outra pergunta na frase: melhor dizer que não entendeu do que responder outra coisa */
     if(!as)return{ok:false,motivo:RE_TEMPO.test(s)?'periodo':'assunto',termo:s}}
-  const fonte=ent?E:as&&as.tipo==='conta'?C:L,ms=p.meses?new Set(p.meses):null,unico=intencao==='vezes'||!ms;
-  const todos=fonte.filter(x=>(!as||as.filtro(x))&&(ms?ms.has(x.mes):x.dia>=p.de&&x.dia<=p.ate)&&!(unico&&x.nParc>1)),lista=todos.filter(x=>x.dia<=hoje);
+  /* v104 (d.fixasNoGasto): conta fixa paga é gasto; entra na categoria, no marcador e no total. Comércio e "quantas vezes" sem assunto seguem só com as compras */
+  const comFixas=!ent&&!!d.fixasNoGasto&&(as?as.tipo==='categoria'||as.tipo==='marcador':intencao!=='vezes'),fonte=ent?E:as&&as.tipo==='conta'?C:comFixas?L.concat(C):L,ms=p.meses?new Set(p.meses):null,unico=intencao==='vezes'||!ms;
+  const todos=fonte.filter(x=>(!as||as.filtro(x))&&(ms?ms.has(x.mes):x.dia>=p.de&&x.dia<=p.ate)&&!(unico&&x.nParc>1)),lista=todos.filter(x=>x.saiu||x.dia<=hoje);
   lista.sort(intencao==='maior'?(a,b)=>b.valor-a.valor||b.dia.localeCompare(a.dia):(a,b)=>b.dia.localeCompare(a.dia)||b.valor-a.valor);
   const total=soma(lista),n=lista.length,H=hoje.slice(0,7),/* a média por mês começa no primeiro mês com lançamentos: quem começou em outubro não divide por 12 */
     ini=fonte.reduce((a,x)=>x.mes&&(!a||x.mes<a)?x.mes:a,''),nM=p.meses?p.meses.filter(m=>m<=H&&m>=ini).length:0;
-  return{ok:true,intencao,assunto:as?{tipo:as.tipo,nomes:as.nomes,tambem:as.tambem||''}:null,periodo:{rot:p.rot,suposto:!!p.suposto,futuro:!!p.meses&&p.meses[0]>H},total,n,media:n?Math.round(total/n):0,nMeses:nM,mediaMes:nM>1?Math.round(total/nM):0,lista,programados:todos.length-n}}
+  return{ok:true,intencao,comFixas,assunto:as?{tipo:as.tipo,nomes:as.nomes,tambem:as.tambem||'',categoria:as.categoria||''}:null,periodo:{rot:p.rot,suposto:!!p.suposto,futuro:!!p.meses&&p.meses[0]>H},total,n,media:n?Math.round(total/n):0,nMeses:nM,mediaMes:nM>1?Math.round(total/nM):0,lista,programados:todos.length-n}}
 /* exemplos com os nomes da própria pessoa; só entra o que o app sabe responder */
 function exemplos(d,hoje){const d120=addDias(hoje,-120),L=preparar(d.gastos).filter(x=>x.dia<=hoje&&x.dia>=d120),mais=(k,f)=>{const n={};for(const x of L){const v=k(x);if(v)n[v]=(n[v]||0)+f(x)}return Object.keys(n).sort((a,b)=>n[b]-n[a])[0]};
   const cat=mais(catDe,x=>x.valor),nome=mais(x=>x.nome,()=>1);

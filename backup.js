@@ -142,6 +142,8 @@ async function restaurarBackup(lido,trazerApagados){
           /* v102: grupos de gasto: os daqui valem; sem grupos gravados aqui, entram os da cópia (só nomes e categorias em texto) */
           if(!Array.isArray(f.grupos)&&Array.isArray(b.grupos)){const gs=b.grupos.filter(g=>g&&typeof g.nome==='string'&&g.nome.trim()&&g.nome.length<=30).slice(0,30).map(g=>Object.assign({nome:g.nome.trim(),cats:txt(g.cats).slice(0,200)},typeof g.base==='string'&&g.base.length<=30?{base:g.base}:{}));if(gs.length){o.grupos=gs;o.gruposVistas=txt(b.gruposVistas)}}
           o.gruposContas=Object.assign({},obj(b.gruposContas,v=>typeof v==='string'&&v.length<=30),f.gruposContas||{});if(!Object.keys(o.gruposContas).length)delete o.gruposContas;
+          /* v104: categoria escolhida para cada conta fixa (a daqui vale; a da cópia entra onde aqui não há escolha) */
+          o.catsContas=Object.assign({},obj(b.catsContas,v=>typeof v==='string'&&v.length<=60),f.catsContas||{});if(!Object.keys(o.catsContas).length)delete o.catsContas;
           /* partes dos marcadores: a lista daqui fica como está; a da cópia entra só onde aqui não há lista */
           if(typeof listaPartes==='function'&&typeof arrPartes==='function'){const pb=obj(b.partesMarc,v=>Array.isArray(v)),pm=Object.assign({},f.partesMarc&&typeof f.partesMarc==='object'&&!Array.isArray(f.partesMarc)?f.partesMarc:{});
             /* só os marcadores que não têm lista aqui: partes tiradas de propósito numa lista daqui não voltam */

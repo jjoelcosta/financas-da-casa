@@ -53,12 +53,14 @@
   }
   const mesmaSel = (a, b) => !!a && !!b && a.t === b.t && norm(String(a.v)) === norm(String(b.v)) && (a.c || '') === (b.c || '');
   const chMarc = t => norm(String(t || '').replace(/\s+/g, ' ').trim());
-  const txtDe = x => norm([x.descricao, x.categoria, x.tipo, x.nome, x.forma, x.cartao, x.quem, localNome(x.local), x.marcador, x.marcador && x.parte].filter(Boolean).join(' '));
+  /* v104: a conta fixa tem a categoria dela (escolhida ou pelo nome) */
+  const catDe = (x, col) => col === 'contas' || 'planejado' in x ? catDaConta(x) : x.categoria || '';
+  const txtDe = x => norm([x.descricao, catDe(x), x.tipo, x.nome, x.forma, x.cartao, x.quem, localNome(x.local), x.marcador, x.marcador && x.parte].filter(Boolean).join(' '));
   const colsDoTipo = c => c === 'gastos' ? { gastos: 1 } : c === 'entradas' ? { entradas: 1 } : c === 'contas' ? { contas: 1 } : { gastos: 1, contas: 1, entradas: 1 };
 
   /* lançamentos (gastos, contas que saíram, entradas) do período que batem com a escolha; contas que ainda não saíram vêm à parte, fora do total */
   function predicado(sel) {
-    if (sel.t === 'cat') { const c = norm(rotSel(sel)); return (x, col) => col !== 'entradas' && norm(x.categoria || '') === c; }
+    if (sel.t === 'cat') { const c = norm(rotSel(sel)); return (x, col) => col !== 'entradas' && norm(catDe(x, col)) === c; }
     if (sel.t === 'marc') { const m = chMarc(sel.v); return x => !!x.marcador && chMarc(x.marcador) === m; }
     if (sel.t === 'loja') { const l = norm(sel.v); return (x, col) => col === 'gastos' && norm(lojaDe(x)) === l; }
     const t = norm(String(sel.v).trim()); return x => txtDe(x).includes(t);
@@ -124,8 +126,8 @@
   function sugeridos() {
     const o = [], usado = {}, M = S.mesHoje, ini = addMes(M, -2);
     for (const x of rows('gastos')) { const m = mesVisto(x) || ''; if (x.categoria && m >= ini && m <= M) usado[x.categoria] = (usado[x.categoria] || 0) + cents(x.valor); }
-    for (const x of rows('contas')) { const m = x.mes || ''; if (x.categoria && m >= ini && m <= M && contaSaiu(x)) usado[x.categoria] = (usado[x.categoria] || 0) + contaValor(x); }
-    const todas = new Set(rows('gastos').concat(rows('contas')).map(x => x.categoria).filter(Boolean));
+    for (const x of rows('contas')) { const m = x.mes || ''; const k = catDaConta(x); if (m >= ini && m <= M && !contaFolha(x) && contaSaiu(x)) usado[k] = (usado[k] || 0) + contaValor(x); }
+    const todas = new Set(rows('gastos').map(x => x.categoria).concat(rows('contas').map(catDaConta)).filter(Boolean));
     const diz = [...todas].find(c => /DIZIM/.test(norm(c).toUpperCase()));
     if (diz) o.push({ t: 'cat', v: diz, p: 'ano' });
     const ix = indiceProdutos(); if (ix && ix.secs.some(s => s.nome === 'Carnes e peixes')) o.push({ t: 'sec', v: 'Carnes e peixes', p: '6m' });
@@ -155,7 +157,7 @@
   function linha(a) {
     const x = a.x, tit = a.col === 'contas' ? x.nome : a.col === 'entradas' ? titEntrada(x) : (x.descricao || x.categoria);
     return h('button', { type: 'button', class: 'fat-item', onclick: () => abrirLanc(a.col, x), title: 'Abrir' }, h('span', { class: 'fd num' }, a.data ? diaMes(a.data) : '—'),
-      h('span', { class: 'ft' }, tit, h('small', null, [a.col === 'gastos' ? x.categoria : a.col === 'contas' ? 'Conta fixa' + (a.fora ? ' (' + a.fora + ')' : '') : 'Entrada',
+      h('span', { class: 'ft' }, tit, h('small', null, [a.col === 'gastos' ? x.categoria : a.col === 'contas' ? catDaConta(x) + ' · Conta fixa' + (a.fora ? ' (' + a.fora + ')' : '') : 'Entrada',
         x.forma ? x.forma + (x.cartao ? ' ' + x.cartao : '') : '', x.parcelas > 1 && x.parcela ? x.parcela + '/' + x.parcelas : '', x.quem].filter(Boolean).join(' · '))),
       h('b', { class: 'num' + (a.ent ? ' pos' : '') + (a.fora ? ' muted' : '') }, brl(a.v)));
   }
@@ -242,7 +244,7 @@
   /* sugestões para o texto digitado */
   function sugestoes(termo) {
     const t = norm(termo), M = 4;
-    const cats = [...new Set(cfg().categorias.concat(rows('gastos').map(x => x.categoria), rows('contas').map(x => x.categoria)).filter(Boolean))].filter(c => norm(c).includes(t)).slice(0, M);
+    const cats = [...new Set(cfg().categorias.concat(rows('gastos').map(x => x.categoria), rows('contas').map(catDaConta)).filter(Boolean))].filter(c => norm(c).includes(t)).slice(0, M);
     const ix = indiceProdutos();
     const prods = ix ? [].concat(ix.secs.filter(s => norm(s.nome).includes(t) || norm(rotSec(s.nome)).includes(t)).slice(0, 2).map(s => ({ t: 'sec', v: s.nome, r: rotSec(s.nome) + ' (todos)' })),
       ix.prods.filter(p => norm(p.nome).includes(t)).slice(0, 5).map(p => ({ t: 'prod', v: p.nome, r: p.nome })),
