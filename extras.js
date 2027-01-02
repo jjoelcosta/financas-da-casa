@@ -2041,7 +2041,7 @@ function quadroGrupos(P,D,Dant,antOk,antRot){
   return seloTot(cardDobra('grupos',true,'Gastos por grupo',L.length?brl(total):null,h('button',{type:'button',class:'btn small gr-editar so-tela',onclick:()=>dlgGrupos()},'Editar grupos'),corpo,
     comoCalc('Cada grupo soma os gastos das categorias que estão nele e as contas fixas pagas no período. Uma categoria fica em um grupo só; o que não está em nenhum aparece em "Sem grupo". A soma dos grupos é o total de gastos e contas pagas do período.')))}
 /* um grupo aberto: total, comparação, as categorias de dentro (tocando, os gastos da categoria), as contas fixas e os lugares onde mais gastou */
-function dlgGrupo(o,x){
+function dlgGrupo(o,x,rolagem){
   const dlg=$('#dlg'),cats=Object.entries(o.cats).sort((a,b)=>b[1]-a[1]),contas=Object.values(o.contas).sort((a,b)=>b.v-a.v).map(r=>[r.nome,r.v]),d=x.ant?o.total-x.ant.v:0;
   const lug=Object.create(null);for(const g of o.G){const n=nomeLimpo(g.descricao);if(!n)continue;const k=norm(n),r=lug[k]=lug[k]||{nome:n,v:0,n:0};r.v+=cents(g.valor);r.n++}
   const lugares=Object.values(lug).sort((a,b)=>b.v-a.v).slice(0,5);
@@ -2051,11 +2051,13 @@ function dlgGrupo(o,x){
     h('div',{class:'cat-nums'},num('Total do período',brl(o.total),pct(o.total,x.total)+' do total'),
       x.ant?num(x.ant.rot.charAt(0).toUpperCase()+x.ant.rot.slice(1),brl(x.ant.v),x.ant.v?(d===0?'igual':(d>0?'▲ ':'▼ ')+brl(Math.abs(d))+(d>0?' a mais agora':' a menos agora')):'sem gastos'):null),
     cats.length?[h('h3',{class:'sub'},'Categorias'),h('div',{class:'rows gr-cats'},cats.map(([n,v])=>row({title:n,value:brl(v),acao:'ver',icon:icone(n),meta:[pct(v,o.total)+' do grupo'],
-      onclick:()=>dlgCategoria({nome:n,titulo:x.P.label,rotTotal:'Total do período',L:x.D.G.filter(g=>(g.categoria||'Outros')===n),total:x.D.gastos,ant:null,variosAnos:false})})))]:null,
+      /* v103: Voltar na janela da categoria devolve a esta janela do grupo, na mesma altura */
+      onclick:()=>{const alt=dlg.scrollTop;dlgCategoria({voltar:()=>{/* o grupo reabre com os números de agora (um gasto pode ter mudado, aqui ou no outro celular) */
+          const D2=dadosPeriodo(x.P),o2=somaGrupos(D2,gruposAgora())[o.nome];if(!o2){dlg.close();return}dlgGrupo(o2,Object.assign({},x,{D:D2,total:D2.gastos+D2.contas}),alt)},nome:n,titulo:x.P.label,rotTotal:'Total do período',L:x.D.G.filter(g=>(g.categoria||'Outros')===n),total:x.D.gastos,ant:null,variosAnos:false})}})))]:null,
     contas.length?[h('h3',{class:'sub'},'Contas fixas pagas'),h('div',{class:'rows gr-contas'},contas.map(([n,v])=>linha(n,v,pct(v,o.total)+' do grupo')))]:null,
     lugares.length?[h('h3',{class:'sub'},'Onde mais gastou'),h('div',{class:'rows gr-lugares'},lugares.map(r=>linha(r.nome,r.v,r.n+(r.n===1?' vez':' vezes'))))]:null,
     h('div',{class:'actions'},h('div',{class:'left'},h('button',{type:'button',class:'btn small ghost',onclick:()=>dlgGrupos()},'Editar grupos')),h('button',{type:'button',class:'btn',onclick:()=>dlg.close()},'Fechar'))));
-  mostraDlg(dlg)}
+  mostraDlg(dlg);if(rolagem)dlg.scrollTop=rolagem}
 /* editor dos grupos: renomear, criar e excluir grupo; pôr e tirar categoria (a categoria sai do grupo em que estava); grupo de cada conta fixa;
    voltar aos grupos de partida. Cada mudança é salva na hora (config.grupos, config.gruposVistas e config.gruposContas) e parte do que está
    gravado naquele instante (não do que a janela mostrava): duas mudanças seguidas, ou uma feita no outro celular, não se desfazem.
