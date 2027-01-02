@@ -91,7 +91,7 @@ const IC={mes:'R4,5,16,15,3|M4 10h16M9 3v4M15 3v4',lista:'M9 6h11M9 12h11M9 18h1
   banco:'M3 10l9-6 9 6M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18',cartao:'R3,6,18,13,2.5|M3 10.5h18M7 15h3',dinheiro:'R3,7,18,11,2|C12,12.5,2.2',
   alerta:'M12 4l9 16H3z|M12 10v4M12 17h.01',energia:'M13 3L5 13h6l-1 8 8-10h-6z',predio:'R5,3,14,18,1.5|M9 8h.01M15 8h.01M9 12h.01M15 12h.01M10 21v-4h4v4',
   entrada:'M12 5v14M6 13l6 6 6-6',saida:'M12 19V5M6 11l6-6 6 6',dir:'M9 6l6 6-6 6',esq:'M15 6l-6 6 6 6',busca:'C11,11,6.5|M16 16l4 4',
-  monitor:'M4 6h16v10H4zM9 20h6',talheres:'M7 3v8M5 3v5a2 2 0 004 0V3M7 11v10M16 3c-2 2-2 8 0 9v9',carro:'M4 16l1.5-6h13L20 16v3H4z|M7.5 16h.01M16.5 16h.01',
+  monitor:'M4 6h16v10H4zM9 20h6',talheres:'M7 3v8M5 3v5a2 2 0 004 0V3M7 11v10M16 3c-2 2-2 8 0 9v9',carro:'M4 16l1.5-6h13L20 16v3H4z|M7.5 16h.01M16.5 16h.01',bicicleta:'C6,16,3.5|C18,16,3.5|M6 16l4-8h6l2 8M10 8l3 8M13 16l3-8M8.5 8h3M15 6h2.5',
   globo:'C12,12,8.5|M3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17',maleta:'R3,7,18,12,2|M9 7V5h6v2',
   carrinho:'M3 5h2.5l2 10h10l2-7H7|C9,19,1.3|C17,19,1.3',farmacia:'R4,4,16,16,4|M12 8v8M8 12h8',check:'M5 12.5l4.5 4.5L19 7',fechar:'M6 6l12 12M18 6L6 18',
   casa:'M4 11l8-7 8 7v9H4z|M10 20v-5h4v5',coracao:'M12 20s-7-4.5-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.5-7 10-7 10z',
@@ -126,7 +126,7 @@ function svgIco0(k,tam){const NS='http://www.w3.org/2000/svg',sv=document.create
     sv.append(el)}
   return sv}
 /* categoria, conta ou tipo → ícone (pela palavra no nome; sem palavra conhecida, o genérico) */
-const ICONES=[['transporte escolar','onibus'],['ifood','talheres'],['sorvet','sorvete'],['bares','copo'],['diarista','casa'],['mesada','porquinho'],['dentista','coracao'],['terapia','coracao'],
+const ICONES=[['biciclet','bicicleta'],['bike','bicicleta'],['transporte escolar','onibus'],['ifood','talheres'],['sorvet','sorvete'],['bares','copo'],['diarista','casa'],['mesada','porquinho'],['dentista','coracao'],['terapia','coracao'],
   ['veterinario','pata'],['multa','recibo'],['documento','recibo'],['cartorio','recibo'],['passeio','estrela'],['jogos','monitor'],['plano de saude','coracao'],['emprestimo','cartao'],['financiamento','cartao'],['divida','cartao'],['mercado','carrinho'],['padaria','pao'],['lanche','talheres'],['restaurante','talheres'],['delivery','carro'],
   ['farmacia','farmacia'],['remedio','farmacia'],['saude','coracao'],['faculdade','livro'],['curso','livro'],['escola','livro'],['educacao','livro'],['transporte publico','onibus'],['uber','carro'],['combustivel','combustivel'],['gasolina','combustivel'],
   ['carro','carro'],['estacionamento','carro'],['transporte','carro'],['lazer','ticket'],['viage','aviao'],['ferias','aviao'],['assinatura','monitor'],['streaming','monitor'],['vestuario','roupa'],['beleza','tesoura'],['academia','haltere'],
@@ -198,7 +198,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v)}catch(_){}}
 const DEF={
   pessoas:['Pessoa 1','Pessoa 2'],
   tiposEntrada:['Salário','Adiantamento','Benefícios','Auxílio-alimentação','13º salário','Férias','Bônus anual','Extra','Rendimentos','Outros'],
-  categorias:Categoria.comNovas54(Categoria.comNovas(['Mercado','Padaria','Restaurante','Farmácia','Saúde (consultas e exames)','Plano de saúde','Faculdade','Cursos','Escola e material','Transporte público','Uber e apps de transporte','Combustível','Manutenção do carro','Estacionamento e pedágio','Lazer','Viagens','Férias','Assinaturas e streaming','Vestuário e calçados','Beleza e cuidados pessoais','Academia e esportes','Casa e manutenção','Móveis e eletrodomésticos','Eletrônicos','Compras online','Filhos','Pets','Presentes','Dízimos e ofertas','Doações','Seguros','Impostos e taxas','Dívidas e empréstimos','Tarifas bancárias e juros','Outros'])),catsV:54,
+  categorias:Categoria.comNovas54(Categoria.comNovas(['Mercado','Padaria','Restaurante','Farmácia','Saúde (consultas e exames)','Plano de saúde','Faculdade','Cursos','Escola e material','Transporte público','Uber e apps de transporte','Combustível','Manutenção do carro','Estacionamento e pedágio','Lazer','Viagens','Férias','Assinaturas e streaming','Vestuário e calçados','Beleza e cuidados pessoais','Academia e esportes','Casa e manutenção','Móveis e eletrodomésticos','Eletrônicos','Compras online','Filhos','Pets','Presentes','Dízimos e ofertas','Doações','Seguros','Impostos e taxas','Dívidas e empréstimos','Tarifas bancárias e juros','Bicicleta','Outros'])),catsV:102,
   formas:['Débito','Crédito','Pix','Dinheiro','Vale-alimentação'],
   cartoes:[],
   tiposReserva:['Reserva de emergência','Meta','Renda fixa','Renda variável','Previdência','Caixinha'],
@@ -224,9 +224,11 @@ const marcado=e=>{if(e&&typeof e==='object')e.shown=true;return e};
 /* ajustes gravados antes da versão 46 (e da 54): a lista de categorias ganha as novas (uma vez só; depois de gravada com catsV, vale o que a pessoa deixar,
    inclusive tirar uma das novas). Só acrescenta nomes: nenhum gasto muda */
 let memoCats=null;
-const comCatsNovas=c=>{if(!c||!Array.isArray(c.categorias)||c.catsV>=54)return c;if(memoCats&&memoCats[0]===c)return memoCats[1];
-  let L=c.categorias;if(!(c.catsV>=46))L=Categoria.comNovas(L);L=Categoria.comNovas54(L);
-  const n=Object.assign({},c,{categorias:L,catsV:54});memoCats=[c,n];return n};
+/* v102: "Bicicleta" (revisão, manutenção, peças e acessórios) entra uma vez na lista, antes de "Outros" */
+const comBicicleta=L=>{const B=Categoria.BICICLETA;if(L.some(x=>/^(biciclet|bike)/.test(norm(x))))return L;const i=L.indexOf('Outros');return i<0?L.concat(B):L.slice(0,i).concat(B,L.slice(i))};
+const comCatsNovas=c=>{if(!c||!Array.isArray(c.categorias)||c.catsV>=102)return c;if(memoCats&&memoCats[0]===c)return memoCats[1];
+  let L=c.categorias;if(!(c.catsV>=46))L=Categoria.comNovas(L);if(!(c.catsV>=54))L=Categoria.comNovas54(L);L=comBicicleta(L);
+  const n=Object.assign({},c,{categorias:L,catsV:102});memoCats=[c,n];return n};
 const cfg=()=>Object.assign({},DEF,comCatsNovas(S.config)||{});
 /* quem está logado: e-mail da sessão e o nome que a pessoa escolheu em Ajustes */
 const nomeDe=email=>{if(!email)return'';const u=(cfg().usuarios||{})[String(email).toLowerCase()];return u||String(email).split('@')[0]};
@@ -1038,7 +1040,11 @@ async function renomearCat(velho,novo){let jaFeito=false;
     /* renomes: o gasto salvo depois com o nome antigo (formulário aberto antes, aqui ou no outro celular) vai para o nome novo */
     const rn=Object.assign({},f.renomes&&typeof f.renomes==='object'?f.renomes:{});rn[norm(velho)]=novo;delete rn[norm(novo)];
     {const ks=Object.keys(rn);if(ks.length>100)for(const k of ks.slice(0,ks.length-100))delete rn[k]}
-    return Object.assign({},f,{renomes:rn,catItens:ci,categorias:base.map(z=>z===velho?novo:z),catsV:Math.max(f.catsV||0,54),orcamentos:o,regrasCat:(f.regrasCat||[]).map(r=>r&&r.c===velho?Object.assign({},r,{c:novo}):r)})});
+    return Object.assign({},f,{renomes:rn,catItens:ci,categorias:base.map(z=>z===velho?novo:z),catsV:Math.max(f.catsV||0,54),orcamentos:o,regrasCat:(f.regrasCat||[]).map(r=>r&&r.c===velho?Object.assign({},r,{c:novo}):r)},
+      /* v102: a categoria renomeada continua no mesmo grupo de gasto */
+      Array.isArray(f.grupos)?{grupos:f.grupos.map(g=>g&&Array.isArray(g.cats)?Object.assign({},g,{cats:g.cats.map(z=>z===velho?novo:z)}):g),gruposVistas:(f.gruposVistas||[]).map(z=>z===velho?novo:z)}
+      /* sem grupos gravados, o grupo vem do nome: se o nome novo daria outro grupo ("Padaria" -> "Pães do dia"), os grupos de agora ficam gravados com o nome novo */
+      :Categoria.grupoPadraoDe(velho)!==Categoria.grupoPadraoDe(novo)?{grupos:Categoria.gruposPadrao(base).map(g=>({nome:g.nome,cats:g.cats.map(z=>z===velho?novo:z),base:g.base})),gruposVistas:base.map(z=>z===velho?novo:z)}:{})});
   if(!ok&&!jaFeito)throw{field:1,message:'Não foi possível salvar agora. Tente de novo.'};
   return trocaEmLote(()=>rows('gastos').filter(g=>g.categoria===velho),g=>Object.assign({},g,{categoria:novo}))}
 /* renomeação que ficou pela metade (a internet caiu): gastos com um nome que saiu da lista e foi renomeado. {velho: [novo, quantos]}.
@@ -1150,11 +1156,11 @@ const perfilEntrada=tipo=>{const n=norm(tipo||'');return /salario|adiantamento|1
    A pessoa pode trocar categoria por categoria em Ajustes (config.catItens); o que ela não mexeu segue esta lista pelo nome. */
 const RE_COM_ITENS=/mercado|supermerc|atacad|mercearia|padaria|farmac|drogar|feira|hortifruti|acougue|vestuario|calcado|roupa|casa e manut|moveis|eletrodom|eletronic|compras online|\bpets?\b|presente|material|papelaria|beleza|cuidados pessoais|filhos|bebe\b|construc|ferrament|limpeza|higiene|bebidas|suplement|\botica|brinquedo|livros|cama, mesa|utensilio|joias|artigos esport|pecas e acess|festas/;
 /* v98: combustível também pede itens por padrão (litros e preço por litro); a regra de comércio continua só pela lista acima */
-const padraoItens=n=>RE_COM_ITENS.test(n)||/combust/.test(n);
+const padraoItens=n=>RE_COM_ITENS.test(n)||/combust|biciclet|\bbike\b/.test(n);
 const pedeItens=cat=>{const o=cfg().catItens||{};return Object.prototype.hasOwnProperty.call(o,cat)?!!o[cat]:padraoItens(norm(cat||''))};
 /* o que escrever na descrição, conforme a categoria: [quando, rótulo, exemplo] */
 const PERFIS_DESC=[[/uber|taxi|apps? de transporte/,'Trajeto ou motivo','Ex.: casa ao trabalho'],[/transporte publico|onibus|metro\b|passagem/,'Trajeto ou motivo','Ex.: recarga do cartão'],
-  [/combust|gasolina|etanol|\bposto\b/,'Posto','Ex.: Posto da esquina'],[/estacionamento|pedagio/,'Onde foi','Ex.: shopping'],[/manutencao do carro|oficina|mecanic/,'Oficina ou serviço','Ex.: troca de óleo'],
+  [/combust|gasolina|etanol|\bposto\b/,'Posto','Ex.: Posto da esquina'],[/estacionamento|pedagio/,'Onde foi','Ex.: shopping'],[/biciclet|\bbike\b/,'Oficina ou loja','Ex.: revisão na oficina, loja de peças'],[/manutencao do carro|oficina|mecanic/,'Oficina ou serviço','Ex.: troca de óleo'],
   [/ifood|lanche|delivery/,'Onde foi','Ex.: iFood, lanchonete, pastelaria'],[/restaurante|\bbar\b|bares|pizzar|sorvet|doces/,'Onde foi','Ex.: nome do lugar'],
   [/internet|celular|telefone|energia|agua e esgoto|gas de cozinha/,'Qual empresa','Ex.: Vivo, Enel, Ultragaz'],[/aluguel|condominio/,'Qual','Ex.: aluguel de janeiro'],
   [/diarista|domestic/,'Serviço','Ex.: faxina da semana'],[/transporte escolar/,'Quem leva','Ex.: van da escola'],[/mesada/,'Para quem','Ex.: mesada da semana'],
@@ -1162,7 +1168,7 @@ const PERFIS_DESC=[[/uber|taxi|apps? de transporte/,'Trajeto ou motivo','Ex.: ca
   [/ipva|licenciamento|multa|documento|cartorio|seguro do carro/,'Qual','Ex.: IPVA 2027, multa, reconhecer firma'],[/passeio|parque|jogos/,'O que foi','Ex.: parque, jogo novo'],[/saude|medic|consulta|exame|dentista|plano/,'Médico, clínica ou plano','Ex.: consulta com dentista'],
   [/faculdade|curso|escola|educa/,'Curso ou escola','Ex.: mensalidade'],[/assinatura|streaming|academia|\besporte|\bseguro/,'Qual serviço','Ex.: Netflix'],[/doac|dizimo|oferta/,'Para quem','Ex.: igreja'],
   [/imposto|taxa|tarifa|divida|emprestimo|juros/,'Qual','Ex.: IPVA, parcela do empréstimo'],[/viage|ferias|lazer/,'O que foi','Ex.: cinema, hotel, passagem']];
-const perfilDesc=cat=>{const n=norm(cat||'');if(pedeItens(cat)&&!/combust/.test(n))return['Onde comprou','Ex.: nome do mercado ou da loja'];const p=PERFIS_DESC.find(x=>x[0].test(n));return p?[p[1],p[2]]:['Descrição','']};
+const perfilDesc=cat=>{const n=norm(cat||'');if(pedeItens(cat)&&!/combust|biciclet|\bbike\b/.test(n))return['Onde comprou','Ex.: nome do mercado ou da loja'];const p=PERFIS_DESC.find(x=>x[0].test(n));return p?[p[1],p[2]]:['Descrição','']};
 
 /* tocar num gasto abre primeiro a compra para ver: valor, dados e os itens que formam esse valor. Editar é um botão aqui dentro */
 function verGasto(x){
@@ -3102,6 +3108,7 @@ function viewPeriodos(){
   out.push(h('div',{class:'panels'},
     aba('resumo',card('Maiores saídas do período',null,null,maiores.length?[topCat&&h('p',{class:'note num',style:'margin-bottom:6px'},'Categoria que mais pesou: '+topCat[0]+', com '+brl(topCat[1])+' ('+pct(topCat[1],D.gastos)+' dos gastos)'),
       h('div',{class:'rows'},maiores.map((x,i)=>h('div',{class:'row nocheck'},h('div',{class:'hit'},h('span',{class:'t'},(i+1)+'. '+x.t),h('span',{class:'v num'},brl(x.v)),h('span',{class:'m'},x.m.filter(Boolean))))))]:h('p',{class:'empty'},'Nenhum gasto ou conta paga neste período.'))),
+    typeof quadroGrupos==='function'?aba('categorias',quadroGrupos(P,D,Dant,antOk,antRot)):null,
     aba('categorias',seloTot(card('Gastos por categoria',brl(D.gastos),null,catsPeriodo()))),
     aba('categorias',card('Entradas por tipo',brl(D.entradas),null,bars(tipos,D.entradas,'Salário, 13º, férias e bônus do período aparecem aqui.'))),
     (()=>{/* saídas (gastos e contas pagas) agrupadas por quem lançou */
@@ -3310,7 +3317,7 @@ function cardRegras(c){
 /* ---------- cópia de segurança: exportar tudo e restaurar ---------- */
 /* partes usadas só às vezes ficam em arquivos próprios (backup.js, importar.js), baixados na primeira vez que são usados.
    VERSAO acompanha o CACHE do sw.js: o navegador não mistura um arquivo novo com outro guardado de versão antiga */
-const VERSAO='101',MODULOS={};let versaoNova=false;
+const VERSAO='102',MODULOS={};let versaoNova=false;
 function modulo(nome){if(MODULOS[nome])return MODULOS[nome];
   /* versão nova publicada com o app aberto: a parte baixada agora já seria da versão nova, misturada com este app.js */
   if(versaoNova)return Promise.reject(new Error('Saiu uma versão nova do app. Feche e abra o app de novo (ou toque em Atualizar) para usar esta parte.'));
@@ -3383,7 +3390,7 @@ function viewAjustes(){
     ['Dinheiro',[['locais','Contas e locais do dinheiro',nomesLoc||'Onde o dinheiro fica',()=>[cardLocaisCfg()]],
       ['cartoes','Cartões de crédito',n1(c.cartoes.length,'cartão','cartões')+' · fechamento, vencimento e limite',()=>[lista(['cartoes']),cardFechamento(c)]],
       ['pessoas','Pessoas e acerto do casal',c.pessoas.join(' e ')||'Quem usa o aplicativo',()=>[lista(['pessoas']),cardDivisao(c)]]]],
-    ['Lançamentos',[['categorias','Categorias e formas de pagamento',c.categorias.length+' de gasto · '+c.tiposEntrada.length+' de entrada · '+c.tiposReserva.length+' de reserva',()=>[lista(['categorias','tiposEntrada','tiposReserva','formas'])]],
+    ['Lançamentos',[['categorias','Categorias e formas de pagamento',c.categorias.length+' de gasto · '+c.tiposEntrada.length+' de entrada · '+c.tiposReserva.length+' de reserva',()=>[lista(['categorias','tiposEntrada','tiposReserva','formas']),typeof cardGrupos==='function'?cardGrupos():null]],
       ['regras','Regras automáticas',n1((c.regrasCat||[]).length,'regra','regras').replace(/^0 regras$/,'Nenhuma regra'),()=>[cardRegras(c)]],
       ['itens','Itens e produtos','Categorias com itens da compra · tamanho padrão',()=>[cardCatItens(c),typeof cardPadroes==='function'?cardPadroes():null]]]],
     ['Planejamento',[['metas','Metas do mês','Meta de gastos e quanto guardar',()=>[typeof cardMetasMes==='function'?cardMetasMes(c):null]],
@@ -3401,7 +3408,7 @@ function viewAjustes(){
     return[h('div',{class:'aj-topo'},h('button',{type:'button',class:'btn small aj-voltar',onclick:()=>ir('')},'‹ Ajustes'),h('h2',{class:'aj-tit',tabindex:-1},atual[1]))].concat(rp&&atual[0]==='categorias'?[rp]:[],nos,[rodape[0]])}
   if(S.ajSec==='tudo'){if(S.email)out.push(cardUsuario());if(rp)out.push(rp);out.push(h('div',{class:'aj-topo'},h('button',{type:'button',class:'btn small aj-voltar',onclick:()=>ir('')},'‹ Ajustes em seções')));
     out.push(cardLocaisCfg(),lista(Object.keys(CFG_LABELS)),cardFechamento(c),cardDivisao(c),cardAparencia());if(typeof cardMetasMes==='function')out.push(cardMetasMes(c));
-    out.push(cardOrcamento(c),cardCatItens(c),cardRegras(c));if(typeof cardPadroes==='function')out.push(cardPadroes());out.push(cardBackup(),...rodape);return out}
+    out.push(cardOrcamento(c),cardCatItens(c),cardRegras(c));if(typeof cardGrupos==='function')out.push(cardGrupos());if(typeof cardPadroes==='function')out.push(cardPadroes());out.push(cardBackup(),...rodape);return out}
   if(rp)out.push(rp);
   for(const[g,itens]of SECS)out.push(h('section',{class:'aj-grupo','aria-label':g},h('h3',{class:'rot-secao'},g),h('div',{class:'aj-lista'},itens.map(([id,t,sub])=>h('button',{type:'button',class:'aj-lin','data-sec':id,onclick:()=>ir(id)},h('span',{class:'aj-txt'},h('b',null,t),h('small',null,sub)),h('span',{class:'aj-seta','aria-hidden':'true'},'›'))))));
   out.push(h('div',{class:'card-pe aj-tudo'},h('button',{type:'button',class:'btn small ghost',onclick:()=>ir('tudo')},'Ver todos os ajustes numa página só')),rodape[1]);
